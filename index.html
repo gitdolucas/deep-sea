@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -46,6 +46,8 @@
         --inventory-cyan-glow: rgba(0, 240, 255, 0.45);
         --radius: 10px;
         --focus-ring: 0 0 0 2px var(--abyss), 0 0 0 4px var(--biolume);
+        /* Raised when mobile bottom armory dock is shown (see max-width:720px HUD block) */
+        --hud-bottom-stack-h: 0px;
       }
 
       * {
@@ -199,6 +201,18 @@
         max-width: none;
       }
 
+      #hudMissionBarBody {
+        display: contents;
+      }
+
+      .hud-mission-bar-toggle {
+        display: none;
+      }
+
+      .send-wave-btn__label--short {
+        display: none;
+      }
+
       .hud-right-rail {
         --hud-rail-max: min(300px, 42vw);
         position: fixed;
@@ -320,8 +334,394 @@
         }
       }
 
+      /* ——— Mobile: top mission strip + bottom armory dock (align with 720px armory breakpoint) ——— */
+      @media (max-width: 720px) {
+        :root {
+          --hud-bottom-stack-h: min(260px, 42dvh);
+        }
+
+        #hudMissionBarBody {
+          display: block;
+          width: 100%;
+          min-width: 0;
+        }
+
+        .hud-mission-rail--bar-collapsed #hudMissionBarBody {
+          display: none;
+        }
+
+        .hud-mission-rail {
+          left: 0;
+          right: 0;
+          top: 0;
+          bottom: auto;
+          width: 100%;
+          max-width: none;
+          padding: max(8px, env(safe-area-inset-top, 0px)) 10px 0
+            max(10px, env(safe-area-inset-left, 0px));
+          flex-direction: column;
+          touch-action: manipulation;
+        }
+
+        .hud-mission-rail__panel {
+          width: 100%;
+          border-radius: 0 0 12px 12px;
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+          padding: 6px 8px 6px;
+          gap: 0;
+        }
+
+        .hud-mission-rail--bar-collapsed .hud-mission-rail__panel {
+          padding: 5px 8px;
+        }
+
+        .hud-mission-rail--bar-collapsed .hud-mission-bar-toggle {
+          margin-top: 0;
+        }
+
+        .hud-mission-bar-toggle {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          width: 100%;
+          min-height: 44px;
+          margin: 0;
+          margin-top: 4px;
+          padding: 8px 10px;
+          box-sizing: border-box;
+          font-family: var(--font-ui);
+          font-size: 0.68rem;
+          font-weight: 700;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+          color: var(--biolume);
+          background: rgba(8, 22, 42, 0.5);
+          border: 1px solid rgba(62, 232, 255, 0.32);
+          border-radius: 8px;
+          cursor: pointer;
+          transition: border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .hud-mission-bar-toggle:hover {
+          border-color: rgba(62, 232, 255, 0.5);
+          background: rgba(12, 34, 58, 0.58);
+        }
+
+        .hud-mission-bar-toggle:focus-visible {
+          outline: none;
+          box-shadow: var(--focus-ring);
+        }
+
+        .hud-mission-bar-toggle__summary {
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
+          font-size: 0.76rem;
+          font-weight: 600;
+          letter-spacing: 0.03em;
+          text-transform: none;
+          color: var(--pulse);
+        }
+
+        .hud-mission-bar-toggle__label {
+          font-family: var(--font-display);
+          font-size: 0.82rem;
+          font-weight: 400;
+          letter-spacing: 0.06em;
+          text-transform: none;
+        }
+
+        .hud-mission-bar-toggle__chev {
+          display: inline-block;
+          font-size: 0.62rem;
+          transition: transform 0.2s ease;
+        }
+
+        .hud-mission-rail:not(.hud-mission-rail--bar-collapsed)
+          .hud-mission-bar-toggle__summary {
+          display: none;
+        }
+
+        .hud-mission-rail--bar-collapsed .hud-mission-bar-toggle__label {
+          display: none;
+        }
+
+        .hud-mission-rail:not(.hud-mission-rail--bar-collapsed)
+          .hud-mission-bar-toggle__chev {
+          transform: rotate(180deg);
+        }
+
+        .hud-mission-rail__mgmt {
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px 6px;
+        }
+
+        .hud-mission-rail__mgmt .citadel-hud__label-rail {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          padding: 0;
+          margin: -1px;
+          overflow: hidden;
+          clip: rect(0, 0, 0, 0);
+          white-space: nowrap;
+          border: 0;
+        }
+
+        .hud-mission-rail__mgmt .citadel-hud {
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px 6px;
+          flex: 1 1 auto;
+          min-width: 0;
+          order: 1;
+        }
+
+        .hud-mission-rail__mgmt .citadel-hud__card {
+          flex: 0 1 auto;
+          min-width: 0;
+          padding: 6px 8px;
+          gap: 8px;
+        }
+
+        .hud-mission-rail__mgmt .citadel-hud__card .value {
+          font-size: 0.8rem;
+        }
+
+        .hud-mission-rail__mgmt .citadel-hp-track {
+          flex: 1 1 80px;
+          max-width: min(160px, 40vw);
+          justify-content: flex-start;
+        }
+
+        .hud-mission-rail__mgmt .citadel-seg {
+          min-width: 4px;
+          max-width: 10px;
+          height: 8px;
+        }
+
+        .hud-mission-rail__mgmt #hudSpeed {
+          order: 2;
+          flex: 0 1 100px;
+          min-width: 88px;
+          min-height: 44px;
+          width: auto;
+          max-width: none;
+          align-self: center;
+          padding: 8px 28px 8px 28px;
+          font-size: 0.65rem;
+        }
+
+        .hud-mission-rail__mgmt .hud-send-cluster {
+          order: 3;
+          flex: 1 1 100px;
+          min-width: min(100%, 120px);
+          width: auto;
+          max-width: none;
+          align-self: stretch;
+        }
+
+        .hud-mission-rail__mgmt .hud-send-cluster #sendWave {
+          min-height: 44px;
+          padding: 10px 10px;
+          font-size: 0.7rem;
+          gap: 8px;
+        }
+
+        .send-wave-btn__label--full {
+          display: none;
+        }
+
+        .send-wave-btn__label--short {
+          display: inline;
+        }
+
+        .hud-mission-rail__mgmt #btnMainMenu {
+          order: 4;
+          flex: 0 0 auto;
+          width: auto;
+          max-width: none;
+          min-width: 44px;
+          min-height: 44px;
+          padding: 10px 12px;
+          align-self: center;
+        }
+
+        .hud-mission-rail__mgmt .btn-leave-mission__label {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          padding: 0;
+          margin: -1px;
+          overflow: hidden;
+          clip: rect(0, 0, 0, 0);
+          white-space: nowrap;
+          border: 0;
+        }
+
+        .hud-mission-rail__mgmt .wave-progress {
+          order: 10;
+          flex: 1 1 100%;
+          width: 100%;
+          margin: 0;
+          padding: 6px 8px 4px;
+        }
+
+        .hud-mission-rail__mgmt .wave-progress__label {
+          font-size: 0.58rem;
+          margin-bottom: 4px;
+        }
+
+        .hud-mission-rail__mgmt .wave-progress__fraction {
+          font-size: 0.64rem;
+        }
+
+        .hud-mission-rail__mgmt .wave-progress__status {
+          margin-bottom: 4px;
+          font-size: 0.58rem;
+          max-width: 100%;
+        }
+
+        .hud-mission-rail__mgmt .wave-seg {
+          min-width: 3px;
+          height: 7px;
+        }
+
+        .hud-mission-rail__mgmt .wave-progress__release-track {
+          height: 6px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .hud-mission-bar-toggle__chev {
+            transition: none;
+          }
+        }
+
+        .hud-right-rail {
+          top: auto;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          width: 100%;
+          max-width: none;
+          padding: 0 max(10px, env(safe-area-inset-right, 0px))
+            max(8px, env(safe-area-inset-bottom, 0px))
+            max(10px, env(safe-area-inset-left, 0px));
+          flex-direction: column;
+          justify-content: flex-end;
+          touch-action: manipulation;
+        }
+
+        .hud-right-rail__panel {
+          border-radius: 12px 12px 0 0;
+          box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.38);
+        }
+
+        .hud-right-rail__panel--armory {
+          flex: 0 1 auto;
+          max-height: min(320px, 45dvh);
+          min-height: 0;
+          overflow: hidden;
+          display: flex;
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: stretch;
+          align-content: flex-start;
+          gap: 6px 8px;
+          padding: 8px 10px 10px;
+        }
+
+        .hud-right-rail__panel--armory > .hud-armory-wallet {
+          flex: 1 1 42%;
+          min-width: 0;
+          margin-top: 0;
+          min-height: 44px;
+        }
+
+        .hud-right-rail__panel--armory > .hud-defenses-toggle {
+          flex: 1 1 42%;
+          min-width: 0;
+          margin-top: 0;
+          min-height: 44px;
+        }
+
+        .hud-right-rail__panel--armory > .hud-hotkey-hint {
+          flex: 1 1 100%;
+          order: 4;
+        }
+
+        .hud-right-rail__panel--armory > #section-armory.hud-armory {
+          flex: 1 1 100%;
+          order: 5;
+          min-height: 0;
+          min-width: 0;
+          width: 100%;
+          margin-top: 0;
+          align-items: stretch;
+          overflow-x: hidden;
+          overflow-y: auto;
+          max-height: min(220px, 30dvh);
+          overscroll-behavior: contain;
+        }
+
+        .placement-dock {
+          bottom: calc(
+            var(--hud-bottom-stack-h) + 12px + env(safe-area-inset-bottom, 0px)
+          );
+        }
+
+        .defense-focus-bar {
+          bottom: calc(
+            var(--hud-bottom-stack-h) + env(safe-area-inset-bottom, 0px)
+          );
+        }
+
+        .defense-detail-drawer {
+          top: auto;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          width: 100%;
+          max-width: none;
+          height: auto;
+          padding: 0;
+          transform: translateY(110%);
+          transition: transform 0.28s ease, visibility 0.28s ease;
+          overscroll-behavior: contain;
+        }
+
+        .defense-detail-drawer.defense-detail-drawer--open {
+          transform: translateY(0);
+        }
+
+        .defense-detail-drawer__inner {
+          height: auto;
+          max-height: min(
+            90dvh,
+            calc(100dvh - env(safe-area-inset-top, 0px) - 16px)
+          );
+          border-radius: 16px 16px 0 0;
+          border-left: 1px solid var(--dfc-edge, rgba(74, 107, 124, 0.85));
+          border-right: 1px solid var(--dfc-edge, rgba(74, 107, 124, 0.85));
+          border-top: 1px solid var(--dfc-edge, rgba(74, 107, 124, 0.85));
+          box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.48);
+          overscroll-behavior: contain;
+        }
+
+      }
+
       .hud-armory {
         margin-top: 4px;
+      }
+
+      .defense-inventory-scroll-wrap {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
       }
 
       .defense-inventory-grid {
@@ -330,12 +730,6 @@
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
-      }
-
-      @media (max-width: 720px) {
-        .defense-inventory-grid {
-          grid-template-columns: 1fr;
-        }
       }
 
       .defense-inventory-grid > .defense-inventory__btn.defense-card--inventory {
@@ -513,12 +907,89 @@
       }
 
       @media (max-width: 720px) {
-        .defense-inventory-grid > .defense-inventory__btn.defense-card--inventory {
+        .defense-inventory-scroll-wrap {
+          position: relative;
+          width: 100%;
+          min-width: 0;
+          align-self: stretch;
+        }
+
+        .defense-inventory-scroll-wrap::before,
+        .defense-inventory-scroll-wrap::after {
+          content: "";
+          position: absolute;
+          top: 0;
+          bottom: 4px;
+          width: 20px;
+          pointer-events: none;
+          z-index: 2;
+          opacity: 0;
+          transition: opacity 0.22s ease;
+        }
+
+        .defense-inventory-scroll-wrap::before {
+          left: 0;
+          background: linear-gradient(
+            90deg,
+            rgba(6, 18, 36, 0.97) 0%,
+            rgba(6, 18, 36, 0) 100%
+          );
+        }
+
+        .defense-inventory-scroll-wrap::after {
+          right: 0;
+          background: linear-gradient(
+            270deg,
+            rgba(6, 18, 36, 0.97) 0%,
+            rgba(6, 18, 36, 0) 100%
+          );
+        }
+
+        .defense-inventory-scroll-wrap--scrollable:not(
+            .defense-inventory-scroll-wrap--at-start
+          )::before,
+        .defense-inventory-scroll-wrap--scrollable:not(
+            .defense-inventory-scroll-wrap--at-end
+          )::after {
+          opacity: 1;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .defense-inventory-scroll-wrap::before,
+          .defense-inventory-scroll-wrap::after {
+            transition: none;
+          }
+        }
+
+        .defense-inventory-grid {
+          display: flex;
           flex-direction: row;
+          flex-wrap: nowrap;
+          align-items: stretch;
+          gap: 8px;
+          width: 100%;
+          max-width: 100%;
+          min-width: 0;
+          box-sizing: border-box;
+          overflow-x: auto;
+          overflow-y: hidden;
+          padding: 0 2px 4px;
+          scroll-padding-inline: 4px;
+          overscroll-behavior-x: contain;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: thin;
+        }
+
+        .defense-inventory-grid > .defense-inventory__btn.defense-card--inventory {
+          flex: 0 0 auto;
+          width: clamp(100px, 30vw, 138px);
+          box-sizing: border-box;
+          flex-direction: column;
           align-items: center;
-          gap: 10px;
-          padding: 8px 10px;
+          gap: 6px;
+          padding: 8px 6px 10px;
           min-height: 0;
+          text-align: center;
         }
         .defense-inventory__thumb {
           width: 48px;
@@ -638,6 +1109,7 @@
         border-radius: 0 14px 14px 0;
         box-shadow: 8px 0 40px rgba(0, 0, 0, 0.45);
         scrollbar-width: thin;
+        overscroll-behavior: contain;
       }
 
       .defense-detail-drawer__dismiss {
@@ -3079,6 +3551,14 @@
         position: fixed;
         inset: 0;
         z-index: 0;
+        touch-action: none;
+        user-select: none;
+      }
+
+      #gameMount canvas {
+        display: block;
+        touch-action: none;
+        user-select: none;
       }
 
       #btnMainMenu {
@@ -3219,7 +3699,9 @@
       #gameplayTips {
         position: fixed;
         z-index: 10;
-        bottom: calc(var(--hud-hotbar-h) + 28px);
+        bottom: calc(
+          var(--hud-hotbar-h) + var(--hud-bottom-stack-h) + 28px
+        );
         left: 20px;
         right: 20px;
         max-width: min(720px, calc(100vw - 40px));
@@ -3268,7 +3750,9 @@
           left: 12px;
           right: 12px;
           max-width: none;
-          bottom: 14px;
+          bottom: calc(
+            var(--hud-bottom-stack-h) + 14px + env(safe-area-inset-bottom, 0px)
+          );
         }
       }
 
@@ -3388,6 +3872,7 @@
     <div id="gameHud" aria-label="In-game HUD">
       <aside id="hudMissionRail" class="hud-mission-rail" aria-label="Mission controls">
         <div class="hud-mission-rail__panel">
+          <div id="hudMissionBarBody">
           <div class="hud-mission-rail__mgmt">
             <div class="citadel-hud">
               <div
@@ -3408,7 +3893,7 @@
                   />
                   <circle cx="12" cy="10" r="3" />
                 </svg>
-                <span class="label">Citadel</span>
+                <span class="label citadel-hud__label-rail">Citadel</span>
                 <span id="statCastle" class="value">20 / 20</span>
               </div>
               <div
@@ -3465,7 +3950,11 @@
               <option value="10">10×</option>
             </select>
             <div class="hud-send-cluster">
-              <button type="button" id="sendWave">
+              <button
+                type="button"
+                id="sendWave"
+                aria-label="Send wave when preparation allows"
+              >
                 <span class="send-wave-btn__icon" aria-hidden="true">
                   <svg
                     class="icon-svg"
@@ -3480,11 +3969,23 @@
                     <path d="M16 8v8" opacity="0.35" />
                   </svg>
                 </span>
-                <span class="send-wave-btn__label">Send wave</span>
+                <span class="send-wave-btn__label send-wave-btn__label--full"
+                  >Send wave</span
+                >
+                <span
+                  class="send-wave-btn__label send-wave-btn__label--short"
+                  aria-hidden="true"
+                  >Send</span
+                >
               </button>
               <p id="sendWaveSub" class="send-wave-sub" aria-live="polite"></p>
             </div>
-            <button type="button" id="btnMainMenu" class="btn-leave-mission">
+            <button
+              type="button"
+              id="btnMainMenu"
+              class="btn-leave-mission"
+              aria-label="Leave mission"
+            >
               <svg
                 class="icon-svg icon-svg--sm"
                 viewBox="0 0 24 24"
@@ -3498,9 +3999,27 @@
                 <path d="M16 17l5-5-5-5" />
                 <path d="M21 12H9" />
               </svg>
-              <span>Leave mission</span>
+              <span class="btn-leave-mission__label">Leave mission</span>
             </button>
           </div>
+          </div>
+          <button
+            type="button"
+            id="btnMissionBarToggle"
+            class="hud-mission-bar-toggle"
+            aria-expanded="true"
+            aria-controls="hudMissionBarBody"
+            aria-label="Collapse mission controls"
+          >
+            <span
+              id="missionBarCollapsedSummary"
+              class="hud-mission-bar-toggle__summary"
+              aria-hidden="true"
+              >20 / 20</span
+            >
+            <span class="hud-mission-bar-toggle__label">Mission</span>
+            <span class="hud-mission-bar-toggle__chev" aria-hidden="true">▼</span>
+          </button>
         </div>
       </aside>
 
@@ -3541,10 +4060,15 @@
           </p>
           <section id="section-armory" class="hud-armory" aria-label="Defense inventory">
             <div
-              id="defenseInventoryGrid"
-              class="defense-inventory-grid"
-              role="list"
-            ></div>
+              id="defenseInventoryScrollWrap"
+              class="defense-inventory-scroll-wrap"
+            >
+              <div
+                id="defenseInventoryGrid"
+                class="defense-inventory-grid"
+                role="list"
+              ></div>
+            </div>
           </section>
         </div>
       </aside>

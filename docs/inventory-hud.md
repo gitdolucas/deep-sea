@@ -1,27 +1,27 @@
 # Inventory HUD
 
-**Board-first** layout: **left mission rail** (citadel, waves, speed, send wave, leave mission), **right rail** for **shells**, **collapsible defenses inventory**, and the optional **hotkey hint** (`#hudHotkeyHint` while playing), **left slide-in drawer** for the selected placed defense (details, upgrade, salvage, targeting, move). Placement flow stays defense-first: pick type → range preview on the grid → commit; spend rules live in `GameSession`, `EconomyController`, `MapController`.
+**Board-first** layout: **left mission rail** (citadel, waves, speed, send wave, leave mission), **right rail** for **shells**, **collapsible defenses inventory**, and the optional **hotkey hint** (`#hudHotkeyHint` while playing), and a **placed-defense detail** surface (`#defenseDetailBackdrop` + `#defenseDetailDrawer`). On **wide** viewports the detail panel is a **left slide-in** sheet; on **narrow** (`max-width: 720px`) mission chrome moves to a **condensed top strip**, armory to a **bottom dock**, and detail becomes a **bottom sheet** over the armory. Placement is defense-first: **quick tap** (~5px movement) still builds on the release cell; **press-hold** (longer on touch/pen) arms a **stronger zoom** and **stable** preview — the camera only re-aims after **0.3s** dwell on a **new** tile, **cruises** slowly, keeps ghost/rings on that tile until done, then **0.3s** settle before the next tile can take over; spend rules live in `GameSession`, `EconomyController`, `MapController`.
 
 ## HUD / UX rationale (evaluation summary)
 
 - **Wallet / armory coupling:** Shell currency is primarily spent in the armory; keeping **`#statShells`** in the right rail (above the Defenses toggle) groups spend UI with defense cards. Citadel survival reads stay in the **left mission** stack with wave controls.
 - **Hierarchy:** Display typography is reserved for high-impact labels (e.g. main menu title, armory toggle wordmark); body copy, stats, and card text use the UI sans for legibility at small sizes.
-- **Narrow / mobile:** The armory may default collapsed; the shells row remains next to the expand control so balance is visible without opening the grid.
+- **Narrow / mobile (`max-width: 720px`):** Mission controls stack as a **heavily condensed top** strip (`#hudMissionBarBody`): tighter padding/type, **Citadel** label screen-reader-only, short **Send** label (full phrase in **`aria-label`** on `#sendWave`), **Leave** icon with **`aria-label`**. A **`#btnMissionBarToggle`** row (hidden on desktop) **collapses the mission block upward** (`#hudMissionBarBody` hidden) leaving a slim bar with live citadel HP (`#missionBarCollapsedSummary`) and `localStorage` **`deepSeaMissionBarOpen`** (`"1"` expanded, `"0"` collapsed; default expanded). Armory docks to the **bottom**. Defense strip: `#defenseInventoryGrid` in `#defenseInventoryScrollWrap` with horizontal scroll + edge fades. **`--hud-bottom-stack-h`** reserves space for `#placementDock` / `#gameplayTips`. Defense detail: **bottom sheet** (see Breakpoints).
 - **Sprite cohesion:** Card thumbnails keep pixelated rendering; UI uses a crisp sans plus sparse display accents so HUD does not fight billboard sprites.
 
 ## Layout (`#gameHud` in `index.html`)
 
 | Region | Content |
 |--------|---------|
-| **Left mission rail (`#hudMissionRail`)** | Single glass panel (`.hud-mission-rail__panel`): **Citadel** (`#statCastle`, `#citadelHpTrack`), wave progress (`#waveProgressHost`), speed (`#hudSpeed`), **Send wave** (`#sendWave`), **Leave mission** (`#btnMainMenu`). |
+| **Left mission rail (`#hudMissionRail`)** | Single glass panel (`.hud-mission-rail__panel`): **Mission stack** (`#hudMissionBarBody` > `.hud-mission-rail__mgmt`) — **Citadel** (`#statCastle`, `#citadelHpTrack`), wave progress (`#waveProgressHost`), speed (`#hudSpeed`), **Send** (`#sendWave`), **Leave** (`#btnMainMenu`). **Narrow:** **`#btnMissionBarToggle`** below the stack collapses to class **`hud-mission-rail--bar-collapsed`** on `#hudMissionRail`. |
 | **Right rail (`#hudRightRail`)** | **Armory** panel (`.hud-right-rail__panel--armory`) — **Shells** (`#statShells`, `#statShellsRow`), **Defenses toggle** (`#btnDefensesToggle`, `aria-expanded`, controls `#section-armory`), optional hotkey hint (`#hudHotkeyHint` under the toggle while playing), **inventory grid** (`#defenseInventoryGrid`). The armory panel scrolls when needed. |
 | **Placement dock (`#placementDock`, bottom center)** | Shown only while a defense **type** is selected for placement: hint (`#placementHint`), **Cancel placement** (`#invCancel`). Visible even when the armory panel is **collapsed** so the player is never stranded. |
-| **Left drawer** | **Backdrop** (`#defenseDetailBackdrop`) + **panel** (`#defenseDetailDrawer`): opens when a **placed** defense is focused (tower tap). Details, **Targeting**, **Upgrade** (with current vs next level compare), **Salvage**, **Dismiss**. Closes on backdrop tap, **Dismiss**, **Escape** (clears focus), or when the tower is removed. |
+| **Defense detail** | **Backdrop** (`#defenseDetailBackdrop`) + **`role="dialog"`** panel (`#defenseDetailDrawer`, `aria-modal`, `aria-labelledby="defenseDetailTitle"`): opens when a **placed** defense is focused (tower tap). Details, **Targeting**, **Upgrade** (with current vs next level compare), **Salvage**, **Dismiss**. **Wide:** slides in from the **left**. **Narrow:** **bottom sheet** over the armory (`translateY`). While open, **Tab** cycles within the dialog and mission/armory rails are **`inert`** (progressive enhancement). Closes on backdrop tap, **Dismiss**, **Escape** (clears focus), or when the tower is removed. |
 
 ### Breakpoints
 
-- **Wide (default desktop):** inventory grid **2 cards per row**; armory defaults **expanded** unless the user has stored a preference in `localStorage` (`deepSeaArmoryOpen`: `"1"` / `"0"`).
-- **Narrow (`max-width: 720px`):** **1 card per row**, **compact** card density (horizontal thumb + text); armory defaults **collapsed** on first visit; same `localStorage` key overrides.
+- **Wide (default desktop):** Side **mission** rail (left) and **armory** rail (right), full viewport height. Inventory grid **2 cards per row**; armory defaults **expanded** unless the user has stored a preference in `localStorage` (`deepSeaArmoryOpen`: `"1"` / `"0"`). Placed-defense detail: **left** drawer.
+- **Narrow (`max-width: 720px`):** **Stacked HUD:** mission **top** bar — **dense** row+wrap (citadel, speed, send, leave, full-width wave), then **mission bar toggle** to hide/show the stack; **`deepSeaMissionBarOpen`** persists preference. Armory **bottom** dock (`max-height` ~`min(320px, 45dvh)`; shells + Defenses toggle; **`#section-armory`** scrolls vertically if needed). **`--hud-bottom-stack-h`** on `:root` for placement/tips. **Inventory:** horizontal scroller + edge fades. Armory defaults **collapsed** on first visit (`deepSeaArmoryOpen`). Placed-defense detail: **bottom sheet** (`overscroll-behavior: contain`); reduced motion disables sheet transition.
 
 ### Defenses toggle + placement
 
@@ -55,11 +55,14 @@ Each card (`[data-defense-card]`) includes:
 
 - **Click** a card or press **1–6** → active placement type; selected card `aria-pressed="true"`.
 - **Placement dock** appears (hint + cancel).
-- Range preview follows pointer over valid empty tiles (off path, citadel, decorations); see `GameApp` + `attackRangeTiles`.
+- Before hold: range rings follow the **hovered** tile. After hold **arms**: ghost appears on tiles committed by the **stability** pipeline (`GameApp`): rings/ghost track the **locked** cell, not live hover, during camera cruise and settle.
 
-### 3–5. Hover, confirm, cancel
+### 3–5. Tap, press-hold drag, commit, cancel
 
-Unchanged from previous spec: valid cell shows rings; click commits via `tryPurchaseDefenseL1` (or type-specific purchase); **Escape**, cancel, or same-type toggle clears placement.
+- **Quick tap (empty tile):** small movement (~5px), release → `tryPurchaseDefenseL1` on the cell under the cursor (no hold).
+- **Press-hold:** ~180ms mouse / ~450ms touch–pen arms preview with **tighter** ortho zoom than defense focus (`PLACEMENT_PREVIEW_FOV_SCALE` in `GameApp`). Moving to another tile requires **0.3s** dwell there; then the camera **cruises** to frame that tile while ghost/rings **stay** on it; after the cruise, **0.3s** settle before another tile can take over. **Release** after arming commits the **locked** tile (or ray pick fallback).
+- **Existing tower (while placing):** short tap still selects that tower; same ~5px threshold.
+- **Escape**, **Cancel**, or same-type card toggle clears placement.
 
 ### Disabled / insufficient funds
 

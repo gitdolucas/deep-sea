@@ -181,6 +181,19 @@ function isSimTimeScale(n: number): n is SimTimeScale {
  */
 const DEFENSE_FOCUS_FOV_SCALE = 0.5;
 
+/** Stronger ortho zoom while placing (smaller than defense focus → closer view). See placement preview in {@link GameApp.syncDefenseFocusCamera}. */
+const PLACEMENT_PREVIEW_FOV_SCALE = 0.38;
+/** Touch/pen: ~2× stronger zoom than {@link PLACEMENT_PREVIEW_FOV_SCALE} (half the scale → closer framing). */
+const PLACEMENT_PREVIEW_FOV_SCALE_TOUCH =
+  PLACEMENT_PREVIEW_FOV_SCALE * 0.5;
+
+/** Dwell on a new tile before moving the placement camera (s). */
+const PLACEMENT_CELL_DWELL_SEC = 0.3;
+/** After camera cruise finishes, wait before accepting another cell change (s). */
+const PLACEMENT_POST_CAMERA_SETTLE_SEC = 0.3;
+/** Duration of slow pivot cruise between locked placement cells (s). */
+const PLACEMENT_CAMERA_CRUISE_DURATION_SEC = 0.75;
+
 /** Vertical half-extent of ortho frustum at zoom=1 (world units); width follows aspect. */
 const ORTHO_VIEW_HALF_HEIGHT = 14;
 
@@ -213,6 +226,9 @@ const ORTHO_MAP_FIT_ABSOLUTE_FLOOR = 0.12;
 
 const MAP_PAN_ZOOM_SENS = 1;
 
+/** Ignore finger pairs closer than this when starting a pinch (px). */
+const PINCH_MIN_START_SEP_PX = 8;
+
 /** Exponential smoothing when auto-recentering pan (off-map or zoom-out full frame). */
 const MAP_PAN_RECENTER_SMOOTH_RATE = 7;
 
@@ -224,6 +240,19 @@ const MAP_VIEWPORT_TILE_SAMPLES = 24;
  * Larger = snappier (still smooth in/out).
  */
 const DEFENSE_FOCUS_CAMERA_SMOOTH_RATE = 6.5;
+
+/** Press-hold duration before placement preview zoom (mouse). */
+const PLACEMENT_HOLD_SEC_MOUSE = 0.18;
+/** Press-hold duration before placement preview zoom (touch/pen — slower for mobile). */
+const PLACEMENT_HOLD_SEC_TOUCH = 0.45;
+/** Ease rate for placement preview camera (mouse). */
+const PLACEMENT_CAMERA_SMOOTH_RATE_MOUSE = 5.2;
+/** Ease rate for placement preview camera (touch/pen). */
+const PLACEMENT_CAMERA_SMOOTH_RATE_TOUCH = 3.2;
+/** Ghost tower opacity during placement preview. */
+const PLACEMENT_GHOST_OPACITY = 0.58;
+/** userData.defenseId for preview mesh (no session id). */
+const PLACEMENT_PREVIEW_DEFENSE_ID = "__preview__";
 
 /** World Y for look-at point on a tower (matches {@link GameApp.syncDefenses} root height). */
 const DEFENSE_FOCUS_LOOK_AT_Y = 0.35;
@@ -287,6 +316,39 @@ export class GameApp {
   private selectionRangeCacheKey: string | null = null;
   private selectedDefenseId: string | null = null;
   private placementType: DefenseTypeKey | null = null;
+  /** L1 tower ghost while placement preview is armed (hold completed). */
+  private readonly placementGhostGroup = new THREE.Group();
+  private placementGhostDefenseType: DefenseTypeKey | null = null;
+  /** Live cell under the ray while placing (for dwell / pre-lock preview). */
+  private placementHoverCell: { gx: number; gz: number } | null = null;
+  /** Cell committed for ghost, rings, footprint, and release; advances only after dwell + cruise cadence. */
+  private placementLockedCell: { gx: number; gz: number } | null = null;
+  /** When false, camera is cruising or in post-cruise settle; hover does not advance lock. */
+  private placementListenForCellChange = true;
+  /** Accumulated time on {@link placementPendingCell} toward {@link PLACEMENT_CELL_DWELL_SEC}. */
+  private placementCellDwellSec = 0;
+  /** Tile candidate for dwell (must match hover while differing from lock). */
+  private placementPendingCell: { gx: number; gz: number } | null = null;
+  /** Placement pivot cruise progress [0, 1] between {@link placementCruisePivotFrom} and {@link placementCruisePivotTo}. */
+  private placementCameraCruiseT = 1;
+  private placementPostCameraSettleSec = 0;
+  private readonly placementCruisePivotFrom = new THREE.Vector3();
+  private readonly placementCruisePivotTo = new THREE.Vector3();
+  /** Active pointer for press-hold placement (single-finger). */
+  private placementGesturePointerId: number | null = null;
+  private placementGestureHoldSec = 0;
+  /** True after hold threshold until pointer up; drives zoom + ghost. */
+  private placementArmed = false;
+  /** Use slower camera easing (set from pointerdown pointerType). */
+  private placementGestureSlowCamera = false;
+  /** 0 = rest framing, 1 = placement preview zoom (eased). */
+  private placementViewBlend = 0;
+  /** `camera.zoom` snapshot when {@link placementArmed} becomes true. */
+  private orthoZoomAtPlacementStart = 1;
+  private placementPointerCaptureId: number | null = null;
+  /** Pointer down on an existing tower while in placement mode (short tap selects; no hold gesture). */
+  private placementDownOnTowerId: string | null = null;
+  private readonly tmpPlacementOrbitLookAt = new THREE.Vector3();
   private enemyObjects = new Map<
     string,
     { root: THREE.Group; bar: BarBillboard; spriteBillboard?: THREE.Sprite }
@@ -348,6 +410,16 @@ export class GameApp {
   private mapPanDragLast: { x: number; y: number } | null = null;
   private mapPanEnabled = true;
   private mapZoomEnabled = true;
+  /** Pointers that started on the canvas (for multitouch pinch + reliable pan). */
+  private readonly activeCanvasPointers = new Map<
+    number,
+    { x: number; y: number }
+  >();
+  /** True if this canvas interaction ever used two pointers (suppresses accidental tap). */
+  private canvasGestureHadMultiTouch = false;
+  private pinchStartSepPx: number | null = null;
+  private pinchStartZoom: number | null = null;
+  private mapPanPointerCaptureId: number | null = null;
   /**
    * Maximum zoom (three.js ortho: larger = tighter) that still keeps the full map in frame
    * at the rest pivot. Used as initial zoom, minimum zoom, and zoom-out snap target.
@@ -375,9 +447,13 @@ export class GameApp {
   private readonly missionEndNav: MissionEndNavigation | null;
   private readonly stats: Stats;
   private readonly armoryOpenStorageKey = "deepSeaArmoryOpen";
+  private readonly missionBarOpenStorageKey = "deepSeaMissionBarOpen";
   private armoryExpanded = true;
+  private missionBarExpanded = true;
   private armoryGridBuilt = false;
   private armoryNarrowMql: MediaQueryList | null = null;
+  /** Cleans up {@link ResizeObserver} for inventory horizontal scroll fades. */
+  private defenseInventoryScrollRo: ResizeObserver | null = null;
   /** Cached drawer UI key so we do not rebuild DOM every frame. */
   private defenseDrawerUiCache: string | null = null;
   private readonly entitySpriteAtlas: EntitySpriteAtlas | null;
@@ -395,6 +471,7 @@ export class GameApp {
     this.entitySpriteAtlas = entitySpriteAtlas ?? null;
     this.armoryNarrowMql = window.matchMedia("(max-width: 720px)");
     this.armoryExpanded = this.readArmoryExpandedInitial();
+    this.missionBarExpanded = this.readMissionBarExpandedInitial();
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -443,6 +520,9 @@ export class GameApp {
     this.placementFootprintGroup.add(this.placementFootprintMesh);
     this.placementFootprintGroup.visible = false;
     this.scene.add(this.placementFootprintGroup);
+
+    this.placementGhostGroup.visible = false;
+    this.scene.add(this.placementGhostGroup);
 
     this.towerHoverRangeGroup.visible = false;
     this.scene.add(this.towerHoverRangeGroup);
@@ -520,6 +600,8 @@ export class GameApp {
           this.rangePreviewGroup.visible = false;
           this.placementFootprintGroup.visible = false;
           this.placementHoverAllowed = null;
+          this.placementHoverCell = null;
+          this.syncPlacementGhostFromPreview();
         }
       },
       ac,
@@ -529,12 +611,25 @@ export class GameApp {
       "pointercancel",
       (ev) => {
         this.slotPointerStart = null;
-        const verifyMapPan =
-          this.mapPanPointerId === ev.pointerId && this.mapPanActive;
-        this.endMapPanPointer(ev.pointerId);
-        if (verifyMapPan) {
-          this.applyCameraFromPivot();
-          this.updateMapPanOffscreenRecenter();
+        if (this.activeCanvasPointers.has(ev.pointerId)) {
+          const { verifyMapPanRecenter } =
+            this.removeCanvasPointerFromTracking(ev);
+          if (verifyMapPanRecenter) {
+            this.applyCameraFromPivot();
+            this.updateMapPanOffscreenRecenter();
+          }
+        } else {
+          const verifyMapPan =
+            this.mapPanPointerId === ev.pointerId && this.mapPanActive;
+          this.endMapPanPointer(ev.pointerId);
+          if (verifyMapPan) {
+            this.applyCameraFromPivot();
+            this.updateMapPanOffscreenRecenter();
+          }
+        }
+        if (this.activeCanvasPointers.size === 0) {
+          this.canvasGestureHadMultiTouch = false;
+          this.placementDownOnTowerId = null;
         }
       },
       ac,
@@ -605,7 +700,14 @@ export class GameApp {
     }
 
     this.ensureDefenseInventoryGrid();
+    this.bindDefenseInventoryScrollFadeListeners();
     this.applyArmoryExpandedUi();
+    this.applyMissionBarExpandedUi();
+    document.getElementById("btnMissionBarToggle")?.addEventListener(
+      "click",
+      () => this.toggleMissionBarExpanded(),
+      ac,
+    );
     document.getElementById("btnDefensesToggle")?.addEventListener(
       "click",
       () => this.toggleArmoryExpanded(),
@@ -656,6 +758,8 @@ export class GameApp {
    */
   dispose(): void {
     this.stopGameplayTips();
+    this.defenseInventoryScrollRo?.disconnect();
+    this.defenseInventoryScrollRo = null;
     this.abortController.abort();
     this.renderer.setAnimationLoop(null);
     this.stats.dom.remove();
@@ -964,7 +1068,405 @@ export class GameApp {
     }
   }
 
+  private releaseMapPanPointerCapture(): void {
+    const el = this.renderer.domElement;
+    const id = this.mapPanPointerCaptureId;
+    if (id == null) return;
+    this.mapPanPointerCaptureId = null;
+    try {
+      el.releasePointerCapture(id);
+    } catch {
+      /* not captured */
+    }
+  }
+
+  private clearPinchGesture(): void {
+    this.pinchStartSepPx = null;
+    this.pinchStartZoom = null;
+  }
+
+  private releasePlacementPointerCapture(): void {
+    const el = this.renderer.domElement;
+    const id = this.placementPointerCaptureId;
+    if (id == null) return;
+    this.placementPointerCaptureId = null;
+    try {
+      el.releasePointerCapture(id);
+    } catch {
+      /* not captured */
+    }
+  }
+
+  private resetPlacementStability(): void {
+    this.placementHoverCell = null;
+    this.placementLockedCell = null;
+    this.placementListenForCellChange = true;
+    this.placementCellDwellSec = 0;
+    this.placementPendingCell = null;
+    this.placementCameraCruiseT = 1;
+    this.placementPostCameraSettleSec = 0;
+  }
+
+  /** Clears press-hold state; call when multitouch starts or placement mode exits. */
+  private resetPlacementPointerGesture(): void {
+    this.releasePlacementPointerCapture();
+    this.placementGesturePointerId = null;
+    this.placementGestureHoldSec = 0;
+    this.placementArmed = false;
+    this.placementDownOnTowerId = null;
+    this.placementGhostGroup.visible = false;
+    this.resetPlacementStability();
+  }
+
+  private interruptPlacementGestureForMultitouch(): void {
+    this.resetPlacementPointerGesture();
+  }
+
+  private disposePlacementGhostChildren(): void {
+    for (const c of [...this.placementGhostGroup.children]) {
+      this.placementGhostGroup.remove(c);
+      disposeObject3DTree(c);
+    }
+    this.placementGhostDefenseType = null;
+  }
+
+  private applyGhostTowerOpacity(obj: THREE.Mesh | THREE.Sprite): void {
+    if (obj instanceof THREE.Sprite) {
+      const m = obj.material as THREE.SpriteMaterial;
+      m.transparent = true;
+      m.opacity = PLACEMENT_GHOST_OPACITY;
+      m.depthWrite = false;
+    } else {
+      const m = obj.material as THREE.MeshStandardMaterial;
+      m.transparent = true;
+      m.opacity = PLACEMENT_GHOST_OPACITY;
+      m.depthWrite = false;
+    }
+  }
+
+  private rebuildPlacementGhost(): void {
+    const t = this.placementType;
+    this.disposePlacementGhostChildren();
+    if (t === null) return;
+    const tower = createDefenseTowerMesh(
+      PLACEMENT_PREVIEW_DEFENSE_ID,
+      t,
+      this.entitySpriteAtlas,
+    );
+    tower.userData.defenseId = undefined;
+    this.applyGhostTowerOpacity(tower);
+    this.placementGhostGroup.add(tower);
+    this.placementGhostDefenseType = t;
+  }
+
+  private ensurePlacementGhostBuilt(): void {
+    if (
+      this.placementType !== null &&
+      this.placementGhostDefenseType !== this.placementType
+    ) {
+      this.rebuildPlacementGhost();
+    }
+  }
+
+  private beginPlacementPointerGesture(e: PointerEvent, el: HTMLElement): void {
+    this.resetPlacementPointerGesture();
+    this.placementGesturePointerId = e.pointerId;
+    this.placementGestureHoldSec = 0;
+    this.placementArmed = false;
+    this.placementGestureSlowCamera =
+      e.pointerType === "touch" || e.pointerType === "pen";
+    try {
+      el.setPointerCapture(e.pointerId);
+      this.placementPointerCaptureId = e.pointerId;
+    } catch {
+      this.placementPointerCaptureId = null;
+    }
+  }
+
+  private stepPlacementHold(dt: number): void {
+    if (
+      this.placementType === null ||
+      this.placementGesturePointerId === null ||
+      this.placementArmed ||
+      this.activeCanvasPointers.size >= 2
+    ) {
+      return;
+    }
+    if (!this.activeCanvasPointers.has(this.placementGesturePointerId)) {
+      return;
+    }
+    this.placementGestureHoldSec += dt;
+    const need =
+      this.placementGestureSlowCamera
+        ? PLACEMENT_HOLD_SEC_TOUCH
+        : PLACEMENT_HOLD_SEC_MOUSE;
+    if (this.placementGestureHoldSec < need) return;
+    this.placementArmed = true;
+    this.orthoZoomAtPlacementStart = this.camera.zoom;
+    this.ensurePlacementGhostBuilt();
+    this.syncPlacementGhostFromPreview();
+  }
+
+  private startPlacementCameraCruise(
+    fromGx: number | null,
+    fromGz: number | null,
+    toGx: number,
+    toGz: number,
+  ): void {
+    if (fromGx != null && fromGz != null) {
+      const wf = worldFromGrid(fromGx, fromGz, this.doc, DEFENSE_FOCUS_LOOK_AT_Y);
+      this.placementCruisePivotFrom.set(wf.x, wf.y, wf.z);
+    } else {
+      this.placementCruisePivotFrom.copy(this.orbitRestTarget);
+    }
+    const wt = worldFromGrid(toGx, toGz, this.doc, DEFENSE_FOCUS_LOOK_AT_Y);
+    this.placementCruisePivotTo.set(wt.x, wt.y, wt.z);
+    this.placementLockedCell = { gx: toGx, gz: toGz };
+    this.placementCameraCruiseT = 0;
+    this.placementListenForCellChange = false;
+    this.placementPendingCell = null;
+    this.placementCellDwellSec = 0;
+  }
+
+  private cellsEqual(
+    a: { gx: number; gz: number } | null,
+    b: { gx: number; gz: number } | null,
+  ): boolean {
+    if (a === null || b === null) return false;
+    return a.gx === b.gx && a.gz === b.gz;
+  }
+
+  private stepPlacementCellStability(dt: number): void {
+    if (
+      this.placementType === null ||
+      !this.placementArmed ||
+      this.placementGesturePointerId === null ||
+      this.activeCanvasPointers.size >= 2
+    ) {
+      return;
+    }
+    if (!this.activeCanvasPointers.has(this.placementGesturePointerId)) {
+      return;
+    }
+
+    if (!this.placementListenForCellChange) {
+      if (this.placementCameraCruiseT < 1 - 1e-6) {
+        this.placementCameraCruiseT = Math.min(
+          1,
+          this.placementCameraCruiseT + dt / PLACEMENT_CAMERA_CRUISE_DURATION_SEC,
+        );
+        return;
+      }
+      this.placementPostCameraSettleSec += dt;
+      if (this.placementPostCameraSettleSec >= PLACEMENT_POST_CAMERA_SETTLE_SEC) {
+        this.placementListenForCellChange = true;
+        this.placementPostCameraSettleSec = 0;
+        this.placementPendingCell = null;
+        this.placementCellDwellSec = 0;
+      }
+      return;
+    }
+
+    const h = this.placementHoverCell;
+    if (h === null) {
+      this.placementPendingCell = null;
+      this.placementCellDwellSec = 0;
+      return;
+    }
+
+    if (!this.placementCellQualifiesForStableDrag(h.gx, h.gz)) {
+      this.placementPendingCell = null;
+      this.placementCellDwellSec = 0;
+      return;
+    }
+
+    const L = this.placementLockedCell;
+    if (L !== null && h.gx === L.gx && h.gz === L.gz) {
+      this.placementPendingCell = null;
+      this.placementCellDwellSec = 0;
+      return;
+    }
+
+    if (!this.cellsEqual(this.placementPendingCell, h)) {
+      this.placementPendingCell = { gx: h.gx, gz: h.gz };
+      this.placementCellDwellSec = 0;
+      return;
+    }
+
+    this.placementCellDwellSec += dt;
+    if (this.placementCellDwellSec < PLACEMENT_CELL_DWELL_SEC) return;
+
+    if (L === null) {
+      this.startPlacementCameraCruise(null, null, h.gx, h.gz);
+    } else {
+      this.startPlacementCameraCruise(L.gx, L.gz, h.gx, h.gz);
+    }
+  }
+
+  private applyPlacementPreviewVisuals(
+    cell: { gx: number; gz: number } | null,
+  ): void {
+    if (cell === null || this.placementType === null) {
+      this.rangePreviewGroup.visible = false;
+      this.placementFootprintGroup.visible = false;
+      this.placementHoverAllowed = null;
+      return;
+    }
+    const placing = this.placementType;
+    const cost = buildCostL1(placing);
+    const shells = this.session.economy.getShells();
+    const placeOk = this.canPlaceTower(cell.gx, cell.gz);
+    const afford = shells >= cost;
+    const allowed = placeOk && afford;
+
+    const w = worldFromGrid(cell.gx, cell.gz, this.doc, 0.14);
+    this.rangePreviewGroup.position.set(w.x, w.y, w.z);
+    this.rangePreviewGroup.visible = true;
+
+    const wf = worldFromGrid(
+      cell.gx,
+      cell.gz,
+      this.doc,
+      SCENE_GRID_VISUAL_Y + 0.038,
+    );
+    this.placementFootprintGroup.position.set(wf.x, wf.y, wf.z);
+    this.placementFootprintGroup.visible = true;
+
+    const fpMat = this.placementFootprintMesh.material as THREE.MeshBasicMaterial;
+    if (allowed) {
+      fpMat.color.setHex(COLORS.placementPreviewAllowed);
+      fpMat.opacity = 0.38;
+    } else {
+      fpMat.color.setHex(COLORS.placementPreviewBlocked);
+      fpMat.opacity = 0.44;
+    }
+
+    if (this.placementHoverAllowed !== allowed) {
+      this.placementHoverAllowed = allowed;
+      this.applyPlacementRangeRingTint(allowed);
+    }
+  }
+
+  private syncPlacementGhostFromPreview(): void {
+    if (!this.placementArmed || this.placementType === null) {
+      this.placementGhostGroup.visible = false;
+      return;
+    }
+    const c = this.placementLockedCell;
+    if (c === null) {
+      this.placementGhostGroup.visible = false;
+      return;
+    }
+    const w = worldFromGrid(c.gx, c.gz, this.doc, 0.35);
+    this.placementGhostGroup.position.set(w.x, w.y, w.z);
+    this.placementGhostGroup.visible = true;
+  }
+
+  private beginPinchIfTwoTouches(): void {
+    if (this.activeCanvasPointers.size !== 2 || !this.mapZoomEnabled) return;
+    const pts = [...this.activeCanvasPointers.values()];
+    const d = Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
+    if (d < PINCH_MIN_START_SEP_PX) return;
+    this.pinchStartSepPx = d;
+    this.pinchStartZoom = this.camera.zoom;
+  }
+
+  private applyPinchZoomFromActivePointers(): void {
+    if (
+      this.pinchStartSepPx == null ||
+      this.pinchStartZoom == null ||
+      this.activeCanvasPointers.size !== 2
+    ) {
+      return;
+    }
+    const pts = [...this.activeCanvasPointers.values()];
+    const d = Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
+    if (this.pinchStartSepPx < 1e-3) return;
+    const ratio = d / this.pinchStartSepPx;
+    const prev = this.camera.zoom;
+    const nextZoom = THREE.MathUtils.clamp(
+      this.pinchStartZoom * ratio,
+      this.mapFullFrameZoom,
+      ORTHO_MAX_ZOOM,
+    );
+    this.camera.zoom = nextZoom;
+    const zoomingOut = nextZoom < prev - 1e-8;
+    if (zoomingOut && nextZoom <= this.mapFullFrameZoom + 1e-5) {
+      this.mapPanRecenterActive = true;
+    }
+    if (Math.abs(this.camera.zoom - prev) > 1e-8) {
+      this.camera.updateProjectionMatrix();
+      this.applyCameraFromPivot();
+    }
+  }
+
+  /**
+   * Shared cleanup when a pointer leaves the canvas gesture (up/cancel).
+   * Keeps pinch + pan state consistent for multitouch.
+   */
+  private removeCanvasPointerFromTracking(e: PointerEvent): {
+    verifyMapPanRecenter: boolean;
+  } {
+    const verifyMapPanRecenter =
+      this.mapPanPointerId === e.pointerId && this.mapPanActive;
+
+    this.activeCanvasPointers.delete(e.pointerId);
+    if (this.mapPanPointerCaptureId === e.pointerId) {
+      this.releaseMapPanPointerCapture();
+    }
+    if (this.placementGesturePointerId === e.pointerId) {
+      this.releasePlacementPointerCapture();
+      this.placementGesturePointerId = null;
+      this.placementGestureHoldSec = 0;
+      this.placementArmed = false;
+      this.placementGhostGroup.visible = false;
+      this.resetPlacementStability();
+    }
+
+    if (this.activeCanvasPointers.size < 2) {
+      this.clearPinchGesture();
+    }
+
+    this.endMapPanPointer(e.pointerId);
+
+    if (this.activeCanvasPointers.size === 1 && this.mapPanEnabled) {
+      const el = this.renderer.domElement;
+      const first = this.activeCanvasPointers.entries().next();
+      if (!first.done) {
+        const [pid, pt] = first.value;
+        this.mapPanActive = true;
+        this.mapPanPointerId = pid;
+        this.mapPanDragLast = { x: pt.x, y: pt.y };
+        try {
+          el.setPointerCapture(pid);
+          this.mapPanPointerCaptureId = pid;
+        } catch {
+          this.mapPanPointerCaptureId = null;
+        }
+      }
+    }
+
+    return { verifyMapPanRecenter };
+  }
+
   private onWindowPointerMoveForPan(e: PointerEvent): void {
+    if (this.activeCanvasPointers.has(e.pointerId)) {
+      this.activeCanvasPointers.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY,
+      });
+    }
+
+    if (this.activeCanvasPointers.size === 2 && this.mapZoomEnabled) {
+      if (this.pinchStartSepPx == null) {
+        this.beginPinchIfTwoTouches();
+      }
+      if (this.pinchStartSepPx != null) {
+        this.applyPinchZoomFromActivePointers();
+      }
+      return;
+    }
+
     if (!this.mapPanActive || !this.mapPanDragLast) return;
     if (e.pointerId !== this.mapPanPointerId) return;
     if (!this.mapPanEnabled) return;
@@ -1019,6 +1521,7 @@ export class GameApp {
   }
 
   private onKeyDown(ev: KeyboardEvent): void {
+    if (this.tabCycleDefenseDrawer(ev)) return;
     if (ev.key === "Escape") {
       if (this.placementType !== null) {
         this.clearPlacementMode();
@@ -1045,6 +1548,9 @@ export class GameApp {
     this.clearSelection();
     this.placementType = type;
     this.placementHoverAllowed = null;
+    this.disposePlacementGhostChildren();
+    this.resetPlacementPointerGesture();
+    this.placementViewBlend = 0;
     this.rebuildPlacementRangeRings();
     this.syncOrbitWithPlacement();
     this.refreshInventoryUi();
@@ -1053,6 +1559,9 @@ export class GameApp {
   private clearPlacementMode(): void {
     this.placementType = null;
     this.placementHoverAllowed = null;
+    this.disposePlacementGhostChildren();
+    this.resetPlacementPointerGesture();
+    this.placementViewBlend = 0;
     this.rangePreviewGroup.visible = false;
     this.placementFootprintGroup.visible = false;
     this.rebuildPlacementRangeRings();
@@ -1124,6 +1633,57 @@ export class GameApp {
     }
   }
 
+  private readMissionBarExpandedInitial(): boolean {
+    try {
+      const v = localStorage.getItem(this.missionBarOpenStorageKey);
+      if (v === "1") return true;
+      if (v === "0") return false;
+    } catch {
+      /* ignore */
+    }
+    return true;
+  }
+
+  private persistMissionBarExpanded(): void {
+    try {
+      localStorage.setItem(
+        this.missionBarOpenStorageKey,
+        this.missionBarExpanded ? "1" : "0",
+      );
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private toggleMissionBarExpanded(): void {
+    this.missionBarExpanded = !this.missionBarExpanded;
+    this.persistMissionBarExpanded();
+    this.applyMissionBarExpandedUi();
+  }
+
+  private applyMissionBarExpandedUi(): void {
+    const rail = document.getElementById("hudMissionRail");
+    const btn = document.getElementById(
+      "btnMissionBarToggle",
+    ) as HTMLButtonElement | null;
+    rail?.classList.toggle(
+      "hud-mission-rail--bar-collapsed",
+      !this.missionBarExpanded,
+    );
+    if (btn) {
+      btn.setAttribute(
+        "aria-expanded",
+        this.missionBarExpanded ? "true" : "false",
+      );
+      btn.setAttribute(
+        "aria-label",
+        this.missionBarExpanded
+          ? "Collapse mission controls"
+          : "Expand mission controls",
+      );
+    }
+  }
+
   private ensureDefenseInventoryGrid(): void {
     if (this.armoryGridBuilt) return;
     const grid = document.getElementById("defenseInventoryGrid");
@@ -1186,6 +1746,100 @@ export class GameApp {
     this.armoryGridBuilt = true;
   }
 
+  /** Edge fades on narrow viewports when the armory row scrolls horizontally. */
+  private bindDefenseInventoryScrollFadeListeners(): void {
+    if (this.defenseInventoryScrollRo !== null) return;
+    const grid = document.getElementById("defenseInventoryGrid");
+    const wrap = document.getElementById("defenseInventoryScrollWrap");
+    if (!grid || !wrap) return;
+
+    const sync = (): void => {
+      this.syncDefenseInventoryScrollFade(wrap, grid);
+    };
+
+    const sig = this.abortController.signal;
+    grid.addEventListener("scroll", sync, { passive: true, signal: sig });
+    window.addEventListener("resize", sync, { passive: true, signal: sig });
+
+    const ro = new ResizeObserver(() => {
+      queueMicrotask(sync);
+    });
+    ro.observe(grid);
+    ro.observe(wrap);
+    this.defenseInventoryScrollRo = ro;
+    queueMicrotask(sync);
+  }
+
+  private syncDefenseInventoryScrollFade(
+    wrap: HTMLElement,
+    grid: HTMLElement,
+  ): void {
+    const maxScroll = Math.max(0, grid.scrollWidth - grid.clientWidth);
+    const scrollable = maxScroll > 4;
+    const atStart = grid.scrollLeft <= 3;
+    const atEnd = grid.scrollLeft >= maxScroll - 3;
+    wrap.classList.toggle(
+      "defense-inventory-scroll-wrap--scrollable",
+      scrollable,
+    );
+    wrap.classList.toggle("defense-inventory-scroll-wrap--at-start", atStart);
+    wrap.classList.toggle("defense-inventory-scroll-wrap--at-end", atEnd);
+  }
+
+  private setElementInert(el: HTMLElement | null, inert: boolean): void {
+    if (!el) return;
+    try {
+      el.inert = inert;
+    } catch {
+      /* No inert: Tab trap still limits focus */
+    }
+  }
+
+  /** While the defense detail dialog is open, mission and armory rails are inert for keyboard/AT. */
+  private syncDefenseDrawerSurfacesInert(lockHud: boolean): void {
+    this.setElementInert(document.getElementById("hudMissionRail"), lockHud);
+    this.setElementInert(document.getElementById("hudRightRail"), lockHud);
+  }
+
+  /** Keep focus inside the open defense detail drawer (dialog pattern). */
+  private tabCycleDefenseDrawer(ev: KeyboardEvent): boolean {
+    if (ev.key !== "Tab") return false;
+    const drawer = document.getElementById("defenseDetailDrawer");
+    if (
+      !drawer ||
+      drawer.hidden ||
+      !drawer.classList.contains("defense-detail-drawer--open")
+    ) {
+      return false;
+    }
+    const sel =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const raw = Array.from(drawer.querySelectorAll<HTMLElement>(sel));
+    const focusables = raw.filter((el) => {
+      if (el.closest("[hidden]")) return false;
+      if (el.getAttribute("aria-hidden") === "true") return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    if (focusables.length === 0) return false;
+    const first = focusables[0]!;
+    const last = focusables[focusables.length - 1]!;
+    const active = document.activeElement as HTMLElement | null;
+    const inDrawer = !!(active && drawer.contains(active));
+    if (ev.shiftKey) {
+      if (!inDrawer || active === first) {
+        last.focus();
+        ev.preventDefault();
+        return true;
+      }
+    } else if (!inDrawer || active === last) {
+      first.focus();
+      ev.preventDefault();
+      return true;
+    }
+    return false;
+  }
+
   private syncDefenseDetailDrawerDom(snap: DefenseSnapshot | null): void {
     const backdrop = document.getElementById("defenseDetailBackdrop");
     const drawer = document.getElementById("defenseDetailDrawer");
@@ -1215,6 +1869,7 @@ export class GameApp {
       drawer.classList.toggle("defense-detail-drawer--open", open);
       drawer.setAttribute("aria-hidden", open ? "false" : "true");
     }
+    this.syncDefenseDrawerSurfacesInert(open);
 
     if (!snap || !statsHost || !mechHost || !title || !sub || !iconHost) return;
 
@@ -1504,6 +2159,9 @@ export class GameApp {
     if (this.placementType !== null) {
       this.placementType = null;
       this.placementHoverAllowed = null;
+      this.disposePlacementGhostChildren();
+      this.resetPlacementPointerGesture();
+      this.placementViewBlend = 0;
       this.rangePreviewGroup.visible = false;
       this.placementFootprintGroup.visible = false;
       this.rebuildPlacementRangeRings();
@@ -1574,6 +2232,14 @@ export class GameApp {
     return true;
   }
 
+  /** Legal tower tile + afford current {@link placementType} (matches {@link applyPlacementPreviewVisuals} `allowed`). */
+  private placementCellQualifiesForStableDrag(gx: number, gz: number): boolean {
+    if (this.placementType === null) return false;
+    if (!this.canPlaceTower(gx, gz)) return false;
+    const cost = buildCostL1(this.placementType);
+    return this.session.economy.getShells() >= cost;
+  }
+
   private setPointerNDC(e: PointerEvent): void {
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1623,12 +2289,16 @@ export class GameApp {
       this.rangePreviewGroup.visible = false;
       this.placementFootprintGroup.visible = false;
       this.placementHoverAllowed = null;
+      this.placementHoverCell = null;
+      this.syncPlacementGhostFromPreview();
       return;
     }
     if (!insideCanvas) {
       this.rangePreviewGroup.visible = false;
       this.placementFootprintGroup.visible = false;
       this.placementHoverAllowed = null;
+      this.placementHoverCell = null;
+      this.syncPlacementGhostFromPreview();
       return;
     }
     const cell = this.pickGridCell(e);
@@ -1636,42 +2306,20 @@ export class GameApp {
       this.rangePreviewGroup.visible = false;
       this.placementFootprintGroup.visible = false;
       this.placementHoverAllowed = null;
+      this.placementHoverCell = null;
+      this.syncPlacementGhostFromPreview();
       return;
     }
 
-    const placing = this.placementType;
-    const cost = buildCostL1(placing);
-    const shells = this.session.economy.getShells();
-    const placeOk = this.canPlaceTower(cell.gx, cell.gz);
-    const afford = shells >= cost;
-    const allowed = placeOk && afford;
+    this.placementHoverCell = { gx: cell.gx, gz: cell.gz };
 
-    const w = worldFromGrid(cell.gx, cell.gz, this.doc, 0.14);
-    this.rangePreviewGroup.position.set(w.x, w.y, w.z);
-    this.rangePreviewGroup.visible = true;
-
-    const wf = worldFromGrid(
-      cell.gx,
-      cell.gz,
-      this.doc,
-      SCENE_GRID_VISUAL_Y + 0.038,
-    );
-    this.placementFootprintGroup.position.set(wf.x, wf.y, wf.z);
-    this.placementFootprintGroup.visible = true;
-
-    const fpMat = this.placementFootprintMesh.material as THREE.MeshBasicMaterial;
-    if (allowed) {
-      fpMat.color.setHex(COLORS.placementPreviewAllowed);
-      fpMat.opacity = 0.38;
-    } else {
-      fpMat.color.setHex(COLORS.placementPreviewBlocked);
-      fpMat.opacity = 0.44;
+    let displayCell: { gx: number; gz: number } | null = cell;
+    if (this.placementArmed && this.placementLockedCell !== null) {
+      displayCell = this.placementLockedCell;
     }
 
-    if (this.placementHoverAllowed !== allowed) {
-      this.placementHoverAllowed = allowed;
-      this.applyPlacementRangeRingTint(allowed);
-    }
+    this.applyPlacementPreviewVisuals(displayCell);
+    this.syncPlacementGhostFromPreview();
   }
 
   private onSlotPointerDown(e: PointerEvent): void {
@@ -1687,29 +2335,135 @@ export class GameApp {
     ) {
       return;
     }
-    this.slotPointerStart = { x: e.clientX, y: e.clientY };
+    const firstContact = this.activeCanvasPointers.size === 0;
+    this.activeCanvasPointers.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+    });
+    if (firstContact) {
+      this.slotPointerStart = { x: e.clientX, y: e.clientY };
+    }
     this.updateMapNavigateEnabled();
-    if (this.mapPanEnabled) {
+
+    if (this.activeCanvasPointers.size >= 2) {
+      this.interruptPlacementGestureForMultitouch();
+      this.releaseMapPanPointerCapture();
+      this.mapPanActive = false;
+      this.mapPanDragLast = null;
+      this.mapPanPointerId = null;
+      this.canvasGestureHadMultiTouch = true;
+      if (this.mapZoomEnabled) {
+        this.beginPinchIfTwoTouches();
+      }
+    } else if (this.placementType !== null) {
+      const downTower = this.pickDefenseTowerAt(e);
+      if (downTower) {
+        this.placementDownOnTowerId = downTower;
+      } else {
+        this.placementDownOnTowerId = null;
+        this.beginPlacementPointerGesture(e, el);
+      }
+    } else if (this.mapPanEnabled) {
       this.mapPanActive = true;
       this.mapPanPointerId = e.pointerId;
       this.mapPanDragLast = { x: e.clientX, y: e.clientY };
+      try {
+        el.setPointerCapture(e.pointerId);
+        this.mapPanPointerCaptureId = e.pointerId;
+      } catch {
+        this.mapPanPointerCaptureId = null;
+      }
     }
   }
 
   private onSlotPointerUp(e: PointerEvent): void {
     if (e.button !== 0) return;
-    const verifyMapPanAfterRelease =
-      this.mapPanPointerId === e.pointerId && this.mapPanActive;
-    this.endMapPanPointer(e.pointerId);
+    const wasTrackedOnCanvas = this.activeCanvasPointers.has(e.pointerId);
+    const placementGestureEnded =
+      wasTrackedOnCanvas &&
+      this.placementType !== null &&
+      this.placementGesturePointerId === e.pointerId;
+    const placementCommitArmed = placementGestureEnded && this.placementArmed;
+    const savedLockedForCommit = this.placementLockedCell;
+
+    let verifyMapPanAfterRelease = false;
+    if (wasTrackedOnCanvas) {
+      const r = this.removeCanvasPointerFromTracking(e);
+      verifyMapPanAfterRelease = r.verifyMapPanRecenter;
+    } else {
+      verifyMapPanAfterRelease =
+        this.mapPanPointerId === e.pointerId && this.mapPanActive;
+      this.endMapPanPointer(e.pointerId);
+    }
     if (verifyMapPanAfterRelease) {
       this.applyCameraFromPivot();
       this.updateMapPanOffscreenRecenter();
     }
+
+    const suppressTapFromMultiTouch = this.canvasGestureHadMultiTouch;
+    if (this.activeCanvasPointers.size === 0) {
+      this.canvasGestureHadMultiTouch = false;
+    }
+
     const start = this.slotPointerStart;
     this.slotPointerStart = null;
     if (!start || this.session.getOutcome() !== "playing") return;
+    if (wasTrackedOnCanvas && suppressTapFromMultiTouch) {
+      this.placementDownOnTowerId = null;
+      return;
+    }
+
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
+
+    if (placementGestureEnded && this.placementType !== null) {
+      const elRect = this.renderer.domElement.getBoundingClientRect();
+      const insideCanvas =
+        e.clientX >= elRect.left &&
+        e.clientX <= elRect.right &&
+        e.clientY >= elRect.top &&
+        e.clientY <= elRect.bottom;
+
+      if (placementCommitArmed) {
+        if (insideCanvas) {
+          const cell0 =
+            savedLockedForCommit ?? this.pickGridCell(e);
+          if (
+            cell0 &&
+            this.canPlaceTower(cell0.gx, cell0.gz)
+          ) {
+            const placing = this.placementType;
+            const id = `def_${this.nextDefenseId++}`;
+            const ok = this.session.tryPurchaseDefenseL1(placing, id, [
+              cell0.gx,
+              cell0.gz,
+            ]);
+            if (ok) {
+              this.refreshInventoryUi();
+              this.updateHud();
+            }
+          }
+        }
+      } else if (dx * dx + dy * dy <= 25 && insideCanvas) {
+        const cell1 = this.pickGridCell(e);
+        if (cell1 && this.canPlaceTower(cell1.gx, cell1.gz)) {
+          const placing = this.placementType;
+          const id = `def_${this.nextDefenseId++}`;
+          const ok = this.session.tryPurchaseDefenseL1(placing, id, [
+            cell1.gx,
+            cell1.gz,
+          ]);
+          if (ok) {
+            this.refreshInventoryUi();
+            this.updateHud();
+          }
+        }
+      }
+      this.placementDownOnTowerId = null;
+      return;
+    }
+
+    this.placementDownOnTowerId = null;
     if (dx * dx + dy * dy > 25) return;
 
     const el = this.renderer.domElement;
@@ -1729,25 +2483,11 @@ export class GameApp {
       return;
     }
 
-    const placing = this.placementType;
-    if (placing === null) {
-      this.clearSelection();
+    if (this.placementType !== null) {
       return;
     }
 
-    const cell = this.pickGridCell(e);
-    if (!cell) return;
-    if (!this.canPlaceTower(cell.gx, cell.gz)) return;
-
-    const id = `def_${this.nextDefenseId++}`;
-    const ok = this.session.tryPurchaseDefenseL1(placing, id, [
-      cell.gx,
-      cell.gz,
-    ]);
-    if (ok) {
-      this.refreshInventoryUi();
-      this.updateHud();
-    }
+    this.clearSelection();
   }
 
   private onSendWave(): void {
@@ -1846,8 +2586,8 @@ export class GameApp {
         const short = Math.max(0, cost - shells);
         hint.textContent =
           shells < cost
-            ? `Preview: need ${short} more shells to build here. Cancel or Esc exits.`
-            : "Preview: blue tile = can place; red = blocked or unaffordable. Cancel or Esc exits.";
+            ? `Tap a tile to try to build, or hold to preview (needs ${short} more shells). Esc cancels.`
+            : "Quick tap to build on a tile, or hold: preview locks per tile — camera moves after 0.3s on a new cell, then settles. Esc cancels.";
       } else {
         hint.textContent = "";
       }
@@ -1884,6 +2624,8 @@ export class GameApp {
     if (this.session.getOutcome() !== "playing") {
       this.hideTowerHoverTip();
     }
+    this.stepPlacementHold(dt);
+    this.stepPlacementCellStability(dt);
     this.syncDefenseFocusCamera(dt);
     this.applyCameraFromPivot();
     this.stepMapPanRecenter(dt);
@@ -1899,6 +2641,10 @@ export class GameApp {
    * Ease look pivot (screen center) toward the selected defense and ortho zoom in/out with smoothstep.
    * Pan is disabled while focused so the look-at stays on the tower; D-pad moves the tower, pivot follows.
    */
+  /**
+   * Cinematic ortho framing: placed-defense focus (highest priority), then press-hold placement preview,
+   * then map rest.
+   */
   private syncDefenseFocusCamera(dt: number): void {
     this.updateMapNavigateEnabled();
 
@@ -1909,17 +2655,38 @@ export class GameApp {
         ? this.session.map.getDefenses().find((d) => d.id === id)
         : undefined;
 
-    const wantBlend = snap ? 1 : 0;
-    const step = 1 - Math.exp(
+    const wantDefenseBlend = snap ? 1 : 0;
+    const stepDef = 1 - Math.exp(
       -DEFENSE_FOCUS_CAMERA_SMOOTH_RATE * Math.min(dt, 0.1),
     );
     this.defenseFocusViewBlend = THREE.MathUtils.lerp(
       this.defenseFocusViewBlend,
-      wantBlend,
-      step,
+      wantDefenseBlend,
+      stepDef,
     );
-    const t = this.defenseFocusViewBlend;
-    const easeInOut = t * t * (3 - 2 * t);
+
+    const placementWant =
+      !snap &&
+      this.placementType !== null &&
+      this.placementArmed &&
+      this.placementGesturePointerId !== null
+        ? 1
+        : 0;
+    const placementRate = this.placementGestureSlowCamera
+      ? PLACEMENT_CAMERA_SMOOTH_RATE_TOUCH
+      : PLACEMENT_CAMERA_SMOOTH_RATE_MOUSE;
+    const stepPl = 1 - Math.exp(-placementRate * Math.min(dt, 0.1));
+    this.placementViewBlend = THREE.MathUtils.lerp(
+      this.placementViewBlend,
+      placementWant,
+      stepPl,
+    );
+
+    const wDef = this.defenseFocusViewBlend;
+    const easeDef = wDef * wDef * (3 - 2 * wDef);
+    const wPl = this.placementViewBlend;
+    const easePlFull = wPl * wPl * (3 - 2 * wPl);
+    const easePlPivot = easePlFull * (1 - easeDef);
 
     if (snap) {
       const p = worldFromGrid(
@@ -1933,17 +2700,58 @@ export class GameApp {
       this.tmpDefenseOrbitLookAt.copy(this.orbitRestTarget);
     }
 
-    this.cameraCinematicPivot.lerpVectors(
-      this.orbitRestTarget,
-      this.tmpDefenseOrbitLookAt,
-      easeInOut,
-    );
+    if (
+      this.placementArmed &&
+      this.placementType !== null &&
+      (this.placementGesturePointerId !== null || this.placementViewBlend > 1e-4)
+    ) {
+      if (this.placementCameraCruiseT < 1 - 1e-6) {
+        const u = this.placementCameraCruiseT;
+        const smooth = u * u * (3 - 2 * u);
+        this.tmpPlacementOrbitLookAt.lerpVectors(
+          this.placementCruisePivotFrom,
+          this.placementCruisePivotTo,
+          smooth,
+        );
+      } else if (this.placementLockedCell !== null) {
+        const L = this.placementLockedCell;
+        const p = worldFromGrid(L.gx, L.gz, this.doc, DEFENSE_FOCUS_LOOK_AT_Y);
+        this.tmpPlacementOrbitLookAt.set(p.x, p.y, p.z);
+      } else {
+        this.tmpPlacementOrbitLookAt.copy(this.orbitRestTarget);
+      }
+    } else {
+      this.tmpPlacementOrbitLookAt.copy(this.orbitRestTarget);
+    }
 
-    const z0 = this.orthoZoomAtFocusStart;
-    const z1 = z0 / DEFENSE_FOCUS_FOV_SCALE;
-    const shouldDriveZoom = snap || t > 1e-4;
-    if (shouldDriveZoom) {
-      const nextZoom = THREE.MathUtils.lerp(z0, z1, easeInOut);
+    this.cameraCinematicPivot.copy(this.orbitRestTarget);
+    this.cameraCinematicPivot.lerp(this.tmpDefenseOrbitLookAt, easeDef);
+    this.cameraCinematicPivot.lerp(this.tmpPlacementOrbitLookAt, easePlPivot);
+
+    const shouldDriveDefenseZoom = snap || wDef > 1e-4;
+    const shouldDrivePlacementZoom =
+      !snap && (placementWant > 0 || wPl > 1e-4);
+
+    if (shouldDriveDefenseZoom) {
+      const z0 = this.orthoZoomAtFocusStart;
+      const z1 = z0 / DEFENSE_FOCUS_FOV_SCALE;
+      const nextZoom = THREE.MathUtils.lerp(z0, z1, easeDef);
+      const clamped = THREE.MathUtils.clamp(
+        nextZoom,
+        this.mapFullFrameZoom,
+        ORTHO_MAX_ZOOM,
+      );
+      if (Math.abs(clamped - this.camera.zoom) > 1e-6) {
+        this.camera.zoom = clamped;
+        this.camera.updateProjectionMatrix();
+      }
+    } else if (shouldDrivePlacementZoom) {
+      const zp0 = this.orthoZoomAtPlacementStart;
+      const previewFovScale = this.placementGestureSlowCamera
+        ? PLACEMENT_PREVIEW_FOV_SCALE_TOUCH
+        : PLACEMENT_PREVIEW_FOV_SCALE;
+      const zp1 = zp0 / previewFovScale;
+      const nextZoom = THREE.MathUtils.lerp(zp0, zp1, easePlFull);
       const clamped = THREE.MathUtils.clamp(
         nextZoom,
         this.mapFullFrameZoom,
@@ -2468,6 +3276,10 @@ export class GameApp {
         }, 580);
       }
       this.prevCastleHp = hp;
+    }
+    const missionSummary = document.getElementById("missionBarCollapsedSummary");
+    if (missionSummary) {
+      missionSummary.textContent = castle?.textContent ?? "";
     }
     const hotkeyHint = document.getElementById("hudHotkeyHint");
     if (hotkeyHint) {
