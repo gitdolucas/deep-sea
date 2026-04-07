@@ -136,6 +136,26 @@
         font-family: var(--font-ui);
       }
 
+      /* Maximize map chrome while placing: rails + tips hidden; #placementDock stays visible */
+      #gameHud.hud--placement-minimal .hud-mission-rail__panel,
+      #gameHud.hud--placement-minimal .hud-right-rail__panel {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+        max-height: 0;
+        overflow: hidden;
+        padding: 0;
+        margin: 0;
+        border: none;
+        box-shadow: none;
+      }
+
+      #gameHud.hud--placement-minimal #gameplayTips {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+      }
+
       .hud-mission-rail {
         --hud-rail-max: min(300px, 42vw);
         position: fixed;
@@ -338,6 +358,10 @@
       @media (max-width: 720px) {
         :root {
           --hud-bottom-stack-h: min(260px, 42dvh);
+        }
+
+        #gameHud.hud--placement-minimal {
+          --hud-bottom-stack-h: 0px;
         }
 
         #hudMissionBarBody {
@@ -1029,6 +1053,116 @@
 
       .placement-dock:not([hidden]) {
         pointer-events: auto;
+      }
+
+      .placement-dock__hint-block {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        pointer-events: none;
+        padding: 8px 10px;
+        border: 1px solid rgba(122, 248, 210, 0.25);
+        border-radius: 8px;
+      }
+
+      .placement-dock__hint-block.visible {
+        animation: hintPulse 2.4s ease-in-out infinite;
+      }
+
+      .placement-dock__shell-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .placement-dock__shell-panel-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      /* public/icons/shell.svg — same treatment as hud-armory-wallet */
+      .placement-dock__shell-icon {
+        width: 22px;
+        height: 22px;
+        flex-shrink: 0;
+        display: block;
+        margin-top: 2px;
+        -webkit-mask-image: url("/icons/shell.svg");
+        mask-image: url("/icons/shell.svg");
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: var(--pulse);
+      }
+
+      .placement-dock__shell-track-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+      }
+
+      .placement-dock__shell-icon--track {
+        width: 16px;
+        height: 16px;
+        margin-top: 0;
+        opacity: 0.9;
+      }
+
+      .placement-shell-track {
+        display: flex;
+        flex-wrap: wrap;
+        flex: 1;
+        min-width: 0;
+        justify-content: flex-start;
+        gap: 3px;
+      }
+
+      .placement-shell-seg {
+        flex: 1 1 auto;
+        min-width: 4px;
+        max-width: 10px;
+        height: 9px;
+        border-radius: 2px;
+        border: 1px solid rgba(62, 232, 255, 0.28);
+        background: rgba(8, 18, 32, 0.75);
+        box-sizing: border-box;
+      }
+
+      .placement-shell-seg--filled {
+        background: linear-gradient(
+          180deg,
+          var(--biolume) 0%,
+          rgba(122, 248, 210, 0.95) 100%
+        );
+        border-color: rgba(122, 248, 210, 0.75);
+        box-shadow: 0 0 6px rgba(62, 232, 255, 0.22);
+      }
+
+      /* Not enough shells: match citadel HP palette (warning / still saving up). */
+      .placement-shell-track--short .placement-shell-seg {
+        border-color: rgba(255, 92, 108, 0.35);
+      }
+
+      .placement-shell-track--short .placement-shell-seg--filled {
+        background: linear-gradient(180deg, #ff7a85 0%, var(--danger) 100%);
+        border-color: rgba(255, 120, 130, 0.85);
+        box-shadow: 0 0 8px rgba(255, 92, 108, 0.25);
+      }
+
+      .placement-dock .placement-dock__shell-summary {
+        margin: 0;
+        flex: 1;
+        min-width: 0;
+        font-size: 0.9rem;
+        font-weight: 700;
+        line-height: 1.45;
+        color: var(--pulse);
+        white-space: pre-line;
       }
 
       .placement-dock .placement-dock__hint {
@@ -1850,6 +1984,11 @@
         animation: citadelHitPulse 0.55s ease-out;
       }
 
+      /* Mission bar toggle row — same red pulse as citadel card on leak */
+      .hud-mission-bar-toggle.citadel-hud--hit {
+        animation: citadelHitPulse 0.55s ease-out;
+      }
+
       @keyframes citadelHitPulse {
         0% {
           box-shadow: 0 0 0 0 rgba(255, 60, 80, 0);
@@ -2005,21 +2144,13 @@
         .stat-shells.stat--tick {
           animation: none;
         }
-        .citadel-hud__card.citadel-hud--hit {
+        .citadel-hud__card.citadel-hud--hit,
+        .hud-mission-bar-toggle.citadel-hud--hit {
           animation: none;
         }
-        #placementHint.visible {
+        .placement-dock__hint-block.visible {
           animation: none !important;
         }
-      }
-
-      #placementHint {
-        display: block;
-        pointer-events: none;
-      }
-
-      #placementHint.visible {
-        animation: hintPulse 2.4s ease-in-out infinite;
       }
 
       @keyframes hintPulse {
@@ -2982,11 +3113,28 @@
         display: flex;
       }
 
+      /* Defeat — red atmosphere (win keeps default cyan / biolume) */
+      #overlay.overlay--lose {
+        background: radial-gradient(
+            ellipse 120% 80% at 50% 45%,
+            rgba(90, 12, 22, 0.55) 0%,
+            rgba(12, 3, 6, 0.92) 55%,
+            rgba(2, 6, 14, 0.94) 100%
+          ),
+          rgba(18, 4, 8, 0.93);
+        color: #ffd6dc;
+      }
+
       #overlayTitle {
         margin: 0 0 12px;
         font-weight: 700;
         color: var(--biolume);
         letter-spacing: 0.04em;
+      }
+
+      #overlay.overlay--lose #overlayTitle {
+        color: var(--danger);
+        text-shadow: 0 0 28px rgba(255, 92, 108, 0.45);
       }
 
       #overlaySub {
@@ -2996,6 +3144,16 @@
         color: var(--mist);
         max-width: 28ch;
         line-height: 1.5;
+      }
+
+      #overlay.overlay--lose #overlaySub {
+        color: rgba(255, 200, 208, 0.88);
+      }
+
+      #overlay.overlay--lose .overlay-btn:hover:not(:disabled) {
+        color: #ffb8c4;
+        border-color: rgba(255, 120, 130, 0.55);
+        background: rgba(48, 12, 20, 0.82);
       }
 
       .overlay-actions {
@@ -4074,9 +4232,49 @@
       </aside>
 
       <div id="placementDock" class="placement-dock" hidden>
-        <p id="placementHint" class="placement-dock__hint" role="status"></p>
-        <button type="button" id="invCancel" class="placement-dock__cancel">
-          Cancel placement
+        <div
+          id="placementHintBlock"
+          class="placement-dock__hint-block"
+          role="status"
+          aria-live="polite"
+        >
+          <div
+            id="placementShellPanel"
+            class="placement-dock__shell-panel"
+            hidden
+          >
+            <div class="placement-dock__shell-panel-head">
+              <span class="placement-dock__shell-icon" aria-hidden="true"></span>
+              <p
+                id="placementShellSummary"
+                class="placement-dock__shell-summary"
+              ></p>
+            </div>
+            <div class="placement-dock__shell-track-row">
+              <span
+                class="placement-dock__shell-icon placement-dock__shell-icon--track"
+                aria-hidden="true"
+              ></span>
+              <div
+                id="placementShellTrack"
+                class="placement-shell-track"
+                aria-hidden="true"
+              ></div>
+              <span
+                class="placement-dock__shell-icon placement-dock__shell-icon--track"
+                aria-hidden="true"
+              ></span>
+            </div>
+          </div>
+          <p id="placementHint" class="placement-dock__hint"></p>
+        </div>
+        <button
+          type="button"
+          id="invCancel"
+          class="placement-dock__cancel"
+          aria-label="Cancel placement"
+        >
+          Stop
         </button>
       </div>
 
