@@ -2,7 +2,7 @@
   "id": "tutorial_05_tideheart_reach",
   "name": "Tideheart Reach",
   "description": "Place Tideheart Laser inside the long bend so its beam stays on target and grows stronger. Upgrade it for the armored Colossus in wave 3 and cover the right trench with Bubble Shotgun. Reinforce both routes before mixed swarms reach the merge.",
-  "difficulty": "normal",
+  "difficulty": "hard",
   "startingShells": 82,
   "availableDefenses": ["arc_spine", "bubble_shotgun", "vibration_zone", "tideheart_laser"],
   "tutorialObjectives": [

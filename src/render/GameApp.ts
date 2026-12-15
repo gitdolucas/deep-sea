@@ -65,6 +65,7 @@ import {
   shouldPlayCitadelDestroyedSfx,
 } from "./game-sfx.js";
 import { placementCinematicPivotForCellWorld } from "./placement-camera-math.js";
+import { TutorialArmorLesson } from "./tutorial-armor-lesson.js";
 import { TutorialObjectivesUi } from "./tutorial-objectives-ui.js";
 import { buildDecorationsGroup } from "./decorations.js";
 import { CartoonOutline } from "./cartoon-outline.js";
@@ -79,6 +80,7 @@ import {
   DAMAGE_POP_DURATION_SEC,
   SHELL_EARN_POP_DURATION_SEC,
   TIDEHEART_BEAM_FX_DURATION,
+  TUTORIAL_ARMOR_LESSON,
 } from "./constants.js";
 import { BubbleAttackFx } from "./bubble-attack-fx.js";
 import {
@@ -357,6 +359,8 @@ export type MissionEndNavigation = {
   returnAfterVictory?: boolean;
   /** Use the same combat timestep as the campaign balance simulations. */
   fixedCombatStep?: boolean;
+  /** When supplied, teach the first armor break and record the player's acknowledgment. */
+  onTutorialArmorLessonContinue?: () => void;
 };
 
 function makeRangeRingMesh(
@@ -401,6 +405,7 @@ export class GameApp {
   private simTimeScale: SimTimeScale = 1;
   private readonly fixedCombatStep: boolean;
   private combatRemainder = 0;
+  private readonly tutorialArmorLesson?: TutorialArmorLesson;
   private readonly tutorialUi?: TutorialObjectivesUi;
   private tutorialCameraFocus?: { position: GridPos; zoom: boolean };
   private readonly tutorialMarkerWorld = new THREE.Vector3();
@@ -740,6 +745,12 @@ export class GameApp {
       ORTHO_CAMERA_NEAR,
       ORTHO_CAMERA_FAR,
     );
+    if (missionEndNav?.onTutorialArmorLessonContinue && !captureSize &&
+        doc.waves.some((wave) => wave.groups.some((group) => group.armored))) {
+      this.tutorialArmorLesson = new TutorialArmorLesson(
+        this.camera, this.mount, this.reduceMotion, missionEndNav.onTutorialArmorLessonContinue,
+      );
+    }
     this.recomputeMapFullFrameZoom(w0, h0);
     this.camera.zoom = this.mapFullFrameZoom;
     this.mapPanOffset.set(0, 0, 0);
@@ -967,6 +978,7 @@ export class GameApp {
    */
   dispose(): void {
     this.stopGameplayTips();
+    this.tutorialArmorLesson?.dispose();
     if (this.tutorialUi) {
       this.tutorialUi.dispose();
       document.getElementById("defenseDetailUpgrade")?.classList.remove("tutorial-upgrade-target", "tutorial-upgrade-locked");
@@ -1125,6 +1137,7 @@ export class GameApp {
       return;
     }
     this.recomputeMapFullFrameZoom(w, h);
+    if (this.tutorialArmorLesson?.stepCamera(0)) return;
     this.camera.zoom = Math.max(this.camera.zoom, this.mapFullFrameZoom);
     this.camera.updateProjectionMatrix();
     this.applyCameraFromPivot();
@@ -1349,7 +1362,7 @@ export class GameApp {
   }
 
   private updateMapNavigateEnabled(): void {
-    if (this.citadelDefeatShot) {
+    if (this.citadelDefeatShot || this.tutorialArmorLesson?.active) {
       this.mapPanEnabled = false;
       this.mapZoomEnabled = false;
       return;
@@ -1866,7 +1879,7 @@ export class GameApp {
   }
 
   private onKeyDown(ev: KeyboardEvent): void {
-    if (this.mount.closest("[inert]")) return;
+    if (this.tutorialArmorLesson?.active || this.mount.closest("[inert]")) return;
     if (this.tabCycleDefenseDrawer(ev)) return;
     if (ev.key === "Escape") {
       if (this.placementType !== null) {
@@ -2980,6 +2993,8 @@ export class GameApp {
   }
 
   private getEffectiveSimTimeScale(): SimTimeScale {
+    const armorLessonPhase = this.tutorialArmorLesson?.phase;
+    if (armorLessonPhase) return armorLessonPhase === "paused" ? 0 : TUTORIAL_SLOW_SCALE;
     return this.tutorialSlowActive() && this.simTimeScale > TUTORIAL_SLOW_SCALE
       ? TUTORIAL_SLOW_SCALE
       : this.simTimeScale;
@@ -3048,7 +3063,8 @@ export class GameApp {
     if (!this.tutorialUi) return;
     const focus = this.tutorialCameraFocus;
     const tower = this.tutorialUpgradeTarget(this.session.getDueTutorialObjective());
-    const show = focus && !this.defenseDrawerOpen && (!tower || tower.id !== this.selectedDefenseId);
+    const show = focus && !this.tutorialArmorLesson?.active && !this.defenseDrawerOpen &&
+      (!tower || tower.id !== this.selectedDefenseId);
     const position = show
       ? this.tutorialMarkerWorld.copy(worldFromGrid(
         focus.position[0], focus.position[1], this.doc, tower ? DEFENSE_FOCUS_LOOK_AT_Y : MAP_TILE_SURFACE_Y,
@@ -3215,14 +3231,19 @@ export class GameApp {
         this.finishMapBoardIntro();
       }
     }
+    let armorBreakEnemyId: string | undefined;
     if (this.session.getOutcome() === "playing" && !this.mapBoardIntroActive && !this.stepWaveLaunch(dt)) {
       const frameDt = this.fixedCombatStep ? Math.min(dt, MAX_COMBAT_FRAME_SEC) : dt;
-      const baseDt = this.defenseDrawerOpen ? frameDt * DEFENSE_FOCUS_TICK_SCALE : frameDt;
+      const baseDt = this.defenseDrawerOpen && !this.tutorialArmorLesson?.active
+        ? frameDt * DEFENSE_FOCUS_TICK_SCALE : frameDt;
       const simDt = baseDt * this.getEffectiveSimTimeScale();
       if (simDt > 0) {
-        if (this.fixedCombatStep) this.stepFixedSimulation(simDt);
+        if (this.fixedCombatStep) armorBreakEnemyId = this.stepFixedSimulation(simDt);
         else this.session.tick(simDt);
       }
+    }
+    if (this.session.getOutcome() !== "playing" && this.tutorialArmorLesson?.active) {
+      this.tutorialArmorLesson.dispose();
     }
     positionCamera?.();
     const castleHp = this.session.castle.getCurrentHp();
@@ -3231,10 +3252,14 @@ export class GameApp {
     this.board.citadel.setHealth(castleHp, this.session.castle.maxHp);
     if (castleHp === 0 && !this.mapBoardIntroActive && !this.captureSize) this.stepCitadelDefeatCamera(dt);
     this.board.citadel.update(dt, holdFinalCollapse);
-    this.syncDefenses(dt, camera);
+    const armorLessonPhase = this.tutorialArmorLesson?.phase;
+    const combatVisualDt = armorLessonPhase || armorBreakEnemyId
+      ? Math.min(dt, MAX_COMBAT_FRAME_SEC) * (armorLessonPhase === "paused" ? 0 : TUTORIAL_SLOW_SCALE)
+      : dt;
+    this.syncDefenses(combatVisualDt, camera);
     this.updateSelectionRangeOverlay();
     const kills = this.session.consumeKillShellPops();
-    this.syncEnemies(dt, kills, camera);
+    this.syncEnemies(combatVisualDt, kills, camera, armorBreakEnemyId);
     if (this.mapBoardIntroActive) {
       for (const v of this.defenseObjects.values()) {
         v.root.visible = false;
@@ -3246,12 +3271,12 @@ export class GameApp {
     this.syncBubbleAttackFx();
     this.applyCombatVfx();
     if (!this.captureSize) this.applyKillShellFloats(kills);
-    this.syncCannonAttackFx(dt);
-    this.updateChainFx(dt);
-    updateArcSpineHitSparkles(this.arcSpineHitSparkles, dt, this.scene);
+    this.syncCannonAttackFx(combatVisualDt);
+    this.updateChainFx(combatVisualDt);
+    updateArcSpineHitSparkles(this.arcSpineHitSparkles, combatVisualDt, this.scene);
   }
 
-  private stepFixedSimulation(simDt: number): void {
+  private stepFixedSimulation(simDt: number): string | undefined {
     const director = this.session.waveDirector;
     if (director.getPhase() === "prep") {
       // Let the next frame choose the wave speed after prep ends.
@@ -3265,6 +3290,14 @@ export class GameApp {
         director.getPhase() === "active" && this.session.getOutcome() === "playing") {
       this.session.tick(COMBAT_STEP_SEC);
       this.combatRemainder -= COMBAT_STEP_SEC;
+      if (this.tutorialArmorLesson?.ready && this.session.getOutcome() === "playing") {
+        for (const enemy of this.session.getEnemies().values()) {
+          if (!enemy.isAlive() || !enemy.isEnraged()) continue;
+          // Stop catch-up ticks at the break, including at fast-forward speeds.
+          this.combatRemainder %= COMBAT_STEP_SEC;
+          return enemy.id;
+        }
+      }
     }
     if (director.getPhase() !== "active" || this.session.getOutcome() !== "playing") {
       this.combatRemainder = 0;
@@ -3275,7 +3308,7 @@ export class GameApp {
     this.stats.begin();
     const dt = this.clock.getDelta();
     this.stepScene(dt, this.camera);
-    this.syncTutorialGuide();
+    if (!this.tutorialArmorLesson?.active) this.syncTutorialGuide();
     this.updateHud();
     this.syncWaveProgress();
     this.refreshInventoryUi();
@@ -3297,7 +3330,11 @@ export class GameApp {
         }
       }
     }
-    if (!this.citadelDefeatShot) {
+    const armorLessonPhase = this.tutorialArmorLesson?.phase;
+    if (this.tutorialArmorLesson?.stepCamera(Math.min(dt, MAX_COMBAT_FRAME_SEC))) {
+      if (this.tutorialArmorLesson.phase !== armorLessonPhase) this.syncHudSpeedControl();
+      this.updateTideheartBeamFx();
+    } else if (!this.citadelDefeatShot) {
       this.syncDefenseFocusCamera(dt);
       this.applyCameraFromPivot();
       this.stepMapPanRecenter(dt);
@@ -3538,7 +3575,7 @@ export class GameApp {
     }
   }
 
-  private syncEnemies(dt: number, kills: readonly EnemyKill[], camera: THREE.Camera): void {
+  private syncEnemies(dt: number, kills: readonly EnemyKill[], camera: THREE.Camera, armorBreakEnemyId?: string): void {
     this.stepEnemyDeaths(dt);
     this.enemyArmorBreakFx.update(Math.min(dt, 0.1));
     const elapsed = this.clock.elapsedTime;
@@ -3636,6 +3673,7 @@ export class GameApp {
           elapsed,
         );
       }
+      if (id === armorBreakEnemyId) this.startTutorialArmorLesson(vis);
       vis.pathProgress = progress;
     }
     this.enemyTrails.update(elapsed);
@@ -3648,6 +3686,22 @@ export class GameApp {
         this.enemyObjects.delete(id);
       }
     }
+  }
+
+  private startTutorialArmorLesson(enemy: EnemyVisualBuild): void {
+    if (!this.tutorialArmorLesson) return;
+    const height = enemy.hpBarY * enemy.root.scale.y;
+    const cameraOffset = this.pivotToCameraOffset.clone();
+    cameraOffset.y += height * TUTORIAL_ARMOR_LESSON.centerHeightRatio;
+    this.releaseMapPanPointerCapture();
+    if (this.mapPanPointerId !== null) this.endMapPanPointer(this.mapPanPointerId);
+    this.activeCanvasPointers.clear();
+    this.clearPinchGesture();
+    this.slotPointerStart = null;
+    this.resetPlacementPointerGesture();
+    this.hideTowerHoverTip();
+    this.tutorialArmorLesson.start(enemy.root.position, cameraOffset, height);
+    this.updateMapNavigateEnabled();
   }
 
   private syncDefenses(dt: number, camera: THREE.Camera): void {
@@ -4290,8 +4344,8 @@ export class GameApp {
       );
     }
     if (hudSpeed) {
-      hudSpeed.disabled = out !== "playing";
-      if (this.tutorialUi) this.syncHudSpeedControl();
+      hudSpeed.disabled = out !== "playing" || this.tutorialArmorLesson?.active === true;
+      if (this.tutorialUi || this.tutorialArmorLesson) this.syncHudSpeedControl();
     }
     if (out !== "playing") {
       this.simTimeScale = 1;

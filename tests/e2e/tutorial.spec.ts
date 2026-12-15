@@ -169,6 +169,48 @@ async function dive(page: Page, name: string, mapId: string): Promise<void> {
   await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", mapId);
 }
 
+test("the first armor break slows Bubble Narrows before pausing for Continue", async ({ page }) => {
+  await seedTutorialProgress(page, [firstSpark.id]);
+  await page.goto("/tutorial/");
+  await page.locator("#btnQuickDive").click();
+  await dive(page, bubbleNarrows.name, bubbleNarrows.id);
+
+  const build = async (type: string, name: string) => {
+    await page.locator(`#defenseInventoryGrid [data-defense="${type}"].tutorial-armory-target`).click({ timeout: 30_000 });
+    await page.getByRole("button", { name: `Build ${name} on marked tile` }).press("Enter");
+  };
+  const send = page.locator("#sendWave");
+  const speed = page.locator("#hudSpeed");
+  const lesson = page.getByRole("dialog", { name: "Armor broken" });
+  await build("bubble_shotgun", "Bubble Shotgun");
+  await build("arc_spine", "Arc Spine");
+  await expect(lesson).toBeHidden();
+  await speed.selectOption("5");
+  await send.click();
+  await build("arc_spine", "Arc Spine");
+  await page.getByRole("button", { name: "Select marked Bubble Shotgun" }).click({ timeout: 30_000 });
+  await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
+  await build("bubble_shotgun", "Bubble Shotgun");
+
+  const lessonCard = page.locator(".tutorial-armor-lesson");
+  await expect(lessonCard).toBeAttached({ timeout: 30_000 });
+  await expect(lessonCard).toBeHidden();
+  await expect(speed).toHaveValue("0.15");
+  await expect(lesson).toBeVisible();
+  await expect(page.locator("#waveProgressFraction")).toHaveText(/3\s*\/\s*3/);
+  await expect(lesson).toContainText(/enraged.*moves faster/);
+  await expect(speed).toHaveValue("0");
+  const continueButton = lesson.getByRole("button", { name: "Continue" });
+  await expect(continueButton).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(lesson).toBeVisible();
+  await continueButton.press("Enter");
+  await expect(lesson).toBeHidden();
+  await expect(speed).toHaveValue("5");
+  await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#descentProgress")).toHaveText("2 / 4 cleared");
+});
+
 test("clearing First Spark unlocks Bubble Narrows and Bubble Shotgun after reload", async ({ page }) => {
   await shortenPhase(page, "01-first-spark.json", firstSpark, 20);
   await page.goto("/");

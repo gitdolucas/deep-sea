@@ -2,7 +2,7 @@
   "id": "tutorial_06_citadel_crossroads",
   "name": "Citadel Crossroads",
   "description": "Cover the north and south bends first, then fortify east and west. Use Vibration Zone to hold swarms inside shotgun and Arc Spine range. Spread Tideheart Lasers across all four routes before the final Colossi arrive.",
-  "difficulty": "normal",
+  "difficulty": "nightmare",
   "startingShells": 172,
   "availableDefenses": [
     "arc_spine",

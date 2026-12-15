@@ -62,6 +62,14 @@ export const COLORS = {
 /** Rest camera offset from the map center, also used by the campaign lens. */
 export const MAP_CAMERA_OFFSET = [6, 14, 12] as const;
 
+export const TUTORIAL_ARMOR_LESSON = {
+  approachSec: 1.2,
+  returnSec: 0.55,
+  minFrameSize: 3.5,
+  framePadding: 2.5,
+  centerHeightRatio: 0.45,
+} as const;
+
 export const ENEMY_TRAIL_FX = {
   capacity: 512,
   sampleSpacing: 0.14,

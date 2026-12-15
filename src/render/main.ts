@@ -6,7 +6,12 @@ import type { MapDocument } from "../game/map-types.js";
 import { GameApp, type MissionEndNavigation } from "./GameApp.js";
 import { loadSceneAssets } from "./scene-assets.js";
 import { LEVELS, type LevelEntry } from "./levels.js";
-import { hasCompletedTutorial, TUTORIAL_LEVELS } from "./tutorial-levels.js";
+import {
+  hasCompletedTutorial,
+  hasSeenTutorialArmorLesson,
+  markTutorialArmorLessonSeen,
+  TUTORIAL_LEVELS,
+} from "./tutorial-levels.js";
 import { DescentMenu } from "./descent-menu.js";
 import { markMissionCleared } from "./campaign-progress.js";
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
@@ -206,6 +211,9 @@ function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
     } : undefined,
     returnAfterVictory: campaign,
     fixedCombatStep: campaign,
+    onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialArmorLesson()
+      ? markTutorialArmorLessonSeen
+      : undefined,
     returnToMapBuilder: MAP_BUILDER_PLAYTEST_RETURN
       ? () => {
           window.location.assign("/map-builder.html?restore=1");
