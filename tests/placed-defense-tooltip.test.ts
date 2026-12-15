@@ -38,7 +38,7 @@ describe("buildDefenseUpgradeCompare", () => {
     expect(by.Chain?.after).toContain("4 enemies");
   });
 
-  it("vibration zone L1→L2 shows slow aura increase", () => {
+  it("vibration zone L1→L2 shows the aura radius and slow increase", () => {
     const rows = buildDefenseUpgradeCompare({
       id: "d",
       type: "vibration_zone",
@@ -46,6 +46,9 @@ describe("buildDefenseUpgradeCompare", () => {
       level: 1,
       targetMode: "first",
     })!;
+    const range = rows.find((r) => r.label === "Range");
+    expect(range?.before).toBe("2 tiles");
+    expect(range?.after).toBe("4 tiles");
     const slow = rows.find((r) => r.label === "Slow in aura");
     expect(slow?.before).toBe("30%");
     expect(slow?.after).toBe("50%");

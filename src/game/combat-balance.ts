@@ -82,7 +82,7 @@ const BASE_ATTACK_RANGE: Record<DefenseTypeKey, number> = {
   arc_spine: 3,
   tideheart_laser: 5,
   bubble_shotgun: 4,
-  vibration_zone: 4,
+  vibration_zone: 2,
   current_cannon: 5,
   ink_veil: 4,
 };
@@ -93,19 +93,17 @@ export function attackRangeTiles(
   level: DefenseLevel,
 ): number {
   if (type === "arc_spine") return level === 1 ? 3.75 : 5;
+  if (type === "vibration_zone") return BASE_ATTACK_RANGE[type] * level;
   return BASE_ATTACK_RANGE[type] + (level - 1);
 }
 
-/**
- * Aura towers use the same table as `attackRangeTiles`, plus a small margin so
- * the field covers path cells whose centers sit just beyond an integer radius
- * (otherwise many off-path placements look like they should slow enemies but don't).
- */
+/** Ink Veil extends slightly past the nominal radius to cover nearby path cells. */
 export const AURA_RADIUS_MARGIN_TILES = 0.5;
 
 export function auraRadiusTiles(
   type: "vibration_zone" | "ink_veil",
   level: DefenseLevel,
 ): number {
-  return attackRangeTiles(type, level) + AURA_RADIUS_MARGIN_TILES;
+  const radius = attackRangeTiles(type, level);
+  return type === "ink_veil" ? radius + AURA_RADIUS_MARGIN_TILES : radius;
 }

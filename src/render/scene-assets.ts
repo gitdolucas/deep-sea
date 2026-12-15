@@ -7,6 +7,7 @@ import { loadEntitySpriteAtlas } from "./entity-sprite-atlas.js";
 import { loadMapTileModels } from "./map-tile-models.js";
 import { loadRazoreelSpriteTextures } from "./razoreel-sprite-textures.js";
 import { loadTideheartLaserModels } from "./tideheart-laser-models.js";
+import { loadVibrationZoneModels } from "./vibration-zone-models.js";
 
 async function loadSpriteFallback<T>(
   load: () => Promise<T>,
@@ -23,7 +24,7 @@ async function loadSpriteFallback<T>(
 }
 
 export async function loadSceneAssets() {
-  const [atlas, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels] = await Promise.all([
+  const [atlas, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels, vibrationZoneModels] = await Promise.all([
     loadSpriteFallback(loadEntitySpriteAtlas, "the tower and Stoneclaw atlas"),
     loadEnemyModels(),
     loadArcSpineModels(),
@@ -31,6 +32,7 @@ export async function loadSceneAssets() {
     loadBubbleShotgunModels(),
     loadCitadelModels(),
     loadTideheartLaserModels(),
+    loadVibrationZoneModels(),
   ]);
   const [razoreel, colossus] = await Promise.all([
     enemyModels.razoreel
@@ -40,5 +42,5 @@ export async function loadSceneAssets() {
       ? null
       : loadSpriteFallback(loadAbyssalColossusSpriteTextures, "Abyssal Colossus sprites"),
   ]);
-  return [atlas, razoreel, colossus, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels] as const;
+  return [atlas, razoreel, colossus, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels, vibrationZoneModels] as const;
 }

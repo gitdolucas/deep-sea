@@ -1,6 +1,7 @@
 import arcSpineInventoryThumbUrl from "../../assets/defenses/arc-spine/halo/arc-spine-halo-inventory.png?url";
 import cracaInventoryThumbUrl from "../../assets/defenses/bubble-shotgun/craca/bubble-shotgun-craca-inventory.png?url";
 import tideheartInventoryThumbUrl from "../../assets/defenses/tideheart-laser/astrolabio/tideheart-laser-astrolabio-inventory.png?url";
+import vibrationGongThumbUrl from "../../assets/defenses/vibration-zone/bronze-gong/vibration-zone-bronze-gong-inventory.png?url";
 import type { DefenseTypeKey } from "../game/types.js";
 import {
   ENTITY_SPRITE_ATLAS_DESIGN_SIZE,
@@ -12,6 +13,10 @@ import { defenseFocusCardIconInnerHtml } from "./defense-focus-card-icons.js";
 
 /** Matches `padding` on `.defense-card-icon-sprite-wrap` in index.html (4px × 2 sides). */
 const DEFENSE_CARD_ICON_SPRITE_INSET_TOTAL = 8;
+const defenseCardThumbs: Partial<Record<DefenseTypeKey, string>> = {
+  bubble_shotgun: cracaInventoryThumbUrl,
+  vibration_zone: vibrationGongThumbUrl,
+};
 const inventoryThumbs: Partial<Record<DefenseTypeKey, string>> = {
   arc_spine: arcSpineInventoryThumbUrl,
   tideheart_laser: tideheartInventoryThumbUrl,
@@ -71,8 +76,9 @@ export function mountDefenseCardIcon(
   boxWidth: number,
   boxHeight: number,
 ): void {
-  if (type === "bubble_shotgun") {
-    mountRenderedThumb(host, cracaInventoryThumbUrl, boxWidth, boxHeight);
+  const thumb = defenseCardThumbs[type];
+  if (thumb) {
+    mountRenderedThumb(host, thumb, boxWidth, boxHeight);
     return;
   }
   host.replaceChildren();

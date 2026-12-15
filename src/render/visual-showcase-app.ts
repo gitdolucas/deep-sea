@@ -5,7 +5,7 @@ import type { MapDocument } from "../game/map-types.js";
 import type { BubbleColumnFxEvent } from "../game/bubble-column-fx-events.js";
 import type { BubbleProjectileState } from "../game/bubble-projectiles.js";
 import { spawnBubbleVolley } from "../game/bubble-projectiles.js";
-import { fireIntervalFor } from "../game/damage-resolver.js";
+import { auraRadiusTiles, fireIntervalFor } from "../game/damage-resolver.js";
 import type { CannonProjectileState } from "../game/cannon-projectiles.js";
 import type { EnemyTypeKey, GridPos } from "../game/types.js";
 import { validateMapDocument } from "../game/map-validation.js";
@@ -28,7 +28,6 @@ import { COLORS, TIDEHEART_BEAM_FX_DURATION } from "./constants.js";
 import {
   createDefenseTowerMesh,
   DEFENSE_TOWER_ANCHOR_Y,
-  syncVibrationZoneDomeForDefense,
   type DefenseTowerVisual,
 } from "./defense-tower-visuals.js";
 import type { BubbleShotgunModels } from "./bubble-shotgun-models.js";
@@ -86,7 +85,8 @@ import {
 import { TideheartLaserBeam } from "./tideheart-laser-beam-fx.js";
 import type { TideheartLaserModels } from "./tideheart-laser-models.js";
 import { TideheartLaserTower } from "./tideheart-laser-tower.js";
-import { getVibrationDomeTuning } from "./vibration-dome-tuning.js";
+import { VibrationZoneTower, type VibrationZoneModels } from "./vibration-zone-models.js";
+import { VibrationZoneRipples } from "./vibration-zone-ripples.js";
 import { registerVisualShowcaseRuntime } from "./visual-showcase-runtime.js";
 import { getShowcaseFxLoopSeconds } from "./visual-showcase-tuning.js";
 
@@ -148,7 +148,8 @@ function disposeObject3DTree(root: THREE.Object3D): void {
       obj instanceof THREE.Points
     ) {
       if (!obj.geometry.userData.sharedBubbleShotgunModel &&
-          !obj.geometry.userData.sharedTideheartLaserModel) obj.geometry.dispose();
+          !obj.geometry.userData.sharedTideheartLaserModel &&
+          !obj.geometry.userData.sharedVibrationZoneModel) obj.geometry.dispose();
       const mat = obj.material;
       if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
       else (mat as THREE.Material).dispose();
@@ -185,6 +186,7 @@ export class VisualShowcaseApp {
   private readonly doc: MapDocument;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  private readonly vibrationRipples = new VibrationZoneRipples(this.scene);
   private readonly camera: THREE.PerspectiveCamera;
   private readonly mount: HTMLElement;
   /** Single scrub control for all VFX / shader time (0 = start of loop, 1 = end). */
@@ -235,8 +237,6 @@ export class VisualShowcaseApp {
       root: THREE.Group;
       tower: DefenseTowerVisual;
       bar: BarBillboard;
-      vibrationDome?: THREE.Group;
-      vibrationDomeKey?: string;
       inkVeilAura?: THREE.Group;
       inkVeilAuraKey?: string;
     }
@@ -256,6 +256,8 @@ export class VisualShowcaseApp {
     private readonly bubbleShotgunModels?: BubbleShotgunModels,
     citadelModels?: CitadelModels,
     private readonly tideheartLaserModels?: TideheartLaserModels,
+    private readonly vibrationZoneModels?: VibrationZoneModels,
+    private readonly focusVibrationZone = false,
   ) {
     const issues = validateMapDocument(doc);
     if (issues.length > 0) {
@@ -280,7 +282,6 @@ export class VisualShowcaseApp {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.transmissionResolutionScale = 0.72;
     this.mount.appendChild(this.renderer.domElement);
 
     this.scene.background = new THREE.Color(COLORS.background);
@@ -324,13 +325,22 @@ export class VisualShowcaseApp {
     const aspect = window.innerWidth / window.innerHeight;
     this.camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 200);
     this.camera.position.set(10, 16, 14);
-    this.camera.lookAt(8, 0, 6);
+    const cameraTarget = new THREE.Vector3(8, 0, 6);
+    if (focusVibrationZone) {
+      const middle = doc.defenses.find((d) => d.type === "vibration_zone" && d.level === 2);
+      if (middle) {
+        cameraTarget.copy(worldFromGrid(middle.position[0], middle.position[1], doc, 0));
+        this.camera.position.copy(cameraTarget).add(new THREE.Vector3(-4.8, 5.35, 0));
+      }
+    }
+    this.camera.lookAt(cameraTarget);
+    if (focusVibrationZone) this.onResize();
 
     this.orbitControls = new OrbitControls(
       this.camera,
       this.renderer.domElement,
     );
-    this.orbitControls.target.set(8, 0, 6);
+    this.orbitControls.target.copy(cameraTarget);
     this.orbitControls.enableDamping = true;
     this.orbitControls.dampingFactor = 0.08;
     this.orbitControls.enableRotate = false;
@@ -342,10 +352,14 @@ export class VisualShowcaseApp {
     this.orbitControls.maxDistance = 72;
     this.orbitControls.update();
 
-    this.placePathCellGallery();
-    this.placeDefensesFromMap();
-    this.placeEnemies();
-    this.setupFxSamples();
+    if (focusVibrationZone) {
+      this.placeDefensesFromMap(cameraTarget);
+    } else {
+      this.placePathCellGallery();
+      this.placeDefensesFromMap();
+      this.placeEnemies();
+      this.setupFxSamples();
+    }
 
     const ac = { signal: this.abortController.signal };
     window.addEventListener("resize", () => this.onResize(), ac);
@@ -375,9 +389,12 @@ export class VisualShowcaseApp {
     this.orbitControls.dispose();
     for (const beam of this.tideheartBeams) beam.mesh.dispose();
     for (const { tower } of this.defenseRoots.values()) {
-      if (tower instanceof TideheartLaserTower) disposeObject3DTree(tower);
+      if (tower instanceof TideheartLaserTower || tower instanceof VibrationZoneTower) {
+        disposeObject3DTree(tower);
+      }
     }
     this.decorationMotion.dispose();
+    this.vibrationRipples.dispose();
     this.board.disposeTileVisuals();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -421,6 +438,7 @@ export class VisualShowcaseApp {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.camera.aspect = w / h;
+    if (this.focusVibrationZone) this.camera.zoom = Math.min(1, this.camera.aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   }
@@ -438,14 +456,23 @@ export class VisualShowcaseApp {
     }
   }
 
-  private placeDefensesFromMap(): void {
+  private placeDefensesFromMap(focus?: THREE.Vector3): void {
+    this.vibrationRipples.beginEmitters();
     for (const d of this.doc.defenses) {
+      if (focus && d.type !== "vibration_zone") continue;
       const w = worldFromGrid(
         d.position[0],
         d.position[1],
         this.doc,
         DEFENSE_TOWER_ANCHOR_Y,
       );
+      if (focus) {
+        w.x = focus.x;
+        w.z = focus.z + (d.level - 2) * 2.7;
+      }
+      if (d.type === "vibration_zone") {
+        this.vibrationRipples.addEmitter(w.x, w.z, auraRadiusTiles(d.type, d.level));
+      }
       const root = new THREE.Group();
       const tower = createDefenseTowerMesh(
         d.id,
@@ -455,6 +482,7 @@ export class VisualShowcaseApp {
         this.arcSpineModels,
         this.bubbleShotgunModels,
         this.tideheartLaserModels,
+        this.vibrationZoneModels,
       );
       if (tower instanceof BubbleShotgunTower) {
         tower.aimAt(d.position, BUBBLE_SHOTGUN_AIM);
@@ -471,19 +499,14 @@ export class VisualShowcaseApp {
           ? tower.userData.cooldownBarLocalY
           : 0.44;
       bar.group.position.set(0, barY, 0);
+      bar.group.visible = !focus;
       root.add(bar.group);
       bar.setFillRatio(0.35);
       root.position.set(w.x, w.y, w.z);
       this.scene.add(root);
       const vis = { root, tower, bar };
       this.defenseRoots.set(d.id, vis);
-      syncVibrationZoneDomeForDefense(
-        vis,
-        d,
-        this.doc,
-        disposeObject3DTree,
-        this.getFxTimeSec(),
-      );
+      if (focus) continue;
       syncInkVeilAuraForDefense(
         vis,
         d,
@@ -492,6 +515,7 @@ export class VisualShowcaseApp {
         this.getFxTimeSec(),
       );
     }
+    this.vibrationRipples.commitEmitters();
   }
 
   private placeEnemies(): void {
@@ -684,6 +708,16 @@ export class VisualShowcaseApp {
   }
 
   private frame(animationTime: number): void {
+    this.vibrationRipples.update(animationTime);
+    if (this.focusVibrationZone) {
+      for (const { tower } of this.defenseRoots.values()) {
+        if (tower instanceof VibrationZoneTower) tower.updateMotion(animationTime);
+      }
+      this.seabedMat.uniforms.uTime.value = animationTime;
+      this.orbitControls.update();
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
     const t = this.getFxTimeSec();
 
     this.seabedMat.uniforms.uTime.value = t;
@@ -804,13 +838,14 @@ export class VisualShowcaseApp {
         const ready = Math.min(1, tideheartAge / fireIntervalFor(d.type, d.level));
         vis.tower.updateMotion(animationTime, 0, ready, false, tideheartAge);
         vis.bar.setFillRatio(1 - ready);
+      } else if (vis.tower instanceof VibrationZoneTower) {
+        vis.tower.updateMotion(animationTime);
       } else if (vis.tower instanceof THREE.Sprite) {
         vis.tower.material.color.setRGB(1, 1, 1);
       } else if (vis.tower instanceof THREE.Mesh) {
         const mat = vis.tower.material as THREE.MeshStandardMaterial;
         mat.emissiveIntensity = 0.22;
       }
-      syncVibrationZoneDomeForDefense(vis, d, this.doc, disposeObject3DTree, t);
       syncInkVeilAuraForDefense(vis, d, this.doc, disposeObject3DTree, t);
     }
 
@@ -820,8 +855,6 @@ export class VisualShowcaseApp {
       beam.tower?.writeEmitterPosition(beam.emitterIndex, beam.start);
       beam.mesh.update(beam.start, beam.end, this.camera, t, beamFade);
     }
-    this.renderer.transmissionResolutionScale =
-      getVibrationDomeTuning().transmissionResolutionScale;
     this.renderer.render(this.scene, this.camera);
   }
 }

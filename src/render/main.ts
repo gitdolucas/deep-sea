@@ -9,13 +9,6 @@ import { createMapOverviewElement } from "./map-overview.js";
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
 import { shouldMountCannonDnaHelixLeva } from "./cannon-dna-helix-tuning.js";
 import { shouldMountInkVeilLeva } from "./ink-veil-tuning.js";
-import { shouldMountVibrationDomeLeva } from "./vibration-dome-tuning.js";
-
-if (shouldMountVibrationDomeLeva()) {
-  void import("./mount-vibration-dome-leva.js").then((m) =>
-    m.mountVibrationDomeLeva(),
-  );
-}
 
 if (shouldMountInkVeilLeva()) {
   void import("./mount-ink-veil-leva.js").then((m) => m.mountInkVeilLeva());

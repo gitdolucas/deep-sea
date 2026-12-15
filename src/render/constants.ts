@@ -53,6 +53,20 @@ export const COLORS = {
   /** World-space tower cooldown bar (fill drains toward ready). */
   cooldownBarFill: 0x00d4ff,
   cooldownBarBg: 0x132535,
+  vibrationTrail: 0x57ff98,
+} as const;
+
+export const VIBRATION_TRAIL_FX = {
+  capacity: 512,
+  sampleSpacing: 0.14,
+  samplesPerEnemy: 18,
+  fadeSec: 0.62,
+  groundOffset: 0.074,
+  enemy: {
+    stoneclaw: { length: 1.16, size: 1 },
+    razoreel: { length: 1.35, size: 0.9 },
+    abyssal_colossus: { length: 2.2, size: 1.45 },
+  },
 } as const;
 
 /**

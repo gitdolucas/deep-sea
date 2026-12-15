@@ -113,6 +113,7 @@ import {
 import { TideheartLaserBeam } from "./tideheart-laser-beam-fx.js";
 import type { TideheartLaserModels } from "./tideheart-laser-models.js";
 import { TideheartLaserTower } from "./tideheart-laser-tower.js";
+import { VibrationZoneTower, type VibrationZoneModels } from "./vibration-zone-models.js";
 import {
   faceEnemyModel,
   releaseEnemyModel,
@@ -133,14 +134,14 @@ import { updateRazoreelWalkSprite } from "./razoreel-sprite-textures.js";
 import {
   createDefenseTowerMesh,
   DEFENSE_TOWER_ANCHOR_Y,
-  syncVibrationZoneDomeForDefense,
   type DefenseTowerVisual,
 } from "./defense-tower-visuals.js";
 import type { BubbleShotgunModels } from "./bubble-shotgun-models.js";
 import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
 import type { BubbleProjectileState } from "../game/bubble-projectiles.js";
 import { syncInkVeilAuraForDefense } from "./ink-veil-aura.js";
-import { getVibrationDomeTuning } from "./vibration-dome-tuning.js";
+import { VibrationZoneRipples } from "./vibration-zone-ripples.js";
+import { VibrationEnemyTrails } from "./vibration-enemy-trails.js";
 import { GAMEPLAY_TIPS } from "./gameplay-tips.js";
 import {
   mountDefenseCardIcon,
@@ -223,7 +224,8 @@ function disposeObject3DTree(root: THREE.Object3D): void {
     ) {
       if (!obj.geometry.userData.sharedArcSpineModel &&
           !obj.geometry.userData.sharedBubbleShotgunModel &&
-          !obj.geometry.userData.sharedTideheartLaserModel) {
+          !obj.geometry.userData.sharedTideheartLaserModel &&
+          !obj.geometry.userData.sharedVibrationZoneModel) {
         obj.geometry.dispose();
       }
       const mat = obj.material;
@@ -376,6 +378,8 @@ export class GameApp {
   private readonly doc: MapDocument;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  private readonly vibrationRipples = new VibrationZoneRipples(this.scene);
+  private readonly vibrationTrails = new VibrationEnemyTrails(this.scene);
   private readonly camera: THREE.OrthographicCamera;
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
@@ -453,8 +457,6 @@ export class GameApp {
       tower: DefenseTowerVisual;
       towerLevel: DefenseLevel;
       bar: BarBillboard;
-      vibrationDome?: THREE.Group;
-      vibrationDomeKey?: string;
       inkVeilAura?: THREE.Group;
       inkVeilAuraKey?: string;
     }
@@ -577,6 +579,7 @@ export class GameApp {
     private readonly bubbleShotgunModels?: BubbleShotgunModels,
     citadelModels?: CitadelModels,
     private readonly tideheartLaserModels?: TideheartLaserModels,
+    private readonly vibrationZoneModels?: VibrationZoneModels,
   ) {
     this.doc = doc;
     this.session = new GameSession(doc);
@@ -593,8 +596,6 @@ export class GameApp {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    /** Internal framebuffer for MeshPhysicalMaterial transmission (three manages RT size). */
-    this.renderer.transmissionResolutionScale = 0.72;
     this.mount.appendChild(this.renderer.domElement);
 
     this.stats = new Stats();
@@ -946,12 +947,15 @@ export class GameApp {
     this.enemyDeaths.length = 0;
     this.board.disposeTileVisuals();
     this.board.citadel.dispose();
+    this.vibrationRipples.dispose();
+    this.vibrationTrails.dispose();
     this.mapBoardIntroPieces = [];
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         if (!obj.geometry.userData.sharedArcSpineModel &&
             !obj.geometry.userData.sharedBubbleShotgunModel &&
             !obj.geometry.userData.sharedTideheartLaserModel &&
+            !obj.geometry.userData.sharedVibrationZoneModel &&
             !obj.geometry.userData.sharedCitadelModel &&
             !obj.geometry.userData.sharedMapTileModel) {
           obj.geometry.dispose();
@@ -1363,6 +1367,7 @@ export class GameApp {
       this.arcSpineModels,
       this.bubbleShotgunModels,
       this.tideheartLaserModels,
+      this.vibrationZoneModels,
     );
     tower.userData.defenseId = undefined;
     this.applyGhostTowerOpacity(tower);
@@ -2969,8 +2974,12 @@ export class GameApp {
       this.ensurePlacementGhostBuilt();
       this.syncPlacementGhostFromPreview();
       const ghost = this.placementGhostGroup.children[0];
-      if (ghost instanceof TideheartLaserTower && this.placementGhostGroup.visible) {
-        ghost.updateMotion(this.clock.elapsedTime, dt, 1);
+      if (this.placementGhostGroup.visible) {
+        if (ghost instanceof TideheartLaserTower) {
+          ghost.updateMotion(this.clock.elapsedTime, dt, 1);
+        } else if (ghost instanceof VibrationZoneTower) {
+          ghost.updateMotion(this.clock.elapsedTime);
+        }
       }
     }
     if (!this.citadelDefeatShot) {
@@ -2982,8 +2991,6 @@ export class GameApp {
     }
     this.seabedMat.uniforms.uTime.value = this.clock.elapsedTime;
     this.decorationMotion?.update(this.clock.elapsedTime);
-    this.renderer.transmissionResolutionScale =
-      getVibrationDomeTuning().transmissionResolutionScale;
     this.renderer.render(this.scene, this.camera);
     this.stats.end();
   }
@@ -3179,6 +3186,7 @@ export class GameApp {
 
   private syncEnemies(dt: number, kills: readonly EnemyKill[]): void {
     this.stepEnemyDeaths(dt);
+    const elapsed = this.clock.elapsedTime;
     const alive = new Set<string>();
     for (const [id, e] of this.session.getEnemies()) {
       if (!e.isAlive()) continue;
@@ -3211,6 +3219,10 @@ export class GameApp {
         this.doc,
         vis.model ? MAP_TILE_SURFACE_Y : 0.28,
       );
+      const heading = e.getPathTangentGrid();
+      if (!this.mapBoardIntroActive && e.isVibrationSlowed()) {
+        this.vibrationTrails.record(id, w, heading, e.enemyType, progress * vis.pathLength);
+      }
       if (vis.motion) {
         const distance = Math.max(0, progress - vis.pathProgress) * vis.pathLength;
         stepEnemyModelMotion(vis.motion, distance, dt);
@@ -3227,23 +3239,24 @@ export class GameApp {
       vis.bar.setFillRatio(hpRatio);
       vis.bar.group.quaternion.copy(this.camera.quaternion);
       if (vis.model) {
-        faceEnemyModel(vis.model, e.getPathTangentGrid());
+        faceEnemyModel(vis.model, heading);
       } else if (e.enemyType === "razoreel") {
         updateRazoreelWalkSprite(
           vis.spriteBillboard,
-          e.getPathTangentGrid(),
+          heading,
           this.camera,
-          this.clock.elapsedTime,
+          elapsed,
         );
       } else if (e.enemyType === "abyssal_colossus") {
         updateAbyssalColossusWalkSprite(
           vis.spriteBillboard,
-          e.getPathTangentGrid(),
+          heading,
           this.camera,
-          this.clock.elapsedTime,
+          elapsed,
         );
       }
     }
+    this.vibrationTrails.update(elapsed);
     for (const kill of kills) this.startEnemyDeath(kill);
     for (const [id, vis] of [...this.enemyObjects]) {
       if (!alive.has(id)) {
@@ -3257,6 +3270,7 @@ export class GameApp {
 
   private syncDefenses(dt: number): void {
     const wanted = new Set<string>();
+    this.vibrationRipples.beginEmitters();
     for (const d of this.session.map.getDefenses()) {
       wanted.add(d.id);
       const w = worldFromGrid(
@@ -3265,7 +3279,8 @@ export class GameApp {
         this.doc,
         DEFENSE_TOWER_ANCHOR_Y,
       );
-      const usesTierModel = d.type === "arc_spine" || d.type === "bubble_shotgun" || d.type === "tideheart_laser";
+      const usesTierModel = d.type === "arc_spine" || d.type === "bubble_shotgun" ||
+        d.type === "tideheart_laser" || d.type === "vibration_zone";
       const towerLevel = usesTierModel ? d.level : 1;
       let vis = this.defenseObjects.get(d.id);
       if (!vis || vis.towerLevel !== towerLevel) {
@@ -3277,6 +3292,7 @@ export class GameApp {
           this.arcSpineModels,
           this.bubbleShotgunModels,
           this.tideheartLaserModels,
+          this.vibrationZoneModels,
         );
         if (vis) {
           this.disposeTideheartVolley(d.id);
@@ -3317,6 +3333,8 @@ export class GameApp {
         vis.tower.updateMotion(this.clock.elapsedTime, ready);
       } else if (vis.tower instanceof TideheartLaserTower) {
         vis.tower.updateMotion(this.clock.elapsedTime, dt, ready, selected);
+      } else if (vis.tower instanceof VibrationZoneTower) {
+        vis.tower.updateMotion(this.clock.elapsedTime);
       } else if (vis.tower instanceof THREE.Sprite) {
         const glow = 0.8 + 0.2 * ready;
         const g = selected ? Math.min(1, glow + 0.14) : glow;
@@ -3326,13 +3344,9 @@ export class GameApp {
         mat.emissiveIntensity = 0.08 + 0.28 * ready + (selected ? 0.32 : 0);
       }
 
-      syncVibrationZoneDomeForDefense(
-        vis,
-        d,
-        this.doc,
-        disposeObject3DTree,
-        this.clock.elapsedTime,
-      );
+      if (d.type === "vibration_zone") {
+        this.vibrationRipples.addEmitter(w.x, w.z, auraRadiusTiles(d.type, d.level));
+      }
       syncInkVeilAuraForDefense(
         vis,
         d,
@@ -3341,6 +3355,8 @@ export class GameApp {
         this.clock.elapsedTime,
       );
     }
+    this.vibrationRipples.commitEmitters();
+    this.vibrationRipples.update(this.clock.elapsedTime, !this.mapBoardIntroActive);
     for (const [id, vis] of [...this.defenseObjects]) {
       if (!wanted.has(id)) {
         this.disposeTideheartVolley(id);

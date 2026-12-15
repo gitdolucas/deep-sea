@@ -4,7 +4,7 @@ import type { DefenseSnapshot } from "../game/types.js";
 
 /**
  * Map JSON for the visual showcase (no gameplay): valid schema, path along z=0,
- * defenses on open sand, including all three Tideheart Laser levels.
+ * defenses on open sand, including all Tideheart Laser and Vibration Zone levels.
  */
 export const SHOWCASE_MAP_DOCUMENT: MapDocument = (() => {
   const gw = 28;
@@ -32,6 +32,13 @@ export const SHOWCASE_MAP_DOCUMENT: MapDocument = (() => {
       id: `showcase_tideheart_laser_l${level}`,
       type: "tideheart_laser",
       position: [17, level * 3],
+      level,
+      targetMode: "closest",
+    });
+    defenses.push({
+      id: `showcase_vibration_zone_l${level}`,
+      type: "vibration_zone",
+      position: [8, level * 3],
       level,
       targetMode: "closest",
     });

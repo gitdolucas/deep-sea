@@ -19,8 +19,6 @@ import {
 } from "./visual-showcase-tuning.js";
 import { inkVeilLevaSchema } from "./InkVeilLeva.js";
 import { resetInkVeilTuning } from "./ink-veil-tuning.js";
-import { vibrationDomeLevaSchema } from "./VibrationDomeLeva.js";
-import { resetVibrationDomeTuning } from "./vibration-dome-tuning.js";
 
 /** Matches defaults in `seabed-overlay.ts` createSeabedOverlay. */
 const DEFAULT_SEABED_TILING = 0.095;
@@ -112,7 +110,6 @@ function VisualShowcaseLevaPanel({ onRemount }: { onRemount: () => void }) {
           resetCannonProjectileFxTuning();
           resetCannonHitFxTuning();
           resetCannonBlastFxTuning();
-          resetVibrationDomeTuning();
           resetInkVeilTuning();
           resetShowcaseFxLoopSeconds();
           const m = getVisualShowcaseRuntime()?.getSeabedMaterial();
@@ -132,7 +129,6 @@ function VisualShowcaseLevaPanel({ onRemount }: { onRemount: () => void }) {
       "Current Cannon (DNA + bolt + hit + splash)": folder(
         cannonDnaHelixLevaSchema(onRemount),
       ),
-      "Vibration Zone dome": folder(vibrationDomeLevaSchema(onRemount)),
       "Ink Veil aura": folder(inkVeilLevaSchema(onRemount)),
     }),
     [onRemount],

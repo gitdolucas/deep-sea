@@ -120,6 +120,10 @@ export class EnemyController {
     return this.inInkCloud ? this.inkArmorShredActive : 0;
   }
 
+  isVibrationSlowed(): boolean {
+    return this.auraSlowFrac > 0;
+  }
+
   getCitadelLeakMultiplier(): number {
     if (this.inInkCloud) return this.inkCitadelMultActive;
     if (this.blindLingerSec > 0) return this.blindMultDuringLinger;

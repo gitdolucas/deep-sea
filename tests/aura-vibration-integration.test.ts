@@ -5,52 +5,48 @@ import { GameSession } from "../src/game/game-session.js";
 import type { MapDocument } from "../src/game/map-types.js";
 
 describe("vibration zone aura vs map placements", () => {
-  it("covers path cells slightly beyond integer radius (center distance > 3 tiles)", () => {
-    /** Tower (2,2); position (5, 2.1) on segment (5,0)→(5,3): dist ≈ 3.002 > 3 but < 3.5. */
-    const towerPos = [2, 2] as const;
-    const p = 2.1 / 3;
-    const enemy = new EnemyController({
-      id: "e",
+  it.each([
+    [1, 2],
+    [2, 4],
+    [3, 6],
+  ] as const)("L%i slows enemies up to exactly %i tiles", (level, radius) => {
+    const makeEnemy = (id: string, distance: number) => new EnemyController({
+      id,
       enemyType: "stoneclaw",
       pathId: "p",
       waypoints: [
-        [5, 0],
-        [5, 3],
+        [distance, 0],
+        [distance, 3],
       ],
-      pathProgress: p,
+      pathProgress: 0,
       hp: 50,
       maxHp: 50,
       speedMultiplier: 1,
     });
-    const baseline = new EnemyController({
-      id: "b",
-      enemyType: "stoneclaw",
-      pathId: "p",
-      waypoints: [
-        [5, 0],
-        [5, 3],
-      ],
-      pathProgress: p,
-      hp: 50,
-      maxHp: 50,
-      speedMultiplier: 1,
-    });
+    const atEdge = makeEnemy("edge", radius);
+    const outside = makeEnemy("outside", radius + 0.1);
+    const baseline = makeEnemy("baseline", radius);
 
-    const vibeOnly = [
-      {
+    applyAurasFromDefenses(
+      new Map([[atEdge.id, atEdge], [outside.id, outside]]),
+      [{
         id: "vz",
-        type: "vibration_zone" as const,
-        position: towerPos,
-        level: 1 as const,
-        targetMode: "first" as const,
-      },
-    ];
-
-    applyAurasFromDefenses(new Map([[enemy.id, enemy]]), vibeOnly, 0.016);
-    applyAurasFromDefenses(new Map([[baseline.id, baseline]]), [], 0.016);
-    enemy.tickMovement(0.5);
+        type: "vibration_zone",
+        position: [0, 0],
+        level,
+        targetMode: "first",
+      }],
+      0.016,
+    );
+    expect(atEdge.isVibrationSlowed()).toBe(true);
+    expect(outside.isVibrationSlowed()).toBe(false);
+    atEdge.tickMovement(0.5);
+    outside.tickMovement(0.5);
     baseline.tickMovement(0.5);
-    expect(enemy.getPathProgress()).toBeLessThan(baseline.getPathProgress());
+    expect(atEdge.getPathProgress()).toBeLessThan(baseline.getPathProgress());
+    expect(outside.getPathProgress()).toBe(baseline.getPathProgress());
+    applyAurasFromDefenses(new Map([[atEdge.id, atEdge]]), [], 0.016);
+    expect(atEdge.isVibrationSlowed()).toBe(false);
   });
 
   it("GameSession.tick applies vibration slow end-to-end (tight corridor map)", () => {
@@ -75,7 +71,7 @@ describe("vibration zone aura vs map placements", () => {
         {
           id: "vz",
           type: "vibration_zone",
-          position: [2, 2],
+          position: [3, 2],
           level: 1,
           targetMode: "first",
         },
