@@ -56,6 +56,9 @@ export const COLORS = {
   vibrationTrail: 0x57ff98,
 } as const;
 
+/** Rest camera offset from the map center, also used by the campaign lens. */
+export const MAP_CAMERA_OFFSET = [6, 14, 12] as const;
+
 export const VIBRATION_TRAIL_FX = {
   capacity: 512,
   sampleSpacing: 0.14,

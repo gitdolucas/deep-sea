@@ -4,8 +4,9 @@ import { validateMapDocument } from "../game/map-validation.js";
 import type { MapDocument } from "../game/map-types.js";
 import { GameApp, type MissionEndNavigation } from "./GameApp.js";
 import { loadSceneAssets } from "./scene-assets.js";
-import { LEVELS } from "./levels.js";
-import { createMapOverviewElement } from "./map-overview.js";
+import { LEVELS, type LevelEntry } from "./levels.js";
+import { DescentMenu } from "./descent-menu.js";
+import { markMissionCleared } from "./campaign-progress.js";
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
 import { shouldMountCannonDnaHelixLeva } from "./cannon-dna-helix-tuning.js";
 import { shouldMountInkVeilLeva } from "./ink-veil-tuning.js";
@@ -50,12 +51,10 @@ function takePlaytestDocument(): MapDocument | null {
 const mainMenu = document.getElementById("mainMenu");
 const gameScreen = document.getElementById("gameScreen");
 const gameMount = document.getElementById("gameMount");
-const btnPlay = document.getElementById("btnPlay") as HTMLButtonElement | null;
 const btnMainMenu = document.getElementById("btnMainMenu");
 const quitDialog = document.getElementById("quitDialog");
 const quitConfirmYes = document.getElementById("quitConfirmYes");
 const quitConfirmNo = document.getElementById("quitConfirmNo");
-const levelSelectHost = document.getElementById("levelSelectHost");
 const cracaDemoControls = document.getElementById("cracaDemoControls");
 const skipToContent = document.getElementById(
   "skipToContent",
@@ -87,70 +86,42 @@ skipToContent?.addEventListener("click", () => {
 
 let app: GameApp | null = null;
 let missionRequest = 0;
-let selectedLevelId = LEVELS[0]?.id ?? MINIMAL_MAP_DOCUMENT.id;
+let victoryReturnTimer: number | undefined;
+let winningMissionId: string | undefined;
 /** Map for the active run (retry / nav); set whenever a mission starts. */
 let activeMissionDoc: MapDocument | null = null;
 
-function getSelectedDocument(): MapDocument {
-  return (
-    LEVELS.find((l) => l.id === selectedLevelId)?.document ??
-    MINIMAL_MAP_DOCUMENT
-  );
-}
+/** Campaign shown on the Descent trail (placeholder map when no levels are bundled). */
+const CAMPAIGN: readonly LevelEntry[] =
+  LEVELS.length > 0
+    ? LEVELS
+    : [
+        {
+          id: MINIMAL_MAP_DOCUMENT.id,
+          name: MINIMAL_MAP_DOCUMENT.name,
+          document: MINIMAL_MAP_DOCUMENT,
+        },
+      ];
 
-function renderLevelSelect(): void {
-  if (!levelSelectHost) return;
-  levelSelectHost.replaceChildren();
-  for (const level of LEVELS) {
-    const label = document.createElement("label");
-    label.className = "level-option";
-    const input = document.createElement("input");
-    input.type = "radio";
-    input.name = "levelId";
-    input.value = level.id;
-    input.checked = level.id === selectedLevelId;
-    input.addEventListener("change", () => {
-      if (input.checked) selectedLevelId = level.id;
-    });
-    const body = document.createElement("div");
-    body.className = "level-option__body";
-    const thumb = document.createElement("div");
-    thumb.className = "level-option__thumb";
-    thumb.append(createMapOverviewElement(level.document));
-    const content = document.createElement("div");
-    content.className = "level-option__content";
-    const nameEl = document.createElement("span");
-    nameEl.className = "level-option__name";
-    nameEl.textContent = level.name;
-    const diffEl = document.createElement("span");
-    diffEl.className = "level-option__meta";
-    diffEl.textContent = level.document.difficulty;
-    const waveCount = level.document.waves.length;
-    const wavesEl = document.createElement("p");
-    wavesEl.className = "level-option__waves";
-    wavesEl.textContent =
-      waveCount === 1 ? "1 wave" : `${waveCount} waves`;
-    content.append(nameEl, diffEl, wavesEl);
-    const blurb = level.document.description;
-    if (blurb) {
-      const descEl = document.createElement("p");
-      descEl.className = "level-option__desc";
-      descEl.textContent = blurb;
-      content.append(descEl);
-    }
-    body.append(thumb, content);
-    label.append(input, body);
-    levelSelectHost.append(label);
-  }
-}
-
-renderLevelSelect();
+const descent = mainMenu
+  ? new DescentMenu({
+      root: mainMenu,
+      levels: CAMPAIGN,
+      onDive: (doc) => startMission(doc, { campaign: true, keepMenu: true }),
+      onReveal: () => app?.start(),
+      onHidden: () => {
+        if (gameScreen) gameScreen.inert = false;
+        syncSkipLinkTarget();
+        gameScreen?.focus({ preventScroll: true });
+      },
+    })
+  : null;
 
 syncSkipLinkTarget();
 
 const playtestDocument = takePlaytestDocument();
 
-function buildMissionEndNav(): MissionEndNavigation {
+function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
   const doc = activeMissionDoc;
   if (!doc) {
     return {
@@ -164,7 +135,7 @@ function buildMissionEndNav(): MissionEndNavigation {
   const hasNext = idx >= 0 && idx < LEVELS.length - 1;
   return {
     retry: () => {
-      void startMission(doc);
+      void startMission(doc, { campaign });
     },
     nextMap: () => {
       if (!gameMount || idx < 0) return;
@@ -174,6 +145,13 @@ function buildMissionEndNav(): MissionEndNavigation {
     },
     menu: () => showMainMenu(),
     hasNextMap: hasNext,
+    onVictory: campaign ? () => {
+      markMissionCleared(doc.id);
+      winningMissionId = doc.id;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      victoryReturnTimer = window.setTimeout(showMainMenu, reduceMotion ? 450 : 1300);
+    } : undefined,
+    returnAfterVictory: campaign,
     returnToMapBuilder: MAP_BUILDER_PLAYTEST_RETURN
       ? () => {
           window.location.assign("/map-builder.html?restore=1");
@@ -184,6 +162,10 @@ function buildMissionEndNav(): MissionEndNavigation {
 
 function showMainMenu(): void {
   missionRequest++;
+  window.clearTimeout(victoryReturnTimer);
+  const completedMission = winningMissionId;
+  winningMissionId = undefined;
+  hideQuitDialog();
   if (app) {
     app.dispose();
     app = null;
@@ -193,11 +175,11 @@ function showMainMenu(): void {
   document.getElementById("overlayActions")?.setAttribute("hidden", "");
   gameScreen?.removeAttribute("data-active-map");
   gameScreen?.setAttribute("hidden", "");
+  if (gameScreen) gameScreen.inert = false;
   cracaDemoControls?.setAttribute("hidden", "");
-  mainMenu?.classList.add("visible");
-  btnPlay?.removeAttribute("disabled");
+  if (descent) descent.show(completedMission);
+  else mainMenu?.classList.add("visible");
   syncSkipLinkTarget();
-  btnPlay?.focus();
 }
 
 function hideQuitDialog(): void {
@@ -209,33 +191,49 @@ function showQuitDialog(): void {
   quitConfirmNo?.focus();
 }
 
-async function startMission(doc: MapDocument): Promise<void> {
-  if (!gameMount) return;
+/**
+ * Mount the mission. With `keepMenu` the Descent menu stays on top (its cloud covers
+ * asset loading) and dissolves itself once this resolves `true`.
+ */
+async function startMission(
+  doc: MapDocument,
+  opts: { keepMenu?: boolean; campaign?: boolean } = {},
+): Promise<boolean> {
+  if (!gameMount) return false;
   const request = ++missionRequest;
+  window.clearTimeout(victoryReturnTimer);
+  winningMissionId = undefined;
   activeMissionDoc = doc;
-  if (LEVELS.some((level) => level.id === doc.id)) selectedLevelId = doc.id;
-  btnPlay?.setAttribute("disabled", "");
-  mainMenu?.classList.remove("visible");
+  if (!opts.keepMenu) {
+    if (descent) descent.hide();
+    else mainMenu?.classList.remove("visible");
+  }
   gameScreen?.removeAttribute("hidden");
   gameScreen?.setAttribute("data-active-map", doc.id);
+  if (gameScreen) gameScreen.inert = Boolean(opts.keepMenu);
   cracaDemoControls?.toggleAttribute("hidden", doc.id !== CRACA_DEMO_MAP.id);
   syncSkipLinkTarget();
   app?.dispose();
   app = null;
-  const assets = await loadSceneAssets();
-  if (request !== missionRequest) return;
-  app = new GameApp(doc, gameMount, buildMissionEndNav(), ...assets);
-  app.start();
-  btnPlay?.removeAttribute("disabled");
+  try {
+    const assets = await loadSceneAssets();
+    if (request !== missionRequest) return false;
+    const mission = new GameApp(doc, gameMount, buildMissionEndNav(Boolean(opts.campaign)), ...assets);
+    app = mission;
+    if (opts.keepMenu) await mission.prepareReveal();
+    else mission.start();
+    return request === missionRequest;
+  } catch (error) {
+    if (request !== missionRequest) return false;
+    console.error("Unable to start mission", error);
+    app?.dispose();
+    app = null;
+    gameScreen?.removeAttribute("data-active-map");
+    gameScreen?.setAttribute("hidden", "");
+    if (!opts.keepMenu) showMainMenu();
+    return false;
+  }
 }
-
-function startGame(): void {
-  void startMission(getSelectedDocument());
-}
-
-btnPlay?.addEventListener("click", () => {
-  startGame();
-});
 
 cracaDemoControls?.addEventListener("click", (event) => {
   if (!(event.target instanceof HTMLButtonElement)) return;

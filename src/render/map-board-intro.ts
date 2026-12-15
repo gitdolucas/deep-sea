@@ -160,6 +160,7 @@ function pushLiftedPiece(
   startTime: number,
 ): void {
   prepareIntroObjectTree(root);
+  root.visible = false;
   const baseY = root.position.y;
   root.position.y = baseY + MAP_BOARD_INTRO_Y_LIFT;
   pieces.push({ root, baseY, startTime });
@@ -254,6 +255,7 @@ export function stepMapBoardIntro(
   const onPieceLanded = options?.onPieceLanded;
   let allDone = true;
   for (const p of pieces) {
+    if (p.introLandedEmitted) continue;
     const u = (elapsedSec - p.startTime) / tileDuration;
     if (u <= 0) {
       allDone = false;
@@ -262,11 +264,7 @@ export function stepMapBoardIntro(
     if (u < 1) allDone = false;
 
     const reached = u >= 1;
-    if (reached && !p.introLandedEmitted) {
-      p.introLandedEmitted = true;
-      onPieceLanded?.(p);
-    }
-
+    p.root.visible = true;
     const k = reached ? 1 : smoothstep01(u);
     p.root.position.y = THREE.MathUtils.lerp(
       p.baseY + MAP_BOARD_INTRO_Y_LIFT,
@@ -274,6 +272,10 @@ export function stepMapBoardIntro(
       k,
     );
     applyOpacityToIntroTree(p.root, k);
+    if (reached) {
+      p.introLandedEmitted = true;
+      onPieceLanded?.(p);
+    }
   }
   return allDone;
 }

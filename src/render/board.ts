@@ -35,6 +35,7 @@ export type MapBoard = {
   root: THREE.Group;
   cells: SlotPick[];
   citadel: CitadelVisual;
+  settleTileIntro(cell: THREE.Object3D): void;
   finishTileIntro(): void;
   disposeTileVisuals(): void;
 };
@@ -251,7 +252,7 @@ export function buildMapBoard(
 
   const halfLift = CELL_BOX.parameters.height / 2;
   const cells: SlotPick[] = [];
-  const modelTiles: ModelTile[] = [];
+  const modelTiles = new Map<THREE.Object3D, ModelTile>();
   for (let gx = 0; gx < gw; gx++) {
     for (let gz = 0; gz < gd; gz++) {
       const surface = classifyMapCellSurface(surfaceCtx, gx, gz);
@@ -274,7 +275,7 @@ export function buildMapBoard(
           tile.introVisual = visual;
           cell.add(visual);
         }
-        modelTiles.push(tile);
+        modelTiles.set(cell, tile);
       } else {
         const topCap = new THREE.Mesh(TOP_PLANE, topMaterialFor(surface));
         topCap.name = "cell_top_cap";
@@ -311,6 +312,23 @@ export function buildMapBoard(
 
   const batches = new THREE.Group();
   batches.name = "map_tile_models";
+  const capacities = new Map<MapTilePart, number>();
+  for (const tile of modelTiles.values()) {
+    for (const part of tile.floor) {
+      capacities.set(part, (capacities.get(part) ?? 0) + 1);
+    }
+  }
+  const instances = new Map<MapTilePart, THREE.InstancedMesh>();
+  for (const [part, capacity] of capacities) {
+    const batch = new THREE.InstancedMesh(part.geometry, part.material, capacity);
+    batch.count = 0;
+    batch.frustumCulled = false;
+    if (options?.animateTiles) batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    batches.add(batch);
+    instances.set(part, batch);
+  }
+  if (instances.size > 0) root.add(batches);
+  const tileMatrix = new THREE.Matrix4();
 
   function disposeIntroVisual(tile: ModelTile): void {
     tile.introVisual?.children.forEach((child, i) => {
@@ -321,40 +339,38 @@ export function buildMapBoard(
     tile.introVisual?.removeFromParent();
   }
 
-  function finishTileIntro(): void {
-    if (modelTiles.length === 0) return;
-    const instances = new Map<MapTilePart, THREE.Matrix4[]>();
-    for (const tile of modelTiles) {
-      const matrix = new THREE.Matrix4().makeRotationY(tile.yaw).setPosition(
-        tile.cell.position.x, tile.cell.position.y + tile.offsetY, tile.cell.position.z,
-      );
-      for (const part of tile.floor) {
-        const matrices = instances.get(part) ?? [];
-        matrices.push(matrix);
-        instances.set(part, matrices);
-      }
-      disposeIntroVisual(tile);
-    }
-    for (const [part, matrices] of instances) {
-      const batch = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
-      matrices.forEach((matrix, index) => batch.setMatrixAt(index, matrix));
+  function settleTileIntro(cell: THREE.Object3D): void {
+    const tile = modelTiles.get(cell);
+    if (!tile) return;
+    tileMatrix.makeRotationY(tile.yaw).setPosition(
+      tile.cell.position.x, tile.cell.position.y + tile.offsetY, tile.cell.position.z,
+    );
+    for (const part of tile.floor) {
+      const batch = instances.get(part)!;
+      batch.setMatrixAt(batch.count, tileMatrix);
+      batch.instanceMatrix.addUpdateRange(batch.count * 16, 16);
+      batch.count++;
       batch.instanceMatrix.needsUpdate = true;
-      batches.add(batch);
     }
-    root.add(batches);
-    modelTiles.length = 0;
+    disposeIntroVisual(tile);
+    modelTiles.delete(cell);
+  }
+
+  function finishTileIntro(): void {
+    for (const cell of modelTiles.keys()) settleTileIntro(cell);
   }
 
   function disposeTileVisuals(): void {
-    for (const tile of modelTiles) disposeIntroVisual(tile);
-    modelTiles.length = 0;
-    for (const batch of batches.children) (batch as THREE.InstancedMesh).dispose();
+    for (const tile of modelTiles.values()) disposeIntroVisual(tile);
+    modelTiles.clear();
+    for (const batch of instances.values()) batch.dispose();
+    instances.clear();
     batches.clear();
     batches.removeFromParent();
   }
 
   if (!options?.animateTiles) finishTileIntro();
-  return { root, cells, citadel, finishTileIntro, disposeTileVisuals };
+  return { root, cells, citadel, settleTileIntro, finishTileIntro, disposeTileVisuals };
 }
 
 export function worldFromGrid(

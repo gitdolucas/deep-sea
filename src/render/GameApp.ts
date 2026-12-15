@@ -69,6 +69,7 @@ import type { MapTileModels } from "./map-tile-models.js";
 import { createSeabedOverlay } from "./seabed-overlay.js";
 import {
   COLORS,
+  MAP_CAMERA_OFFSET,
   ARC_SPINE_TIER_FX,
   DAMAGE_POP_DURATION_SEC,
   SHELL_EARN_POP_DURATION_SEC,
@@ -346,6 +347,10 @@ export type MissionEndNavigation = {
   hasNextMap: boolean;
   /** Playtest from map builder — return to editor with draft in sessionStorage. */
   returnToMapBuilder?: () => void;
+  /** Called once when the victory overlay first shows (campaign progress). */
+  onVictory?: () => void;
+  /** Campaign wins surface automatically after the result. */
+  returnAfterVictory?: boolean;
 };
 
 function makeRangeRingMesh(
@@ -488,7 +493,7 @@ export class GameApp {
   private readonly cannonColumnGroup = new THREE.Group();
   private cannonColumnHits: CannonColumnHitFx[] = [];
   private readonly sceneGridHelper: THREE.GridHelper;
-  private readonly seabedMat: THREE.ShaderMaterial;
+  private readonly seabed: ReturnType<typeof createSeabedOverlay>;
   private nextDefenseId = 1;
   private readonly mount: HTMLElement;
   private readonly abortController = new AbortController();
@@ -501,7 +506,7 @@ export class GameApp {
   /** User pan accumulation in world space (screen-space drag along camera right/up). */
   private readonly mapPanOffset = new THREE.Vector3(0, 0, 0);
   /** Offset from pivot to camera position (matches initial diagonal framing). */
-  private readonly pivotToCameraOffset = new THREE.Vector3(6, 14, 12);
+  private readonly pivotToCameraOffset = new THREE.Vector3(...MAP_CAMERA_OFFSET);
   private readonly tmpCameraPivotWorld = new THREE.Vector3();
   private citadelDefeatShot?: {
     startPivot: THREE.Vector3;
@@ -551,7 +556,10 @@ export class GameApp {
   /** `camera.zoom` when defense focus started (new selection from none); used to lerp zoom in/out. */
   private orthoZoomAtFocusStart = 1;
   private readonly missionEndNav: MissionEndNavigation | null;
+  private victoryReported = false;
   private readonly stats: Stats;
+  private readonly environmentTarget: THREE.WebGLRenderTarget;
+  private readonly reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   private readonly armoryOpenStorageKey = "deepSeaArmoryOpen";
   private readonly missionBarOpenStorageKey = "deepSeaMissionBarOpen";
   private armoryExpanded = true;
@@ -602,13 +610,15 @@ export class GameApp {
     this.stats.dom.style.position = "fixed";
     this.stats.dom.style.left = "0";
     this.stats.dom.style.top = "0";
-    this.stats.dom.style.zIndex = "10000";
-    document.body.appendChild(this.stats.dom);
+    this.stats.dom.style.zIndex = "19";
 
     this.scene.background = new THREE.Color(COLORS.background);
     this.scene.fog = createMapGroundFog(doc);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0).texture;
+    const room = new RoomEnvironment();
+    this.environmentTarget = pmrem.fromScene(room, 0);
+    this.scene.environment = this.environmentTarget.texture;
+    room.dispose();
     pmrem.dispose();
 
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.45));
@@ -616,7 +626,11 @@ export class GameApp {
     sun.position.set(8, 18, 10);
     this.scene.add(sun);
 
-    this.board = buildMapBoard(doc, { tileModels: mapTileModels, citadelModels, animateTiles: true });
+    this.board = buildMapBoard(doc, {
+      tileModels: mapTileModels,
+      citadelModels,
+      animateTiles: !this.reduceMotion,
+    });
     this.scene.add(this.board.root);
     this.decorationsGroup = buildDecorationsGroup(doc, mapTileModels);
     this.scene.add(this.decorationsGroup);
@@ -658,9 +672,10 @@ export class GameApp {
     this.sceneGridHelper.position.y = SCENE_GRID_VISUAL_Y;
     this.scene.add(this.sceneGridHelper);
 
-    const seabed = createSeabedOverlay(doc);
-    this.seabedMat = seabed.material;
-    this.scene.add(seabed.mesh);
+    this.seabed = createSeabedOverlay(doc);
+    // The full-screen caustics can wait until the tiles have settled.
+    this.seabed.mesh.visible = this.reduceMotion;
+    this.scene.add(this.seabed.mesh);
 
     this.scene.add(this.bubbleProjectileGroup);
     this.scene.add(this.bubbleColumnGroup);
@@ -683,7 +698,8 @@ export class GameApp {
     this.applyCameraFromPivot();
     this.syncOrbitWithPlacement();
     void prefetchGameSfx();
-    this.beginMapBoardIntro();
+    if (this.reduceMotion) this.finishMapBoardIntro();
+    else this.beginMapBoardIntro();
 
     const ac = { signal: this.abortController.signal };
     this.renderer.domElement.addEventListener(
@@ -867,7 +883,18 @@ export class GameApp {
     this.refreshInventoryUi();
   }
 
+  /** Prepare the shaders and first frame while the loading cloud still covers the scene. */
+  async prepareReveal(): Promise<void> {
+    await this.renderer.compileAsync(this.scene, this.camera);
+    if (this.abortController.signal.aborted) return;
+    // Warm buffers and textures while the opaque cloud covers the canvas.
+    for (const { root } of this.mapBoardIntroPieces) root.visible = true;
+    this.renderer.render(this.scene, this.camera);
+    for (const { root } of this.mapBoardIntroPieces) root.visible = false;
+  }
+
   start(): void {
+    document.body.appendChild(this.stats.dom);
     this.clock.start();
     this.stopGameplayTips();
     this.renderer.setAnimationLoop(() => this.frame());
@@ -970,6 +997,7 @@ export class GameApp {
     });
     this.enemyObjects.clear();
     this.defenseObjects.clear();
+    this.environmentTarget.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.mount) {
       this.mount.removeChild(this.renderer.domElement);
@@ -1250,6 +1278,7 @@ export class GameApp {
     this.decorationMotion = createDecorationMotion(this.decorationsGroup);
     this.mapBoardIntroPieces = [];
     this.mapBoardIntroActive = false;
+    this.seabed.mesh.visible = true;
     for (const v of this.defenseObjects.values()) {
       v.root.visible = true;
     }
@@ -1772,6 +1801,7 @@ export class GameApp {
   }
 
   private onKeyDown(ev: KeyboardEvent): void {
+    if (this.mount.closest("[inert]")) return;
     if (this.tabCycleDefenseDrawer(ev)) return;
     if (ev.key === "Escape") {
       if (this.placementType !== null) {
@@ -2909,7 +2939,7 @@ export class GameApp {
     this.stats.begin();
     const dt = this.clock.getDelta();
     if (this.mapBoardIntroActive) {
-      this.mapBoardIntroElapsed += dt;
+      this.mapBoardIntroElapsed += Math.min(dt, 0.1);
       if (
         stepMapBoardIntro(
           this.mapBoardIntroPieces,
@@ -2918,6 +2948,7 @@ export class GameApp {
           {
             onPieceLanded: (piece) => {
               if (piece.root.userData?.kind === "grid_cell") {
+                this.board.settleTileIntro(piece.root);
                 playTileLandSubtle();
               }
             },
@@ -2989,7 +3020,7 @@ export class GameApp {
       this.applyCameraFromPivot();
     this.updateTideheartBeamFx();
     }
-    this.seabedMat.uniforms.uTime.value = this.clock.elapsedTime;
+    this.seabed.material.uniforms.uTime.value = this.clock.elapsedTime;
     this.decorationMotion?.update(this.clock.elapsedTime);
     this.renderer.render(this.scene, this.camera);
     this.stats.end();
@@ -3915,6 +3946,7 @@ export class GameApp {
     }
     const overlayActions = document.getElementById("overlayActions");
     const overlayNext = document.getElementById("overlayBtnNext");
+    const surfacing = out === "win" && this.missionEndNav?.returnAfterVictory;
 
     if (out === "playing") {
       overlay?.classList.remove("visible", "overlay--lose");
@@ -3931,13 +3963,20 @@ export class GameApp {
     }
     overlay?.classList.add("visible");
     overlay?.classList.toggle("overlay--lose", out === "lose");
+    if (out === "win" && !this.victoryReported) {
+      this.victoryReported = true;
+      this.missionEndNav?.onVictory?.();
+    }
     if (overlayActions) {
       if (this.missionEndNav) {
         overlayActions.removeAttribute("hidden");
         overlayNext?.toggleAttribute(
           "hidden",
-          !(out === "win" && this.missionEndNav.hasNextMap),
+          Boolean(surfacing) || !(out === "win" && this.missionEndNav.hasNextMap),
         );
+        document.getElementById("overlayBtnRetry")?.toggleAttribute("hidden", Boolean(surfacing));
+        const menuButton = document.getElementById("overlayBtnMenu");
+        if (menuButton) menuButton.textContent = surfacing ? "Return to the descent" : "Main menu";
         const obMb = document.getElementById("overlayBtnMapBuilder");
         obMb?.toggleAttribute(
           "hidden",
@@ -3950,7 +3989,8 @@ export class GameApp {
     if (title && sub) {
       if (out === "win") {
         title.textContent = "THE DEEP ENDURES";
-        sub.textContent = `Castle HP: ${this.session.castle.getCurrentHp()}.`;
+        const hp = this.session.castle.getCurrentHp();
+        sub.textContent = surfacing ? `Citadel HP: ${hp}. Returning to the descent…` : `Citadel HP: ${hp}.`;
       } else {
         title.textContent = "THE DEEP FALLS";
         sub.textContent = "The citadel has been breached.";

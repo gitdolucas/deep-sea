@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Ubuntu+Sans:ital,wght@0,100..800;1,100..800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Permanent+Marker&family=Space+Grotesk:wght@300..700&family=Ubuntu+Sans:ital,wght@0,100..800;1,100..800&display=swap"
       rel="stylesheet"
     />
     <style>
@@ -3316,392 +3316,1267 @@
       }
 
 
-      /* ——— Main menu & navigation ——— */
+      /* ——— Main menu: The Descent (campaign mission select) ——— */
       .screen {
         box-sizing: border-box;
       }
 
       #mainMenu {
+        --d-ink: #dce6f2;
+        --d-mist: #8fa3bd;
+        --d-glow: #6fe3ff;
+        --d-cyan: #00d4ff;
+        --d-line: #2f4b70;
+        --d-panel: rgba(8, 20, 36, 0.78);
+        --d-font: "Space Grotesk", var(--font-ui);
+        --d-mono: "IBM Plex Mono", ui-monospace, monospace;
+        --d-ease: cubic-bezier(0.16, 0.84, 0.3, 1);
         position: fixed;
         inset: 0;
         z-index: 40;
         display: none;
-        flex-direction: column;
-        align-items: stretch;
-        justify-content: center;
-        justify-content: safe center;
-        padding: max(24px, env(safe-area-inset-top, 0px))
-          max(24px, env(safe-area-inset-right, 0px))
-          max(20px, env(safe-area-inset-bottom, 0px))
-          max(24px, env(safe-area-inset-left, 0px));
-        text-align: center;
-        overflow-x: hidden;
-        overflow-y: auto;
-        max-height: 100dvh;
-        box-sizing: border-box;
-        scroll-margin-top: max(12px, env(safe-area-inset-top, 0px));
-        background: radial-gradient(
-            ellipse 120% 80% at 50% 20%,
-            rgba(62, 232, 255, 0.08) 0%,
-            transparent 55%
-          ),
-          var(--abyss);
-        font-family: var(--font-ui);
+        overflow: hidden;
+        color: var(--d-ink);
+        font-family: var(--d-font);
       }
 
       #mainMenu.visible {
-        display: flex;
+        display: block;
       }
 
-      .main-menu__title {
-        margin: 0 0 8px;
-        font-family: var(--font-display);
-        font-size: clamp(1.65rem, 5vmin, 3.25rem);
-        font-weight: 700;
-        text-wrap: balance;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--biolume);
-        text-shadow: 0 0 32px rgba(62, 232, 255, 0.35);
+      #mainMenu[data-phase="reveal"] {
+        pointer-events: none;
       }
 
-      .main-menu__tagline {
-        margin: 0 auto 18px;
-        max-width: 36ch;
-        font-size: 0.95rem;
-        text-wrap: pretty;
+      #mainMenu [data-difficulty="normal"],
+      #mainMenu[data-difficulty="normal"] {
+        --diff: #39ff6e;
+      }
+      #mainMenu [data-difficulty="hard"] {
+        --diff: #b48cff;
+      }
+      #mainMenu [data-difficulty="nightmare"] {
+        --diff: #ff6b6b;
+      }
+
+      .descent__eyebrow {
+        font-family: var(--d-mono);
+        font-size: 11px;
         font-weight: 500;
-        line-height: 1.55;
-        color: var(--mist);
-      }
-
-      .main-menu__section-label {
-        margin: 0 0 10px;
-        width: 100%;
-        max-width: none;
-        text-align: left;
-        font-size: 0.65rem;
-        font-weight: 600;
-        letter-spacing: 0.16em;
+        letter-spacing: 0.12em;
         text-transform: uppercase;
-        color: var(--mist);
-        opacity: 0.92;
+        color: var(--d-mist);
       }
 
-      /*
-        Landscape phones: usable height is small; avoid vertical centering hiding
-        the mission row; keep cards short (fixed thumb) so the CTA isn’t crowded.
-      */
-      @media (max-height: 600px) {
-        #mainMenu {
-          justify-content: flex-start;
-          padding-top: max(8px, env(safe-area-inset-top, 0px));
-          padding-bottom: max(20px, env(safe-area-inset-bottom, 0px));
-        }
-        .main-menu__title {
-          margin-bottom: 4px;
-          font-size: clamp(1.35rem, 4.5vmin, 2.75rem);
-        }
-        .main-menu__tagline {
-          margin-bottom: 8px;
-          font-size: 0.78rem;
-          line-height: 1.35;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-        .main-menu__section-label {
-          margin-bottom: 6px;
-        }
-        .level-select {
-          margin-bottom: 20px;
-          gap: 10px;
-          overflow-y: visible;
-          padding-bottom: 4px;
-          -webkit-overflow-scrolling: touch;
-        }
-        .level-option {
-          align-items: center;
-          padding: 8px 10px;
-          gap: 8px;
-        }
-        .level-option__body {
-          grid-template-columns: 64px minmax(0, 1fr);
-          gap: 10px;
-          align-items: center;
-        }
-        .level-option__thumb {
-          width: 64px;
-          height: 64px;
-          max-width: 64px;
-          max-height: 64px;
-        }
-        .level-option__content {
-          gap: 2px;
-        }
-        .level-option__name {
-          font-size: 0.88rem;
-          line-height: 1.15;
-        }
-        .level-option__meta,
-        .level-option__waves {
-          font-size: 0.65rem;
-          line-height: 1.2;
-        }
-        .level-option__desc {
-          display: none;
-        }
-        #btnPlay {
-          flex-shrink: 0;
-          margin-top: auto;
-          padding: 12px 28px;
-          min-height: 46px;
-          font-size: 0.8rem;
-        }
+      .descent__eyebrow--glow {
+        color: var(--d-glow);
       }
 
-      .level-select {
-        width: 100%;
-        max-width: none;
-        margin: 0 0 20px;
-        display: flex;
-        flex-direction: row;
-        flex-wrap: nowrap;
-        gap: 14px;
-        overflow-x: auto;
-        overflow-y: hidden;
-        text-align: left;
-        padding-bottom: 6px;
-        overscroll-behavior-x: contain;
-        scrollbar-color: rgba(62, 232, 255, 0.45) rgba(0, 0, 0, 0.2);
-        scroll-snap-type: x mandatory;
-      }
-
-      /* Trailing space so last card isn’t flush with viewport edge when scrolled */
-      .level-select::after {
-        content: "";
-        flex: 0 0 12px;
-        width: 12px;
-        height: 1px;
-        scroll-snap-align: end;
-      }
-
-      .level-option {
-        flex: 0 0 auto;
-        scroll-snap-align: start;
-        width: min(360px, calc(100% - 40px));
-        display: flex;
-        align-items: stretch;
-        gap: 12px;
-        margin: 0;
-        padding: 12px 14px;
-        border-radius: var(--radius);
-        border: 1px solid rgba(62, 232, 255, 0.18);
-        background: var(--card);
-        cursor: pointer;
-        transition: border-color 0.15s ease, box-shadow 0.15s ease;
-      }
-
-      .level-option__body {
-        flex: 1;
-        min-width: 0;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-        gap: 14px;
-        align-items: start;
-      }
-
-      .level-option__thumb {
-        position: relative;
-        aspect-ratio: 1 / 1;
-        width: 100%;
-        min-width: 0;
-        min-height: 0;
-        border-radius: 8px;
-        overflow: hidden;
-        border: 1px solid rgba(62, 232, 255, 0.28);
-        box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45),
-          0 4px 14px rgba(0, 0, 0, 0.35);
-        background: #050d1a;
-      }
-
-      /*
-        Mini-map: absolute fill gives a definite box so .level-overview__grid 100%×100% resolves.
-        (auto-sized flex + % children was collapsing to 0×0.)
-      */
-      .level-overview {
+      /* Trail (scrolling depth column) */
+      .descent__scroll {
         position: absolute;
         inset: 0;
-        min-width: 0;
-        min-height: 0;
-        border-radius: 0;
-        overflow: hidden;
-        border: none;
-        box-shadow: none;
-        background: transparent;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
       }
 
-      .level-overview__grid {
-        display: grid;
-        grid-template-columns: repeat(var(--map-gw, 10), 1fr);
-        grid-template-rows: repeat(var(--map-gd, 12), 1fr);
-        width: 100%;
-        height: 100%;
-        gap: 1px;
-        background: rgba(0, 0, 0, 0.42);
-        box-sizing: border-box;
+      .descent__scroll::-webkit-scrollbar {
+        display: none;
       }
 
-      .level-overview__cell {
-        min-width: 0;
-        min-height: 0;
-        background: #0a1628;
-        box-sizing: border-box;
+      #mainMenu[data-phase="cloud"] .descent__scroll {
+        filter: blur(3px);
       }
 
-      .level-overview__cell--blank {
-        background: #050d1a;
-        box-shadow: none;
+      #mainMenu[data-phase="brief"] .descent__scroll,
+      #mainMenu[data-phase="descending"] .descent__scroll,
+      #mainMenu[data-phase="reveal"] .descent__scroll,
+      #mainMenu:not([data-phase="trail"]) .descent__bubbles {
+        visibility: hidden;
       }
 
-      .level-overview__cell--path {
-        background: #1a3a2a;
-      }
-
-      .level-overview__cell--path.level-overview__cell--build {
+      .descent__content {
+        position: relative;
+        min-height: 100%;
         background: linear-gradient(
-          145deg,
-          #214536 0%,
-          #1a3a2a 55%,
-          #183428 100%
+          180deg,
+          #184b68 0%,
+          #12304a 13%,
+          #050f1f 40%,
+          #030914 72%,
+          #010409 100%
         );
       }
 
-      .level-overview__cell--build:not(.level-overview__cell--path) {
-        background: rgba(62, 232, 255, 0.1);
-        box-shadow: inset 0 0 0 1px rgba(62, 232, 255, 0.22);
+      .descent__shafts {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1000px;
+        overflow: hidden;
+        pointer-events: none;
       }
 
-      .level-overview__cell--castle {
-        background: #112f55;
-        box-shadow: inset 0 0 0 1px rgba(62, 232, 255, 0.4);
+      .descent__shafts span {
+        position: absolute;
+        top: -120px;
+        height: 1000px;
+        background: linear-gradient(
+          180deg,
+          rgba(170, 235, 255, 0.1),
+          rgba(170, 235, 255, 0)
+        );
+        transform: rotate(16deg);
+        transform-origin: top center;
+        animation: descent-shaft 8s ease-in-out infinite;
       }
 
-      .level-overview__cell--castle.level-overview__cell--path {
-        background: linear-gradient(180deg, #153c6a 0%, #112f55 100%);
+      .descent__shafts span:nth-child(1) {
+        left: 26%;
+        width: 160px;
+      }
+      .descent__shafts span:nth-child(2) {
+        left: 48%;
+        width: 90px;
+        animation-duration: 10s;
+        animation-delay: -3s;
+      }
+      .descent__shafts span:nth-child(3) {
+        left: 68%;
+        width: 220px;
+        animation-duration: 12s;
+        animation-delay: -6s;
       }
 
-      .level-overview__cell--spawn {
-        box-shadow: inset 0 0 0 2px #ff6b6b,
-          0 0 6px rgba(255, 107, 107, 0.35);
+      .descent__hero {
+        position: relative;
+        width: min(1100px, calc(100% - 64px));
+        margin: 0 auto;
+        padding: clamp(88px, 13vh, 128px) 0 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
       }
 
-      .level-option:has(input:focus-visible) {
-        outline: none;
-        box-shadow: var(--focus-ring);
-      }
-
-      .level-option:has(input:checked) {
-        border-color: var(--biolume);
-        box-shadow: 0 0 0 1px rgba(62, 232, 255, 0.35),
-          0 8px 28px rgba(0, 0, 0, 0.35);
-      }
-
-      .level-option:hover {
-        border-color: rgba(62, 232, 255, 0.32);
-      }
-
-      .level-option input {
-        align-self: center;
+      .descent__title {
         margin: 0;
-        accent-color: var(--biolume);
-        width: 1rem;
-        height: 1rem;
-        flex-shrink: 0;
+        font-size: clamp(48px, 7vw, 80px);
+        line-height: 1;
+        font-weight: 700;
+        letter-spacing: -0.035em;
+        color: #ffffff;
       }
 
-      .level-option__content {
-        min-width: 0;
+      .descent__tagline {
+        margin: 0;
+        max-width: 34ch;
+        font-size: 17px;
+        line-height: 1.5;
+        color: #a9bad0;
+        text-wrap: pretty;
+      }
+
+      .descent__quick {
+        min-height: 46px;
+        max-width: min(210px, 48vw);
+        padding: 6px 14px;
+        display: inline-flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 2px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--d-cyan);
+        color: #050d1a;
+        text-align: left;
+        cursor: pointer;
+        touch-action: manipulation;
+        box-shadow: 0 0 20px rgba(0, 212, 255, 0.25);
+        transition:
+          filter 0.15s ease,
+          transform 0.12s ease;
+      }
+
+      .descent__quick:hover {
+        filter: brightness(1.08);
+      }
+
+      .descent__quick:active {
+        transform: scale(0.98);
+      }
+
+      .descent__quick:focus-visible,
+      #btnPlay.descent__dive:focus-visible {
+        outline: 2px solid #ffffff;
+        outline-offset: 3px;
+      }
+
+      .descent__quick-verb {
+        font-size: 19px;
+        font-weight: 700;
+      }
+
+      .descent__quick-target {
+        font-family: var(--d-mono);
+        font-size: 12px;
+        font-weight: 500;
+      }
+
+      .descent__track {
+        --gap: 190px;
+        --port: 132px;
+        position: relative;
+        width: min(1100px, calc(100% - 64px));
+        height: calc(var(--count, 17) * var(--gap) + 40px);
+        margin: 48px auto 0;
+      }
+
+      .descent__path {
+        position: absolute;
+        left: 0;
+        top: 0;
+        overflow: visible;
+        pointer-events: none;
+      }
+
+      .descent__path-all {
+        fill: none;
+        stroke: #325673;
+        stroke-width: 4;
+        stroke-linecap: round;
+      }
+
+      .descent__path-coral {
+        fill: none;
+        stroke: #6381a0;
+        stroke-opacity: 0.6;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+      }
+
+      .descent__path-glow {
+        fill: none;
+        stroke: #2fd3c0;
+        stroke-opacity: 0.22;
+        stroke-width: 12;
+        stroke-linecap: round;
+      }
+
+      .descent__path-done {
+        fill: none;
+        stroke: #6ff0e0;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+      }
+
+      .descent__path-pulse {
+        fill: none;
+        stroke: #d1fff4;
+        stroke-width: 4;
+        stroke-linecap: round;
+        opacity: 0;
+      }
+
+      .descent__path-pulse.is-celebrating {
+        animation: descent-trail-charge 0.8s 0.18s both;
+      }
+
+      .descent__nodes {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .descent-node-item {
+        position: absolute;
+        left: calc(var(--x) * 1%);
+        top: calc(var(--i) * var(--gap) + var(--gap) / 2);
+        width: var(--port);
+        height: var(--port);
+        margin: calc(var(--port) / -2) 0 0 calc(var(--port) / -2);
+      }
+
+      .descent-node {
+        position: absolute;
+        inset: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+      }
+
+      .descent-node:focus-visible {
+        outline: none;
+      }
+
+      .descent-node__port {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 35%, #133650, #061424 72%);
+        box-shadow: 0 0 0 1px #3a5a7c;
+        transition:
+          transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+          box-shadow 0.35s ease;
+      }
+
+      .descent-node__port svg {
+        position: absolute;
+        left: 14%;
+        top: 14%;
+        width: 72%;
+        height: 72%;
+      }
+
+      .is-cleared .descent-node__port {
+        box-shadow:
+          0 0 0 2px rgba(0, 212, 255, 0.45),
+          0 0 24px rgba(0, 212, 255, 0.16);
+      }
+
+      .is-next .descent-node__port {
+        box-shadow:
+          0 0 0 2px var(--d-cyan),
+          0 0 40px rgba(0, 212, 255, 0.45);
+      }
+
+      .descent-node:hover .descent-node__port,
+      .descent-node:focus-visible .descent-node__port {
+        transform: scale(1.09);
+        box-shadow:
+          0 0 0 2px var(--d-cyan),
+          0 0 48px rgba(0, 212, 255, 0.5);
+      }
+
+      .descent-node__pulse {
+        display: none;
+        position: absolute;
+        inset: -12px;
+        border-radius: 50%;
+        border: 2px solid var(--d-cyan);
+        pointer-events: none;
+        animation: descent-pulse 2.2s ease-out infinite;
+      }
+
+      .is-next .descent-node__pulse {
+        display: block;
+      }
+
+      .descent-node__num {
+        position: absolute;
+        left: -6px;
+        top: 4px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--d-line);
+        background: #050d1a;
+        font: 500 11px/1.2 var(--d-mono);
+        color: var(--d-ink);
+      }
+
+      .descent-node__badge {
+        display: none;
+        position: absolute;
+        right: 0;
+        bottom: 4px;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: 1px solid #2fd3c0;
+        background: #0a2a33;
+        color: #6ff0e0;
+        place-items: center;
+      }
+
+      .is-cleared .descent-node__badge {
+        display: grid;
+      }
+
+      .is-celebrating .descent-node__badge {
+        animation: descent-badge-earned 0.52s var(--d-ease) both;
+      }
+
+      .is-celebrating .descent-node__pulse {
+        display: block;
+        border-color: #6ff0e0;
+        animation: descent-pulse 0.9s ease-out both;
+      }
+
+      .descent-node__label {
+        position: absolute;
+        left: calc(100% + 20px);
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        width: max-content;
+        max-width: 280px;
+        pointer-events: none;
+      }
+
+      .descent-node__name {
+        font-size: 22px;
+        line-height: 1.15;
+        font-weight: 600;
+        color: #ffffff;
+      }
+
+      .descent-node__meta {
+        font-size: 13px;
+        color: var(--d-mist);
+      }
+
+      .descent-node__difficulty {
+        color: var(--diff);
+      }
+
+      .descent__zone {
+        position: absolute;
+        left: 0;
+        right: 0;
+        padding-top: 14px;
+        border-top: 1px solid rgba(143, 163, 189, 0.16);
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        text-align: right;
+        pointer-events: none;
+      }
+
+      .descent__zone-name {
+        font-size: 28px;
+        font-weight: 300;
+        letter-spacing: -0.01em;
+        color: var(--d-mist);
+      }
+
+      .descent__zone[data-zone="abyss"] {
+        border-top-color: rgba(255, 107, 107, 0.24);
+      }
+      .descent__zone[data-zone="abyss"] .descent__eyebrow {
+        color: #ff9a9a;
+      }
+      .descent__zone[data-zone="abyss"] .descent__zone-name {
+        color: #c28a8a;
+      }
+
+      .descent__floor {
+        position: relative;
+        padding: 72px 24px 140px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        font-size: 15px;
+        color: var(--d-mist);
+      }
+
+      .descent__floor .descent__eyebrow {
+        color: #ff9a9a;
+      }
+
+      .descent__bubbles {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        transition: opacity 0.6s ease;
+      }
+
+      .descent__bubbles span {
+        position: absolute;
+        bottom: -20px;
+        border-radius: 50%;
+        border: 1px solid rgba(170, 235, 255, 0.5);
+        animation: descent-rise linear infinite;
+      }
+
+      /* Fixed chrome over the trail */
+      .descent__chrome {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        transition: opacity 0.5s ease;
+      }
+
+      #mainMenu:not([data-phase="trail"]) .descent__chrome {
+        opacity: 0;
+      }
+
+      .descent__topbar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: max(18px, env(safe-area-inset-top, 0px))
+          max(24px, env(safe-area-inset-right, 0px)) 32px
+          max(24px, env(safe-area-inset-left, 0px));
+        background: linear-gradient(
+          180deg,
+          rgba(5, 13, 26, 0.92),
+          rgba(5, 13, 26, 0)
+        );
+      }
+
+      .descent__where {
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+      }
+
+      .descent__where > :first-child {
+        color: var(--d-ink);
+      }
+
+      .descent__topbar-end {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        pointer-events: auto;
+      }
+
+      .descent__victory {
+        position: absolute;
+        bottom: max(32px, env(safe-area-inset-bottom));
+        left: 50%;
+        width: max-content;
+        max-width: calc(100% - 36px);
+        margin: 0;
+        padding: 10px 18px;
+        transform: translateX(-50%);
+        border: 1px solid #2fd3c0;
+        border-radius: 999px;
+        background: #082d38;
+        color: #c4fff4;
+        text-align: center;
+        opacity: 0;
+      }
+
+      .descent__victory.is-on {
+        opacity: 1;
+        animation: descent-victory-toast 4s both;
+      }
+
+      .descent__gauge {
+        position: absolute;
+        left: max(28px, env(safe-area-inset-left, 0px));
+        top: 50%;
+        width: 120px;
+        transform: translateY(-50%);
         display: flex;
         flex-direction: column;
         gap: 6px;
       }
 
-      .level-option__name {
-        font-family: var(--font-display);
-        font-size: 1.1rem;
-        font-weight: 700;
-        letter-spacing: 0.03em;
-        color: #e8f4ff;
+      .descent__gauge-value {
+        font: 600 24px/1.1 var(--d-mono);
+        letter-spacing: -0.02em;
+        color: #ffffff;
       }
 
-      .level-option__meta {
-        font-size: 0.72rem;
-        font-weight: 500;
-        color: var(--mist);
-        text-transform: capitalize;
+      .descent__gauge-track {
+        position: relative;
+        width: 1px;
+        height: min(46vh, 420px);
+        margin: 14px 0 0 8px;
+        background: #24425e;
       }
 
-      .level-option__waves {
-        margin: 0;
-        font-size: 0.72rem;
-        font-weight: 500;
-        color: var(--mist);
-      }
-
-      .level-option__desc {
-        margin: 2px 0 0;
-        font-size: 0.78rem;
-        font-weight: 400;
-        line-height: 1.5;
-        color: var(--mist);
-        opacity: 0.95;
-      }
-
-      #btnPlay {
-        align-self: center;
-        cursor: pointer;
-        font-family: var(--font-ui);
-        font-size: 0.9rem;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        padding: 16px 40px;
-        border-radius: var(--radius);
-        border: 2px solid var(--biolume);
-        color: var(--abyss);
-        background: linear-gradient(
-          180deg,
-          var(--biolume) 0%,
-          #2bc4e0 100%
+      .descent__gauge-mark {
+        position: absolute;
+        left: -8px;
+        top: 0;
+        width: 17px;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--d-cyan);
+        box-shadow: 0 0 12px var(--d-cyan);
+        transform: translateY(
+          calc(var(--descent-progress, 0) * (min(46vh, 420px) - 3px))
         );
-        box-shadow: 0 6px 32px rgba(62, 232, 255, 0.3);
-        transition: filter 0.15s ease, transform 0.12s ease;
       }
 
-      #btnPlay:focus-visible {
-        outline: none;
-        box-shadow: var(--focus-ring), 0 6px 32px rgba(62, 252, 255, 0.3);
+      .descent__where-depth {
+        display: none;
       }
 
-      #btnPlay:hover:not(:disabled) {
-        filter: brightness(1.08);
-      }
-
-      #btnPlay:active:not(:disabled) {
-        transform: scale(0.98);
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        #btnPlay:active:not(:disabled) {
-          transform: none;
+      @media (max-width: 1359px) {
+        .descent__gauge {
+          display: none;
+        }
+        .descent__where-depth {
+          display: inline;
         }
       }
 
-      #btnPlay:disabled {
-        opacity: 0.55;
+      .descent__hint {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: max(24px, env(safe-area-inset-bottom, 0px));
+        margin: 0;
+        text-align: center;
+        color: #a9bad0;
+        transition: opacity 0.4s ease;
+      }
+
+      #mainMenu.is-scrolled .descent__hint {
+        opacity: 0;
+      }
+
+      /* Cloud, lens and briefing */
+      .descent__veil {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(ellipse at center, #0a2035, #020815 78%);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.48s ease;
+      }
+
+      #mainMenu[data-phase="cloud"] .descent__veil {
+        opacity: 0.72;
+      }
+
+      #mainMenu[data-phase="brief"] .descent__veil,
+      #mainMenu[data-phase="descending"] .descent__veil {
+        opacity: 1;
+      }
+
+      .descent__cloud {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        contain: paint;
+      }
+
+      #mainMenu[data-phase="trail"] .descent__cloud,
+      #mainMenu[data-phase="trail"] .descent__flying-lens {
+        visibility: hidden;
+      }
+
+      .descent__puff {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 192px;
+        height: 192px;
+        opacity: 0;
+        will-change: transform, opacity;
+        transition:
+          transform 0.58s var(--d-ease),
+          opacity 0.47s ease;
+      }
+
+      .descent__cloud.is-still .descent__puff,
+      .descent-lens.is-still {
+        transition: none;
+      }
+
+      .descent-lens {
+        position: relative;
+        border-radius: 50%;
+        overflow: hidden;
+        background: radial-gradient(
+          circle at 50% 38%,
+          #133a58 0%,
+          #071a2e 62%,
+          #04101e 100%
+        );
+        box-shadow:
+          0 0 0 1px rgba(0, 212, 255, 0.55),
+          0 0 90px rgba(0, 212, 255, 0.3),
+          inset 0 0 70px rgba(0, 212, 255, 0.2);
+      }
+
+      .descent-lens__ring {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      .descent-lens .descent-map--mini,
+      .descent-lens .descent-map--lens {
+        position: absolute;
+        left: 15%;
+        top: 15%;
+        width: 70%;
+        height: 70%;
+      }
+
+      #mainMenu[data-phase="brief"] .descent__lens-slot:not(.is-pending) .descent-map__flow {
+        animation: descent-flow 1.2s linear infinite;
+      }
+
+      .descent__flying-lens {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 560px;
+        height: 560px;
+        opacity: 0;
+        pointer-events: none;
+        will-change: transform, opacity;
+        transition:
+          transform 0.42s var(--d-ease),
+          opacity 0.48s ease;
+      }
+
+      #mainMenu[data-phase="reveal"] .descent__flying-lens {
+        transition-duration: 0.65s;
+      }
+
+      .descent__status {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc(50% + min(210px, 25vmin) + 28px);
+        margin: 0;
+        padding: 0 24px;
+        text-align: center;
+        font-size: 20px;
+        font-weight: 500;
+        color: #ffffff;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.4s ease;
+      }
+
+      .descent__status.is-on {
+        opacity: 1;
+        transition-delay: 0.08s;
+      }
+
+      .descent__status::before {
+        content: "Sonar sweep";
+        display: block;
+        margin-bottom: 8px;
+        font: 500 11px var(--d-mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--d-glow);
+      }
+
+      #mainMenu[data-phase="descending"] .descent__status::before {
+        content: "Diving";
+      }
+
+      .descent__brief {
+        --brief-gap: clamp(24px, 4vw, 72px);
+        --brief-columns: minmax(0, 1fr) minmax(0, min(48%, 520px));
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        box-sizing: border-box;
+        margin: 0;
+        display: grid;
+        grid-template-rows: minmax(0, auto) auto;
+        align-content: center;
+        overflow: hidden;
+        border: 0;
+        padding: 0;
+        color: inherit;
+        background: transparent;
+        transition: opacity 0.32s ease;
+      }
+
+      .descent__brief-scroll {
+        display: flex;
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: max(64px, env(safe-area-inset-top, 0px))
+          max(32px, env(safe-area-inset-right, 0px))
+          16px
+          max(32px, env(safe-area-inset-left, 0px));
+      }
+
+      .descent__brief:not([open]) {
+        display: none;
+      }
+
+      #mainMenu[data-phase="descending"] .descent__brief,
+      #mainMenu[data-phase="reveal"] .descent__brief {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .descent__brief-layout {
+        width: min(1200px, 100%);
+        margin: auto;
+        display: grid;
+        grid-template-columns: var(--brief-columns);
+        gap: var(--brief-gap);
+        align-items: center;
+      }
+
+      .descent__brief-visual {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 22px;
+      }
+
+      .descent__lens-slot {
+        width: min(560px, 62vh, 40vw);
+        aspect-ratio: 1;
+        flex-shrink: 0;
+      }
+
+      .descent__lens-slot.is-pending {
+        visibility: hidden;
+      }
+
+      .descent__legend {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px 22px;
+        animation: descent-fade-up 0.6s ease 0.5s both;
+      }
+
+      .descent__legend li::before {
+        content: "■";
+        margin-right: 6px;
+        color: var(--swatch);
+      }
+
+      .descent__brief-body {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+
+      .descent__brief-body > * {
+        animation: descent-fade-up 0.6s ease both;
+      }
+      .descent__brief-body > :nth-child(2) {
+        animation-delay: 0.08s;
+      }
+      .descent__brief-body > :nth-child(3) {
+        animation-delay: 0.16s;
+      }
+      .descent__brief-body > :nth-child(4) {
+        animation-delay: 0.22s;
+      }
+      .descent__brief-body > :nth-child(5) {
+        animation-delay: 0.28s;
+      }
+      .descent__brief-body > :nth-child(6) {
+        animation-delay: 0.36s;
+      }
+      .descent__brief-error {
+        margin: 12px 0 0;
+        color: #ffaaa6;
+      }
+
+      .descent__brief-error:empty {
+        display: none;
+      }
+
+      .descent__brief-title {
+        margin: 14px 0 0;
+        font-size: clamp(36px, 4.2vw, 56px);
+        line-height: 1.04;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        color: #ffffff;
+        text-wrap: balance;
+      }
+
+      .descent__brief-desc {
+        margin: 14px 0 0;
+        max-width: 52ch;
+        font-size: 16px;
+        line-height: 1.55;
+        color: #b9c8da;
+      }
+
+      .descent__brief-desc:empty {
+        display: none;
+      }
+
+      .descent__chips {
+        list-style: none;
+        margin: 18px 0 0;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .descent__chip {
+        padding: 6px 12px;
+        border: 1px solid var(--d-line);
+        border-radius: 999px;
+        font: 500 12px var(--d-mono);
+      }
+
+      .descent__chip--difficulty {
+        color: var(--diff);
+        border-color: var(--diff);
+      }
+
+      .descent__stats {
+        margin: 18px 0 0;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .descent__stat {
+        min-width: 0;
+        padding: 12px 14px;
+        border: 1px solid #1c3352;
+        border-radius: 12px;
+        background: var(--d-panel);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .descent__stat-value {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 600;
+        color: #ffffff;
+        white-space: nowrap;
+      }
+
+      .descent__stat--shells .descent__stat-value {
+        color: #ffd166;
+      }
+
+      .descent__threats-block {
+        margin-top: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .descent__threats-block .descent__eyebrow {
+        margin: 0;
+      }
+
+      .descent__threats {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .descent__threat {
+        width: 152px;
+        padding: 10px;
+        border: 1px solid #1c3352;
+        border-radius: 12px;
+        background: var(--d-panel);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .descent__threat img {
+        width: 100%;
+        height: 60px;
+        object-fit: contain;
+      }
+
+      .descent__threat-name {
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .descent__threat-count {
+        font: 500 12px var(--d-mono);
+        color: var(--d-mist);
+      }
+
+      .descent__actions {
+        margin-top: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+      }
+
+      #btnPlay.descent__dive {
+        min-height: 60px;
+        padding: 0 28px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--d-cyan);
+        color: #050d1a;
+        font: 700 19px var(--d-font);
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        cursor: pointer;
+        box-shadow: 0 0 40px rgba(0, 212, 255, 0.35);
+        transition:
+          filter 0.15s ease,
+          transform 0.12s ease;
+      }
+
+      .descent__brief-footer {
+        box-sizing: border-box;
+        width: min(1264px, 100%);
+        margin-inline: auto;
+        padding: 0 max(32px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
+        display: grid;
+        grid-template-columns: var(--brief-columns);
+        gap: var(--brief-gap);
+      }
+
+      .descent__brief-footer .descent__actions {
+        grid-column: 2;
+        margin-top: 0;
+      }
+
+      #btnPlay.descent__dive:hover:not(:disabled) {
+        filter: brightness(1.08);
+      }
+
+      #btnPlay.descent__dive:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+
+      #btnPlay.descent__dive:disabled {
+        opacity: 0.6;
         cursor: wait;
+      }
+
+      .descent__ghost,
+      .descent__close {
+        border: 1px solid var(--d-line);
+        background: rgba(10, 22, 40, 0.7);
+        color: var(--d-ink);
+        cursor: pointer;
+      }
+
+      .descent__ghost {
+        min-height: 48px;
+        padding: 0 20px;
+        border-radius: 12px;
+        font: 500 15px var(--d-font);
+      }
+
+      .descent__ghost:hover,
+      .descent__close:hover {
+        border-color: var(--d-glow);
+      }
+
+      .descent__ghost:focus-visible,
+      .descent__close:focus-visible {
+        outline: 2px solid var(--d-glow);
+        outline-offset: 2px;
+      }
+
+      .descent__close {
+        position: fixed;
+        top: max(24px, env(safe-area-inset-top, 0px));
+        right: max(24px, env(safe-area-inset-right, 0px));
+        z-index: 1;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        animation: descent-fade-up 0.5s ease 0.3s both;
+      }
+
+      @media (min-width: 721px) and (max-width: 999px) {
+        .descent-node__label {
+          max-width: 220px;
+        }
+      }
+
+      @media (min-width: 721px) and (max-width: 1199px) {
+        .descent-node-item[data-side="far"] .descent-node__label {
+          left: auto;
+          right: calc(100% + 20px);
+          align-items: flex-end;
+          text-align: right;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .descent__brief {
+          grid-template-rows: minmax(0, 1fr) auto;
+        }
+        .descent__brief-scroll {
+          padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right));
+        }
+        .descent__brief-layout {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 24px;
+          margin: 0 auto;
+        }
+        .descent__lens-slot {
+          width: min(72vw, 340px, 44vh);
+        }
+        .descent__stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #btnPlay.descent__dive {
+          flex: 1;
+          justify-content: center;
+        }
+        .descent__ghost {
+          padding: 0 16px;
+          white-space: nowrap;
+        }
+        .descent__brief-footer {
+          display: block;
+          padding: 10px max(18px, env(safe-area-inset-right))
+            max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+          border-top: 1px solid #203a53;
+          background: #071324;
+        }
+        .descent__brief-footer .descent__actions {
+          flex-wrap: nowrap;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .descent__hero {
+          width: calc(100% - 40px);
+        }
+        .descent__topbar {
+          gap: 8px;
+          padding-inline: 16px;
+        }
+        .descent__topbar-end {
+          gap: 6px;
+        }
+        .descent__where,
+        .descent__where > span {
+          min-width: 0;
+        }
+        #descentProgress {
+          display: none;
+        }
+        .descent__track {
+          --gap: 168px;
+          --port: 96px;
+          width: calc(100% - 32px);
+        }
+        .descent-node-item {
+          left: calc(var(--xn) * 1% + var(--port) / 2);
+        }
+        .descent-node__label {
+          left: calc(100% + 14px);
+          max-width: 40vw;
+        }
+        .descent-node__name {
+          font-size: 18px;
+        }
+        .descent__zone-name {
+          font-size: 22px;
+        }
+        .descent__threat {
+          width: calc(50% - 5px);
+        }
+      }
+
+      @keyframes descent-rise {
+        0% {
+          transform: translateY(0);
+          opacity: 0;
+        }
+        12% {
+          opacity: 0.8;
+        }
+        100% {
+          transform: translateY(-105vh);
+          opacity: 0;
+        }
+      }
+      @keyframes descent-pulse {
+        from {
+          transform: scale(1);
+          opacity: 0.8;
+        }
+        to {
+          transform: scale(1.5);
+          opacity: 0;
+        }
+      }
+      @keyframes descent-fade-up {
+        from {
+          opacity: 0;
+          transform: translateY(16px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes descent-shaft {
+        0%,
+        100% {
+          opacity: 0.45;
+        }
+        50% {
+          opacity: 0.9;
+        }
+      }
+      @keyframes descent-badge-earned {
+        0% { transform: scale(0.35); opacity: 0; }
+        70% { transform: scale(1.22); opacity: 1; }
+        100% { transform: scale(1); }
+      }
+      @keyframes descent-trail-charge {
+        0% { stroke-dasharray: 0 1; opacity: 1; }
+        65% { stroke-dasharray: 1 0; opacity: 1; }
+        100% { stroke-dasharray: 1 0; opacity: 0; }
+      }
+      @keyframes descent-victory-toast {
+        0% { opacity: 0; transform: translate(-50%, 8px); }
+        10%, 86% { opacity: 1; transform: translateX(-50%); }
+        100% { opacity: 0; transform: translate(-50%, 8px); }
+      }
+      @keyframes descent-flow {
+        to {
+          stroke-dashoffset: -2;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #mainMenu *,
+        #mainMenu *::before {
+          animation: none !important;
+          transition-duration: 0.01ms !important;
+          transition-delay: 0s !important;
+        }
+        .descent__bubbles {
+          display: none;
+        }
       }
 
       #gameScreen {
@@ -4061,26 +4936,134 @@
     <a id="skipToContent" class="skip-link" href="#mainMenu">Skip to main menu</a>
     <main
       id="mainMenu"
-      class="screen main-menu visible"
+      class="screen descent visible"
       tabindex="-1"
       aria-labelledby="mainMenuTitle"
+      data-phase="trail"
     >
-      <h1 id="mainMenuTitle" class="main-menu__title">Deep Abyss</h1>
-      <p id="mainMenuTagline" class="main-menu__tagline">
-        Hold the trench. Arc Spine towers chain lightning across the path — spend
-        shells wisely and send each wave on your terms.
-      </p>
-      <p class="main-menu__section-label" id="levelSelectLabel">
-        Choose mission
-      </p>
-      <div
-        id="levelSelectHost"
-        class="level-select"
-        role="radiogroup"
-        aria-labelledby="levelSelectLabel"
-      ></div>
-      <button type="button" id="btnPlay">Begin mission</button>
-      <a class="craca-demo-link" href="?craca=1">Ver Craca L1–L3</a>
+      <div class="descent__scroll" id="descentScroll">
+        <div class="descent__content">
+          <div class="descent__shafts" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <header class="descent__hero">
+            <p class="descent__eyebrow descent__eyebrow--glow">
+              The Abyssal Compact · Campaign
+            </p>
+            <h1 id="mainMenuTitle" class="descent__title">Deep Abyss</h1>
+            <p id="mainMenuTagline" class="descent__tagline">
+              Trenches between the last light and the Null Trench. Choose where
+              to make your stand.
+            </p>
+          </header>
+          <div class="descent__track" id="descentTrack">
+            <svg class="descent__path" id="descentPath" aria-hidden="true" focusable="false">
+              <path class="descent__path-all"></path>
+              <path class="descent__path-coral"></path>
+              <path class="descent__path-glow"></path>
+              <path class="descent__path-done"></path>
+              <path class="descent__path-pulse" pathLength="1"></path>
+            </svg>
+            <ol class="descent__nodes" id="descentNodes" aria-label="Missions"></ol>
+          </div>
+          <footer class="descent__floor">
+            <span class="descent__eyebrow">Null Trench</span>
+            <span>Where the Murk begins.</span>
+          </footer>
+        </div>
+      </div>
+
+      <div class="descent__bubbles" aria-hidden="true">
+        <span style="left: 12%; width: 4px; height: 4px; animation-duration: 11s; animation-delay: -1s"></span>
+        <span style="left: 18%; width: 7px; height: 7px; animation-duration: 15s; animation-delay: -6s"></span>
+        <span style="left: 24%; width: 3px; height: 3px; animation-duration: 9s; animation-delay: -3s"></span>
+        <span style="left: 31%; width: 5px; height: 5px; animation-duration: 13s; animation-delay: -9s"></span>
+        <span style="left: 42%; width: 8px; height: 8px; animation-duration: 17s; animation-delay: -2s"></span>
+        <span style="left: 48%; width: 4px; height: 4px; animation-duration: 10s; animation-delay: -7s"></span>
+        <span style="left: 57%; width: 6px; height: 6px; animation-duration: 14s; animation-delay: -11s"></span>
+        <span style="left: 63%; width: 3px; height: 3px; animation-duration: 12s; animation-delay: -4s"></span>
+        <span style="left: 70%; width: 7px; height: 7px; animation-duration: 16s; animation-delay: -8s"></span>
+        <span style="left: 76%; width: 4px; height: 4px; animation-duration: 11s; animation-delay: -5s"></span>
+        <span style="left: 83%; width: 5px; height: 5px; animation-duration: 13s; animation-delay: -12s"></span>
+        <span style="left: 88%; width: 3px; height: 3px; animation-duration: 9s; animation-delay: -2s"></span>
+        <span style="left: 92%; width: 6px; height: 6px; animation-duration: 15s; animation-delay: -10s"></span>
+        <span style="left: 36%; width: 3px; height: 3px; animation-duration: 10s; animation-delay: -6s"></span>
+      </div>
+
+      <div class="descent__chrome">
+        <div class="descent__topbar">
+          <p class="descent__where descent__eyebrow">
+            <span>The Descent</span><span aria-hidden="true">·</span
+            ><span id="descentZone">Sunlit Shallows</span
+            ><span class="descent__where-depth" data-descent-depth>0 m</span>
+          </p>
+          <div class="descent__topbar-end">
+            <span class="descent__eyebrow" id="descentProgress"></span>
+            <button type="button" id="btnQuickDive" class="descent__quick" aria-haspopup="dialog">
+              <span class="descent__quick-verb">Begin</span>
+            </button>
+          </div>
+        </div>
+        <div class="descent__gauge" aria-hidden="true">
+          <span class="descent__eyebrow">Depth</span>
+          <span class="descent__gauge-value" data-descent-depth>0 m</span>
+          <div class="descent__gauge-track">
+            <span class="descent__gauge-mark"></span>
+          </div>
+        </div>
+        <p class="descent__hint descent__eyebrow" aria-hidden="true">Scroll to descend ↓</p>
+        <p class="descent__victory descent__eyebrow" id="descentVictory" role="status"></p>
+      </div>
+
+      <div class="descent__veil" aria-hidden="true"></div>
+      <div class="descent__cloud" id="descentCloud" aria-hidden="true"></div>
+
+      <dialog
+        class="descent__brief"
+        id="descentBrief"
+        aria-modal="true"
+        aria-labelledby="descentBriefTitle"
+      >
+        <button type="button" class="descent__close" id="descentBriefClose" aria-label="Back to the descent">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+        <div class="descent__brief-scroll">
+          <div class="descent__brief-layout">
+          <div class="descent__brief-visual">
+            <div class="descent-lens descent__lens-slot" id="descentLensSlot" aria-hidden="true"></div>
+            <ul class="descent__legend" aria-label="Map legend">
+              <li class="descent__eyebrow" style="--swatch: #ff5a5a">Spawn trench</li>
+              <li class="descent__eyebrow" style="--swatch: #00d4ff">Citadel</li>
+              <li class="descent__eyebrow" style="--swatch: #3fd8c6">Coral path · flow</li>
+            </ul>
+          </div>
+          <div class="descent__brief-body">
+            <p class="descent__eyebrow descent__eyebrow--glow" id="descentBriefKicker"></p>
+            <h2 class="descent__brief-title" id="descentBriefTitle"></h2>
+            <p class="descent__brief-desc" id="descentBriefDesc"></p>
+            <ul class="descent__chips" id="descentBriefChips" aria-label="Conditions"></ul>
+            <dl class="descent__stats" id="descentBriefStats"></dl>
+            <div class="descent__threats-block">
+              <p class="descent__eyebrow">Threats in the dark</p>
+              <ul class="descent__threats" id="descentBriefThreats"></ul>
+            </div>
+            <p class="descent__brief-error" id="descentBriefError" role="alert"></p>
+          </div>
+          </div>
+        </div>
+        <footer class="descent__brief-footer">
+          <div class="descent__actions">
+            <button type="button" id="btnPlay" class="descent__dive" autofocus>
+              <span class="descent__dive-label">Dive</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>
+            </button>
+            <button type="button" class="descent__ghost" id="descentBriefBack" aria-label="Back to the descent">Back</button>
+          </div>
+        </footer>
+      </dialog>
+
+      <div class="descent-lens descent__flying-lens" id="descentFlyingLens" aria-hidden="true"></div>
+      <p class="descent__status" id="descentStatus" role="status" tabindex="-1"></p>
     </main>
 
     <div id="gameScreen" hidden tabindex="-1">
