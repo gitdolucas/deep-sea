@@ -111,12 +111,12 @@ try {
     const music = resolve("public/assets/audios/background-music.mp3");
     encoder = spawn(ffmpeg, [
       "-hide_banner", "-loglevel", "warning", "-y",
-      "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(fps), "-i", "pipe:0",
+      "-thread_queue_size", "64", "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(fps), "-i", "pipe:0",
       "-stream_loop", "-1", "-i", music, "-i", effects,
       "-filter_complex", "[1:a]volume=0.36,afade=t=in:d=0.3,afade=t=out:st=13.82:d=0.18[m];[m][2:a]amix=inputs=2:duration=shortest:normalize=0[a]",
       "-map", "0:v", "-map", "[a]", "-t", String(duration),
       "-vf", "scale=in_range=full:out_range=tv,format=yuv420p",
-      "-c:v", "libx264", "-preset", "fast", "-crf", "17",
+      "-c:v", "libx264", "-preset", "fast", "-crf", "19",
       "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", movie,
     ], { stdio: ["pipe", "ignore", "inherit"] });
     const finished = once(encoder, "close");

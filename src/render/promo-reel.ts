@@ -8,7 +8,8 @@ import splashUrl from "../../assets/splash/splash-art.png?url";
 
 const DURATION = 15;
 const LOGO_START = 14;
-const SIM_FPS = 30;
+const OUTPUT_FPS = 30;
+const SIM_FPS = 120;
 const SAFE_WIDTH = 1080;
 const SAFE_HEIGHT = 1920;
 type Point = readonly [x: number, y: number, z: number];
@@ -23,13 +24,13 @@ type Shot = {
 
 // Shot positions use the same tile coordinates as the battle. Offsets describe the drone's rail.
 const SHOTS: readonly Shot[] = [
-  { end: 1.4, play: [4.15, 5.32], subject: [[4, .62, 8.72], [3.65, .58, 9.36]], offset: [[-2.1, 2.45, 3.5], [-1.25, 1.65, 2.5]], fov: 60 },
+  { end: 1.4, play: [4.19, 5.32], subject: [[4, .62, 8.72], [3.65, .58, 9.36]], offset: [[-2.1, 2.45, 3.5], [-1.25, 1.65, 2.5]], fov: 60 },
   { end: 2.85, play: [5.32, 6.12], subject: [[6, .24, 10], [6.1, .3, 10.3]], offset: [[-.9, 17.5, -8.8], [4, 15.7, -9.4]], fov: 65 },
   { end: 4.15, play: [6.12, 6.95], subject: [[9.72, .52, 7], [9.1, .58, 7.2]], offset: [[1.2, 1.05, -2.75], [.65, 1.4, -2.35]], fov: 58, follow: "eel" },
   { end: 5.35, play: [6.95, 7.86], subject: [[9.6, .55, 8.1], [10.3, .5, 7.1]], offset: [[2.3, 3.75, 3.35], [1.2, 2.45, 2.1]], fov: 57 },
-  { end: 6.45, play: [7.86, 8.32], subject: [[5.5, .6, 11.8], [5, .62, 13.3]], offset: [[-5.3, 7.8, 5], [-2.6, 4.1, 3.5]], fov: 61 },
-  { end: 7.4, play: [8.33, 8.5], subject: [[4.88, .6, 13.55], [4.22, .6, 11.31]], offset: [[1.2, .88, 1.5], [.85, .72, 1.7]], fov: 66, follow: "cannon" },
-  { end: 8.25, play: [8.5, 9.23], subject: [[4, .85, 10.65], [4, .63, 10.35]], offset: [[1.7, 2.1, 2.5], [1.1, 2.35, 2.6]], fov: 60 },
+  { end: 6.45, play: [7.86, 8.35], subject: [[5.5, .6, 11.8], [5, .62, 13.3]], offset: [[-5.3, 7.8, 5], [-2.6, 4.1, 3.5]], fov: 61 },
+  { end: 7.4, play: [8.36, 8.54], subject: [[4.88, .6, 13.55], [4.22, .6, 11.31]], offset: [[1.2, .88, 1.5], [.85, .72, 1.7]], fov: 66, follow: "cannon" },
+  { end: 8.25, play: [8.54, 9.23], subject: [[4, .85, 10.65], [4, .63, 10.35]], offset: [[1.7, 2.1, 2.5], [1.1, 2.35, 2.6]], fov: 60 },
   { end: 9.12, play: [9.23, 9.92], subject: [[4, .65, 10.55], [4, .65, 11.28]], offset: [[-1.5, 1.65, 3], [-2.2, 1.35, 2.35]], fov: 56 },
   { end: 9.92, play: [9.92, 10.72], subject: [[5.2, .35, 13], [5.7, .65, 13.6]], offset: [[4.5, 7.4, -5.2], [3.3, 6.5, -4.4]], fov: 57 },
   { end: 10.65, play: [10.72, 11.95], subject: [[5.5, .65, 13], [4.7, .66, 12.1]], offset: [[2.5, 2.3, 3.3], [2.9, 2.15, 3]], fov: 60 },
@@ -38,7 +39,7 @@ const SHOTS: readonly Shot[] = [
   { end: 12.6, play: [14, 14.7], subject: [[4.55, .74, 13], [5.3, .74, 13]], offset: [[1.72, .66, 2.05], [1.57, .78, 1.58]], fov: 64, follow: "boss" },
   { end: 13.1, play: [14.7, 15.73], subject: [[5.15, .51, 13.72], [5.4, .64, 13.58]], offset: [[-.55, .85, 2.2], [-.9, 1.35, 1.9]], fov: 62 },
   { end: 13.55, play: [15.73, 16.55], subject: [[6, .76, 13.39], [6, .8, 14.32]], offset: [[2.75, 1.7, 1.45], [2.2, 1.2, .9]], fov: 62, follow: "boss" },
-  { end: LOGO_START, play: [16.8, 17.66], subject: [[6, .88, 14.67], [6, .8, 15.52]], offset: [[-1.8, 1.75, 2.5], [-1.55, 1.16, 2]], fov: 64, follow: "boss" },
+  { end: LOGO_START, play: [16.9, 17.76], subject: [[6, .88, 14.77], [6, .8, 15.62]], offset: [[-1.8, 1.75, 2.5], [-1.55, 1.16, 2]], fov: 64, follow: "boss" },
 ];
 
 const impactCues = [0.03, 4.94, 7.44, 12.32, 13.86];
@@ -215,9 +216,9 @@ if (params.has("capture")) {
 } else {
   const start = performance.now();
   const preview = (now: number) => {
-    const frame = Math.min(Math.floor((now - start) * SIM_FPS / 1000), DURATION * SIM_FPS - 1);
-    if (frame > lastFrame) renderFrame(frame, SIM_FPS);
-    if (frame < DURATION * SIM_FPS - 1) requestAnimationFrame(preview);
+    const frame = Math.min(Math.floor((now - start) * OUTPUT_FPS / 1000), DURATION * OUTPUT_FPS - 1);
+    if (frame > lastFrame) renderFrame(frame, OUTPUT_FPS);
+    if (frame < DURATION * OUTPUT_FPS - 1) requestAnimationFrame(preview);
   };
   requestAnimationFrame(preview);
 }
