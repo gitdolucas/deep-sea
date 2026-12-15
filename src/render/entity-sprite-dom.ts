@@ -102,7 +102,7 @@ export function mountDefenseCardIcon(
   }
 }
 
-/** The inventory shows the build-tier render when one is available. */
+/** Static inventory art shown until a live thumbnail is rendered. */
 export function mountDefenseInventoryThumb(
   host: HTMLElement,
   type: DefenseTypeKey,

@@ -305,6 +305,65 @@ describe("GameSession", () => {
     expect(session.getDefenseCooldownRemaining("d1")).toBe(0);
   });
 
+  it("stacks fractional Tideheart damage after every five hits, even through armor", () => {
+    const doc = combatMap();
+    Object.assign(doc.waves[0]!.groups[0]!, { hpMultiplier: 100, speedMultiplier: 0 });
+    const session = new GameSession(doc);
+
+    session.tick(1.105);
+    const [attack] = session.consumeCombatEvents();
+    const [enemy] = session.getEnemies().values();
+    expect(attack?.hits.map((hit) => hit.damage)).toEqual([
+      1, 1, 1, 1, 1, 1.01, 1.01, 1.01, 1.01, 1.01, 1.02,
+    ]);
+    expect(enemy?.hp).toBeCloseTo(enemy!.maxHp - 11.07, 5);
+
+    session.tick(99.55);
+    expect(session.consumeCombatEvents()[0]?.hits.at(-1)?.damage).toBeCloseTo(3.01, 5);
+  });
+
+  it("tracks Tideheart hits independently per target and resumes them after retargeting", () => {
+    const doc = combatMap();
+    doc.defenses[0]!.level = 2;
+    const wave = doc.waves[0]!;
+    const firstGroup = { ...wave.groups[0]!, count: 2, hpMultiplier: 20 };
+    wave.groups = [firstGroup, { ...firstGroup, count: 1, delay: 0.55 }];
+    const session = new GameSession(doc);
+
+    session.tick(0.51);
+    session.consumeCombatEvents();
+    const [first, second] = session.getEnemies().keys();
+    expect(session.getTideheartTargetBonuses("d1")).toEqual([
+      { enemyId: first, enemyType: "stoneclaw", damageBonus: 0.01 },
+      { enemyId: second, enemyType: "stoneclaw", damageBonus: 0.01 },
+    ]);
+    expect(session.cycleDefenseTargetMode("d1")).toBe(true); // last
+    session.tick(0.1);
+    const third = [...session.getEnemies().keys()].at(-1);
+    expect(session.consumeCombatEvents()[0]?.hits).toEqual([
+      expect.objectContaining({ enemyId: third, damage: 1 }),
+      expect.objectContaining({ enemyId: first, damage: 1.01 }),
+    ]);
+    expect(session.getTideheartTargetBonuses("d1")).toEqual([
+      { enemyId: first, enemyType: "stoneclaw", damageBonus: 0.01 },
+      { enemyId: second, enemyType: "stoneclaw", damageBonus: 0.01 },
+      { enemyId: third, enemyType: "stoneclaw", damageBonus: 0 },
+    ]);
+
+    for (let i = 0; i < 4; i++) session.cycleDefenseTargetMode("d1"); // first
+    session.tick(0.1);
+    expect(session.consumeCombatEvents()[0]?.hits).toEqual([
+      expect.objectContaining({ enemyId: first, damage: 1.01 }),
+      expect.objectContaining({ enemyId: second, damage: 1.01 }),
+    ]);
+
+    const defeated = session.getEnemies().get(first!)!;
+    defeated.applyDamage(defeated.hp);
+    expect(session.getTideheartTargetBonuses("d1").map((target) => target.enemyId)).toEqual([second, third]);
+    expect(session.trySalvageDefense("d1")).toBe(true);
+    expect(session.getTideheartTargetBonuses("d1")).toEqual([]);
+  });
+
   it("does not start defense cooldown until an attack actually fires", () => {
     const doc = combatMap();
     doc.waves = [

@@ -1,5 +1,4 @@
 import type { MapDocument } from "../game/map-types.js";
-import { ARMORY_DEFENSE_ORDER } from "../game/defense-build-costs.js";
 import type { DefenseSnapshot } from "../game/types.js";
 
 /**
@@ -9,24 +8,21 @@ import type { DefenseSnapshot } from "../game/types.js";
 export const SHOWCASE_MAP_DOCUMENT: MapDocument = (() => {
   const gw = 28;
   const gd = 20;
-  const defensePositions: [number, number][] = [
-    [2, 3],
-    [5, 3],
-    [8, 3],
-    [11, 3],
-    [14, 3],
-    [17, 3],
-  ];
-  const defenses: DefenseSnapshot[] = ARMORY_DEFENSE_ORDER.map((type, i) => {
-    const pos = defensePositions[i]!;
-    return {
-      id: `showcase_${type}`,
-      type,
-      position: pos,
-      level: 1,
-      targetMode: "closest",
-    };
-  });
+  const defenseColumns = [
+    ["arc_spine", 2],
+    ["bubble_shotgun", 5],
+    ["vibration_zone", 8],
+    ["current_cannon", 11],
+    ["ink_veil", 14],
+    ["tideheart_laser", 17],
+  ] as const;
+  const defenses: DefenseSnapshot[] = defenseColumns.map(([type, x]) => ({
+    id: `showcase_${type}`,
+    type,
+    position: [x, 3],
+    level: 1,
+    targetMode: "closest",
+  }));
   for (const level of [2, 3] as const) {
     defenses.push({
       id: `showcase_tideheart_laser_l${level}`,

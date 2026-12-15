@@ -1,0 +1,162 @@
+import * as THREE from "three";
+
+const OUTLINE_PIXELS = 1.8;
+const MAX_OUTLINE_WIDTH = 0.075;
+const WELD_PRECISION = 1e5;
+
+const outlineWidth = /* glsl */ `
+  uniform float outlineViewportHeight;
+
+  float outlineWidth(vec4 viewPosition) {
+    float clipW = projectionMatrix[2].w * viewPosition.z + projectionMatrix[3].w;
+    return min(${MAX_OUTLINE_WIDTH}, ${2 * OUTLINE_PIXELS} * clipW /
+      (projectionMatrix[1].y * outlineViewportHeight));
+  }
+`;
+
+/** Weld the outline normals across hard shading edges without changing the lit mesh. */
+function prepareOutlineNormals(geometry: THREE.BufferGeometry): void {
+  if (geometry.hasAttribute("outlineNormal")) return;
+  const positions = geometry.getAttribute("position");
+  const normals = geometry.getAttribute("normal");
+  const sums = new Map<string, THREE.Vector3>();
+  const welded: THREE.Vector3[] = [];
+  const normal = new THREE.Vector3();
+  for (let i = 0; i < positions.count; i++) {
+    const x = Math.round(positions.getX(i) * WELD_PRECISION);
+    const y = Math.round(positions.getY(i) * WELD_PRECISION);
+    const z = Math.round(positions.getZ(i) * WELD_PRECISION);
+    const key = `${x},${y},${z}`;
+    let sum = sums.get(key);
+    if (!sum) {
+      sum = new THREE.Vector3();
+      sums.set(key, sum);
+    }
+    sum.add(normal.fromBufferAttribute(normals, i));
+    welded.push(sum);
+  }
+  for (const sum of sums.values()) sum.normalize();
+  const result = new Float32Array(positions.count * 3);
+  welded.forEach((sum, i) => sum.toArray(result, i * 3));
+  geometry.setAttribute("outlineNormal", new THREE.BufferAttribute(result, 3));
+}
+
+const spriteOutlineVaryings = /* glsl */ `
+  varying vec2 outlineUv;
+  varying vec2 outlinePadding;
+`;
+
+const spriteOutlineFragment = /* glsl */ `
+  ${spriteOutlineVaryings}
+  uniform mat3 mapTransform;
+  #include <map_pars_fragment>
+
+  vec4 sampleSprite(vec2 uv) {
+    // Clip to the frame before applying the atlas transform (including flipped frames).
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) return vec4(0.0);
+    return texture2D(map, (mapTransform * vec3(uv, 1.0)).xy);
+  }
+`;
+
+/** Adds a black outline to gameplay models and their sprite alternatives. */
+export class CartoonOutline {
+  private readonly viewportSize = new THREE.Vector2();
+  private readonly viewportHeight = { value: 1 };
+  private readonly hull = new THREE.ShaderMaterial({
+    name: "Cartoon outline",
+    side: THREE.BackSide,
+    uniforms: { outlineViewportHeight: this.viewportHeight },
+    vertexShader: /* glsl */ `
+      #include <common>
+      #include <morphtarget_pars_vertex>
+      #include <skinning_pars_vertex>
+      ${outlineWidth}
+      attribute vec3 outlineNormal;
+
+      void main() {
+        vec3 objectNormal = outlineNormal;
+        #include <morphnormal_vertex>
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <begin_vertex>
+        #include <morphtarget_vertex>
+        #include <skinning_vertex>
+        vec4 viewPosition = modelViewMatrix * vec4(transformed, 1.0);
+        viewPosition.xyz += normalize(normalMatrix * objectNormal) * outlineWidth(viewPosition);
+        gl_Position = projectionMatrix * viewPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      void main() {
+        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+      }
+    `,
+  });
+
+  apply(root: THREE.Object3D): void {
+    root.traverse((object) => {
+      if (object instanceof THREE.Sprite && object.material.map) {
+        this.applySprite(object.material);
+      } else if (object instanceof THREE.Mesh && object.geometry.hasAttribute("normal")) {
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        if (!materials.some(hasSolidDepth)) return;
+        prepareOutlineNormals(object.geometry);
+        // Redraw the same geometry so transforms, skinning and depth match the original.
+        object.onAfterRender = (renderer, scene, camera, geometry, material, group) => {
+          if (!hasSolidDepth(material)) return;
+          // Three passes a geometry draw group here, although the callback type declares Object3D.Group.
+          const drawGroup = group as unknown as THREE.GeometryGroup;
+          renderer.renderBufferDirect(camera, scene, geometry, this.hull, object, drawGroup);
+        };
+      }
+    });
+  }
+
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {
+    this.viewportHeight.value = Math.max(1, renderer.getSize(this.viewportSize).y);
+    renderer.render(scene, camera);
+  }
+
+  dispose(): void {
+    this.hull.dispose();
+  }
+
+  private applySprite(material: THREE.SpriteMaterial): void {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.outlineViewportHeight = this.viewportHeight;
+      shader.vertexShader = `${outlineWidth}${spriteOutlineVaryings}${shader.vertexShader}`.replace(
+        "vec2 alignedPosition = ( position.xy - ( center - vec2( 0.5 ) ) ) * scale;",
+        /* glsl */ `
+        float width = outlineWidth(mvPosition);
+        outlinePadding = width / scale;
+        outlineUv = uv + position.xy * (2.0 * outlinePadding);
+        vec2 alignedPosition = (outlineUv - center) * scale;
+        `,
+      );
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <map_pars_fragment>", spriteOutlineFragment)
+        .replace("#include <map_fragment>", /* glsl */ `
+          vec4 art = sampleSprite(outlineUv);
+          float coverage = art.a;
+          if (coverage < 1.0) {
+            for (int y = -1; y <= 1; y++) {
+              for (int x = -1; x <= 1; x++) {
+                vec2 direction = vec2(float(x), float(y));
+                vec2 stepUv = direction * outlinePadding / max(1.0, length(direction));
+                coverage = max(coverage, sampleSprite(outlineUv + stepUv).a);
+              }
+            }
+          }
+          diffuseColor.rgb *= art.rgb * (art.a / max(coverage, 0.0001));
+          diffuseColor.a *= coverage;
+        `);
+    };
+    material.customProgramCacheKey = () => "cartoon-sprite-outline";
+    material.needsUpdate = true;
+  }
+}
+
+function hasSolidDepth(material: THREE.Material): boolean {
+  // The board intro leaves transparent enabled after the Citadel reaches full opacity.
+  return material.opacity >= 1 && material.alphaTest === 0 && material.depthWrite;
+}

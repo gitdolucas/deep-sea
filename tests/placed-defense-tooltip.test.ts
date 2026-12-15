@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildDefenseUpgradeCompare,
+  formatTideheartDamageBonus,
   linesForPlacedDefense,
 } from "../src/game/placed-defense-tooltip.js";
 
@@ -87,5 +88,13 @@ describe("linesForPlacedDefense", () => {
       targetMode: "first",
     });
     expect(lines.some((l) => l.includes("50%"))).toBe(true);
+  });
+});
+
+describe("formatTideheartDamageBonus", () => {
+  it("shows signed percentages with one decimal place, including zero and whole bonuses", () => {
+    expect([0, 0.01, 0.02, 12.34].map(formatTideheartDamageBonus)).toEqual([
+      "+0.0%", "+1.0%", "+2.0%", "+1234.0%",
+    ]);
   });
 });

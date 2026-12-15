@@ -20,6 +20,7 @@ import {
   worldGroundGridSpan,
 } from "./board.js";
 import { buildDecorationsGroup } from "./decorations.js";
+import { CartoonOutline } from "./cartoon-outline.js";
 import type { CitadelModels } from "./citadel-models.js";
 import { createDecorationMotion, type DecorationMotion } from "./decoration-motion.js";
 import type { MapTileModels } from "./map-tile-models.js";
@@ -186,6 +187,7 @@ export class VisualShowcaseApp {
   private readonly doc: MapDocument;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  private readonly cartoonOutline = new CartoonOutline();
   private readonly vibrationRipples = new VibrationZoneRipples(this.scene);
   private readonly camera: THREE.PerspectiveCamera;
   private readonly mount: HTMLElement;
@@ -296,6 +298,7 @@ export class VisualShowcaseApp {
     this.scene.add(sun);
 
     this.board = buildMapBoard(doc, { tileModels: mapTileModels, citadelModels });
+    this.cartoonOutline.apply(this.board.citadel.root);
     this.scene.add(this.board.root);
     const decorations = buildDecorationsGroup(doc, mapTileModels);
     this.scene.add(decorations);
@@ -396,6 +399,7 @@ export class VisualShowcaseApp {
     this.decorationMotion.dispose();
     this.vibrationRipples.dispose();
     this.board.disposeTileVisuals();
+    this.cartoonOutline.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
@@ -484,6 +488,7 @@ export class VisualShowcaseApp {
         this.tideheartLaserModels,
         this.vibrationZoneModels,
       );
+      this.cartoonOutline.apply(tower);
       if (tower instanceof BubbleShotgunTower) {
         tower.aimAt(d.position, BUBBLE_SHOTGUN_AIM);
       }
@@ -534,6 +539,7 @@ export class VisualShowcaseApp {
         this.abyssalColossusTextures,
         this.enemyModels,
       );
+      this.cartoonOutline.apply(root);
       if (model) this.enemyModelInstances.push({ model, motion });
       if (t === "razoreel") {
         this.razoreelShowcaseSprite = spriteBillboard ?? null;
@@ -715,7 +721,7 @@ export class VisualShowcaseApp {
       }
       this.seabedMat.uniforms.uTime.value = animationTime;
       this.orbitControls.update();
-      this.renderer.render(this.scene, this.camera);
+      this.cartoonOutline.render(this.renderer, this.scene, this.camera);
       return;
     }
     const t = this.getFxTimeSec();
@@ -855,6 +861,6 @@ export class VisualShowcaseApp {
       beam.tower?.writeEmitterPosition(beam.emitterIndex, beam.start);
       beam.mesh.update(beam.start, beam.end, this.camera, t, beamFade);
     }
-    this.renderer.render(this.scene, this.camera);
+    this.cartoonOutline.render(this.renderer, this.scene, this.camera);
   }
 }

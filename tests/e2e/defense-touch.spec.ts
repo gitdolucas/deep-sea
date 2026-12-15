@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+
+for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }]) {
+  const portrait = viewport.width < viewport.height;
+  test.describe(portrait ? "Portrait" : "Landscape", () => {
+    test.use({ viewport, isMobile: true, hasTouch: true });
+
+    test("taps a placed defense while the placement dock is open", async ({ page }) => {
+      await page.goto("/");
+      await page.locator("#btnQuickDive").tap();
+      await page.locator("#btnPlay").tap();
+      await expect(page.locator(".defense-cell-ui")).toBeVisible({ timeout: 20_000 });
+
+      const armory = page.locator("#btnDefensesToggle");
+      if (portrait) await armory.tap();
+      await page.locator('.pick[data-defense="arc_spine"]').tap();
+
+      // The center build cell in Tidebreak Shoals stays under both taps.
+      const x = viewport.width / 2;
+      const y = viewport.height / 2 - 3;
+      await page.touchscreen.tap(x, y);
+      await expect(page.locator("#statShells")).toHaveText("20");
+      await expect(page.locator("#placementDock")).toBeVisible();
+      await page.touchscreen.tap(x, y);
+
+      const actions = page.getByRole("group", { name: "Defense quick actions" });
+      await expect(actions).toBeVisible();
+      await expect(actions.getByRole("button", { name: /Upgrade to level 2/ })).toBeDisabled();
+      await actions.getByRole("button", { name: /Targeting: First/ }).tap();
+      await expect(actions.getByRole("button", { name: /Targeting: Last/ })).toBeVisible();
+      if (portrait) await expect(armory).toHaveAttribute("aria-expanded", "false");
+    });
+  });
+}

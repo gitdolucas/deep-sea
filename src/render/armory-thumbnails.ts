@@ -1,0 +1,130 @@
+import * as THREE from "three";
+import { ArcSpineTower } from "./arc-spine-tower.js";
+import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
+import type { DefenseTowerVisual } from "./defense-tower-visuals.js";
+import { TideheartLaserTower } from "./tideheart-laser-tower.js";
+import { VibrationZoneTower } from "./vibration-zone-models.js";
+
+const FRAME_SIZE = 256;
+const FRAMES_PER_SECOND = 30;
+const FRAME_PADDING = 1.2;
+const CAMERA_POSITION = new THREE.Vector3(2.2, 1.45, 3.5);
+const CAMERA_YAW = Math.atan2(CAMERA_POSITION.x, CAMERA_POSITION.z);
+
+function getIdleStep(tower: DefenseTowerVisual): ((time: number) => void) | undefined {
+  if (tower instanceof ArcSpineTower) return (time) => tower.updateMotion(time, 1, false);
+  if (tower instanceof BubbleShotgunTower) return (time) => tower.updatePreviewIdle(time, CAMERA_YAW);
+  if (tower instanceof VibrationZoneTower) return (time) => tower.updateMotion(time);
+  if (tower instanceof TideheartLaserTower) return (time) => tower.updateMotion(time, 0, 1);
+}
+
+function frameTower(tower: DefenseTowerVisual): THREE.OrthographicCamera {
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  camera.position.copy(CAMERA_POSITION);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  tower.updateMatrixWorld(true);
+
+  const bounds = new THREE.Box3();
+  const meshBounds = new THREE.Box3();
+  const modelView = new THREE.Matrix4();
+  tower.traverseVisible((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const geometry = object.geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    modelView.multiplyMatrices(camera.matrixWorldInverse, object.matrixWorld);
+    bounds.union(meshBounds.copy(geometry.boundingBox!).applyMatrix4(modelView));
+  });
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const half = Math.max(size.x, size.y) * FRAME_PADDING / 2;
+  camera.left = center.x - half;
+  camera.right = center.x + half;
+  camera.top = center.y + half;
+  camera.bottom = center.y - half;
+  camera.updateProjectionMatrix();
+  return camera;
+}
+
+type Thumbnail = {
+  host: HTMLElement;
+  context: CanvasRenderingContext2D;
+  scene: THREE.Scene;
+  camera: THREE.OrthographicCamera;
+  tower: DefenseTowerVisual;
+  stepIdle: (time: number) => void;
+};
+
+/** Renders all cards into one WebGL canvas and copies each tile into its card. */
+export class ArmoryThumbnails {
+  private readonly thumbnails: Thumbnail[] = [];
+  private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  private renderer?: THREE.WebGLRenderer | null;
+  private lastFrame = -1;
+
+  mount(host: HTMLElement, tower: DefenseTowerVisual): boolean {
+    const stepIdle = getIdleStep(tower);
+    if (!stepIdle) return false;
+    if (this.renderer === undefined) {
+      try {
+        this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        this.renderer.setScissorTest(true);
+      } catch {
+        this.renderer = null;
+      }
+    }
+    if (!this.renderer) return false;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = FRAME_SIZE;
+    const context = canvas.getContext("2d");
+    if (!context) return false;
+
+    const scene = new THREE.Scene();
+    const key = new THREE.DirectionalLight(0xffedd7, 2.5);
+    key.position.set(2, 4, 3);
+    const rim = new THREE.DirectionalLight(0x99dbff, 1.8);
+    rim.position.set(-3, 2, -3);
+    scene.add(tower, key, rim, new THREE.HemisphereLight(0xe5f5ff, 0x667592, 1.9));
+    stepIdle(0);
+    const camera = frameTower(tower);
+    this.thumbnails.push({ host, context, scene, camera, tower, stepIdle });
+    return true;
+  }
+
+  render(elapsed: number): void {
+    const renderer = this.renderer;
+    if (!renderer || this.thumbnails.length === 0 || renderer.getContext().isContextLost()) return;
+    const time = this.reducedMotion.matches ? 0 : elapsed;
+    const frame = Math.floor(time * FRAMES_PER_SECOND);
+    if (frame === this.lastFrame) return;
+    this.lastFrame = frame;
+    const source = renderer.domElement;
+    const width = this.thumbnails.length * FRAME_SIZE;
+    if (source.width !== width) renderer.setSize(width, FRAME_SIZE, false);
+
+    this.thumbnails.forEach(({ scene, camera, stepIdle }, index) => {
+      const x = index * FRAME_SIZE;
+      stepIdle(time);
+      renderer.setViewport(x, 0, FRAME_SIZE, FRAME_SIZE);
+      renderer.setScissor(x, 0, FRAME_SIZE, FRAME_SIZE);
+      renderer.render(scene, camera);
+    });
+    this.thumbnails.forEach(({ host, context }, index) => {
+      context.clearRect(0, 0, FRAME_SIZE, FRAME_SIZE);
+      context.drawImage(source, index * FRAME_SIZE, 0, FRAME_SIZE, FRAME_SIZE, 0, 0, FRAME_SIZE, FRAME_SIZE);
+      if (context.canvas.parentElement !== host) host.replaceChildren(context.canvas);
+    });
+  }
+
+  dispose(disposeTower: (tower: DefenseTowerVisual) => void): void {
+    for (const { context, tower } of this.thumbnails) {
+      context.canvas.remove();
+      disposeTower(tower);
+    }
+    this.thumbnails.length = 0;
+    this.renderer?.dispose();
+    this.renderer?.forceContextLoss();
+    this.renderer = null;
+  }
+}

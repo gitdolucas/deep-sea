@@ -27,6 +27,7 @@ import { salvageShellsForDefense } from "../game/defense-economy.js";
 import {
   buildDefenseUpgradeCompare,
   buildPlacedDefenseTooltipSpec,
+  formatTideheartDamageBonus,
 } from "../game/placed-defense-tooltip.js";
 import { hotbarIndexFromKey } from "../game/hotbar-key.js";
 import type {
@@ -63,6 +64,7 @@ import {
 } from "./game-sfx.js";
 import { placementCinematicPivotForCellWorld } from "./placement-camera-math.js";
 import { buildDecorationsGroup } from "./decorations.js";
+import { CartoonOutline } from "./cartoon-outline.js";
 import type { CitadelModels } from "./citadel-models.js";
 import { createDecorationMotion, type DecorationMotion } from "./decoration-motion.js";
 import type { MapTileModels } from "./map-tile-models.js";
@@ -144,6 +146,8 @@ import { syncInkVeilAuraForDefense } from "./ink-veil-aura.js";
 import { VibrationZoneRipples } from "./vibration-zone-ripples.js";
 import { VibrationEnemyTrails } from "./vibration-enemy-trails.js";
 import { GAMEPLAY_TIPS } from "./gameplay-tips.js";
+import { ArmoryThumbnails } from "./armory-thumbnails.js";
+import { DefenseCellUi, usesTargetPriority } from "./defense-cell-ui.js";
 import {
   mountDefenseCardIcon,
   mountDefenseInventoryThumb,
@@ -167,6 +171,11 @@ type EnemyDeathVisual = {
 
 const DEATH_SETTLE_SECONDS = 0.22;
 const NEUTRAL_ENEMY_ROTATION = new THREE.Quaternion();
+const ENEMY_DISPLAY_NAMES: Record<EnemyTypeKey, string> = {
+  stoneclaw: "Stoneclaw",
+  razoreel: "Razoreel",
+  abyssal_colossus: "Abyssal Colossus",
+};
 
 function makeBarBillboard(
   width: number,
@@ -306,6 +315,8 @@ const ORTHO_MAP_FIT_ZOOM_SAFETY = 0.96;
 const ORTHO_MAP_FIT_ABSOLUTE_FLOOR = 0.12;
 
 const MAP_PAN_ZOOM_SENS = 1;
+const MAP_TAP_SLOP_PX = 5;
+const TOUCH_MAP_TAP_SLOP_PX = 12;
 
 /** Ignore finger pairs closer than this when starting a pinch (px). */
 const PINCH_MIN_START_SEP_PX = 8;
@@ -383,6 +394,7 @@ export class GameApp {
   private readonly doc: MapDocument;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  private readonly cartoonOutline = new CartoonOutline();
   private readonly vibrationRipples = new VibrationZoneRipples(this.scene);
   private readonly vibrationTrails = new VibrationEnemyTrails(this.scene);
   private readonly camera: THREE.OrthographicCamera;
@@ -416,6 +428,8 @@ export class GameApp {
   private readonly selectionRangeGroup = new THREE.Group();
   private selectionRangeCacheKey: string | null = null;
   private selectedDefenseId: string | null = null;
+  private defenseDrawerOpen = false;
+  private readonly defenseCellUi: DefenseCellUi;
   private placementType: DefenseTypeKey | null = null;
   /** Semi-transparent tower at the hover or locked placement cell. */
   private readonly placementGhostGroup = new THREE.Group();
@@ -447,8 +461,6 @@ export class GameApp {
   /** `camera.zoom` snapshot when {@link placementArmed} becomes true. */
   private orthoZoomAtPlacementStart = 1;
   private placementPointerCaptureId: number | null = null;
-  /** Pointer down on an existing tower while in placement mode (short tap selects; no hold gesture). */
-  private placementDownOnTowerId: string | null = null;
   private readonly tmpPlacementOrbitLookAt = new THREE.Vector3();
   private enemyObjects = new Map<
     string,
@@ -497,7 +509,12 @@ export class GameApp {
   private nextDefenseId = 1;
   private readonly mount: HTMLElement;
   private readonly abortController = new AbortController();
-  private slotPointerStart: { x: number; y: number } | null = null;
+  private slotPointerStart: {
+    x: number;
+    y: number;
+    defenseId: string | null;
+    touch: boolean;
+  } | null = null;
   /**
    * Look-at pivot from defense-focus easing (map center ⟷ tower), before user pan offset.
    * Updated in {@link GameApp.syncDefenseFocusCamera}.
@@ -565,11 +582,13 @@ export class GameApp {
   private armoryExpanded = true;
   private missionBarExpanded = true;
   private armoryGridBuilt = false;
+  private readonly armoryThumbnails = new ArmoryThumbnails();
   private armoryNarrowMql: MediaQueryList | null = null;
   /** Cleans up {@link ResizeObserver} for inventory horizontal scroll fades. */
   private defenseInventoryScrollRo: ResizeObserver | null = null;
   /** Cached drawer UI key so we do not rebuild DOM every frame. */
   private defenseDrawerUiCache: string | null = null;
+  private tideheartBonusesUiCache: string | null = null;
   private readonly entitySpriteAtlas: EntitySpriteAtlas | null;
   private readonly razoreelTextures: RazoreelSpriteTextures | null;
   private readonly abyssalColossusTextures: AbyssalColossusSpriteTextures | null;
@@ -588,9 +607,16 @@ export class GameApp {
     citadelModels?: CitadelModels,
     private readonly tideheartLaserModels?: TideheartLaserModels,
     private readonly vibrationZoneModels?: VibrationZoneModels,
+    private readonly captureSize?: { width: number; height: number },
   ) {
     this.doc = doc;
     this.session = new GameSession(doc);
+    this.defenseCellUi = new DefenseCellUi(document.getElementById("gameHud"), {
+      select: (id) => this.selectDefense(id),
+      upgrade: () => this.onDefenseUpgrade(),
+      cycleTarget: () => this.onDefenseTargeting(),
+      details: () => this.openDefenseDrawer(),
+    });
     this.mount = mount ?? document.body;
     this.missionEndNav = missionEndNav ?? null;
     this.entitySpriteAtlas = entitySpriteAtlas ?? null;
@@ -601,8 +627,8 @@ export class GameApp {
     this.missionBarExpanded = this.readMissionBarExpandedInitial();
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(captureSize ? 1 : Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(captureSize?.width ?? window.innerWidth, captureSize?.height ?? window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.mount.appendChild(this.renderer.domElement);
 
@@ -629,8 +655,9 @@ export class GameApp {
     this.board = buildMapBoard(doc, {
       tileModels: mapTileModels,
       citadelModels,
-      animateTiles: !this.reduceMotion,
+      animateTiles: !this.reduceMotion && !captureSize,
     });
+    this.cartoonOutline.apply(this.board.citadel.root);
     this.scene.add(this.board.root);
     this.decorationsGroup = buildDecorationsGroup(doc, mapTileModels);
     this.scene.add(this.decorationsGroup);
@@ -670,6 +697,7 @@ export class GameApp {
       COLORS.gridMinor,
     );
     this.sceneGridHelper.position.y = SCENE_GRID_VISUAL_Y;
+    this.sceneGridHelper.visible = !captureSize;
     this.scene.add(this.sceneGridHelper);
 
     this.seabed = createSeabedOverlay(doc);
@@ -697,8 +725,8 @@ export class GameApp {
     this.mapPanOffset.set(0, 0, 0);
     this.applyCameraFromPivot();
     this.syncOrbitWithPlacement();
-    void prefetchGameSfx();
-    if (this.reduceMotion) this.finishMapBoardIntro();
+    if (!captureSize) void prefetchGameSfx();
+    if (this.reduceMotion || captureSize) this.finishMapBoardIntro();
     else this.beginMapBoardIntro();
 
     const ac = { signal: this.abortController.signal };
@@ -765,7 +793,6 @@ export class GameApp {
         }
         if (this.activeCanvasPointers.size === 0) {
           this.canvasGestureHadMultiTouch = false;
-          this.placementDownOnTowerId = null;
         }
       },
       ac,
@@ -856,22 +883,22 @@ export class GameApp {
     );
     document.getElementById("defenseDetailBackdrop")?.addEventListener(
       "click",
-      () => this.clearSelection(),
+      () => this.closeDefenseDrawer(),
       ac,
     );
     document.getElementById("defenseDetailDismiss")?.addEventListener(
       "click",
-      () => this.clearSelection(),
+      () => this.closeDefenseDrawer(),
       ac,
     );
     document.getElementById("defenseDetailTargeting")?.addEventListener(
       "click",
-      () => this.onDefenseDetailTargeting(),
+      () => this.onDefenseTargeting(),
       ac,
     );
     document.getElementById("defenseDetailUpgrade")?.addEventListener(
       "click",
-      () => this.onDefenseDetailUpgrade(),
+      () => this.onDefenseUpgrade(),
       ac,
     );
     document.getElementById("defenseDetailSalvage")?.addEventListener(
@@ -900,6 +927,17 @@ export class GameApp {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
+  /** Advance an isolated capture session by a fixed step and optionally render its next shot. */
+  captureFrame(dt: number, camera: THREE.Camera, positionCamera?: () => void): HTMLCanvasElement {
+    if (!this.captureSize) throw new Error("Capture requires a dedicated GameApp instance.");
+    this.clock.elapsedTime += dt;
+    this.stepScene(dt, camera, positionCamera);
+    this.updateTideheartBeamFx(camera);
+    this.updateSceneAtmosphere();
+    if (positionCamera) this.cartoonOutline.render(this.renderer, this.scene, camera);
+    return this.renderer.domElement;
+  }
+
   /**
    * Stop the render loop, release WebGL and Three.js resources, and remove listeners.
    */
@@ -909,6 +947,9 @@ export class GameApp {
     this.defenseInventoryScrollRo = null;
     this.abortController.abort();
     this.renderer.setAnimationLoop(null);
+    this.defenseCellUi.dispose();
+    this.syncDefenseDetailDrawerDom(null);
+    this.armoryThumbnails.dispose(disposeObject3DTree);
     this.decorationMotion?.dispose();
     this.stats.dom.remove();
     this.scene.remove(this.sceneGridHelper);
@@ -997,6 +1038,7 @@ export class GameApp {
     });
     this.enemyObjects.clear();
     this.defenseObjects.clear();
+    this.cartoonOutline.dispose();
     this.environmentTarget.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.mount) {
@@ -1054,6 +1096,7 @@ export class GameApp {
   }
 
   private onResize(): void {
+    if (this.captureSize) return;
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h);
@@ -1294,11 +1337,11 @@ export class GameApp {
       return;
     }
     const playing = this.session.getOutcome() === "playing";
-    const focused = playing && this.selectedDefenseId !== null;
+    const focused = playing && this.defenseDrawerOpen;
     this.mapPanEnabled = playing && !this.placementType && !focused;
     const focusZoomBusy =
       playing &&
-      (this.selectedDefenseId !== null || this.defenseFocusViewBlend > 0.02);
+      (focused || this.defenseFocusViewBlend > 0.02);
     this.mapZoomEnabled = !focusZoomBusy;
   }
 
@@ -1355,7 +1398,6 @@ export class GameApp {
     this.placementGesturePointerId = null;
     this.placementGestureHoldSec = 0;
     this.placementArmed = false;
-    this.placementDownOnTowerId = null;
     this.placementGhostGroup.visible = false;
     this.resetPlacementStability();
   }
@@ -1754,6 +1796,10 @@ export class GameApp {
 
     const dx = e.clientX - this.mapPanDragLast.x;
     const dy = e.clientY - this.mapPanDragLast.y;
+    if (this.slotPointerStart?.touch) {
+      if (dx * dx + dy * dy <= TOUCH_MAP_TAP_SLOP_PX ** 2) return;
+      this.slotPointerStart = null;
+    }
     this.mapPanDragLast = { x: e.clientX, y: e.clientY };
     if (dx === 0 && dy === 0) return;
 
@@ -1806,6 +1852,8 @@ export class GameApp {
     if (ev.key === "Escape") {
       if (this.placementType !== null) {
         this.clearPlacementMode();
+      } else if (this.defenseDrawerOpen) {
+        this.closeDefenseDrawer();
       } else {
         this.clearSelection();
       }
@@ -1827,6 +1875,10 @@ export class GameApp {
       return;
     }
     this.clearSelection();
+    if (this.armoryNarrowMql?.matches && this.armoryExpanded) {
+      this.armoryExpanded = false;
+      this.applyArmoryExpandedUi();
+    }
     this.placementType = type;
     this.placementHoverAllowed = null;
     this.disposePlacementGhostChildren();
@@ -1985,7 +2037,14 @@ export class GameApp {
       key.setAttribute("aria-hidden", "true");
       const thumb = document.createElement("span");
       thumb.className = "defense-inventory__thumb";
+      thumb.setAttribute("aria-hidden", "true");
       mountDefenseInventoryThumb(thumb, type);
+      const tower = createDefenseTowerMesh(
+        `armory_${type}`, type, 3, null,
+        this.arcSpineModels, this.bubbleShotgunModels,
+        this.tideheartLaserModels, this.vibrationZoneModels,
+      );
+      if (!this.armoryThumbnails.mount(thumb, tower)) disposeObject3DTree(tower);
       const invSvg = thumb.querySelector(".defense-focus-card__icon-svg");
       if (invSvg) {
         invSvg.classList.remove("defense-focus-card__icon-svg");
@@ -2146,6 +2205,7 @@ export class GameApp {
 
     const playing = this.session.getOutcome() === "playing";
     const open = playing && snap !== null;
+    this.stats.dom.hidden = open;
     if (backdrop) {
       backdrop.hidden = !open;
       backdrop.setAttribute("aria-hidden", open ? "false" : "true");
@@ -2160,12 +2220,14 @@ export class GameApp {
     if (!snap || !statsHost || !mechHost || !title || !sub || !iconHost) return;
 
     const spec = buildPlacedDefenseTooltipSpec(snap);
+    const hasTargetPriority = usesTargetPriority(snap.type);
     title.textContent = spec.title;
     sub.textContent = `Level ${spec.level} · [${snap.position[0]}, ${snap.position[1]}] · ${snap.id}`;
     mountDefenseCardIcon(iconHost, snap.type, 56, 56);
 
     statsHost.replaceChildren();
     for (const row of spec.core) {
+      if (row.label === "Targeting" && !hasTargetPriority) continue;
       const wrap = document.createElement("div");
       wrap.className = "defense-detail-drawer__stat-row";
       const k = document.createElement("span");
@@ -2187,6 +2249,7 @@ export class GameApp {
 
     const tgt = spec.core.find((r) => r.label === "Targeting");
     if (btnTarget) {
+      btnTarget.hidden = !hasTargetPriority;
       btnTarget.textContent = `Targeting: ${tgt?.value ?? snap.targetMode}`;
       btnTarget.disabled = !playing;
     }
@@ -2201,9 +2264,7 @@ export class GameApp {
     };
 
     const shells = this.session.economy.getShells();
-    const dc = new DefenseController(snap);
-    const base = buildCostL1(snap.type);
-    const upCost = dc.upgradeShellCost(base);
+    const upCost = DefenseController.upgradeShellCost(snap.level, buildCostL1(snap.type));
     const hintEl = document.getElementById("defenseDetailUpgradeHint");
     const compareEl = document.getElementById("defenseDetailUpgradeCompare");
     const maxEl = document.getElementById("defenseDetailUpgradeMax");
@@ -2317,6 +2378,39 @@ export class GameApp {
     }
   }
 
+  private syncTideheartBonusesUi(defenseId: string | null): void {
+    const bonuses = defenseId === null ? [] : this.session.getTideheartTargetBonuses(defenseId);
+    const key = defenseId === null ? "" : JSON.stringify([defenseId, bonuses]);
+    if (key === this.tideheartBonusesUiCache) return;
+
+    const section = document.getElementById("defenseDetailTideheartBonuses");
+    const list = document.getElementById("defenseDetailTideheartBonusList");
+    if (!section || !list) return;
+    this.tideheartBonusesUiCache = key;
+    section.hidden = defenseId === null;
+    list.replaceChildren();
+    if (section.hidden) return;
+
+    if (bonuses.length === 0) {
+      const empty = document.createElement("li");
+      empty.textContent = "Hit an enemy to track its bonus.";
+      list.appendChild(empty);
+      return;
+    }
+
+    for (const { enemyId, enemyType, damageBonus } of bonuses) {
+      const row = document.createElement("li");
+      row.className = "defense-detail-drawer__stat-row";
+      const name = document.createElement("span");
+      name.textContent = `${ENEMY_DISPLAY_NAMES[enemyType]} #${enemyId.replace(/^enemy_/, "")}`;
+      const value = document.createElement("span");
+      value.className = "defense-detail-drawer__stat-v";
+      value.textContent = formatTideheartDamageBonus(damageBonus);
+      row.append(name, value);
+      list.appendChild(row);
+    }
+  }
+
   private syncDefenseDrawerUi(): void {
     const legacySel = document.getElementById(
       "section-selected-defense",
@@ -2324,11 +2418,12 @@ export class GameApp {
     if (legacySel) legacySel.hidden = true;
 
     const playing = this.session.getOutcome() === "playing";
-    const id = playing ? this.selectedDefenseId : null;
+    const id = playing && this.defenseDrawerOpen ? this.selectedDefenseId : null;
     const snap =
       id === null
         ? null
         : (this.session.map.getDefenses().find((d) => d.id === id) ?? null);
+    this.syncTideheartBonusesUi(snap?.type === "tideheart_laser" ? snap.id : null);
     const shells = this.session.economy.getShells();
     const key =
       snap === null
@@ -2339,21 +2434,19 @@ export class GameApp {
     this.syncDefenseDetailDrawerDom(snap);
   }
 
-  private onDefenseDetailTargeting(): void {
+  private onDefenseTargeting(): void {
     const id = this.selectedDefenseId;
     if (!id || this.session.getOutcome() !== "playing") return;
     this.session.cycleDefenseTargetMode(id);
-    this.defenseDrawerUiCache = null;
     this.syncDefenseDrawerUi();
   }
 
-  private onDefenseDetailUpgrade(): void {
+  private onDefenseUpgrade(): void {
     const id = this.selectedDefenseId;
     if (!id || this.session.getOutcome() !== "playing") return;
     if (this.session.tryUpgradeDefense(id)) {
       playDefenseUpgradeSfx();
       this.updateHud();
-      this.defenseDrawerUiCache = null;
       this.syncDefenseDrawerUi();
     }
   }
@@ -2447,6 +2540,7 @@ export class GameApp {
       this.clearSelection();
     } else if (this.session.map.getDefenses().some((defense) => defense.id === id)) {
       this.selectDefense(id);
+      this.openDefenseDrawer();
     }
   }
 
@@ -2462,30 +2556,38 @@ export class GameApp {
       this.rebuildPlacementRangeRings();
       this.syncOrbitWithPlacement();
     }
-    const prevSelected = this.selectedDefenseId;
     this.selectedDefenseId = id;
-    playDefenseDetailOpenSfx();
-    if (prevSelected === null) {
-      this.orthoZoomAtFocusStart = this.camera.zoom;
-    }
-    this.defenseDrawerUiCache = null;
     this.refreshInventoryUi();
-    window.requestAnimationFrame(() => {
-      (
-        document.querySelector(
-          "[data-drawer-initial-focus]",
-        ) as HTMLElement | null
-      )?.focus();
-    });
+  }
+
+  private openDefenseDrawer(): void {
+    if (this.selectedDefenseId === null || this.session.getOutcome() !== "playing") return;
+    if (!this.defenseDrawerOpen) {
+      this.defenseDrawerOpen = true;
+      this.orthoZoomAtFocusStart = this.camera.zoom;
+      playDefenseDetailOpenSfx();
+    }
+    this.defenseCellUi.setVisible(false);
+    this.syncDefenseDrawerUi();
+    document.querySelector<HTMLElement>("[data-drawer-initial-focus]")?.focus();
+  }
+
+  private closeDefenseDrawer(): void {
+    this.defenseDrawerOpen = false;
+    this.syncDefenseDrawerUi();
+    this.syncDefenseCellUi();
+    this.defenseCellUi.focusDetailsButton();
+    playDefenseDetailCloseSfx();
   }
 
   private clearSelection(): void {
-    const hadDrawer = this.selectedDefenseId !== null;
+    const hadDrawer = this.defenseDrawerOpen;
     const playing = this.session.getOutcome() === "playing";
+    this.defenseDrawerOpen = false;
     this.selectedDefenseId = null;
+    this.defenseCellUi.hideActions();
     this.selectionRangeCacheKey = null;
     this.selectionRangeGroup.visible = false;
-    this.defenseDrawerUiCache = null;
     this.syncDefenseDrawerUi();
     if (hadDrawer && playing) playDefenseDetailCloseSfx();
   }
@@ -2499,11 +2601,7 @@ export class GameApp {
     }
     const snap = this.session.map.getDefenses().find((d) => d.id === sid);
     if (!snap) {
-      this.selectedDefenseId = null;
-      this.selectionRangeGroup.visible = false;
-      this.selectionRangeCacheKey = null;
-      this.defenseDrawerUiCache = null;
-      this.syncDefenseDrawerUi();
+      this.clearSelection();
       return;
     }
     const emphasized =
@@ -2582,6 +2680,13 @@ export class GameApp {
     return this.pickGridCellAtClient(e.clientX, e.clientY);
   }
 
+  private pickDefenseAt(e: PointerEvent): string | null {
+    const tower = this.pickDefenseTowerAt(e);
+    if (tower !== null) return tower;
+    const cell = this.pickGridCell(e);
+    return cell ? this.session.map.getDefenseAt([cell.gx, cell.gz])?.id ?? null : null;
+  }
+
   private pickDefenseTowerAt(e: PointerEvent): string | null {
     this.setPointerNDC(e);
     this.raycaster.setFromCamera(this.pointer, this.camera);
@@ -2647,7 +2752,7 @@ export class GameApp {
   }
 
   private onSlotPointerDown(e: PointerEvent): void {
-    if (e.button !== 0) return;
+    if (e.pointerType !== "touch" && e.button !== 0) return;
     if (this.session.getOutcome() !== "playing") return;
     const el = this.renderer.domElement;
     const r = el.getBoundingClientRect();
@@ -2665,7 +2770,13 @@ export class GameApp {
       y: e.clientY,
     });
     if (firstContact) {
-      this.slotPointerStart = { x: e.clientX, y: e.clientY };
+      const touch = e.pointerType === "touch" || e.pointerType === "pen";
+      this.slotPointerStart = {
+        x: e.clientX,
+        y: e.clientY,
+        defenseId: touch || this.placementType !== null ? this.pickDefenseAt(e) : null,
+        touch,
+      };
     }
     this.updateMapNavigateEnabled();
 
@@ -2680,11 +2791,7 @@ export class GameApp {
         this.beginPinchIfTwoTouches();
       }
     } else if (this.placementType !== null) {
-      const downTower = this.pickDefenseTowerAt(e);
-      if (downTower) {
-        this.placementDownOnTowerId = downTower;
-      } else {
-        this.placementDownOnTowerId = null;
+      if (this.slotPointerStart?.defenseId === null) {
         this.beginPlacementPointerGesture(e, el);
       }
     } else if (this.mapPanEnabled) {
@@ -2701,7 +2808,7 @@ export class GameApp {
   }
 
   private onSlotPointerUp(e: PointerEvent): void {
-    if (e.button !== 0) return;
+    if (e.pointerType !== "touch" && e.button !== 0) return;
     const wasTrackedOnCanvas = this.activeCanvasPointers.has(e.pointerId);
     const placementGestureEnded =
       wasTrackedOnCanvas &&
@@ -2732,13 +2839,12 @@ export class GameApp {
     const start = this.slotPointerStart;
     this.slotPointerStart = null;
     if (!start || this.session.getOutcome() !== "playing") return;
-    if (wasTrackedOnCanvas && suppressTapFromMultiTouch) {
-      this.placementDownOnTowerId = null;
-      return;
-    }
+    if (wasTrackedOnCanvas && suppressTapFromMultiTouch) return;
 
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
+    const tapSlop = start.touch ? TOUCH_MAP_TAP_SLOP_PX : MAP_TAP_SLOP_PX;
+    const isTap = dx * dx + dy * dy <= tapSlop ** 2;
 
     if (placementGestureEnded && this.placementType !== null) {
       const elRect = this.renderer.domElement.getBoundingClientRect();
@@ -2756,18 +2862,16 @@ export class GameApp {
             this.tryCommitDefensePurchaseAt(cell0);
           }
         }
-      } else if (dx * dx + dy * dy <= 25 && insideCanvas) {
+      } else if (isTap && insideCanvas) {
         const cell1 = this.pickGridCell(e);
         if (cell1 && this.canPlaceTower(cell1.gx, cell1.gz)) {
           this.tryCommitDefensePurchaseAt(cell1);
         }
       }
-      this.placementDownOnTowerId = null;
       return;
     }
 
-    this.placementDownOnTowerId = null;
-    if (dx * dx + dy * dy > 25) return;
+    if (!isTap) return;
 
     const el = this.renderer.domElement;
     const r = el.getBoundingClientRect();
@@ -2780,7 +2884,7 @@ export class GameApp {
       return;
     }
 
-    const clickedTower = this.pickDefenseTowerAt(e);
+    const clickedTower = start.defenseId ?? this.pickDefenseAt(e);
     if (clickedTower) {
       this.selectDefense(clickedTower);
       return;
@@ -2935,9 +3039,7 @@ export class GameApp {
     this.syncHudRailsInertOverlayLock();
   }
 
-  private frame(): void {
-    this.stats.begin();
-    const dt = this.clock.getDelta();
+  private stepScene(dt: number, camera: THREE.Camera, positionCamera?: () => void): void {
     if (this.mapBoardIntroActive) {
       this.mapBoardIntroElapsed += Math.min(dt, 0.1);
       if (
@@ -2959,25 +3061,23 @@ export class GameApp {
       }
     }
     if (this.session.getOutcome() === "playing" && !this.mapBoardIntroActive) {
-      const focus =
-        this.selectedDefenseId !== null &&
-        this.session.getOutcome() === "playing";
-      const baseDt = focus ? dt * DEFENSE_FOCUS_TICK_SCALE : dt;
+      const baseDt = this.defenseDrawerOpen ? dt * DEFENSE_FOCUS_TICK_SCALE : dt;
       const simDt = baseDt * this.simTimeScale;
       if (simDt > 0) {
         this.session.tick(simDt);
       }
     }
+    positionCamera?.();
     const castleHp = this.session.castle.getCurrentHp();
     const holdFinalCollapse = castleHp === 0 &&
       (this.citadelDefeatShot?.elapsed ?? 0) < CITADEL_DEFEAT_APPROACH_SEC;
     this.board.citadel.setHealth(castleHp, this.session.castle.maxHp);
-    if (castleHp === 0 && !this.mapBoardIntroActive) this.stepCitadelDefeatCamera(dt);
+    if (castleHp === 0 && !this.mapBoardIntroActive && !this.captureSize) this.stepCitadelDefeatCamera(dt);
     this.board.citadel.update(dt, holdFinalCollapse);
-    this.syncDefenses(dt);
+    this.syncDefenses(dt, camera);
     this.updateSelectionRangeOverlay();
     const kills = this.session.consumeKillShellPops();
-    this.syncEnemies(dt, kills);
+    this.syncEnemies(dt, kills, camera);
     if (this.mapBoardIntroActive) {
       for (const v of this.defenseObjects.values()) {
         v.root.visible = false;
@@ -2988,10 +3088,16 @@ export class GameApp {
     }
     this.syncBubbleAttackFx(dt);
     this.applyCombatVfx();
-    this.applyKillShellFloats(kills);
+    if (!this.captureSize) this.applyKillShellFloats(kills);
     this.syncCannonAttackFx(dt);
     this.updateChainFx(dt);
     updateArcSpineHitSparkles(this.arcSpineHitSparkles, dt, this.scene);
+  }
+
+  private frame(): void {
+    this.stats.begin();
+    const dt = this.clock.getDelta();
+    this.stepScene(dt, this.camera);
     this.updateHud();
     this.syncWaveProgress();
     this.refreshInventoryUi();
@@ -3018,12 +3124,21 @@ export class GameApp {
       this.applyCameraFromPivot();
       this.stepMapPanRecenter(dt);
       this.applyCameraFromPivot();
-    this.updateTideheartBeamFx();
+      this.updateTideheartBeamFx();
     }
+    this.syncDefenseCellUi();
+    this.updateSceneAtmosphere();
+    if (!this.mapBoardIntroActive && this.armoryExpanded && this.placementType === null && !this.defenseDrawerOpen &&
+        this.session.getOutcome() === "playing") {
+      this.armoryThumbnails.render(this.clock.elapsedTime);
+    }
+    this.cartoonOutline.render(this.renderer, this.scene, this.camera);
+    this.stats.end();
+  }
+
+  private updateSceneAtmosphere(): void {
     this.seabed.material.uniforms.uTime.value = this.clock.elapsedTime;
     this.decorationMotion?.update(this.clock.elapsedTime);
-    this.renderer.render(this.scene, this.camera);
-    this.stats.end();
   }
 
   /**
@@ -3038,7 +3153,7 @@ export class GameApp {
     this.updateMapNavigateEnabled();
 
     const playing = this.session.getOutcome() === "playing";
-    const id = this.selectedDefenseId;
+    const id = this.defenseDrawerOpen ? this.selectedDefenseId : null;
     const snap =
       playing && id
         ? this.session.map.getDefenses().find((d) => d.id === id)
@@ -3161,13 +3276,15 @@ export class GameApp {
   }
 
   private buildEnemyVisual(type: EnemyTypeKey): EnemyVisualBuild {
-    return createEnemyVisual(
+    const visual = createEnemyVisual(
       type,
       this.entitySpriteAtlas,
       this.razoreelTextures,
       this.abyssalColossusTextures,
       this.enemyModels,
     );
+    this.cartoonOutline.apply(visual.root);
+    return visual;
   }
 
   private startEnemyDeath(kill: EnemyKill): void {
@@ -3215,7 +3332,7 @@ export class GameApp {
     }
   }
 
-  private syncEnemies(dt: number, kills: readonly EnemyKill[]): void {
+  private syncEnemies(dt: number, kills: readonly EnemyKill[], camera: THREE.Camera): void {
     this.stepEnemyDeaths(dt);
     const elapsed = this.clock.elapsedTime;
     const alive = new Set<string>();
@@ -3234,6 +3351,7 @@ export class GameApp {
           COLORS.enemyHpBarFill,
         );
         bar.group.position.y = visual.hpBarY;
+        bar.group.visible = !this.captureSize;
         visual.root.add(bar.group);
         this.scene.add(visual.root);
         vis = {
@@ -3268,21 +3386,21 @@ export class GameApp {
       vis.root.rotation.set(twist.x, twist.y, twist.z);
       const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 0;
       vis.bar.setFillRatio(hpRatio);
-      vis.bar.group.quaternion.copy(this.camera.quaternion);
+      vis.bar.group.quaternion.copy(camera.quaternion);
       if (vis.model) {
         faceEnemyModel(vis.model, heading);
       } else if (e.enemyType === "razoreel") {
         updateRazoreelWalkSprite(
           vis.spriteBillboard,
           heading,
-          this.camera,
+          camera,
           elapsed,
         );
       } else if (e.enemyType === "abyssal_colossus") {
         updateAbyssalColossusWalkSprite(
           vis.spriteBillboard,
           heading,
-          this.camera,
+          camera,
           elapsed,
         );
       }
@@ -3299,7 +3417,7 @@ export class GameApp {
     }
   }
 
-  private syncDefenses(dt: number): void {
+  private syncDefenses(dt: number, camera: THREE.Camera): void {
     const wanted = new Set<string>();
     this.vibrationRipples.beginEmitters();
     for (const d of this.session.map.getDefenses()) {
@@ -3325,6 +3443,7 @@ export class GameApp {
           this.tideheartLaserModels,
           this.vibrationZoneModels,
         );
+        this.cartoonOutline.apply(tower);
         if (vis) {
           this.disposeTideheartVolley(d.id);
           vis.tower.removeFromParent();
@@ -3340,6 +3459,7 @@ export class GameApp {
             COLORS.cooldownBarBg,
             COLORS.cooldownBarFill,
           );
+          bar.group.visible = !this.captureSize;
           root.add(tower, bar.group);
           this.scene.add(root);
           vis = { root, tower, bar, towerLevel };
@@ -3353,7 +3473,7 @@ export class GameApp {
       const remaining = this.session.getDefenseCooldownRemaining(d.id);
       const cdRatio = interval > 0 ? remaining / interval : 0;
       vis.bar.setFillRatio(cdRatio);
-      vis.bar.group.quaternion.copy(this.camera.quaternion);
+      vis.bar.group.quaternion.copy(camera.quaternion);
       const ready = THREE.MathUtils.clamp(1 - cdRatio, 0, 1);
       const selected = this.selectedDefenseId === d.id;
       if (vis.tower instanceof ArcSpineTower) {
@@ -3394,8 +3514,33 @@ export class GameApp {
         this.scene.remove(vis.root);
         disposeObject3DTree(vis.root);
         this.defenseObjects.delete(id);
+        this.defenseCellUi.removeUpgradeMarker(id);
       }
     }
+  }
+
+  private syncDefenseCellUi(): void {
+    const visible = !this.mapBoardIntroActive && !this.defenseDrawerOpen &&
+      this.session.getOutcome() === "playing";
+    this.defenseCellUi.setVisible(visible);
+    if (!visible) return;
+
+    this.camera.updateMatrixWorld();
+    const shells = this.session.economy.getShells();
+    let selectedFound = false;
+    for (const snap of this.session.map.getDefenses()) {
+      const visual = this.defenseObjects.get(snap.id);
+      if (!visual) continue;
+      const cost = DefenseController.upgradeShellCost(snap.level, buildCostL1(snap.type));
+      const position = visual.root.position;
+      const topY = position.y + visual.bar.group.position.y;
+      this.defenseCellUi.syncUpgradeMarker(snap, cost !== null && shells >= cost, position, topY, this.camera);
+      if (snap.id === this.selectedDefenseId) {
+        selectedFound = true;
+        this.defenseCellUi.syncActions(snap, cost, shells, position, MAP_TILE_SURFACE_Y, this.camera);
+      }
+    }
+    if (!selectedFound) this.defenseCellUi.hideActions();
   }
 
   private syncBubbleAttackFx(dt: number): void {
@@ -3512,7 +3657,7 @@ export class GameApp {
         pts.push(
           worldFromGrid(h.position[0], h.position[1], this.doc, 0.6),
         );
-        this.spawnDamagePopup(h.damage, h.position[0], h.position[1]);
+        this.spawnDamagePopup(h, snap.type);
         if (evt.chainLightningVfx === true) {
           spawnArcSpineHitSparkles(
             h.position[0],
@@ -3617,7 +3762,7 @@ export class GameApp {
     this.tideheartVolleys.delete(id);
   }
 
-  private updateTideheartBeamFx(): void {
+  private updateTideheartBeamFx(camera: THREE.Camera = this.camera): void {
     const now = this.clock.elapsedTime;
     for (const [id, volley] of this.tideheartVolleys) {
       if (volley.beamCount === 0) continue;
@@ -3640,21 +3785,22 @@ export class GameApp {
           if (index === 0) tower.aimAt(beam.end);
           tower.writeEmitterPosition(index, start);
         }
-        beam.mesh.update(start, beam.end, this.camera, now, fade);
+        beam.mesh.update(start, beam.end, camera, now, fade);
       }
     }
   }
 
-  private spawnDamagePopup(dmg: number, gx: number, gz: number): void {
+  private spawnDamagePopup(hit: TowerHitRecord, defenseType: DefenseTypeKey): void {
     const layer = document.getElementById("damageLayer");
     if (!layer) return;
+    const { damage, position: [gx, gz] } = hit;
     const w = worldFromGrid(gx, gz, this.doc, 0.8);
     const v = w.clone().project(this.camera);
     const x = (v.x * 0.5 + 0.5) * window.innerWidth;
     const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
     const el = document.createElement("div");
-    el.className = "damage-pop" + (dmg <= 1 ? " armor" : "");
-    el.textContent = String(dmg);
+    el.className = "damage-pop" + (damage <= 1 ? " armor" : "");
+    el.textContent = defenseType === "tideheart_laser" ? damage.toFixed(1) : String(damage);
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
     layer.appendChild(el);

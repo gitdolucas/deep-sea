@@ -25,12 +25,13 @@ import {
 } from "./defense-economy.js";
 import { DefenseController } from "./defense-controller.js";
 import { MVP_STARTING_SHELLS } from "./mvp-constants.js";
-import type { DefenseTypeKey, GridPos, TargetMode } from "./types.js";
+import type { DefenseTypeKey, EnemyTypeKey, GridPos, TargetMode } from "./types.js";
 import { applyAurasFromDefenses } from "./aura-system.js";
 import {
   DIRECT_DAMAGE,
   FIRE_COOLDOWN_SEC,
   attackRangeTiles,
+  tideheartDamageBonusForHits,
 } from "./combat-balance.js";
 import { damageAfterArmorEffective } from "./combat-damage.js";
 import {
@@ -55,6 +56,12 @@ import {
 
 export type GameOutcome = "playing" | "win" | "lose";
 
+type TideheartTargetBonus = {
+  enemyId: string;
+  enemyType: EnemyTypeKey;
+  damageBonus: number;
+};
+
 /** One orthogonal step when repositioning a defense from the focus UI (grid / map axes). */
 export type DefenseMoveStep = "up" | "down" | "left" | "right";
 
@@ -73,6 +80,7 @@ export class GameSession {
   private outcome: GameOutcome = "playing";
   private pendingCombat: TowerAttackResult[] = [];
   private readonly laserBeamAccum = new Map<string, number>();
+  private readonly tideheartHits = new Map<string, WeakMap<EnemyController, number>>();
   private bubbleProjectiles: BubbleProjectileState[] = [];
   private readonly bubbleShotgunAims = new Map<string, GridPos>();
   private bubblePopFx: BubblePopFx[] = [];
@@ -138,6 +146,24 @@ export class GameSession {
 
   getEnemies(): ReadonlyMap<string, EnemyController> {
     return this.enemies;
+  }
+
+  /** Accumulated bonus for the next hit on each living enemy this Tideheart has hit. */
+  getTideheartTargetBonuses(defenseId: string): TideheartTargetBonus[] {
+    const hitsByEnemy = this.tideheartHits.get(defenseId);
+    if (!hitsByEnemy) return [];
+
+    const bonuses: TideheartTargetBonus[] = [];
+    for (const enemy of this.enemies.values()) {
+      const hits = hitsByEnemy.get(enemy);
+      if (hits === undefined || !enemy.isAlive()) continue;
+      bonuses.push({
+        enemyId: enemy.id,
+        enemyType: enemy.enemyType,
+        damageBonus: tideheartDamageBonusForHits(hits),
+      });
+    }
+    return bonuses;
   }
 
   getLivingEnemyCount(): number {
@@ -235,7 +261,7 @@ export class GameSession {
     const before = this.map.getDefenses().find((d) => d.id === defenseId);
     if (!before || before.level >= 3) return false;
     const base = buildCostL1(before.type);
-    const cost = new DefenseController(before).upgradeShellCost(base);
+    const cost = DefenseController.upgradeShellCost(before.level, base);
     if (cost === null || !this.economy.trySpend(cost)) return false;
     if (!this.map.tryIncrementDefenseLevel(defenseId)) {
       this.economy.refund(cost);
@@ -280,6 +306,7 @@ export class GameSession {
     this.economy.refund(salvage);
     this.defenseCooldowns.delete(defenseId);
     this.laserBeamAccum.delete(defenseId);
+    this.tideheartHits.delete(defenseId);
     for (let i = this.cannonProjectiles.length - 1; i >= 0; i--) {
       if (this.cannonProjectiles[i]!.defenseId === defenseId) {
         this.cannonProjectiles.splice(i, 1);
@@ -453,7 +480,12 @@ export class GameSession {
       let acc = this.laserBeamAccum.get(snap.id) ?? 0;
       acc += dt;
       const interval = FIRE_COOLDOWN_SEC.tideheart_laser[snap.level];
-      const dmg = DIRECT_DAMAGE.tideheart_laser[snap.level];
+      const baseDamage = DIRECT_DAMAGE.tideheart_laser[snap.level];
+      let hitsByEnemy = this.tideheartHits.get(snap.id);
+      if (!hitsByEnemy) {
+        hitsByEnemy = new WeakMap();
+        this.tideheartHits.set(snap.id, hitsByEnemy);
+      }
       const beamCount =
         snap.level === 1 ? 1 : snap.level === 2 ? 2 : 3;
       const defense = new DefenseController(snap);
@@ -477,8 +509,11 @@ export class GameSession {
         const firstHit = hits.length;
         for (const t of targets) {
           if (!t.isAlive()) continue;
-          const dealt = damageAfterArmorEffective(t, dmg);
+          const priorHits = hitsByEnemy.get(t) ?? 0;
+          const dealt = damageAfterArmorEffective(t, baseDamage) *
+            (1 + tideheartDamageBonusForHits(priorHits));
           t.applyDamage(dealt);
+          hitsByEnemy.set(t, priorHits + 1);
           if (!t.isAlive()) {
             const prev = this.defensePops.get(snap.id) ?? 0;
             this.defensePops.set(snap.id, prev + 1);

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deep Abyss TD — Reels</title>
+    <style>
+      html { color-scheme: dark; background: #050d1a; }
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; }
+      #reel { display: block; width: min(100vw, 56.25dvh); height: auto; }
+    </style>
+  </head>
+  <body>
+    <div id="game-source" hidden></div>
+    <canvas id="reel" aria-label="Teaser de Deep Abyss TD"></canvas>
+    <script type="module" src="/src/render/promo-reel.ts"></script>
+  </body>
+</html>

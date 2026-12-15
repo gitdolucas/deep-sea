@@ -102,8 +102,12 @@ export class DefenseController {
   }
 
   upgradeShellCost(baseBuildCost: number): number | null {
-    if (this.level >= 3) return null;
-    const mult = this.level === 1 ? 2 : 4;
+    return DefenseController.upgradeShellCost(this.level, baseBuildCost);
+  }
+
+  static upgradeShellCost(level: DefenseLevel, baseBuildCost: number): number | null {
+    if (level >= 3) return null;
+    const mult = level === 1 ? 2 : 4;
     return baseBuildCost * mult;
   }
 

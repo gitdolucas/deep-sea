@@ -3,6 +3,8 @@ import {
   CANNON_SPLASH_DAMAGE_FRAC,
   CANNON_SPLASH_RADIUS_TILES,
   DIRECT_DAMAGE,
+  TIDEHEART_DAMAGE_BONUS_PER_STACK,
+  TIDEHEART_HITS_PER_DAMAGE_STACK,
   VIBRATION_SLOW,
   INK_CITADEL_DAMAGE_MULT,
   BUBBLE_SPLASH_L3,
@@ -29,6 +31,18 @@ const DEFENSE_DISPLAY: Record<DefenseTypeKey, string> = {
   current_cannon: "Current Cannon",
   ink_veil: "Ink Veil",
 };
+
+const TIDEHEART_BONUS_FORMAT = new Intl.NumberFormat("en", {
+  style: "percent",
+  signDisplay: "always",
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  useGrouping: false,
+});
+
+export function formatTideheartDamageBonus(bonus: number): string {
+  return TIDEHEART_BONUS_FORMAT.format(bonus);
+}
 
 export type TowerTooltipRow = {
   label: string;
@@ -255,7 +269,10 @@ export function buildPlacedDefenseTooltipSpec(
       break;
     }
     case "tideheart_laser": {
-      mechanics.push("Hitscan beam — continuous tick damage");
+      mechanics.push(
+        "Hitscan beam — continuous tick damage",
+        `${formatTideheartDamageBonus(TIDEHEART_DAMAGE_BONUS_PER_STACK)} damage per ${TIDEHEART_HITS_PER_DAMAGE_STACK} hits on the same enemy, with no cap`,
+      );
       break;
     }
     case "bubble_shotgun": {

@@ -6,6 +6,13 @@ import type { DefenseLevel, DefenseTypeKey } from "./types.js";
 /** L3 Vibration DoT per pulse (`EnemyController.tickDamageOverTime`). */
 export const VIBRATION_DOT_DAMAGE_PER_TICK = 2;
 
+export const TIDEHEART_HITS_PER_DAMAGE_STACK = 5;
+export const TIDEHEART_DAMAGE_BONUS_PER_STACK = 0.01;
+
+export function tideheartDamageBonusForHits(hits: number): number {
+  return Math.floor(hits / TIDEHEART_HITS_PER_DAMAGE_STACK) * TIDEHEART_DAMAGE_BONUS_PER_STACK;
+}
+
 /** Direct hit / beam tick damage before armor (0 = utility-only tick). */
 export const DIRECT_DAMAGE: Record<DefenseTypeKey, Record<DefenseLevel, number>> =
   {

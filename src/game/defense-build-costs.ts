@@ -13,13 +13,11 @@ export const DEFENSE_BUILD_COST_L1: Record<DefenseTypeKey, number> = {
   ink_veil: 27,
 };
 
-/** UI / armory list order (hotbar 1–6, keyboard order) */
+/** Defenses offered in the armory, in keyboard shortcut order. */
 export const ARMORY_DEFENSE_ORDER: readonly DefenseTypeKey[] = [
   "arc_spine",
   "bubble_shotgun",
   "vibration_zone",
-  "current_cannon",
-  "ink_veil",
   "tideheart_laser",
 ];
 
