@@ -644,13 +644,19 @@ export class GameApp {
     const room = new RoomEnvironment();
     this.environmentTarget = pmrem.fromScene(room, 0);
     this.scene.environment = this.environmentTarget.texture;
+    if (captureSize) this.scene.environmentIntensity = 0.45;
     room.dispose();
     pmrem.dispose();
 
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.45));
-    const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+    this.scene.add(new THREE.AmbientLight(captureSize ? 0xa0c9ff : 0xffffff, 0.45));
+    const sun = new THREE.DirectionalLight(captureSize ? 0xa3edff : 0xffffff, captureSize ? 1.05 : 0.85);
     sun.position.set(8, 18, 10);
     this.scene.add(sun);
+    if (captureSize) {
+      const rim = new THREE.DirectionalLight(0x9f68ff, 0.55);
+      rim.position.set(-5, 4, -8);
+      this.scene.add(rim);
+    }
 
     this.board = buildMapBoard(doc, {
       tileModels: mapTileModels,
@@ -3443,6 +3449,12 @@ export class GameApp {
           this.tideheartLaserModels,
           this.vibrationZoneModels,
         );
+        if (this.captureSize && d.type === "current_cannon" && tower instanceof THREE.Mesh) {
+          const material = tower.material as THREE.MeshStandardMaterial;
+          material.color.setHex(0x586d75);
+          material.emissive.setHex(0x1c566b);
+          material.metalness = 0.55;
+        }
         this.cartoonOutline.apply(tower);
         if (vis) {
           this.disposeTideheartVolley(d.id);
