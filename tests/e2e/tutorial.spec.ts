@@ -1,8 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import firstSpark from "../../tutorial/01-first-spark.json" with { type: "json" };
-import splitCurrent from "../../tutorial/02-split-current.json" with { type: "json" };
 import bubbleNarrows from "../../tutorial/03-bubble-narrows.json" with { type: "json" };
-import resonantBend from "../../tutorial/04-resonant-bend.json" with { type: "json" };
 import tideheartReach from "../../tutorial/05-tideheart-reach.json" with { type: "json" };
 import citadelCrossroads from "../../tutorial/06-citadel-crossroads.json" with { type: "json" };
 import type { TutorialObjective } from "../../src/game/tutorial-objectives.js";
@@ -15,7 +13,7 @@ test.describe.configure({ timeout: 90_000 });
 async function shortenPhase(
   page: Page,
   filename: string,
-  doc: typeof firstSpark | typeof splitCurrent | typeof bubbleNarrows | typeof resonantBend | typeof tideheartReach | typeof citadelCrossroads,
+  doc: typeof firstSpark | typeof bubbleNarrows | typeof tideheartReach | typeof citadelCrossroads,
   citadelHp: number,
   options: {
     objectives?: readonly TutorialObjective[];
@@ -97,7 +95,7 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(objectives).toContainText("2 / 2");
   await expect(speed).toHaveValue("2");
   await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator("#descentProgress")).toHaveText("1 / 6 cleared");
+  await expect(page.locator("#descentProgress")).toHaveText("1 / 4 cleared");
 });
 
 test("a shell shortfall keeps the guided build and upgrade available", async ({ page }) => {
@@ -171,7 +169,7 @@ async function dive(page: Page, name: string, mapId: string): Promise<void> {
   await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", mapId);
 }
 
-test("tutorial trail unlocks the next phase on victory and remembers it after reload", async ({ page }) => {
+test("clearing First Spark unlocks Bubble Narrows and Bubble Shotgun after reload", async ({ page }) => {
   await shortenPhase(page, "01-first-spark.json", firstSpark, 20);
   await page.goto("/");
   await expect(page.locator(".descent-node:disabled")).toHaveCount(17);
@@ -179,9 +177,8 @@ test("tutorial trail unlocks the next phase on victory and remembers it after re
   await expect(page).toHaveURL(/\/tutorial\/?$/);
   await expect(page.getByRole("heading", { name: "Tutorial", exact: true })).toBeVisible();
   const phases = page.locator(".descent-node");
-  await expect(phases).toHaveCount(6);
-  await expect(phases.nth(1)).toBeDisabled();
-  await expect(phases.nth(2)).toBeDisabled();
+  await expect(phases).toHaveCount(4);
+  await expect(page.locator(".descent-node:disabled")).toHaveCount(3);
   await expect(page.getByText("Clear First Spark to unlock.")).toBeVisible();
 
   await page.locator("#btnQuickDive").click();
@@ -191,19 +188,22 @@ test("tutorial trail unlocks the next phase on victory and remembers it after re
   await expect(armory).toHaveAttribute("data-defense", "arc_spine");
   await page.locator("#sendWave").click();
   await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator("#descentProgress")).toHaveText("1 / 6 cleared");
+  await expect(page.locator("#descentProgress")).toHaveText("1 / 4 cleared");
   await expect(phases.nth(1)).toBeEnabled();
   await expect(phases.nth(2)).toBeDisabled();
 
   await page.reload();
-  await expect(page.locator("#btnQuickDive")).toContainText("02 · Split Current");
+  await expect(page.locator("#btnQuickDive")).toContainText("02 · Bubble Narrows");
   await expect(phases.nth(1)).toBeEnabled();
   await page.locator("#btnQuickDive").click();
-  await dive(page, "Split Current", "tutorial_02_split_current");
-  await expect(page.locator("#waveProgressFraction")).toHaveText(/1\s*\/\s*5/);
+  await dive(page, bubbleNarrows.name, bubbleNarrows.id);
+  await expect(armory).toHaveCount(2);
+  await expect(armory.nth(0)).toHaveAttribute("data-defense", "arc_spine");
+  await expect(armory.nth(1)).toHaveAttribute("data-defense", "bubble_shotgun");
+  await expect(page.locator("#waveProgressFraction")).toHaveText(/1\s*\/\s*3/);
   await page.locator("#btnMainMenu").click();
   await page.locator("#quitConfirmYes").click();
-  await expect(page.locator("#descentProgress")).toHaveText("1 / 6 cleared");
+  await expect(page.locator("#descentProgress")).toHaveText("1 / 4 cleared");
 
   await page.getByRole("link", { name: "Back to campaign" }).click();
   await expect(page.getByRole("heading", { name: "Deep Abyss" })).toBeVisible();
@@ -211,87 +211,61 @@ test("tutorial trail unlocks the next phase on victory and remembers it after re
   await expect(page.locator("#descentProgress")).toHaveText("0 / 17 cleared");
 });
 
-test("clearing Split Current unlocks Bubble Narrows and Bubble Shotgun", async ({ page }) => {
-  await page.addInitScript(() => {
-    const key = "deepSeaClearedMissions";
-    if (!localStorage.getItem(key)) {
-      localStorage.setItem(key, JSON.stringify(["tutorial_01_first_spark"]));
-    }
-  });
-  await shortenPhase(page, "02-split-current.json", splitCurrent, 20);
+test("clearing Bubble Narrows unlocks Tideheart Reach, Vibration Zone, and Tideheart Laser", async ({ page }) => {
+  await seedTutorialProgress(page, [firstSpark.id]);
+  await shortenPhase(page, "03-bubble-narrows.json", bubbleNarrows, 20);
   await page.goto("/tutorial/");
   const third = page.locator(".descent-node").nth(2);
   await expect(third).toBeDisabled();
   await page.locator("#btnQuickDive").click();
-  await dive(page, "Split Current", "tutorial_02_split_current");
-  await page.locator("#sendWave").click();
-  await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
-  await expect(third).toBeEnabled();
-  await expect(page.locator("#descentProgress")).toHaveText("2 / 6 cleared");
-  await expect(page.locator(".descent-node").nth(3)).toBeDisabled();
-
-  await page.reload();
-  await expect(page.locator("#btnQuickDive")).toContainText("03 · Bubble Narrows");
-  await page.locator("#btnQuickDive").click();
-  await dive(page, "Bubble Narrows", "tutorial_03_bubble_narrows");
-  const armory = page.locator("#defenseInventoryGrid button[data-defense]");
-  await expect(armory).toHaveCount(2);
-  await expect(armory.nth(0)).toHaveAttribute("data-defense", "arc_spine");
-  await expect(armory.nth(1)).toHaveAttribute("data-defense", "bubble_shotgun");
-});
-
-test("clearing Bubble Narrows unlocks Resonant Bend and Vibration Zone", async ({ page }) => {
-  await page.addInitScript(() => {
-    const key = "deepSeaClearedMissions";
-    if (!localStorage.getItem(key)) {
-      localStorage.setItem(key, JSON.stringify(["tutorial_01_first_spark", "tutorial_02_split_current"]));
-    }
-  });
-  await shortenPhase(page, "03-bubble-narrows.json", bubbleNarrows, 20);
-  await page.goto("/tutorial/");
-  const fourth = page.locator(".descent-node").nth(3);
-  await expect(fourth).toBeDisabled();
-  await page.locator("#btnQuickDive").click();
-  await dive(page, "Bubble Narrows", "tutorial_03_bubble_narrows");
-  await page.locator("#sendWave").click();
-  await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
-  await expect(fourth).toBeEnabled();
-  await expect(page.locator("#descentProgress")).toHaveText("3 / 6 cleared");
-
-  await page.reload();
-  await expect(page.locator("#btnQuickDive")).toContainText("04 · Resonant Bend");
-  await page.locator("#btnQuickDive").click();
-  await dive(page, "Resonant Bend", "tutorial_04_resonant_bend");
-  const armory = page.locator("#defenseInventoryGrid button[data-defense]");
-  await expect(armory).toHaveCount(3);
-  await expect(armory.nth(2)).toHaveAttribute("data-defense", "vibration_zone");
-});
-
-test("clearing Resonant Bend unlocks Tideheart Reach and Tideheart Laser", async ({ page }) => {
-  await page.addInitScript(() => {
-    const key = "deepSeaClearedMissions";
-    if (!localStorage.getItem(key)) {
-      localStorage.setItem(key, JSON.stringify([
-        "tutorial_01_first_spark", "tutorial_02_split_current", "tutorial_03_bubble_narrows",
-      ]));
-    }
-  });
-  await shortenPhase(page, "04-resonant-bend.json", resonantBend, 20);
-  await page.goto("/tutorial/");
-  const fifth = page.locator(".descent-node").nth(4);
-  await expect(fifth).toBeDisabled();
-  await page.locator("#btnQuickDive").click();
-  await dive(page, "Resonant Bend", "tutorial_04_resonant_bend");
+  await dive(page, bubbleNarrows.name, bubbleNarrows.id);
+  await expect(page.locator("#defenseInventoryGrid [data-defense=vibration_zone]")).toHaveCount(0);
   await expect(page.locator("#defenseInventoryGrid [data-defense=tideheart_laser]")).toHaveCount(0);
   await page.locator("#sendWave").click();
   await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator("#descentProgress")).toHaveText("4 / 6 cleared");
-  await expect(fifth).toBeEnabled();
+  await expect(page.locator("#descentProgress")).toHaveText("2 / 4 cleared");
+  await expect(third).toBeEnabled();
+  await expect(page.locator(".descent-node").nth(3)).toBeDisabled();
 
   await page.reload();
-  await expect(page.locator("#btnQuickDive")).toContainText("05 · Tideheart Reach");
+  await expect(page.locator("#btnQuickDive")).toContainText("03 · Tideheart Reach");
   await page.locator("#btnQuickDive").click();
+  await dive(page, tideheartReach.name, tideheartReach.id);
+  const armory = page.locator("#defenseInventoryGrid button[data-defense]");
+  await expect(armory).toHaveCount(4);
+  await expect(armory.nth(2)).toHaveAttribute("data-defense", "vibration_zone");
+  await expect(armory.nth(3)).toHaveAttribute("data-defense", "tideheart_laser");
+  await expect(page.locator("#waveProgressFraction")).toHaveText(/1\s*\/\s*6/);
+});
+
+test("a legacy save can replay Bubble Narrows and continue to Tideheart Reach", async ({ page }) => {
+  await seedTutorialProgress(page, [
+    firstSpark.id, "tutorial_02_split_current", bubbleNarrows.id, "tutorial_04_resonant_bend",
+  ]);
+  await page.goto("/tutorial/");
+  await expect(page.locator("#descentProgress")).toHaveText("2 / 4 cleared");
+  await expect(page.locator("#btnQuickDive")).toContainText("03 · Tideheart Reach");
+  await page.locator(".descent-node").nth(1).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: bubbleNarrows.name })).toBeVisible();
+  await page.locator("#descentBriefBack").click();
+  await page.locator("#btnQuickDive").click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: tideheartReach.name })).toBeVisible();
+});
+
+test("mission briefing shows separate cards for armored and unarmored enemies", async ({ page }) => {
+  await seedTutorialProgress(page, [firstSpark.id, bubbleNarrows.id]);
+  await page.goto("/tutorial/");
+
   const threats = page.locator("#descentBriefThreats").getByRole("listitem");
+  await page.locator(".descent-node").nth(1).click();
+  await expect(threats).toHaveCount(3);
+  const armoredCrab = threats.filter({ hasText: /Stoneclaw.*Armored/ });
+  await expect(armoredCrab.getByText("×2", { exact: true })).toBeVisible();
+  await expect(threats.getByText("×22", { exact: true })).toBeVisible();
+  await expect(armoredCrab.locator("img")).toHaveAttribute("src", "/assets/enemies/stoneclaw-armored.png");
+
+  await page.locator("#descentBriefBack").click();
+  await page.locator(".descent-node").nth(2).click();
   await expect(threats).toHaveCount(6);
   for (const enemy of ["Stoneclaw", "Razoreel", "Abyssal Colossus"]) {
     const variants = threats.filter({ hasText: enemy });
@@ -301,64 +275,26 @@ test("clearing Resonant Bend unlocks Tideheart Reach and Tideheart Laser", async
   await expect(threats.filter({ hasText: /Abyssal Colossus.*Armored/ }).locator("img")).toHaveAttribute(
     "src", "/assets/enemies/abyssal-colossus-armored.png",
   );
-  await dive(page, "Tideheart Reach", "tutorial_05_tideheart_reach");
-  const armory = page.locator("#defenseInventoryGrid button[data-defense]");
-  await expect(armory).toHaveCount(4);
-  await expect(armory.nth(3)).toHaveAttribute("data-defense", "tideheart_laser");
-  await expect(page.locator("#waveProgressFraction")).toHaveText(/1\s*\/\s*6/);
-});
-
-test("mission briefing shows separate cards for armored and unarmored enemies", async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("deepSeaClearedMissions", JSON.stringify([
-      "tutorial_01_first_spark", "tutorial_02_split_current", "tutorial_03_bubble_narrows",
-    ]));
-  });
-  await page.goto("/tutorial/");
-
-  const threats = page.locator("#descentBriefThreats");
-  await page.locator(".descent-node").nth(2).click();
-  await expect(threats.getByRole("listitem")).toHaveCount(3);
-  const armoredCrab = threats.locator(".descent__threat--armored");
-  await expect(armoredCrab).toContainText("Stoneclaw");
-  await expect(armoredCrab).toContainText("Armored");
-  await expect(armoredCrab.getByText("×2", { exact: true })).toBeVisible();
-  await expect(threats.getByText("×22", { exact: true })).toBeVisible();
-  await expect(armoredCrab.locator("img")).toHaveAttribute("src", "/assets/enemies/stoneclaw-armored.png");
-
-  await page.locator("#descentBriefBack").click();
-  await page.locator(".descent-node").nth(3).click();
-  await expect(threats.getByRole("listitem")).toHaveCount(3);
-  const armoredEel = threats.locator(".descent__threat--armored");
-  await expect(armoredEel).toContainText("Razoreel");
-  await expect(armoredEel.getByText("×7", { exact: true })).toBeVisible();
-  await expect(threats.getByText("×4", { exact: true })).toBeVisible();
+  const armoredEel = threats.filter({ hasText: /Razoreel.*Armored/ });
+  await expect(armoredEel.getByText("×20", { exact: true })).toBeVisible();
   await expect(armoredEel.locator("img")).toHaveAttribute("src", "/assets/enemies/razoreel-armored.png");
 });
 
 test("clearing Tideheart Reach unlocks the ten-wave Citadel Crossroads", async ({ page }) => {
-  await page.addInitScript(() => {
-    const key = "deepSeaClearedMissions";
-    if (!localStorage.getItem(key)) {
-      localStorage.setItem(key, JSON.stringify([
-        "tutorial_01_first_spark", "tutorial_02_split_current",
-        "tutorial_03_bubble_narrows", "tutorial_04_resonant_bend",
-      ]));
-    }
-  });
+  await seedTutorialProgress(page, [firstSpark.id, bubbleNarrows.id]);
   await shortenPhase(page, "05-tideheart-reach.json", tideheartReach, 20);
   await page.goto("/tutorial/");
-  const sixth = page.locator(".descent-node").nth(5);
-  await expect(sixth).toBeDisabled();
+  const finale = page.locator(".descent-node").last();
+  await expect(finale).toBeDisabled();
   await page.locator("#btnQuickDive").click();
   await dive(page, "Tideheart Reach", "tutorial_05_tideheart_reach");
   await page.locator("#sendWave").click();
   await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator("#descentProgress")).toHaveText("5 / 6 cleared");
-  await expect(sixth).toBeEnabled();
+  await expect(page.locator("#descentProgress")).toHaveText("3 / 4 cleared");
+  await expect(finale).toBeEnabled();
 
   await page.reload();
-  await expect(page.locator("#btnQuickDive")).toContainText("06 · Citadel Crossroads");
+  await expect(page.locator("#btnQuickDive")).toContainText("04 · Citadel Crossroads");
   await page.locator("#btnQuickDive").click();
   await expect(page.getByText("4 coral paths", { exact: true })).toBeVisible();
   await dive(page, "Citadel Crossroads", "tutorial_06_citadel_crossroads");
@@ -373,7 +309,7 @@ test("losing a tutorial phase keeps the next phase locked", async ({ page }) => 
   await page.locator("#sendWave").click();
   await expect(page.locator("#overlayBtnMenu")).toBeVisible({ timeout: 30_000 });
   await page.locator("#overlayBtnMenu").click();
-  await expect(page.locator("#descentProgress")).toHaveText("0 / 6 cleared");
+  await expect(page.locator("#descentProgress")).toHaveText("0 / 4 cleared");
   await expect(page.locator(".descent-node").nth(1)).toBeDisabled();
 });
 
@@ -387,7 +323,7 @@ test("winning the tutorial finale opens its completion screen and unlocks the wh
   await expect(page.locator(".descent-node:disabled")).toHaveCount(17);
   await page.locator("#btnQuickDive").click();
   await expect(page).toHaveURL(/\/tutorial\/?$/);
-  await expect(page.locator("#btnQuickDive")).toContainText("06 · Citadel Crossroads");
+  await expect(page.locator("#btnQuickDive")).toContainText("04 · Citadel Crossroads");
   await page.locator("#btnQuickDive").click();
   await dive(page, "Citadel Crossroads", citadelCrossroads.id);
   await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();

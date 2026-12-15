@@ -2,10 +2,12 @@ import type { MapDocument } from "../game/map-types.js";
 import { loadClearedMissions } from "./campaign-progress.js";
 import type { LevelEntry } from "./levels.js";
 
-const maps = import.meta.glob<MapDocument>("../../tutorial/[0-9][0-9]-*.json", {
-  eager: true,
-  import: "default",
-});
+const maps = import.meta.glob<MapDocument>([
+  "../../tutorial/01-first-spark.json",
+  "../../tutorial/03-bubble-narrows.json",
+  "../../tutorial/05-tideheart-reach.json",
+  "../../tutorial/06-citadel-crossroads.json",
+], { eager: true, import: "default" });
 
 export const TUTORIAL_LEVELS: readonly (LevelEntry & { number: string })[] = Object.entries(maps)
   .sort(([left], [right]) => left.localeCompare(right))

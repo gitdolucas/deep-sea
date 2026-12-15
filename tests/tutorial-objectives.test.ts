@@ -4,17 +4,13 @@ import { buildCostL1 } from "../src/game/defense-build-costs.js";
 import { DefenseController } from "../src/game/defense-controller.js";
 import type { MapDocument } from "../src/game/map-types.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
+import { TUTORIAL_LEVELS } from "../src/render/tutorial-levels.js";
 import firstSpark from "../tutorial/01-first-spark.json" with { type: "json" };
 
-const maps = Object.values(import.meta.glob<MapDocument>("../tutorial/[0-9][0-9]-*.json", {
-  eager: true,
-  import: "default",
-}));
-
 describe("guided tutorial missions", () => {
-  const plans = maps.flatMap((doc) => [
-    { doc, name: doc.name, launch: "Send Wave" },
-    { doc, name: doc.name, launch: "prep countdown" },
+  const plans = TUTORIAL_LEVELS.flatMap(({ document: doc, name }) => [
+    { doc, name, launch: "Send Wave" },
+    { doc, name, launch: "prep countdown" },
   ]);
 
   it.each(plans)("defends the Citadel without leaks in $name with $launch", ({ doc, launch }) => {
