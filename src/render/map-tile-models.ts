@@ -10,6 +10,7 @@ const urls = import.meta.glob<string>("../../assets/map-tiles/*.glb", {
   query: "?url",
   import: "default",
 });
+const MAP_TILE_DOWNLOAD_TIMEOUT_MS = 10_000;
 
 export type MapTilePart = {
   geometry: THREE.BufferGeometry;
@@ -80,13 +81,28 @@ function readModel(scene: THREE.Group): MapTileModel {
   };
 }
 
+async function loadMapTileModel(url: string): Promise<MapTileModel> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), MAP_TILE_DOWNLOAD_TIMEOUT_MS);
+  let data: ArrayBuffer;
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`Map tile download failed (${response.status})`);
+    data = await response.arrayBuffer();
+  } finally {
+    clearTimeout(timeout);
+  }
+  const base = THREE.LoaderUtils.extractUrlBase(url);
+  const { scene } = await new GLTFLoader().parseAsync(data, base);
+  return readModel(scene);
+}
+
 export async function loadMapTileModels(): Promise<MapTileModels> {
   const entries = await Promise.all(Object.entries(urls).map(async ([path, url]) => {
     const name = path.slice(path.lastIndexOf("/") + 1, -4);
     let load = loads.get(name);
     if (!load) {
-      load = new GLTFLoader().loadAsync(url)
-        .then(({ scene }) => readModel(scene))
+      load = loadMapTileModel(url)
         .catch((error: unknown) => {
           loads.delete(name);
           console.warn(`[deep-sea] Failed to load map tile ${name}. Using its fallback.`, error);

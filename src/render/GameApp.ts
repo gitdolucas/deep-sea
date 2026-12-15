@@ -3526,7 +3526,7 @@ export class GameApp {
         this.scene.remove(vis.root);
         disposeObject3DTree(vis.root);
         this.defenseObjects.delete(id);
-        this.defenseCellUi.removeMarker(id);
+        this.defenseCellUi.removeUpgradeMarker(id);
       }
     }
   }
@@ -3546,7 +3546,7 @@ export class GameApp {
       const cost = DefenseController.upgradeShellCost(snap.level, buildCostL1(snap.type));
       const position = visual.root.position;
       const topY = position.y + visual.bar.group.position.y;
-      this.defenseCellUi.syncMarker(snap, cost !== null && shells >= cost, position, topY, this.camera);
+      this.defenseCellUi.syncUpgradeMarker(snap, cost !== null && shells >= cost, position, topY, this.camera);
       if (snap.id === this.selectedDefenseId) {
         selectedFound = true;
         this.defenseCellUi.syncActions(snap, cost, shells, position, MAP_TILE_SURFACE_Y, this.camera);

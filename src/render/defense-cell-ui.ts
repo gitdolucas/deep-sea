@@ -7,7 +7,6 @@ function icon(paths: string): string {
 }
 
 const UPGRADE_ICON = icon('<path d="M12 20V4m-6 6 6-6 6 6"/>');
-const QUICK_ACTIONS_ICON = icon('<path d="M5 12h.01m7 0h.01m7 0h.01" stroke-width="3"/>');
 const TARGET_MODE_UI: Record<TargetMode, { label: string; glyph: string }> = {
   first: { label: "First", glyph: icon('<path d="M3 12h13m-5-5 5 5-5 5m9-11v12"/>') },
   last: { label: "Last", glyph: icon('<path d="M21 12H8m5-5-5 5 5 5M4 6v12"/>') },
@@ -36,7 +35,6 @@ export class DefenseCellUi {
   private readonly upgradeLabel = document.createElement("span");
   private readonly costLabel = document.createElement("span");
   private readonly markers = new Map<string, HTMLButtonElement>();
-  private readonly showTouchMarkers = window.matchMedia("(any-pointer: coarse), (max-width: 720px)");
   private readonly projected = new Vector3();
   private targetMode: TargetMode | undefined;
 
@@ -70,7 +68,7 @@ export class DefenseCellUi {
     this.layer.hidden = !visible;
   }
 
-  syncMarker(
+  syncUpgradeMarker(
     snap: DefenseSnapshot,
     affordable: boolean,
     position: Vector3,
@@ -78,33 +76,26 @@ export class DefenseCellUi {
     camera: Camera,
   ): void {
     const { id, type } = snap;
-    const enabled = affordable || this.showTouchMarkers.matches;
     let marker = this.markers.get(id);
-    if (!enabled) {
+    if (!affordable) {
       if (marker) marker.hidden = true;
       return;
     }
     if (!marker) {
       marker = document.createElement("button");
       marker.type = "button";
-      marker.className = "defense-cell-marker";
+      marker.className = "defense-upgrade-marker";
       marker.dataset.defenseId = id;
+      marker.setAttribute("aria-label", `${ARMORY_DISPLAY_NAME[type]} · Upgrade available`);
+      marker.innerHTML = `<span class="defense-upgrade-marker__glyph">${UPGRADE_ICON}</span>`;
       marker.addEventListener("click", () => this.handlers.select(id));
       this.layer.prepend(marker);
       this.markers.set(id, marker);
     }
-    const kind = affordable ? "upgrade" : "actions";
-    if (marker.dataset.kind !== kind) {
-      marker.dataset.kind = kind;
-      marker.classList.toggle("defense-upgrade-marker", affordable);
-      const label = affordable ? "Upgrade available" : "Quick actions";
-      marker.setAttribute("aria-label", `${ARMORY_DISPLAY_NAME[type]} · ${label}`);
-      marker.innerHTML = `<span class="defense-cell-marker__glyph">${affordable ? UPGRADE_ICON : QUICK_ACTIONS_ICON}</span>`;
-    }
     marker.hidden = !this.positionAt(marker, position, topY, camera);
   }
 
-  removeMarker(id: string): void {
+  removeUpgradeMarker(id: string): void {
     this.markers.get(id)?.remove();
     this.markers.delete(id);
   }

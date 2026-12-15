@@ -3,8 +3,8 @@ import type { GameSession } from "../game/game-session.js";
 import { GameApp } from "./GameApp.js";
 import { mapGridOrigin } from "./board.js";
 import { PROMO_MAP } from "./promo-scenario.js";
+import { renderPromoSplash } from "./promo-splash.js";
 import { loadSceneAssets } from "./scene-assets.js";
-import splashUrl from "../../assets/splash/splash-art.png?url";
 
 const DURATION = 15;
 const LOGO_START = 14;
@@ -51,10 +51,8 @@ output.height = size.height;
 const ctx = output.getContext("2d", { alpha: false })!;
 ctx.scale(scale, scale);
 
-const splash = new Image();
-splash.src = splashUrl;
 const assets = await loadSceneAssets();
-await splash.decode();
+const splash = renderPromoSplash(assets, size.width, size.height);
 
 const app = new GameApp(PROMO_MAP, document.querySelector<HTMLElement>("#game-source")!, null, ...assets, size);
 const drone = new PerspectiveCamera(60, size.width / size.height, .08, 150);
@@ -116,12 +114,12 @@ vignette.addColorStop(1, "rgba(1, 7, 16, .64)");
 function drawLogo(time: number): void {
   const progress = time - LOGO_START;
   const height = SAFE_HEIGHT * (1.02 + progress * .05);
-  const width = height * splash.naturalWidth / splash.naturalHeight;
+  const width = height * splash.width / splash.height;
   ctx.drawImage(splash, (SAFE_WIDTH - width) / 2, (SAFE_HEIGHT - height) / 2, width, height);
-  const mask = ctx.createLinearGradient(0, 280, 0, 1580);
-  mask.addColorStop(0, "rgba(1, 9, 22, .2)");
-  mask.addColorStop(.5, "rgba(1, 9, 22, .8)");
-  mask.addColorStop(1, "rgba(1, 9, 22, .45)");
+  const mask = ctx.createLinearGradient(0, 160, 0, 1130);
+  mask.addColorStop(0, "rgba(1, 9, 22, .28)");
+  mask.addColorStop(.55, "rgba(1, 9, 22, .04)");
+  mask.addColorStop(1, "transparent");
   ctx.fillStyle = mask;
   ctx.fillRect(0, 0, SAFE_WIDTH, SAFE_HEIGHT);
   ctx.fillStyle = vignette;
@@ -129,8 +127,8 @@ function drawLogo(time: number): void {
 
   const zoom = 1 + progress * .05;
   ctx.save();
-  ctx.translate(540, 875);
-  ctx.scale(zoom, zoom);
+  ctx.translate(540, 312);
+  ctx.scale(zoom * .68, zoom * .68);
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
   ctx.shadowColor = "rgba(0, 0, 0, .85)";
@@ -207,6 +205,7 @@ if (params.has("capture")) {
   Object.assign(window, {
     promo: {
       duration: DURATION,
+      splash: () => splash.toDataURL("image/png").split(",", 2)[1],
       frame(frame: number, fps: number) {
         renderFrame(frame, fps);
         return output.toDataURL("image/jpeg", .94).split(",", 2)[1];
