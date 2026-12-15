@@ -1,425 +1,320 @@
 import * as THREE from "three";
-import type { MapDocument } from "../game/map-types.js";
+import type { BubbleColumnFxEvent } from "../game/bubble-column-fx-events.js";
 import type { BubblePopFx, BubbleProjectileState } from "../game/bubble-projectiles.js";
+import type { MapDocument } from "../game/map-types.js";
+import { MAP_TILE_SURFACE_Y, mapGridOrigin } from "./board.js";
+import { bubbleAttackFxTuning } from "./bubble-attack-fx-tuning.js";
 import {
-  getBubbleAttackFxTuning,
-  type BubbleAttackFxTuning,
-} from "./bubble-attack-fx-tuning.js";
-import { worldFromGrid } from "./board.js";
+  BUBBLE_FLIGHT_VERTEX,
+  BUBBLE_PLUME_VERTEX,
+  BUBBLE_POP_FRAGMENT,
+  BUBBLE_POP_VERTEX,
+  BUBBLE_SPRITE_FRAGMENT,
+} from "./bubble-attack-shaders.js";
+import { getBubbleColumnRenderConfig } from "./bubble-column-fx.js";
+import { MAX_PLUME_PARTICLES } from "./bubble-column-fx-tuning.js";
 
-let lastAppliedGeometryRev = -1;
+export const BUBBLE_FX_CAPACITY = { flight: 384, plume: 96, pop: 128 } as const;
 const MUZZLE_BLEND_TILES = 1.55;
+const FLIGHT_HEIGHT = 0.48;
+const POP_HEIGHT = MAP_TILE_SURFACE_Y + 0.085;
+const MERGE_WINDOW = 0.065;
+const MERGE_RADIUS_SQ = 0.22 ** 2;
 
-const bubbleClusterVertexShader = `
-attribute float aPhase;
+const FLIGHT_FIELDS = ["aCenterRadius", "aFlight"];
+const PLUME_FIELDS = ["aOriginStart", "aHeadingSeedLife", "aPlumeShape", "aPlumeStyle"];
+const POP_FIELDS = ["aOriginStart", "aPop"];
+const START = 3;
+const PLUME_LIFE = 7;
+const PLUME_KIND = 12;
+const POP_LIFE = 4;
+const POP_KIND = 6;
 
-uniform float uTime;
-uniform float uPointScale;
-uniform float uWobbleAmp;
-uniform float uWobbleFreqX;
-uniform float uWobbleFreqY;
-uniform float uWobbleFreqZ;
-uniform float uWobbleAmpYMul;
-uniform float uWobbleAmpZMul;
-uniform float uPointSizeMul;
-uniform float uPointSizeBase;
-uniform float uPointSizePhaseMul;
-uniform float uPointSizeCamDiv;
-uniform float uPointSizeZMin;
-uniform float uPointSizeClampMin;
-uniform float uPointSizeClampMax;
-
-varying float vPhase;
-
-void main() {
-  vPhase = aPhase;
-  vec3 pos = position;
-  float w = uWobbleAmp * uPointScale;
-  pos.x += sin(uTime * uWobbleFreqX + aPhase * 6.2831853) * w;
-  pos.y += sin(uTime * uWobbleFreqY + aPhase * 4.71238898) * w * uWobbleAmpYMul;
-  pos.z += cos(uTime * uWobbleFreqZ + aPhase * 5.49778714) * w * uWobbleAmpZMul;
-
-  vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-  gl_Position = projectionMatrix * mvPosition;
-
-  float pr = uPointSizeMul * uPointScale * (uPointSizeBase + uPointSizePhaseMul * aPhase);
-  gl_PointSize = clamp(
-    pr * (uPointSizeCamDiv / max(-mvPosition.z, uPointSizeZMin)),
-    uPointSizeClampMin,
-    uPointSizeClampMax
-  );
+function makeQuadGeometry(parts: number): THREE.InstancedBufferGeometry {
+  const vertices = new Float32Array(parts * 4 * 3);
+  const partIndices = new Float32Array(parts * 4);
+  const indices = new Uint16Array(parts * 6);
+  for (let part = 0; part < parts; part++) {
+    const vertex = part * 4;
+    vertices.set([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], vertex * 3);
+    partIndices.fill(part, vertex, vertex + 4);
+    indices.set([vertex, vertex + 1, vertex + 2, vertex, vertex + 2, vertex + 3], part * 6);
+  }
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+  geometry.setAttribute("aPart", new THREE.BufferAttribute(partIndices, 1));
+  geometry.instanceCount = 0;
+  return geometry;
 }
-`;
 
-const bubbleClusterFragmentShader = `
-uniform vec3 uColorCore;
-uniform vec3 uColorRim;
-uniform float uCoreSmoothOuter;
-uniform float uCoreSmoothInner;
-uniform float uRimInner0;
-uniform float uRimInner1;
-uniform float uRimOuter0;
-uniform float uRimOuter1;
-uniform float uRimColorMix;
-uniform float uAlphaCore;
-uniform float uAlphaRim;
-uniform float uAlphaBodyMin;
-uniform float uAlphaCoreBoost;
-uniform float uAlphaMax;
-uniform float uTwinkleBase;
-uniform float uTwinkleAmp;
-uniform float uTwinklePhaseMul;
-uniform float uTwinkleD;
+type QuadBatch = ReturnType<typeof makeQuadBatch>;
 
-varying float vPhase;
-
-void main() {
-  vec2 c = gl_PointCoord - vec2(0.5);
-  float d = length(c) * 2.0;
-  if (d > 1.0) discard;
-
-  float core = smoothstep(uCoreSmoothOuter, uCoreSmoothInner, d);
-  float rim =
-    smoothstep(uRimInner0, uRimInner1, d) * smoothstep(uRimOuter0, uRimOuter1, d);
-  float alpha = core * uAlphaCore + rim * uAlphaRim;
-  vec3 col = mix(uColorCore, uColorRim, clamp(rim * uRimColorMix, 0.0, 1.0));
-  float twinkle = uTwinkleBase + uTwinkleAmp * sin(vPhase * uTwinklePhaseMul + d * uTwinkleD);
-  col *= twinkle;
-  gl_FragColor = vec4(
-    col,
-    clamp(alpha * (uAlphaBodyMin + uAlphaCoreBoost * core), 0.0, uAlphaMax)
-  );
-}
-`;
-
-function createBubbleClusterMaterial(t: BubbleAttackFxTuning): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uPointScale: { value: 1 },
-      uColorCore: { value: new THREE.Color() },
-      uColorRim: { value: new THREE.Color() },
-      uWobbleAmp: { value: t.wobbleAmp },
-      uWobbleFreqX: { value: t.wobbleFreqX },
-      uWobbleFreqY: { value: t.wobbleFreqY },
-      uWobbleFreqZ: { value: t.wobbleFreqZ },
-      uWobbleAmpYMul: { value: t.wobbleAmpYMul },
-      uWobbleAmpZMul: { value: t.wobbleAmpZMul },
-      uPointSizeMul: { value: t.pointSizeMul },
-      uPointSizeBase: { value: t.pointSizeBase },
-      uPointSizePhaseMul: { value: t.pointSizePhaseMul },
-      uPointSizeCamDiv: { value: t.pointSizeCamDiv },
-      uPointSizeZMin: { value: t.pointSizeZMin },
-      uPointSizeClampMin: { value: t.pointSizeClampMin },
-      uPointSizeClampMax: { value: t.pointSizeClampMax },
-      uCoreSmoothOuter: { value: t.coreSmoothOuter },
-      uCoreSmoothInner: { value: t.coreSmoothInner },
-      uRimInner0: { value: t.rimInner0 },
-      uRimInner1: { value: t.rimInner1 },
-      uRimOuter0: { value: t.rimOuter0 },
-      uRimOuter1: { value: t.rimOuter1 },
-      uRimColorMix: { value: t.rimColorMix },
-      uAlphaCore: { value: t.alphaCore },
-      uAlphaRim: { value: t.alphaRim },
-      uAlphaBodyMin: { value: t.alphaBodyMin },
-      uAlphaCoreBoost: { value: t.alphaCoreBoost },
-      uAlphaMax: { value: t.alphaMax },
-      uTwinkleBase: { value: t.twinkleBase },
-      uTwinkleAmp: { value: t.twinkleAmp },
-      uTwinklePhaseMul: { value: t.twinklePhaseMul },
-      uTwinkleD: { value: t.twinkleD },
-    },
-    vertexShader: bubbleClusterVertexShader,
-    fragmentShader: bubbleClusterFragmentShader,
-    transparent: true,
-    depthWrite: t.depthWrite,
-    blending:
-      t.blending === "additive"
-        ? THREE.AdditiveBlending
-        : THREE.NormalBlending,
+function makeQuadBatch(
+  name: string,
+  capacity: number,
+  parts: number,
+  fields: readonly string[],
+  renderOrder: number,
+  vertexShader: string,
+  fragmentShader: string,
+  palette: Record<string, THREE.IUniform<THREE.Color>>,
+) {
+  const stride = fields.length * 4;
+  const data = new Float32Array(capacity * stride);
+  const buffer = new THREE.InstancedInterleavedBuffer(data, stride).setUsage(THREE.DynamicDrawUsage);
+  const geometry = makeQuadGeometry(parts);
+  fields.forEach((name, index) => {
+    geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, index * 4));
   });
+  const time = { value: 0 };
+  const tailLength = { value: 0 };
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+      ...palette,
+      uTime: time,
+      uTailLength: tailLength,
+    },
+    vertexShader,
+    fragmentShader,
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = name;
+  mesh.renderOrder = renderOrder;
+  mesh.visible = false;
+  // World centers and particle extents are in instance attributes.
+  mesh.frustumCulled = false;
+  mesh.raycast = () => {};
+  return { mesh, data, buffer, stride, capacity, time, tailLength, count: 0, dirty: false };
 }
 
-/** Deterministic RNG for stable particle layout per pool slot. */
-function mulberry32(seed: number): () => number {
-  return () => {
-    let t = (seed += 0x6d2b79f5);
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+function publish(batch: QuadBatch, now: number): void {
+  batch.time.value = now;
+  batch.mesh.geometry.instanceCount = batch.count;
+  batch.mesh.visible = batch.count > 0;
+  if (!batch.dirty || !batch.count) return;
+  batch.buffer.clearUpdateRanges();
+  batch.buffer.addUpdateRange(0, batch.count * batch.stride);
+  batch.buffer.needsUpdate = true;
+  batch.dirty = false;
 }
 
-/**
- * Fill positions + phases: horizontal teardrop, head-heavy density (+X),
- * thin on Y for a “flat-ish” underwater packet.
- */
-function fillTeardropClusterGeometry(
-  geom: THREE.BufferGeometry,
-  poolIndex: number,
-  t: BubbleAttackFxTuning,
-): void {
-  const n = Math.max(4, Math.round(t.clusterCount));
-  const pos = new Float32Array(n * 3);
-  const phase = new Float32Array(n);
-  const rnd = mulberry32((poolIndex + 1) * 0x9e3779b9 + 2463534242);
+function expire(batch: QuadBatch, now: number, lifeOffset: number): void {
+  const { data, stride } = batch;
+  const end = batch.count * stride;
+  let write = 0;
+  for (let read = 0; read < end; read += stride) {
+    if (now - data[read + START]! >= data[read + lifeOffset]!) continue;
+    if (write !== read) data.copyWithin(write, read, read + stride);
+    write += stride;
+  }
+  if (write === end) return;
+  batch.count = write / stride;
+  batch.dirty = true;
+}
 
-  const DROP_R = t.dropR;
-  const DROP_TAIL = t.dropTail;
-  const DROP_Y_HALF = t.dropYHalf;
-  const bias = t.headBiasExponent;
-
-  let placed = 0;
-  let attempts = 0;
-  const maxAttempts = n * 100;
-
-  while (placed < n && attempts < maxAttempts) {
-    attempts++;
-    const r1 = rnd();
-    const r2 = rnd();
-    const r3 = rnd();
-    const r4 = rnd();
-
-    const x = -DROP_TAIL + (DROP_TAIL + DROP_R) * Math.pow(r1, bias);
-
-    let maxW: number;
-    if (x >= 0) {
-      const s = DROP_R * DROP_R - x * x;
-      if (s < -1e-6) continue;
-      maxW = Math.sqrt(Math.max(0, s));
-    } else {
-      maxW = DROP_R * (1 + x / DROP_TAIL);
+/** At capacity, keep higher-priority effects and replace the oldest among equally important effects. */
+function timedSlot(batch: QuadBatch, kind: number, priorityOffset: number): number {
+  const { data, stride, count, capacity } = batch;
+  if (count < capacity) {
+    batch.count++;
+    return count * stride;
+  }
+  let slot = 0;
+  for (let index = stride; index < count * stride; index += stride) {
+    const priority = data[index + priorityOffset]!;
+    const weakest = data[slot + priorityOffset]!;
+    if (priority < weakest || (priority === weakest && data[index + START]! < data[slot + START]!)) {
+      slot = index;
     }
-
-    const z = (r2 * 2 - 1) * maxW;
-    if (x > 0 && x * x + z * z > DROP_R * DROP_R + 1e-5) continue;
-    if (x <= 0 && Math.abs(z) > maxW + 1e-5) continue;
-
-    const y = (r3 - 0.5) * 2 * DROP_Y_HALF;
-
-    pos[placed * 3] = x;
-    pos[placed * 3 + 1] = y;
-    pos[placed * 3 + 2] = z;
-    phase[placed] = r4;
-    placed++;
   }
-
-  while (placed < n) {
-    pos[placed * 3] = DROP_R * 0.35;
-    pos[placed * 3 + 1] = 0;
-    pos[placed * 3 + 2] = 0;
-    phase[placed] = rnd();
-    placed++;
-  }
-
-  geom.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geom.setAttribute("aPhase", new THREE.BufferAttribute(phase, 1));
+  return kind >= data[slot + priorityOffset]! ? slot : -1;
 }
 
-function applyBubbleTuningToMaterial(
-  mat: THREE.ShaderMaterial,
-  t: BubbleAttackFxTuning,
-): void {
-  mat.depthWrite = t.depthWrite;
-  mat.blending =
-    t.blending === "additive"
-      ? THREE.AdditiveBlending
-      : THREE.NormalBlending;
-  mat.transparent = true;
-
-  const u = mat.uniforms;
-  u.uWobbleAmp.value = t.wobbleAmp;
-  u.uWobbleFreqX.value = t.wobbleFreqX;
-  u.uWobbleFreqY.value = t.wobbleFreqY;
-  u.uWobbleFreqZ.value = t.wobbleFreqZ;
-  u.uWobbleAmpYMul.value = t.wobbleAmpYMul;
-  u.uWobbleAmpZMul.value = t.wobbleAmpZMul;
-  u.uPointSizeMul.value = t.pointSizeMul;
-  u.uPointSizeBase.value = t.pointSizeBase;
-  u.uPointSizePhaseMul.value = t.pointSizePhaseMul;
-  u.uPointSizeCamDiv.value = t.pointSizeCamDiv;
-  u.uPointSizeZMin.value = t.pointSizeZMin;
-  u.uPointSizeClampMin.value = t.pointSizeClampMin;
-  u.uPointSizeClampMax.value = t.pointSizeClampMax;
-  u.uCoreSmoothOuter.value = t.coreSmoothOuter;
-  u.uCoreSmoothInner.value = t.coreSmoothInner;
-  u.uRimInner0.value = t.rimInner0;
-  u.uRimInner1.value = t.rimInner1;
-  u.uRimOuter0.value = t.rimOuter0;
-  u.uRimOuter1.value = t.rimOuter1;
-  u.uRimColorMix.value = t.rimColorMix;
-  u.uAlphaCore.value = t.alphaCore;
-  u.uAlphaRim.value = t.alphaRim;
-  u.uAlphaBodyMin.value = t.alphaBodyMin;
-  u.uAlphaCoreBoost.value = t.alphaCoreBoost;
-  u.uAlphaMax.value = t.alphaMax;
-  u.uTwinkleBase.value = t.twinkleBase;
-  u.uTwinkleAmp.value = t.twinkleAmp;
-  u.uTwinklePhaseMul.value = t.twinklePhaseMul;
-  u.uTwinkleD.value = t.twinkleD;
+function hasRecentContact(
+  batch: QuadBatch, x: number, z: number, now: number, kind: number, priorityOffset: number,
+): boolean {
+  const { data, count, stride } = batch;
+  for (let index = 0; index < count * stride; index += stride) {
+    if (data[index + priorityOffset]! < kind || now - data[index + START]! > MERGE_WINDOW) continue;
+    const dx = data[index]! - x;
+    const dz = data[index + 2]! - z;
+    if (dx * dx + dz * dz <= MERGE_RADIUS_SQ) return true;
+  }
+  return false;
 }
 
-const _tmpCore = new THREE.Color();
-const _tmpRim = new THREE.Color();
-const _fwd = new THREE.Vector3();
-const _axisX = new THREE.Vector3(1, 0, 0);
+/** One batch each for flight, rising droplets and surface ripples. Simulation owns every projectile and hit. */
+export class BubbleAttackFx {
+  readonly root = new THREE.Group();
+  private readonly origin: THREE.Vector3;
+  private readonly palette = {
+    uBody: { value: new THREE.Color() },
+    uRim: { value: new THREE.Color() },
+    uSplash: { value: new THREE.Color() },
+    uSplashRim: { value: new THREE.Color() },
+  };
+  private readonly flight = makeQuadBatch(
+    "Bubble projectiles", BUBBLE_FX_CAPACITY.flight, 4, FLIGHT_FIELDS, 4,
+    BUBBLE_FLIGHT_VERTEX, BUBBLE_SPRITE_FRAGMENT, this.palette,
+  );
+  private readonly plume = makeQuadBatch(
+    "Bubble plumes", BUBBLE_FX_CAPACITY.plume, MAX_PLUME_PARTICLES, PLUME_FIELDS, 3,
+    BUBBLE_PLUME_VERTEX, BUBBLE_SPRITE_FRAGMENT, this.palette,
+  );
+  private readonly pop = makeQuadBatch(
+    "Bubble pop ripples", BUBBLE_FX_CAPACITY.pop, 1, POP_FIELDS, 1,
+    BUBBLE_POP_VERTEX, BUBBLE_POP_FRAGMENT, this.palette,
+  );
+  private readonly colors = { bodyColor: "", rimColor: "", splashColor: "", splashRimColor: "" };
 
-export type BubblePopRing = {
-  mesh: THREE.Mesh;
-  age: number;
-  splash: boolean;
-};
-
-/** Rebuild teardrop point positions for every pooled object (after shape/count tweaks). */
-export function rebuildBubbleProjectileGeometries(pool: THREE.Points[]): void {
-  const t = getBubbleAttackFxTuning();
-  for (let i = 0; i < pool.length; i++) {
-    fillTeardropClusterGeometry(pool[i]!.geometry, i, t);
-  }
-}
-
-/** Grow pooled bubble cluster Points to match active simulation count. */
-export function ensureBubbleProjectilePool(
-  parent: THREE.Group,
-  pool: THREE.Points[],
-  needed: number,
-): void {
-  const t = getBubbleAttackFxTuning();
-  while (pool.length < needed) {
-    const geom = new THREE.BufferGeometry();
-    fillTeardropClusterGeometry(geom, pool.length, t);
-    const mat = createBubbleClusterMaterial(t);
-    const pts = new THREE.Points(geom, mat);
-    pts.frustumCulled = false;
-    pts.renderOrder = t.renderOrder;
-    parent.add(pts);
-    pool.push(pts);
-  }
-}
-
-/** Sync poses, orientation to velocity, and shader uniforms; hides extras in the pool. */
-export function syncBubbleProjectileMeshes(
-  pool: THREE.Points[],
-  projectiles: readonly BubbleProjectileState[],
-  doc: MapDocument,
-  timeSec: number,
-  muzzleOrigins?: WeakMap<BubbleProjectileState, THREE.Vector3>,
-): void {
-  const t = getBubbleAttackFxTuning();
-  const rev = t.geometryRev;
-  if (rev !== lastAppliedGeometryRev) {
-    lastAppliedGeometryRev = rev;
-    rebuildBubbleProjectileGeometries(pool);
+  constructor(scene: THREE.Scene, doc: MapDocument) {
+    this.origin = mapGridOrigin(doc);
+    this.root.name = "Bubble Shotgun FX";
+    this.root.add(this.flight.mesh, this.plume.mesh, this.pop.mesh);
+    scene.add(this.root);
   }
 
-  for (let i = 0; i < pool.length; i++) {
-    const pts = pool[i]!;
-    if (i < projectiles.length) {
-      const p = projectiles[i]!;
-      pts.visible = true;
-      const mat = pts.material as THREE.ShaderMaterial;
-      applyBubbleTuningToMaterial(mat, t);
-
-      mat.uniforms.uTime.value = timeSec;
+  syncProjectiles(
+    projectiles: readonly BubbleProjectileState[],
+    now: number,
+    muzzleOrigins?: WeakMap<BubbleProjectileState, THREE.Vector3>,
+  ): void {
+    const batch = this.flight;
+    if (!projectiles.length && !batch.count) return;
+    const tuning = bubbleAttackFxTuning;
+    batch.count = Math.min(batch.capacity, projectiles.length);
+    batch.tailLength.value = tuning.tailLength;
+    for (let index = 0; index < batch.count; index++) {
+      const p = projectiles[index]!;
+      const offset = index * batch.stride;
+      const phase = ((p.volleyId ?? 0) * 0.000017 + p.vgx * 0.73 + p.vgz * 0.61) % 1;
       const splash = p.splash > 0;
-      _tmpCore.setStyle(splash ? t.colorCoreL3 : t.colorCore);
-      _tmpRim.setStyle(splash ? t.colorRimL3 : t.colorRim);
-      mat.uniforms.uColorCore.value.copy(_tmpCore);
-      mat.uniforms.uColorRim.value.copy(_tmpRim);
-
-      _fwd.set(p.vgx, 0, p.vgz);
-      if (_fwd.lengthSq() < 1e-10) {
-        _fwd.set(1, 0, 0);
-      } else {
-        _fwd.normalize();
-      }
-      pts.quaternion.setFromUnitVectors(_axisX, _fwd);
-
-      const bob =
-        t.bobBase +
-        t.bobAmp * Math.sin(timeSec * t.bobTimeScale + i * t.bobIndexSpread + p.traveled * t.bobTravelPhase);
-      pts.position.copy(worldFromGrid(p.gx, p.gz, doc, bob));
+      let x = p.gx - this.origin.x;
+      let y = FLIGHT_HEIGHT + tuning.bob * Math.sin(now * 5.4 + phase * Math.PI * 2);
+      let z = p.gz - this.origin.z;
       const muzzle = muzzleOrigins?.get(p);
       if (muzzle && p.traveled < MUZZLE_BLEND_TILES) {
         const blend = 1 - THREE.MathUtils.smoothstep(p.traveled, 0, MUZZLE_BLEND_TILES);
-        pts.position.x += (muzzle.x - pts.position.x + p.vgx * p.traveled) * blend;
-        pts.position.y = THREE.MathUtils.lerp(bob, muzzle.y, blend);
-        pts.position.z += (muzzle.z - pts.position.z + p.vgz * p.traveled) * blend;
+        x += (muzzle.x - x + p.vgx * p.traveled) * blend;
+        y = THREE.MathUtils.lerp(y, muzzle.y, blend);
+        z += (muzzle.z - z + p.vgz * p.traveled) * blend;
       }
+      batch.data[offset] = x;
+      batch.data[offset + 1] = y;
+      batch.data[offset + 2] = z;
+      batch.data[offset + 3] = tuning.radius * (splash ? tuning.splashScale : 1);
+      batch.data[offset + 4] = p.vgx;
+      batch.data[offset + 5] = p.vgz;
+      batch.data[offset + 6] = p.traveled;
+      batch.data[offset + 7] = Number(splash);
+    }
+    batch.dirty = true;
+    publish(batch, now);
+  }
 
-      const sc =
-        (splash ? t.scaleSplashMul : 1) *
-        (1 +
-          t.scalePulseAmp *
-            Math.sin(timeSec * t.scalePulseTime + p.traveled * t.scaleTravelPhase));
-      pts.scale.setScalar(sc);
-      mat.uniforms.uPointScale.value = sc;
-      pts.renderOrder = t.renderOrder;
-    } else {
-      pts.visible = false;
+  spawnColumns(
+    events: readonly BubbleColumnFxEvent[],
+    now: number,
+    getMuzzle?: (event: BubbleColumnFxEvent) => THREE.Vector3 | undefined,
+  ): void {
+    if (!events.length) return;
+    const batch = this.plume;
+    expire(batch, now, PLUME_LIFE);
+    for (const event of events) {
+      const config = getBubbleColumnRenderConfig(event);
+      if (!config.particleCount) continue;
+      const origin = config.variant === 1 ? getMuzzle?.(event) : undefined;
+      const x = origin?.x ?? event.from[0] - this.origin.x;
+      const z = origin?.z ?? event.from[1] - this.origin.z;
+      if (config.variant >= 2 && hasRecentContact(batch, x, z, now, config.variant, PLUME_KIND)) continue;
+      const offset = timedSlot(batch, config.variant, PLUME_KIND);
+      if (offset < 0) continue;
+      let dx = 0, dz = 0;
+      if (event.axis === "segment" && event.to) {
+        dx = event.to[0] - event.from[0];
+        dz = event.to[1] - event.from[1];
+      }
+      const length = Math.hypot(dx, dz) || 1;
+      const floor = config.variant === 0 ? POP_HEIGHT : FLIGHT_HEIGHT;
+      const data = batch.data;
+      data[offset] = x;
+      data[offset + 1] = origin?.y ?? floor;
+      data[offset + 2] = z;
+      data[offset + START] = now;
+      data[offset + 4] = dx / length;
+      data[offset + 5] = dz / length;
+      data[offset + 6] = (event.seed >>> 0) / 0x100000000;
+      data[offset + PLUME_LIFE] = config.duration;
+      data[offset + 8] = config.length;
+      data[offset + 9] = config.rise;
+      data[offset + 10] = config.radius;
+      data[offset + 11] = config.particleCount;
+      data[offset + PLUME_KIND] = config.variant;
+      data[offset + 13] = config.opacity;
+      batch.dirty = true;
     }
   }
-}
 
-/** Append expanding ring meshes for each pop event (caller owns lifecycle via update). */
-export function spawnBubblePopRings(
-  events: readonly BubblePopFx[],
-  doc: MapDocument,
-  scene: THREE.Scene,
-  rings: BubblePopRing[],
-): void {
-  const t = getBubbleAttackFxTuning();
-  const segs = Math.max(3, Math.round(t.ringSegments));
-  for (const e of events) {
-    const inner = e.splash ? t.ringInnerSplash : t.ringInner;
-    const outer = e.splash ? t.ringOuterSplash : t.ringOuter;
-    const geom = new THREE.RingGeometry(inner, outer, segs);
-    const mat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(e.splash ? t.ringColorSplash : t.ringColor),
-      transparent: true,
-      opacity: t.ringOpacity,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(geom, mat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.renderOrder = 1;
-    mesh.position.copy(worldFromGrid(e.gx, e.gz, doc, 0.34));
-    scene.add(mesh);
-    rings.push({
-      mesh,
-      age: 0,
-      splash: e.splash,
-    });
-  }
-}
-
-/** Call after removing / disposing all pooled bubble Points (materials disposed per-object). */
-export function disposeBubbleAttackFxShared(): void {
-  lastAppliedGeometryRev = -1;
-}
-
-export function updateBubblePopRings(
-  rings: BubblePopRing[],
-  dt: number,
-  scene: THREE.Scene,
-): void {
-  const t = getBubbleAttackFxTuning();
-  for (let i = rings.length - 1; i >= 0; i--) {
-    const r = rings[i]!;
-    r.age += dt;
-    const dur = r.splash ? t.popDurationSplash : t.popDuration;
-    const k = r.age / dur;
-    if (k >= 1) {
-      scene.remove(r.mesh);
-      r.mesh.geometry.dispose();
-      (r.mesh.material as THREE.Material).dispose();
-      rings.splice(i, 1);
-      continue;
+  spawnPops(events: readonly BubblePopFx[], now: number): void {
+    if (!events.length) return;
+    const batch = this.pop;
+    const tuning = bubbleAttackFxTuning;
+    expire(batch, now, POP_LIFE);
+    for (const event of events) {
+      const x = event.gx - this.origin.x;
+      const z = event.gz - this.origin.z;
+      const kind = Number(event.splash);
+      if (hasRecentContact(batch, x, z, now, kind, POP_KIND)) continue;
+      const offset = timedSlot(batch, kind, POP_KIND);
+      if (offset < 0) continue;
+      batch.data[offset] = x;
+      batch.data[offset + 1] = POP_HEIGHT;
+      batch.data[offset + 2] = z;
+      batch.data[offset + START] = now;
+      batch.data[offset + POP_LIFE] = event.splash ? tuning.splashPopDuration : tuning.popDuration;
+      batch.data[offset + 5] = event.splash ? tuning.splashPopRadius : tuning.popRadius;
+      batch.data[offset + POP_KIND] = kind;
+      batch.data[offset + 7] = (event.gx * 0.74 + event.gz * 0.63) % 1;
+      batch.dirty = true;
     }
-    const mat = r.mesh.material as THREE.MeshBasicMaterial;
-    mat.opacity = t.ringOpacity * (1 - k * k);
-    const s = 1 + k * t.ringScaleGrowth;
-    r.mesh.scale.set(s, s, s);
+  }
+
+  clearTransientEffects(): void {
+    this.plume.count = 0;
+    this.pop.count = 0;
+  }
+
+  update(now: number): void {
+    const t = bubbleAttackFxTuning;
+    if (this.colors.bodyColor !== t.bodyColor || this.colors.rimColor !== t.rimColor ||
+        this.colors.splashColor !== t.splashColor || this.colors.splashRimColor !== t.splashRimColor) {
+      this.palette.uBody.value.setStyle(t.bodyColor);
+      this.palette.uRim.value.setStyle(t.rimColor);
+      this.palette.uSplash.value.setStyle(t.splashColor);
+      this.palette.uSplashRim.value.setStyle(t.splashRimColor);
+      this.colors.bodyColor = t.bodyColor;
+      this.colors.rimColor = t.rimColor;
+      this.colors.splashColor = t.splashColor;
+      this.colors.splashRimColor = t.splashRimColor;
+    }
+    expire(this.plume, now, PLUME_LIFE);
+    expire(this.pop, now, POP_LIFE);
+    publish(this.plume, now);
+    publish(this.pop, now);
+  }
+
+  dispose(): void {
+    this.root.removeFromParent();
+    for (const { mesh } of [this.flight, this.plume, this.pop]) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    this.root.clear();
   }
 }

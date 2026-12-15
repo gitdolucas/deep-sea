@@ -19,11 +19,18 @@ export const SHOWCASE_MAP_DOCUMENT: MapDocument = (() => {
   const defenses: DefenseSnapshot[] = defenseColumns.map(([type, x]) => ({
     id: `showcase_${type}`,
     type,
-    position: [x, 3],
+    position: [x, type === "bubble_shotgun" ? 4 : 3],
     level: 1,
     targetMode: "closest",
   }));
   for (const level of [2, 3] as const) {
+    defenses.push({
+      id: `showcase_bubble_shotgun_l${level}`,
+      type: "bubble_shotgun",
+      position: [5, level * 3 + 1],
+      level,
+      targetMode: "closest",
+    });
     defenses.push({
       id: `showcase_tideheart_laser_l${level}`,
       type: "tideheart_laser",

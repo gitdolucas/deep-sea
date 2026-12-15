@@ -80,20 +80,7 @@ import {
   SHELL_EARN_POP_DURATION_SEC,
   TIDEHEART_BEAM_FX_DURATION,
 } from "./constants.js";
-import {
-  disposeBubbleAttackFxShared,
-  ensureBubbleProjectilePool,
-  spawnBubblePopRings,
-  syncBubbleProjectileMeshes,
-  updateBubblePopRings,
-  type BubblePopRing,
-} from "./bubble-attack-fx.js";
-import {
-  disposeBubbleColumnFx,
-  spawnBubbleColumns,
-  updateBubbleColumns,
-  type ActiveBubbleColumn,
-} from "./bubble-column-fx.js";
+import { BubbleAttackFx } from "./bubble-attack-fx.js";
 import {
   disposeCannonAttackFxShared,
   disposeCannonProjectilePool,
@@ -370,8 +357,6 @@ export type MissionEndNavigation = {
   returnAfterVictory?: boolean;
   /** Use the same combat timestep as the campaign balance simulations. */
   fixedCombatStep?: boolean;
-  /** Keep upcoming enemy lineups on the mission briefing. */
-  hideSpawnWavePreview?: boolean;
 };
 
 function makeRangeRingMesh(
@@ -516,13 +501,8 @@ export class GameApp {
     beams: { mesh: TideheartLaserBeam; enemyId: string; end: THREE.Vector3 }[];
   }>();
   private readonly tideheartBeamStart = new THREE.Vector3();
-  private readonly bubbleProjectileGroup = new THREE.Group();
-  private bubbleProjectilePool: THREE.Points[] = [];
+  private readonly bubbleFx: BubbleAttackFx;
   private readonly bubbleMuzzleOrigins = new WeakMap<BubbleProjectileState, THREE.Vector3>();
-  private bubblePopRings: BubblePopRing[] = [];
-  private readonly bubbleColumnGroup = new THREE.Group();
-  private bubbleColumnActive: ActiveBubbleColumn[] = [];
-  private bubbleColumnFreePool: THREE.Points[] = [];
   private readonly cannonProjectileGroup = new THREE.Group();
   private cannonProjectilePool: THREE.Mesh[] = [];
   private cannonBlastDecals: CannonBlastDecal[] = [];
@@ -665,7 +645,7 @@ export class GameApp {
     this.renderer.setSize(captureSize?.width ?? window.innerWidth, captureSize?.height ?? window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.mount.appendChild(this.renderer.domElement);
-    if (!captureSize && !missionEndNav?.hideSpawnWavePreview) {
+    if (!captureSize) {
       this.spawnWavePreview = new SpawnWavePreview(this.mount, doc, this.session.waveDirector);
     }
 
@@ -746,8 +726,7 @@ export class GameApp {
     this.seabed = createSeabedOverlay(doc);
     this.scene.add(this.seabed.mesh);
 
-    this.scene.add(this.bubbleProjectileGroup);
-    this.scene.add(this.bubbleColumnGroup);
+    this.bubbleFx = new BubbleAttackFx(this.scene, doc);
     this.scene.add(this.cannonProjectileGroup);
     this.scene.add(this.cannonColumnGroup);
 
@@ -1018,25 +997,7 @@ export class GameApp {
     }
     this.arcSpineHitSparkles = [];
     for (const id of this.tideheartVolleys.keys()) this.disposeTideheartVolley(id);
-    for (const r of this.bubblePopRings) {
-      this.scene.remove(r.mesh);
-      r.mesh.geometry.dispose();
-      (r.mesh.material as THREE.Material).dispose();
-    }
-    this.bubblePopRings.length = 0;
-    this.scene.remove(this.bubbleProjectileGroup);
-    for (const m of this.bubbleProjectilePool) {
-      m.geometry.dispose();
-      (m.material as THREE.Material).dispose();
-    }
-    this.bubbleProjectilePool.length = 0;
-    disposeBubbleAttackFxShared();
-    disposeBubbleColumnFx(
-      this.bubbleColumnGroup,
-      this.bubbleColumnActive,
-      this.bubbleColumnFreePool,
-    );
-    this.scene.remove(this.bubbleColumnGroup);
+    this.bubbleFx.dispose();
     this.scene.remove(this.cannonProjectileGroup);
     disposeCannonProjectilePool(this.cannonProjectilePool);
     this.cannonProjectilePool.length = 0;
@@ -3282,7 +3243,7 @@ export class GameApp {
         v.root.visible = false;
       }
     }
-    this.syncBubbleAttackFx(dt);
+    this.syncBubbleAttackFx();
     this.applyCombatVfx();
     if (!this.captureSize) this.applyKillShellFloats(kills);
     this.syncCannonAttackFx(dt);
@@ -3822,19 +3783,20 @@ export class GameApp {
     if (!selectedFound) this.defenseCellUi.hideActions();
   }
 
-  private syncBubbleAttackFx(dt: number): void {
+  private syncBubbleAttackFx(): void {
+    const now = this.clock.elapsedTime;
     const events = this.session.consumeBubbleColumnFxEvents();
-    const shots = new Map<number, { center: THREE.Vector3; spread: THREE.Vector3[]; index: number }>();
+    let shots: Map<number, { center: THREE.Vector3; spread: THREE.Vector3[]; index: number }> | undefined;
     for (const event of events) {
       if (!event.defenseId || !event.to) continue;
       const tower = this.defenseObjects.get(event.defenseId)?.tower;
       if (tower instanceof BubbleShotgunTower) {
-        const muzzle = tower.attack(this.clock.elapsedTime, event.from, event.to);
-        shots.set(event.seed, { ...muzzle, index: 0 });
+        const muzzle = tower.attack(now, event.from, event.to);
+        (shots ??= new Map()).set(event.seed, { ...muzzle, index: 0 });
       }
     }
     const projs = this.session.getBubbleProjectiles();
-    if (shots.size > 0) {
+    if (shots) {
       for (const projectile of projs) {
         if (projectile.volleyId === undefined) continue;
         const shot = shots.get(projectile.volleyId);
@@ -3843,40 +3805,10 @@ export class GameApp {
         }
       }
     }
-    ensureBubbleProjectilePool(
-      this.bubbleProjectileGroup,
-      this.bubbleProjectilePool,
-      projs.length,
-    );
-    syncBubbleProjectileMeshes(
-      this.bubbleProjectilePool,
-      projs,
-      this.doc,
-      this.clock.elapsedTime,
-      this.bubbleMuzzleOrigins,
-    );
-    spawnBubblePopRings(
-      this.session.consumeBubblePopFx(),
-      this.doc,
-      this.scene,
-      this.bubblePopRings,
-    );
-    updateBubblePopRings(this.bubblePopRings, dt, this.scene);
-    spawnBubbleColumns(
-      events,
-      this.doc,
-      this.bubbleColumnGroup,
-      this.bubbleColumnActive,
-      this.bubbleColumnFreePool,
-      (event) => shots.get(event.seed)?.center,
-    );
-    updateBubbleColumns(
-      this.bubbleColumnGroup,
-      this.bubbleColumnActive,
-      this.bubbleColumnFreePool,
-      dt,
-      this.clock.elapsedTime,
-    );
+    this.bubbleFx.syncProjectiles(projs, now, this.bubbleMuzzleOrigins);
+    this.bubbleFx.spawnPops(this.session.consumeBubblePopFx(), now);
+    this.bubbleFx.spawnColumns(events, now, shots ? event => shots.get(event.seed)?.center : undefined);
+    this.bubbleFx.update(now);
   }
 
   private syncCannonAttackFx(dt: number): void {

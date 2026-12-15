@@ -25,7 +25,7 @@ test("MVP HUD shows shells and castle HP", async ({ page }) => {
   await expect(page.locator("#statCastle")).toContainText("/");
 });
 
-test("in-game HUD shows shells, speed, send wave, wave progress", async ({
+test("in-game HUD shows mission controls and upcoming enemies by spawn", async ({
   page,
 }) => {
   await beginMission(page);
@@ -39,7 +39,10 @@ test("in-game HUD shows shells, speed, send wave, wave progress", async ({
   await expect(page.locator("#waveProgressFraction")).toHaveText(/\d+\s*\/\s*\d+/);
   await expect(page.locator("#tutorialObjectives")).toHaveCount(0);
   await expect(page.locator("#gameplayTips")).toBeHidden();
-  await expect(page.locator(".spawn-wave-preview")).toHaveCount(0);
+  const preview = page.locator(".spawn-wave-preview");
+  await expect(preview.getByRole("list", { name: "Next wave at spawn 1" })).toContainText("×5");
+  await expect(preview.getByRole("list", { name: "Next wave at spawn 3" })).toContainText("×4");
+  await expect(preview.locator(".spawn-wave-chip")).toHaveCount(2);
 });
 
 test("all campaign missions are playable after the tutorial before any campaign win", async ({

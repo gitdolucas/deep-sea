@@ -3,9 +3,9 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { MapDocument } from "../game/map-types.js";
 import type { BubbleColumnFxEvent } from "../game/bubble-column-fx-events.js";
-import type { BubbleProjectileState } from "../game/bubble-projectiles.js";
+import type { BubblePopFx, BubbleProjectileState } from "../game/bubble-projectiles.js";
 import { spawnBubbleVolley } from "../game/bubble-projectiles.js";
-import { attackRangeTiles, auraRadiusTiles, fireIntervalFor } from "../game/damage-resolver.js";
+import { auraRadiusTiles, fireIntervalFor } from "../game/damage-resolver.js";
 import type { CannonProjectileState } from "../game/cannon-projectiles.js";
 import type { EnemyTypeKey, GridPos } from "../game/types.js";
 import { validateMapDocument } from "../game/map-validation.js";
@@ -49,19 +49,9 @@ import {
   type EnemyModels,
 } from "./enemy-models.js";
 import { createEnemyVisual } from "./enemy-visuals.js";
-import {
-  ensureBubbleProjectilePool,
-  spawnBubblePopRings,
-  syncBubbleProjectileMeshes,
-  updateBubblePopRings,
-  type BubblePopRing,
-} from "./bubble-attack-fx.js";
-import { getBubbleAttackFxTuning } from "./bubble-attack-fx-tuning.js";
-import {
-  spawnBubbleColumns,
-  updateBubbleColumns,
-  type ActiveBubbleColumn,
-} from "./bubble-column-fx.js";
+import { BubbleAttackFx } from "./bubble-attack-fx.js";
+import { bubbleAttackFxTuning } from "./bubble-attack-fx-tuning.js";
+import { bubbleColumnFxTuning } from "./bubble-column-fx-tuning.js";
 import {
   ensureCannonProjectilePool,
   spawnCannonBlastDecals,
@@ -173,16 +163,17 @@ const PATH_GALLERY_KINDS: readonly PathCellMaterialKey[] = [
   "cross",
 ];
 
-/** Bubble Shotgun showcase: L1 volley from tower → aim; matches impact column offset in `bubble-projectiles`. */
-const BUBBLE_SHOTGUN_LEVEL = 1;
-const BUBBLE_SHOTGUN_TOWER: GridPos = [17, 8];
-const BUBBLE_SHOTGUN_RANGE = attackRangeTiles("bubble_shotgun", BUBBLE_SHOTGUN_LEVEL);
-const BUBBLE_SHOTGUN_AIM: GridPos = [
-  BUBBLE_SHOTGUN_TOWER[0] + BUBBLE_SHOTGUN_RANGE,
-  BUBBLE_SHOTGUN_TOWER[1],
-];
 const BUBBLE_SHOTGUN_FLIGHT_END_TICK = 0.55;
-const BUBBLE_COLUMN_VEL_TILES = 0.4;
+const BUBBLE_DEMO_TRAVEL = 3.65;
+const BUBBLE_IMPACT_AXIS_TILES = 0.4;
+
+type BubbleDemo = {
+  projectiles: BubbleProjectileState[];
+  shot: BubbleColumnFxEvent;
+  hit: BubbleColumnFxEvent;
+  pop: BubblePopFx;
+  muzzle?: THREE.Vector3;
+};
 
 /**
  * Renders the full game scene (board, defenses, enemies, FX samples) without `GameSession.tick()`.
@@ -203,13 +194,9 @@ export class VisualShowcaseApp {
   private readonly seabedMat: THREE.ShaderMaterial;
   private readonly decorationMotion: DecorationMotion;
   private readonly abortController = new AbortController();
-  private readonly bubbleProjectileGroup = new THREE.Group();
-  private readonly bubbleColumnGroup = new THREE.Group();
-  private bubbleProjectilePool: THREE.Points[] = [];
-  private bubbleColumnActive: ActiveBubbleColumn[] = [];
-  private bubbleColumnFreePool: THREE.Points[] = [];
-  private bubblePopRings: BubblePopRing[] = [];
-  private readonly bubbleShotgunBase: readonly BubbleProjectileState[];
+  private readonly bubbleFx: BubbleAttackFx;
+  private readonly bubbleDemos: BubbleDemo[] = [];
+  private readonly bubbleMuzzles = new WeakMap<BubbleProjectileState, THREE.Vector3>();
   private readonly cannonProjectileGroup = new THREE.Group();
   private cannonProjectilePool: THREE.Mesh[] = [];
   private cannonBlastDecals: CannonBlastDecal[] = [];
@@ -275,12 +262,6 @@ export class VisualShowcaseApp {
     this.razoreelTextures = razoreelTextures ?? null;
     this.abyssalColossusTextures = abyssalColossusTextures ?? null;
 
-    this.bubbleShotgunBase = spawnBubbleVolley(
-      BUBBLE_SHOTGUN_TOWER,
-      BUBBLE_SHOTGUN_AIM,
-      BUBBLE_SHOTGUN_LEVEL,
-    );
-
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -319,8 +300,7 @@ export class VisualShowcaseApp {
     this.seabedMat = seabed.material;
     this.scene.add(seabed.mesh);
 
-    this.scene.add(this.bubbleProjectileGroup);
-    this.scene.add(this.bubbleColumnGroup);
+    this.bubbleFx = new BubbleAttackFx(this.scene, doc);
     this.scene.add(this.cannonProjectileGroup);
     this.scene.add(this.cannonColumnGroup);
 
@@ -392,6 +372,7 @@ export class VisualShowcaseApp {
     }
     this.orbitControls.dispose();
     for (const beam of this.tideheartBeams) beam.mesh.dispose();
+    this.bubbleFx.dispose();
     for (const { tower } of this.defenseRoots.values()) {
       if (tower instanceof TideheartLaserTower || tower instanceof VibrationZoneTower) {
         disposeObject3DTree(tower);
@@ -490,9 +471,6 @@ export class VisualShowcaseApp {
         this.vibrationZoneModels,
       );
       this.cartoonOutline.apply(tower);
-      if (tower instanceof BubbleShotgunTower) {
-        tower.aimAt(d.position, BUBBLE_SHOTGUN_AIM);
-      }
       root.add(tower);
       const bar = makeBarBillboard(
         0.44,
@@ -591,53 +569,34 @@ export class VisualShowcaseApp {
       }
     }
 
-    ensureBubbleProjectilePool(
-      this.bubbleProjectileGroup,
-      this.bubbleProjectilePool,
-      this.bubbleShotgunBase.length,
-    );
-    syncBubbleProjectileMeshes(
-      this.bubbleProjectilePool,
-      this.buildBubbleShotgunProjectiles(),
-      doc,
-      this.getFxTimeSec(),
-    );
-
-    const sdx = BUBBLE_SHOTGUN_AIM[0] - BUBBLE_SHOTGUN_TOWER[0];
-    const sdz = BUBBLE_SHOTGUN_AIM[1] - BUBBLE_SHOTGUN_TOWER[1];
-    const slen = Math.hypot(sdx, sdz) || 1;
-    const sux = sdx / slen;
-    const suz = sdz / slen;
-    const bubbleColumnEvent: BubbleColumnFxEvent = {
-      preset: "bubble_shotgun_impact",
-      seed: 0x5f356495,
-      from: [BUBBLE_SHOTGUN_AIM[0], BUBBLE_SHOTGUN_AIM[1]],
-      to: [
-        BUBBLE_SHOTGUN_AIM[0] + sux * BUBBLE_COLUMN_VEL_TILES,
-        BUBBLE_SHOTGUN_AIM[1] + suz * BUBBLE_COLUMN_VEL_TILES,
-      ],
-      axis: "segment",
-      splash: false,
-    };
-    spawnBubbleColumns(
-      [bubbleColumnEvent],
-      doc,
-      this.bubbleColumnGroup,
-      this.bubbleColumnActive,
-      this.bubbleColumnFreePool,
-    );
-    spawnBubblePopRings(
-      [
-        {
-          gx: BUBBLE_SHOTGUN_AIM[0],
-          gz: BUBBLE_SHOTGUN_AIM[1],
-          splash: false,
+    for (const defense of doc.defenses) {
+      if (defense.type !== "bubble_shotgun") continue;
+      const [gx, gz] = defense.position;
+      const target: GridPos = [gx - BUBBLE_DEMO_TRAVEL, gz];
+      const seed = Math.imul(defense.level, 0x9e3779b9) >>> 0;
+      const projectiles = spawnBubbleVolley(defense.position, target, defense.level, seed);
+      const tower = this.defenseRoots.get(defense.id)?.tower;
+      const nozzle = tower instanceof BubbleShotgunTower
+        ? tower.attack(0, defense.position, target)
+        : undefined;
+      if (nozzle) {
+        projectiles.forEach((p, i) => this.bubbleMuzzles.set(p, nozzle.spread[i] ?? nozzle.center));
+      }
+      const splash = defense.level === 3;
+      this.bubbleDemos.push({
+        projectiles,
+        muzzle: nozzle?.center,
+        shot: {
+          preset: "bubble_shotgun_muzzle", seed,
+          from: defense.position, to: target, axis: "segment", splash: false,
         },
-      ],
-      doc,
-      this.scene,
-      this.bubblePopRings,
-    );
+        hit: {
+          preset: "bubble_shotgun_impact", seed,
+          from: target, to: [target[0] - BUBBLE_IMPACT_AXIS_TILES, target[1]], axis: "segment", splash,
+        },
+        pop: { gx: target[0], gz: target[1], splash },
+      });
+    }
 
     const cannonSamples: CannonProjectileState[] = [
       {
@@ -689,29 +648,35 @@ export class VisualShowcaseApp {
     );
   }
 
-  private buildBubbleShotgunProjectiles(): BubbleProjectileState[] {
-    const tick = this.fxTick;
-    if (tick > BUBBLE_SHOTGUN_FLIGHT_END_TICK) {
-      return [];
-    }
-    const flightT = Math.min(1, tick / BUBBLE_SHOTGUN_FLIGHT_END_TICK);
-    const dist = BUBBLE_SHOTGUN_RANGE * flightT;
-    const sx = BUBBLE_SHOTGUN_TOWER[0];
-    const sz = BUBBLE_SHOTGUN_TOWER[1];
-    return this.bubbleShotgunBase.map((p) => ({
-      ...p,
-      traveled: dist,
-      gx: sx + p.vgx * dist,
-      gz: sz + p.vgz * dist,
-    }));
-  }
-
-  private bubbleShotgunImpactU(): number {
-    return Math.max(
+  private updateBubbleDemo(time: number): void {
+    const flight = this.fxTick < BUBBLE_SHOTGUN_FLIGHT_END_TICK;
+    const flightProgress = Math.min(1, this.fxTick / BUBBLE_SHOTGUN_FLIGHT_END_TICK);
+    const impactProgress = THREE.MathUtils.clamp(
+      (this.fxTick - BUBBLE_SHOTGUN_FLIGHT_END_TICK) / (1 - BUBBLE_SHOTGUN_FLIGHT_END_TICK),
       0,
-      (this.fxTick - BUBBLE_SHOTGUN_FLIGHT_END_TICK) /
-        (1 - BUBBLE_SHOTGUN_FLIGHT_END_TICK),
+      1,
     );
+    this.bubbleFx.clearTransientEffects();
+    const projectiles: BubbleProjectileState[] = [];
+    for (const demo of this.bubbleDemos) {
+      if (flight) {
+        for (const p of demo.projectiles) {
+          p.traveled = BUBBLE_DEMO_TRAVEL * flightProgress;
+          p.gx = p.origin[0] + p.vgx * p.traveled;
+          p.gz = p.origin[1] + p.vgz * p.traveled;
+          projectiles.push(p);
+        }
+        const fireAge = flightProgress * 0.64;
+        this.bubbleFx.spawnColumns([demo.shot], time - fireAge, () => demo.muzzle);
+      } else if (impactProgress < 1) {
+        const plume = demo.hit.splash ? bubbleColumnFxTuning.impactSplash : bubbleColumnFxTuning.impact;
+        const popDuration = demo.pop.splash ? bubbleAttackFxTuning.splashPopDuration : bubbleAttackFxTuning.popDuration;
+        this.bubbleFx.spawnColumns([demo.hit], time - impactProgress * plume.duration);
+        this.bubbleFx.spawnPops([demo.pop], time - impactProgress * popDuration);
+      }
+    }
+    this.bubbleFx.syncProjectiles(projectiles, time, this.bubbleMuzzles);
+    this.bubbleFx.update(time);
   }
 
   private frame(animationTime: number): void {
@@ -735,32 +700,7 @@ export class VisualShowcaseApp {
       c.mat.uniforms.uFade.value = 1;
     }
 
-    syncBubbleProjectileMeshes(
-      this.bubbleProjectilePool,
-      this.buildBubbleShotgunProjectiles(),
-      this.doc,
-      t,
-    );
-
-    const bubbleImpactU = this.bubbleShotgunImpactU();
-    const popDur = getBubbleAttackFxTuning().popDuration;
-    for (const a of this.bubbleColumnActive) {
-      const showColumn = bubbleImpactU > 0.02;
-      a.points.visible = showColumn;
-      a.age = bubbleImpactU * a.duration * 0.999;
-    }
-    updateBubbleColumns(
-      this.bubbleColumnGroup,
-      this.bubbleColumnActive,
-      this.bubbleColumnFreePool,
-      0,
-      t,
-    );
-    for (const r of this.bubblePopRings) {
-      r.age = bubbleImpactU * popDur * 0.999;
-      r.mesh.visible = bubbleImpactU > 0.001;
-    }
-    updateBubblePopRings(this.bubblePopRings, 0, this.scene);
+    this.updateBubbleDemo(t);
 
     const cannonSamples: CannonProjectileState[] = [
       {

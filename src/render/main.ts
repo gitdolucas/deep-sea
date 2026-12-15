@@ -206,7 +206,6 @@ function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
     } : undefined,
     returnAfterVictory: campaign,
     fixedCombatStep: campaign,
-    hideSpawnWavePreview: campaign && !tutorial,
     returnToMapBuilder: MAP_BUILDER_PLAYTEST_RETURN
       ? () => {
           window.location.assign("/map-builder.html?restore=1");

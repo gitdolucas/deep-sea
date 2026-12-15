@@ -1,9 +1,6 @@
 import { button, folder, Leva, useControls } from "leva";
 import { useReducer } from "react";
-import {
-  bumpBubbleAttackFxGeometryRev,
-  resetBubbleAttackFxTuning,
-} from "./bubble-attack-fx-tuning.js";
+import { resetBubbleAttackFxTuning } from "./bubble-attack-fx-tuning.js";
 import { bubbleAttackFxLevaSchema } from "./BubbleAttackFxLeva.js";
 import { resetBubbleColumnFxTuning } from "./bubble-column-fx-tuning.js";
 import { cannonDnaHelixLevaSchema } from "./CannonDnaHelixLeva.js";
@@ -104,7 +101,6 @@ function VisualShowcaseLevaPanel({ onRemount }: { onRemount: () => void }) {
       Master: folder({
         "Reset ALL FX + scrub + seabed": button(() => {
           resetBubbleAttackFxTuning();
-          bumpBubbleAttackFxGeometryRev();
           resetBubbleColumnFxTuning();
           resetCannonDnaHelixTuning();
           resetCannonProjectileFxTuning();
