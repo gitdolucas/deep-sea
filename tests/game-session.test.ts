@@ -53,6 +53,28 @@ function combatMap(): MapDocument {
 }
 
 describe("GameSession", () => {
+  it("points the Bubble Shotgun along the volley and tracks its target during cooldown", () => {
+    const doc = combatMap();
+    doc.defenses[0]!.type = "bubble_shotgun";
+    const session = new GameSession(doc);
+
+    expect(session.getBubbleShotgunAim("d1")).toBeUndefined();
+    session.tick(0.01);
+
+    const [targetX, targetZ] = session.getBubbleShotgunAim("d1")!;
+    const [towerX, towerZ] = doc.defenses[0]!.position;
+    const distance = Math.hypot(targetX - towerX, targetZ - towerZ);
+    const centralBubble = session.getBubbleProjectiles()[1]!;
+    expect(centralBubble.vgx).toBeCloseTo((targetX - towerX) / distance);
+    expect(centralBubble.vgz).toBeCloseTo((targetZ - towerZ) / distance);
+
+    session.tick(0.1);
+    const enemy = [...session.getEnemies().values()][0]!;
+    expect(session.getDefenseCooldownRemaining("d1")).toBeGreaterThan(0);
+    expect(session.getBubbleShotgunAim("d1")).toEqual(enemy.getGridPosition());
+    expect(session.getBubbleShotgunAim("d1")).not.toEqual([targetX, targetZ]);
+  });
+
   it("runs wave spawn, tower damage, and wave advance", () => {
     const session = new GameSession(combatMap());
 
@@ -60,6 +82,7 @@ describe("GameSession", () => {
     session.tick(0.01);
     expect(session.waveDirector.getPhase()).toBe("active");
     expect(session.getLivingEnemyCount()).toBe(1);
+    const [enemyId] = session.getEnemies().keys();
 
     for (let i = 0; i < 80 && session.getLivingEnemyCount() > 0; i++) {
       session.tick(0.15);
@@ -70,6 +93,10 @@ describe("GameSession", () => {
     expect(session.waveDirector.getPhase()).toBe("completed");
     expect(session.getOutcome()).toBe("win");
     expect(session.economy.getShells()).toBeGreaterThan(0);
+    expect(session.consumeKillShellPops()).toEqual([
+      expect.objectContaining({ enemyId, enemyType: "stoneclaw", direction: { dx: 1, dz: 0 } }),
+    ]);
+    expect(session.consumeKillShellPops()).toEqual([]);
   });
 
   it("starts with MVP shells and can place Arc Spine L1", () => {
@@ -259,6 +286,25 @@ describe("GameSession", () => {
     expect(r).toBeLessThanOrEqual(1.275);
   });
 
+  it("keeps all Tideheart damage ticks but exposes only the latest volley and its cooldown", () => {
+    const doc = combatMap();
+    doc.defenses[0]!.level = 3;
+    Object.assign(doc.waves[0]!.groups[0]!, { count: 4, interval: 0, hpMultiplier: 20 });
+    const session = new GameSession(doc);
+    expect(session.getDefenseCooldownRemaining("d1")).toBe(0);
+
+    session.tick(0.18);
+    const [attack] = session.consumeCombatEvents();
+    expect(attack?.hits).toHaveLength(6);
+    expect(attack?.tideheartBeamHits).toEqual(attack?.hits.slice(-3));
+    expect(new Set(attack?.tideheartBeamHits?.map((hit) => hit.enemyId)).size).toBe(3);
+    expect(session.getDefenseCooldownRemaining("d1")).toBeCloseTo(0.06);
+
+    for (const enemy of session.getEnemies().values()) enemy.applyDamage(enemy.hp);
+    session.tick(0.08);
+    expect(session.getDefenseCooldownRemaining("d1")).toBe(0);
+  });
+
   it("does not start defense cooldown until an attack actually fires", () => {
     const doc = combatMap();
     doc.waves = [
@@ -324,6 +370,7 @@ describe("GameSession", () => {
     }
     expect(session.getLivingEnemyCount()).toBe(0);
     expect(session.castle.getCurrentHp()).toBeLessThan(session.castle.maxHp);
+    expect(session.consumeKillShellPops()).toEqual([]);
   });
 
   it("cycleDefenseTargetMode updates the placed defense", () => {

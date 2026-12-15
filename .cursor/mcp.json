@@ -1,0 +1,93 @@
+{
+  "mcpServers": {
+    "orc": {
+      "type": "stdio",
+      "command": "orc",
+      "args": [
+        "mcp",
+        "--namespace",
+        "core"
+      ],
+      "env": {
+        "ORC_AGENT_ROLE": "COORDINATOR"
+      }
+    },
+    "orc-forge": {
+      "type": "stdio",
+      "command": "orc",
+      "args": [
+        "mcp",
+        "--namespace",
+        "forge"
+      ],
+      "env": {
+        "ORC_AGENT_ROLE": "IMPLEMENTER"
+      }
+    },
+    "orc-litmus": {
+      "type": "stdio",
+      "command": "orc",
+      "args": [
+        "mcp",
+        "--namespace",
+        "litmus"
+      ],
+      "env": {
+        "ORC_AGENT_ROLE": "AUDITOR"
+      }
+    },
+    "orc-warhol": {
+      "type": "stdio",
+      "command": "orc",
+      "args": [
+        "mcp",
+        "--namespace",
+        "warhol"
+      ],
+      "env": {
+        "ORC_AGENT_ROLE": "UI_IMPLEMENTER"
+      }
+    },
+    "orc-glue": {
+      "type": "stdio",
+      "command": "orc",
+      "args": [
+        "mcp",
+        "--namespace",
+        "glue"
+      ],
+      "env": {
+        "ORC_AGENT_ROLE": "COORDINATOR"
+      }
+    },
+    "orc-discovery": {
+      "type": "stdio",
+      "command": "orc",
+      "args": [
+        "mcp",
+        "--namespace",
+        "discovery"
+      ],
+      "env": {
+        "ORC_AGENT_ROLE": "RESEARCHER"
+      }
+    },
+    "browser-mcp": {
+      "type": "stdio",
+      "command": "orc",
+      "args": [
+        "browser-mcp"
+      ],
+      "env": {
+        "BROWSER_HEADLESS": "true"
+      }
+    },
+    "spec-tools": {
+      "type": "stdio",
+      "command": "orc",
+      "args": [
+        "spec-tools"
+      ]
+    }
+  }
+}

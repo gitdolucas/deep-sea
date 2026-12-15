@@ -7,15 +7,36 @@ import {
   type MapCellSurface,
   type MapCellSurfaceKind,
 } from "../game/map-cell-surface.js";
-import type { PathCellVisualKind } from "../game/path-cells.js";
+import { gridCellKey, type PathCellVisualKind } from "../game/path-cells.js";
 import { COLORS, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
 import { createCellTopCapTexture, createLabelSpriteTexture } from "./cell-surface-visuals.js";
+import { buildCitadelVisual, type CitadelModels, type CitadelVisual } from "./citadel-models.js";
+import { selectMapTileModel, type MapTileModels, type MapTilePart } from "./map-tile-models.js";
 
 export type SlotPick = { mesh: THREE.Mesh; gx: number; gz: number };
 
 export type BuildMapBoardOptions = {
   /** When true, floating sprites show {@link MapCellSurface.label} per tile (debug). */
   showCellLabels?: boolean;
+  tileModels?: MapTileModels;
+  citadelModels?: CitadelModels;
+  animateTiles?: boolean;
+};
+
+type ModelTile = {
+  cell: THREE.Mesh;
+  floor: readonly MapTilePart[];
+  offsetY: number;
+  yaw: number;
+  introVisual?: THREE.Group;
+};
+
+export type MapBoard = {
+  root: THREE.Group;
+  cells: SlotPick[];
+  citadel: CitadelVisual;
+  finishTileIntro(): void;
+  disposeTileVisuals(): void;
 };
 
 function gridXZ(gw: number, gd: number): THREE.Vector3 {
@@ -55,8 +76,12 @@ export function createMapGroundFog(doc: MapDocument): THREE.Fog {
   return new THREE.Fog(new THREE.Color(COLORS.background), near, far);
 }
 
-const CELL_BOX = new THREE.BoxGeometry(0.96, 0.055, 0.96);
-const TOP_PLANE = new THREE.PlaneGeometry(0.92, 0.92);
+// Full grid pitch keeps fallback cells and authored GLB edges flush.
+const CELL_BOX = new THREE.BoxGeometry(1, 0.055, 1);
+const TOP_CAP_OFFSET = 0.002;
+const TOP_PLANE = new THREE.PlaneGeometry(1, 1);
+export const MAP_TILE_SURFACE_Y = CELL_BOX.parameters.height + TOP_CAP_OFFSET;
+const PICK_ONLY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
 
 /** Shared mesh assets for all map spawn portals (multi-spawn maps e.g. trench_gate). */
 const SPAWN_PORTAL_GEO = new THREE.CylinderGeometry(0.35, 0.45, 0.2, 16);
@@ -163,7 +188,7 @@ export function createPathCellMesh(kind: PathCellMaterialKey): THREE.Mesh {
 export function buildMapBoard(
   doc: MapDocument,
   options?: BuildMapBoardOptions,
-): { root: THREE.Group; cells: SlotPick[] } {
+): MapBoard {
   const showCellLabels = options?.showCellLabels ?? false;
   const root = new THREE.Group();
   const [gw, gd] = doc.gridSize;
@@ -226,22 +251,44 @@ export function buildMapBoard(
 
   const halfLift = CELL_BOX.parameters.height / 2;
   const cells: SlotPick[] = [];
+  const modelTiles: ModelTile[] = [];
   for (let gx = 0; gx < gw; gx++) {
     for (let gz = 0; gz < gd; gz++) {
       const surface = classifyMapCellSurface(surfaceCtx, gx, gz);
-      const cell = new THREE.Mesh(CELL_BOX, sideMaterialForSurface(surface));
-      const y = CELL_BOX.parameters.height / 2;
-      cell.position.set(gx - origin.x, y, gz - origin.z);
+      const art = options?.tileModels && selectMapTileModel(options.tileModels, surface, gx, gz);
+      const cell = new THREE.Mesh(CELL_BOX, art ? PICK_ONLY_MATERIAL : sideMaterialForSurface(surface));
+      cell.position.set(gx - origin.x, halfLift, gz - origin.z);
       cell.userData.kind = "grid_cell";
       cell.userData.gx = gx;
       cell.userData.gz = gz;
 
-      const topCap = new THREE.Mesh(TOP_PLANE, topMaterialFor(surface));
-      topCap.name = "cell_top_cap";
-      topCap.rotation.x = -Math.PI / 2;
-      topCap.position.y = halfLift + 0.002;
-      topCap.raycast = () => {};
-      cell.add(topCap);
+      if (art) {
+        // Bury the thicker bases so both variants share the walking and building plane.
+        const offsetY = MAP_TILE_SURFACE_Y - art.model.surfaceY - halfLift;
+        const tile: ModelTile = { cell, floor: art.model.floor, offsetY, yaw: art.yaw };
+        if (options?.animateTiles) {
+          const visual = new THREE.Group();
+          visual.position.y = offsetY;
+          visual.rotation.y = art.yaw;
+          for (const part of tile.floor) visual.add(new THREE.Mesh(part.geometry, part.material));
+          tile.introVisual = visual;
+          cell.add(visual);
+        }
+        modelTiles.push(tile);
+      } else {
+        const topCap = new THREE.Mesh(TOP_PLANE, topMaterialFor(surface));
+        topCap.name = "cell_top_cap";
+        topCap.rotation.x = -Math.PI / 2;
+        topCap.position.y = halfLift + TOP_CAP_OFFSET;
+        topCap.raycast = () => {};
+        cell.add(topCap);
+      }
+
+      if (surfaceCtx.spawnKeys.has(gridCellKey(gx, gz)) && !(art && surface.surfaceKind === "spawn")) {
+        const hole = new THREE.Mesh(SPAWN_PORTAL_GEO, SPAWN_PORTAL_MAT);
+        hole.position.y = 0.1 - halfLift;
+        cell.add(hole);
+      }
 
       if (showCellLabels) {
         const sprite = new THREE.Sprite(labelMaterialFor(surface.label));
@@ -257,36 +304,57 @@ export function buildMapBoard(
     }
   }
 
-  for (const spawn of doc.spawnPoints) {
-    const sx = spawn.position[0] - origin.x;
-    const sz = spawn.position[1] - origin.z;
-    const hole = new THREE.Mesh(SPAWN_PORTAL_GEO, SPAWN_PORTAL_MAT);
-    hole.position.set(sx, 0.1, sz);
-    root.add(hole);
+  const [cx, cz] = doc.castle.position;
+  const citadel = buildCitadelVisual(doc, options?.citadelModels);
+  citadel.root.position.set(cx - origin.x, 0, cz - origin.z);
+  root.add(citadel.root);
+
+  const batches = new THREE.Group();
+  batches.name = "map_tile_models";
+
+  function disposeIntroVisual(tile: ModelTile): void {
+    tile.introVisual?.children.forEach((child, i) => {
+      const mesh = child as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      // The intro animates material clones. Leave the asset cache alone.
+      if (mesh.material !== tile.floor[i]?.material) mesh.material.dispose();
+    });
+    tile.introVisual?.removeFromParent();
   }
 
-  const c = doc.castle.position;
-  const cx = c[0] - origin.x;
-  const cz = c[1] - origin.z;
-  const keep = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, 0.9, 1.1),
-    new THREE.MeshStandardMaterial({ color: COLORS.castle, roughness: 0.6 }),
-  );
-  keep.position.set(cx, 0.45, cz);
-  root.add(keep);
-  const crystal = new THREE.Mesh(
-    new THREE.ConeGeometry(0.25, 0.6, 8),
-    new THREE.MeshStandardMaterial({
-      color: COLORS.crystal,
-      emissive: COLORS.crystal,
-      emissiveIntensity: 0.6,
-    }),
-  );
-  crystal.position.set(cx, 1, cz);
-  root.add(crystal);
+  function finishTileIntro(): void {
+    if (modelTiles.length === 0) return;
+    const instances = new Map<MapTilePart, THREE.Matrix4[]>();
+    for (const tile of modelTiles) {
+      const matrix = new THREE.Matrix4().makeRotationY(tile.yaw).setPosition(
+        tile.cell.position.x, tile.cell.position.y + tile.offsetY, tile.cell.position.z,
+      );
+      for (const part of tile.floor) {
+        const matrices = instances.get(part) ?? [];
+        matrices.push(matrix);
+        instances.set(part, matrices);
+      }
+      disposeIntroVisual(tile);
+    }
+    for (const [part, matrices] of instances) {
+      const batch = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
+      matrices.forEach((matrix, index) => batch.setMatrixAt(index, matrix));
+      batch.instanceMatrix.needsUpdate = true;
+      batches.add(batch);
+    }
+    root.add(batches);
+    modelTiles.length = 0;
+  }
 
-  root.position.set(0, 0, 0);
-  return { root, cells };
+  function disposeTileVisuals(): void {
+    for (const tile of modelTiles) disposeIntroVisual(tile);
+    modelTiles.length = 0;
+    for (const batch of batches.children) (batch as THREE.InstancedMesh).dispose();
+    batches.clear();
+    batches.removeFromParent();
+  }
+
+  if (!options?.animateTiles) finishTileIntro();
+  return { root, cells, citadel, finishTileIntro, disposeTileVisuals };
 }
 
 export function worldFromGrid(

@@ -49,6 +49,8 @@ export type TowerHitRecord = {
 export type TowerAttackResult = {
   defenseId: string;
   hits: TowerHitRecord[];
+  /** Latest Tideheart volley for the live beams. All damage ticks remain in hits. */
+  tideheartBeamHits?: TowerHitRecord[];
   /** When false, skip Arc Spine-style chain lightning between tower and hits. */
   chainLightningVfx?: boolean;
   /** Ground blast decal / shader at impact (Current Cannon splash). */
@@ -73,7 +75,7 @@ export type CombatResolveContext = {
   /** When enemies die during this collect pass, attribute kill credit to this defense (HUD pops). */
   onDefensePop?: (defenseId: string, count: number) => void;
   /** One callback per enemy removed with {@link KILL_SHELL_REWARD} this tick. */
-  onKillShell?: (pop: KillShellPop) => void;
+  onKillShell?: (pop: KillShellPop, enemy: EnemyController) => void;
 };
 
 function chainRawDamage(primaryRaw: number, chainIndex: number): number {
@@ -91,11 +93,10 @@ function collectKills(
       n++;
       const pos = e.getGridPosition();
       ctx.economy.earn(KILL_SHELL_REWARD);
-      ctx.onKillShell?.({
-        gx: pos[0],
-        gz: pos[1],
-        shells: KILL_SHELL_REWARD,
-      });
+      ctx.onKillShell?.(
+        { gx: pos[0], gz: pos[1], shells: KILL_SHELL_REWARD },
+        e,
+      );
       ctx.enemies.delete(e.id);
     }
   }

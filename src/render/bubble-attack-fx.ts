@@ -8,6 +8,7 @@ import {
 import { worldFromGrid } from "./board.js";
 
 let lastAppliedGeometryRev = -1;
+const MUZZLE_BLEND_TILES = 1.55;
 
 const bubbleClusterVertexShader = `
 attribute float aPhase;
@@ -302,6 +303,7 @@ export function syncBubbleProjectileMeshes(
   projectiles: readonly BubbleProjectileState[],
   doc: MapDocument,
   timeSec: number,
+  muzzleOrigins?: WeakMap<BubbleProjectileState, THREE.Vector3>,
 ): void {
   const t = getBubbleAttackFxTuning();
   const rev = t.geometryRev;
@@ -337,6 +339,13 @@ export function syncBubbleProjectileMeshes(
         t.bobBase +
         t.bobAmp * Math.sin(timeSec * t.bobTimeScale + i * t.bobIndexSpread + p.traveled * t.bobTravelPhase);
       pts.position.copy(worldFromGrid(p.gx, p.gz, doc, bob));
+      const muzzle = muzzleOrigins?.get(p);
+      if (muzzle && p.traveled < MUZZLE_BLEND_TILES) {
+        const blend = 1 - THREE.MathUtils.smoothstep(p.traveled, 0, MUZZLE_BLEND_TILES);
+        pts.position.x += (muzzle.x - pts.position.x + p.vgx * p.traveled) * blend;
+        pts.position.y = THREE.MathUtils.lerp(bob, muzzle.y, blend);
+        pts.position.z += (muzzle.z - pts.position.z + p.vgz * p.traveled) * blend;
+      }
 
       const sc =
         (splash ? t.scaleSplashMul : 1) *

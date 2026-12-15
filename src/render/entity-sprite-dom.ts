@@ -1,3 +1,6 @@
+import arcSpineInventoryThumbUrl from "../../assets/defenses/arc-spine/halo/arc-spine-halo-inventory.png?url";
+import cracaInventoryThumbUrl from "../../assets/defenses/bubble-shotgun/craca/bubble-shotgun-craca-inventory.png?url";
+import tideheartInventoryThumbUrl from "../../assets/defenses/tideheart-laser/astrolabio/tideheart-laser-astrolabio-inventory.png?url";
 import type { DefenseTypeKey } from "../game/types.js";
 import {
   ENTITY_SPRITE_ATLAS_DESIGN_SIZE,
@@ -9,6 +12,10 @@ import { defenseFocusCardIconInnerHtml } from "./defense-focus-card-icons.js";
 
 /** Matches `padding` on `.defense-card-icon-sprite-wrap` in index.html (4px × 2 sides). */
 const DEFENSE_CARD_ICON_SPRITE_INSET_TOTAL = 8;
+const inventoryThumbs: Partial<Record<DefenseTypeKey, string>> = {
+  arc_spine: arcSpineInventoryThumbUrl,
+  tideheart_laser: tideheartInventoryThumbUrl,
+};
 
 /** Same mapping as {@link getEntitySpriteTextureForDefense} (no Three.js). */
 export function entitySpriteRegionKeyForDefense(
@@ -55,7 +62,7 @@ export function defenseCardIconSpriteStyles(
 }
 
 /**
- * Fills `host` with either a cropped atlas sprite (when defined) or the SVG glyph from
+ * Fills `host` with a render, an atlas sprite, or the SVG glyph from
  * {@link defenseFocusCardIconInnerHtml}.
  */
 export function mountDefenseCardIcon(
@@ -64,6 +71,10 @@ export function mountDefenseCardIcon(
   boxWidth: number,
   boxHeight: number,
 ): void {
+  if (type === "bubble_shotgun") {
+    mountRenderedThumb(host, cracaInventoryThumbUrl, boxWidth, boxHeight);
+    return;
+  }
   host.replaceChildren();
   const region = entitySpriteRegionKeyForDefense(type);
   if (region) {
@@ -83,4 +94,26 @@ export function mountDefenseCardIcon(
   } else {
     host.innerHTML = defenseFocusCardIconInnerHtml(type);
   }
+}
+
+/** The inventory shows the build-tier render when one is available. */
+export function mountDefenseInventoryThumb(
+  host: HTMLElement,
+  type: DefenseTypeKey,
+): void {
+  const thumb = inventoryThumbs[type];
+  if (thumb) {
+    mountRenderedThumb(host, thumb, 64, 64);
+    return;
+  }
+  mountDefenseCardIcon(host, type, 64, 64);
+}
+
+function mountRenderedThumb(host: HTMLElement, url: string, width: number, height: number): void {
+  const image = document.createElement("img");
+  image.src = url;
+  image.alt = "";
+  image.width = width;
+  image.height = height;
+  host.replaceChildren(image);
 }

@@ -955,9 +955,249 @@
     {
       "type": "rock_small",
       "position": [
-        9.63,
+        2.3,
         0,
-        3.37
+        1.68
+      ],
+      "rotation": 90,
+      "scale": 0.79
+    },
+    {
+      "type": "anemone",
+      "position": [
+        9.4,
+        0,
+        3.49
+      ],
+      "rotation": 0,
+      "scale": 0.87
+    },
+    {
+      "type": "skull",
+      "position": [
+        27.71,
+        0,
+        16.42
+      ],
+      "rotation": 270,
+      "scale": 0.84
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        5.27,
+        0,
+        26.44
+      ],
+      "rotation": 0,
+      "scale": 1.12
+    },
+    {
+      "type": "rock_large",
+      "position": [
+        29.49,
+        0,
+        0.67
+      ],
+      "rotation": 270,
+      "scale": 0.81
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        0.64,
+        0,
+        12.65
+      ],
+      "rotation": 0,
+      "scale": 1.01
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        7.69,
+        0,
+        26.41
+      ],
+      "rotation": 180,
+      "scale": 1.02
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        32.32,
+        0,
+        25.72
+      ],
+      "rotation": 180,
+      "scale": 1.09
+    },
+    {
+      "type": "skull",
+      "position": [
+        0.41,
+        0,
+        24.67
+      ],
+      "rotation": 90,
+      "scale": 0.86
+    },
+    {
+      "type": "kelp_cluster",
+      "position": [
+        3.28,
+        0,
+        18.47
+      ],
+      "rotation": 0,
+      "scale": 1.1
+    },
+    {
+      "type": "rock_large",
+      "position": [
+        25.7,
+        0,
+        26.45
+      ],
+      "rotation": 180,
+      "scale": 1.08
+    },
+    {
+      "type": "shell_pile",
+      "position": [
+        18.54,
+        0,
+        31.62
+      ],
+      "rotation": 90,
+      "scale": 0.86
+    },
+    {
+      "type": "rock_large",
+      "position": [
+        19.28,
+        0,
+        30.71
+      ],
+      "rotation": 0,
+      "scale": 1
+    },
+    {
+      "type": "kelp_cluster",
+      "position": [
+        30.31,
+        0,
+        11.58
+      ],
+      "rotation": 90,
+      "scale": 1.19
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        27.72,
+        0,
+        2.61
+      ],
+      "rotation": 270,
+      "scale": 1.02
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        26.41,
+        0,
+        12.28
+      ],
+      "rotation": 90,
+      "scale": 0.96
+    },
+    {
+      "type": "rock_large",
+      "position": [
+        1.4,
+        0,
+        13.65
+      ],
+      "rotation": 0,
+      "scale": 1.09
+    },
+    {
+      "type": "shell_pile",
+      "position": [
+        3.6,
+        0,
+        25.52
+      ],
+      "rotation": 270,
+      "scale": 0.85
+    },
+    {
+      "type": "trench_edge",
+      "position": [
+        6.56,
+        0,
+        29.41
+      ],
+      "rotation": 180,
+      "scale": 0.95
+    },
+    {
+      "type": "kelp_cluster",
+      "position": [
+        9.46,
+        0,
+        10.51
+      ],
+      "rotation": 180,
+      "scale": 1.11
+    },
+    {
+      "type": "coral_branch",
+      "position": [
+        1.69,
+        0,
+        7.37
+      ],
+      "rotation": 180,
+      "scale": 1.11
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        13.42,
+        0,
+        15.32
+      ],
+      "rotation": 90,
+      "scale": 0.84
+    },
+    {
+      "type": "coral_branch",
+      "position": [
+        4.47,
+        0,
+        7.28
+      ],
+      "rotation": 270,
+      "scale": 1.06
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        31.35,
+        0,
+        25.48
+      ],
+      "rotation": 180,
+      "scale": 1.16
+    },
+    {
+      "type": "anemone",
+      "position": [
+        7.28,
+        0,
+        2.41
       ],
       "rotation": 0,
       "scale": 1.21
@@ -965,9 +1205,49 @@
     {
       "type": "skull",
       "position": [
-        27.73,
+        31.59,
         0,
-        16.63
+        10.4
+      ],
+      "rotation": 180,
+      "scale": 0.84
+    },
+    {
+      "type": "rock_large",
+      "position": [
+        11.72,
+        0,
+        9.55
+      ],
+      "rotation": 270,
+      "scale": 0.88
+    },
+    {
+      "type": "coral_branch",
+      "position": [
+        14.32,
+        0,
+        31.68
+      ],
+      "rotation": 180,
+      "scale": 1.2
+    },
+    {
+      "type": "coral_branch",
+      "position": [
+        19.6,
+        0,
+        31.72
+      ],
+      "rotation": 270,
+      "scale": 1.07
+    },
+    {
+      "type": "coral_branch",
+      "position": [
+        22.61,
+        0,
+        28.35
       ],
       "rotation": 270,
       "scale": 0.78
@@ -975,139 +1255,219 @@
     {
       "type": "vent_bubble",
       "position": [
-        5.29,
+        19.65,
         0,
-        26.43
+        10.29
       ],
-      "rotation": 90,
-      "scale": 1.13
+      "rotation": 0,
+      "scale": 1.12
     },
     {
-      "type": "rock_large",
+      "type": "trench_edge",
       "position": [
-        29.44,
+        23.65,
         0,
-        0.46
+        13.45
+      ],
+      "rotation": 0,
+      "scale": 0.85
+    },
+    {
+      "type": "coral_branch",
+      "position": [
+        32.32,
+        0,
+        27.38
       ],
       "rotation": 180,
-      "scale": 1
+      "scale": 0.96
     },
     {
-      "type": "rock_small",
+      "type": "coral_fan",
       "position": [
-        0.65,
+        21.63,
         0,
-        12.33
+        5.62
+      ],
+      "rotation": 0,
+      "scale": 1.06
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        31.66,
+        0,
+        26.31
       ],
       "rotation": 90,
-      "scale": 1.13
+      "scale": 1.17
+    },
+    {
+      "type": "skull",
+      "position": [
+        12.47,
+        0,
+        14.65
+      ],
+      "rotation": 180,
+      "scale": 0.97
     },
     {
       "type": "vent_bubble",
       "position": [
-        32.47,
+        32.66,
         0,
-        25.68
+        29.5
       ],
-      "rotation": 270,
-      "scale": 1.01
+      "rotation": 90,
+      "scale": 1.03
     },
     {
-      "type": "rock_small",
+      "type": "trench_edge",
       "position": [
-        0.53,
+        10.72,
         0,
-        24.35
+        26.47
+      ],
+      "rotation": 270,
+      "scale": 0.78
+    },
+    {
+      "type": "anemone",
+      "position": [
+        6.55,
+        0,
+        13.5
+      ],
+      "rotation": 90,
+      "scale": 0.85
+    },
+    {
+      "type": "trench_edge",
+      "position": [
+        7.43,
+        0,
+        28.32
+      ],
+      "rotation": 90,
+      "scale": 0.8
+    },
+    {
+      "type": "shell_pile",
+      "position": [
+        26.52,
+        0,
+        19.61
+      ],
+      "rotation": 0,
+      "scale": 1.03
+    },
+    {
+      "type": "anemone",
+      "position": [
+        3.56,
+        0,
+        28.44
       ],
       "rotation": 90,
       "scale": 0.84
     },
     {
-      "type": "rock_small",
+      "type": "coral_branch",
       "position": [
-        3.5,
+        3.66,
         0,
-        18.28
-      ],
-      "rotation": 0,
-      "scale": 0.95
-    },
-    {
-      "type": "vent_bubble",
-      "position": [
-        18.37,
-        0,
-        31.62
-      ],
-      "rotation": 270,
-      "scale": 1.09
-    },
-    {
-      "type": "rock_small",
-      "position": [
-        19.51,
-        0,
-        30.48
-      ],
-      "rotation": 0,
-      "scale": 0.8
-    },
-    {
-      "type": "rock_large",
-      "position": [
-        30.41,
-        0,
-        11.39
-      ],
-      "rotation": 0,
-      "scale": 1.2
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        27.66,
-        0,
-        2.7
+        5.68
       ],
       "rotation": 90,
-      "scale": 0.99
-    },
-    {
-      "type": "kelp_cluster",
-      "position": [
-        26.69,
-        0,
-        12.52
-      ],
-      "rotation": 180,
-      "scale": 1.01
+      "scale": 1.2
     },
     {
       "type": "trench_edge",
       "position": [
-        1.65,
+        28.37,
         0,
-        13.47
-      ],
-      "rotation": 0,
-      "scale": 1.16
-    },
-    {
-      "type": "vent_bubble",
-      "position": [
-        3.35,
-        0,
-        25.38
+        30.64
       ],
       "rotation": 270,
-      "scale": 1.08
+      "scale": 0.82
     },
     {
       "type": "shell_pile",
       "position": [
-        6.34,
+        4.4,
         0,
-        29.66
+        21.7
+      ],
+      "rotation": 0,
+      "scale": 1
+    },
+    {
+      "type": "shell_pile",
+      "position": [
+        21.43,
+        0,
+        32.45
+      ],
+      "rotation": 90,
+      "scale": 0.83
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        13.53,
+        0,
+        3.65
+      ],
+      "rotation": 90,
+      "scale": 0.92
+    },
+    {
+      "type": "anemone",
+      "position": [
+        0.69,
+        0,
+        6.51
+      ],
+      "rotation": 180,
+      "scale": 0.81
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        26.55,
+        0,
+        2.67
+      ],
+      "rotation": 90,
+      "scale": 1.12
+    },
+    {
+      "type": "skull",
+      "position": [
+        10.52,
+        0,
+        24.6
+      ],
+      "rotation": 0,
+      "scale": 0.93
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        11.29,
+        0,
+        6.29
+      ],
+      "rotation": 90,
+      "scale": 1.06
+    },
+    {
+      "type": "shell_pile",
+      "position": [
+        8.58,
+        0,
+        30.72
       ],
       "rotation": 180,
       "scale": 1.13
@@ -1115,169 +1475,329 @@
     {
       "type": "anemone",
       "position": [
-        9.29,
+        22.38,
         0,
-        10.74
+        14.54
       ],
       "rotation": 0,
-      "scale": 0.91
-    },
-    {
-      "type": "vent_bubble",
-      "position": [
-        1.44,
-        0,
-        7.38
-      ],
-      "rotation": 90,
-      "scale": 0.82
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        13.68,
-        0,
-        15.45
-      ],
-      "rotation": 90,
-      "scale": 1.1
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        4.63,
-        0,
-        7.7
-      ],
-      "rotation": 0,
-      "scale": 1.1
-    },
-    {
-      "type": "skull",
-      "position": [
-        31.41,
-        0,
-        25.64
-      ],
-      "rotation": 90,
-      "scale": 0.86
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        7.36,
-        0,
-        2.58
-      ],
-      "rotation": 270,
-      "scale": 1.12
-    },
-    {
-      "type": "rock_small",
-      "position": [
-        31.63,
-        0,
-        10.37
-      ],
-      "rotation": 0,
-      "scale": 0.98
-    },
-    {
-      "type": "rock_small",
-      "position": [
-        11.54,
-        0,
-        9.27
-      ],
-      "rotation": 90,
-      "scale": 1.19
+      "scale": 0.9
     },
     {
       "type": "kelp_cluster",
       "position": [
-        14.69,
+        13.46,
         0,
-        31.58
+        14.63
       ],
       "rotation": 180,
-      "scale": 1.06
-    },
-    {
-      "type": "coral_branch",
-      "position": [
-        19.73,
-        0,
-        31.7
-      ],
-      "rotation": 270,
-      "scale": 1.01
-    },
-    {
-      "type": "skull",
-      "position": [
-        22.39,
-        0,
-        28.72
-      ],
-      "rotation": 0,
-      "scale": 0.91
-    },
-    {
-      "type": "rock_large",
-      "position": [
-        19.68,
-        0,
-        10.27
-      ],
-      "rotation": 180,
-      "scale": 0.86
+      "scale": 1.12
     },
     {
       "type": "coral_fan",
       "position": [
-        23.72,
+        12.37,
         0,
-        13.33
+        0.52
       ],
       "rotation": 270,
-      "scale": 0.88
+      "scale": 0.81
     },
     {
-      "type": "anemone",
+      "type": "skull",
       "position": [
-        32.3,
+        18.44,
+        0,
+        7.5
+      ],
+      "rotation": 90,
+      "scale": 0.86
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        31.37,
+        0,
+        8.3
+      ],
+      "rotation": 270,
+      "scale": 1.19
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        31.66,
+        0,
+        1.69
+      ],
+      "rotation": 90,
+      "scale": 1.06
+    },
+    {
+      "type": "skull",
+      "position": [
+        21.61,
+        0,
+        26.33
+      ],
+      "rotation": 270,
+      "scale": 0.97
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        32.39,
+        0,
+        1.27
+      ],
+      "rotation": 0,
+      "scale": 0.84
+    },
+    {
+      "type": "trench_edge",
+      "position": [
+        1.31,
+        0,
+        1.53
+      ],
+      "rotation": 90,
+      "scale": 1.2
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        26.38,
         0,
         27.3
       ],
+      "rotation": 0,
+      "scale": 1.22
+    },
+    {
+      "type": "coral_branch",
+      "position": [
+        30.67,
+        0,
+        10.68
+      ],
       "rotation": 90,
-      "scale": 0.95
+      "scale": 1.08
     },
     {
       "type": "rock_large",
       "position": [
-        21.59,
+        21.37,
         0,
-        5.56
+        17.32
+      ],
+      "rotation": 270,
+      "scale": 0.97
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        10.38,
+        0,
+        23.66
+      ],
+      "rotation": 270,
+      "scale": 0.85
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        17.28,
+        0,
+        19.52
+      ],
+      "rotation": 0,
+      "scale": 1.14
+    },
+    {
+      "type": "vent_bubble",
+      "position": [
+        29.65,
+        0,
+        13.47
+      ],
+      "rotation": 90,
+      "scale": 1.15
+    },
+    {
+      "type": "skull",
+      "position": [
+        3.27,
+        0,
+        20.48
+      ],
+      "rotation": 0,
+      "scale": 1.11
+    },
+    {
+      "type": "trench_edge",
+      "position": [
+        9.46,
+        0,
+        4.43
       ],
       "rotation": 180,
       "scale": 1.14
     },
     {
+      "type": "coral_fan",
+      "position": [
+        1.48,
+        0,
+        29.43
+      ],
+      "rotation": 270,
+      "scale": 1.05
+    },
+    {
+      "type": "anemone",
+      "position": [
+        15.6,
+        0,
+        1.49
+      ],
+      "rotation": 270,
+      "scale": 1.21
+    },
+    {
       "type": "skull",
       "position": [
-        31.69,
+        10.51,
         0,
-        26.33
+        17.47
+      ],
+      "rotation": 0,
+      "scale": 0.99
+    },
+    {
+      "type": "vent_bubble",
+      "position": [
+        15.45,
+        0,
+        15.31
       ],
       "rotation": 180,
-      "scale": 1.22
+      "scale": 1
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        3.68,
+        0,
+        26.72
+      ],
+      "rotation": 90,
+      "scale": 1.19
+    },
+    {
+      "type": "vent_bubble",
+      "position": [
+        0.32,
+        0,
+        1.35
+      ],
+      "rotation": 90,
+      "scale": 1.03
+    },
+    {
+      "type": "rock_small",
+      "position": [
+        11.56,
+        0,
+        26.6
+      ],
+      "rotation": 90,
+      "scale": 1.16
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        20.34,
+        0,
+        0.44
+      ],
+      "rotation": 180,
+      "scale": 0.94
+    },
+    {
+      "type": "kelp_cluster",
+      "position": [
+        3.59,
+        0,
+        17.72
+      ],
+      "rotation": 270,
+      "scale": 0.87
+    },
+    {
+      "type": "vent_bubble",
+      "position": [
+        3.36,
+        0,
+        8.37
+      ],
+      "rotation": 270,
+      "scale": 0.89
     },
     {
       "type": "trench_edge",
       "position": [
-        12.51,
+        13.28,
         0,
-        14.28
+        11.34
+      ],
+      "rotation": 0,
+      "scale": 1.07
+    },
+    {
+      "type": "kelp_cluster",
+      "position": [
+        27.5,
+        0,
+        22.65
+      ],
+      "rotation": 0,
+      "scale": 1.19
+    },
+    {
+      "type": "shell_pile",
+      "position": [
+        20.54,
+        0,
+        28.3
+      ],
+      "rotation": 90,
+      "scale": 0.97
+    },
+    {
+      "type": "vent_bubble",
+      "position": [
+        3.67,
+        0,
+        30.71
+      ],
+      "rotation": 90,
+      "scale": 1.02
+    },
+    {
+      "type": "coral_branch",
+      "position": [
+        26.33,
+        0,
+        30.37
+      ],
+      "rotation": 180,
+      "scale": 1.15
+    },
+    {
+      "type": "coral_fan",
+      "position": [
+        7.4,
+        0,
+        19.37
       ],
       "rotation": 0,
       "scale": 0.89
@@ -1285,682 +1805,162 @@
     {
       "type": "kelp_cluster",
       "position": [
-        32.32,
+        30.58,
         0,
-        29.52
+        28.69
       ],
       "rotation": 180,
-      "scale": 0.84
-    },
-    {
-      "type": "rock_large",
-      "position": [
-        10.54,
-        0,
-        26.62
-      ],
-      "rotation": 90,
-      "scale": 0.78
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        6.64,
-        0,
-        13.48
-      ],
-      "rotation": 0,
-      "scale": 0.95
-    },
-    {
-      "type": "coral_branch",
-      "position": [
-        7.39,
-        0,
-        28.3
-      ],
-      "rotation": 0,
-      "scale": 0.84
-    },
-    {
-      "type": "kelp_cluster",
-      "position": [
-        26.35,
-        0,
-        19.26
-      ],
-      "rotation": 270,
-      "scale": 1.03
-    },
-    {
-      "type": "skull",
-      "position": [
-        3.41,
-        0,
-        28.36
-      ],
-      "rotation": 90,
-      "scale": 0.94
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        3.53,
-        0,
-        5.56
-      ],
-      "rotation": 0,
-      "scale": 1.02
-    },
-    {
-      "type": "kelp_cluster",
-      "position": [
-        28.49,
-        0,
-        30.45
-      ],
-      "rotation": 270,
-      "scale": 0.88
-    },
-    {
-      "type": "kelp_cluster",
-      "position": [
-        4.56,
-        0,
-        21.5
-      ],
-      "rotation": 90,
-      "scale": 0.83
-    },
-    {
-      "type": "coral_fan",
-      "position": [
-        21.42,
-        0,
-        32.35
-      ],
-      "rotation": 90,
-      "scale": 1.12
-    },
-    {
-      "type": "kelp_cluster",
-      "position": [
-        13.26,
-        0,
-        3.56
-      ],
-      "rotation": 0,
-      "scale": 1.11
-    },
-    {
-      "type": "trench_edge",
-      "position": [
-        0.44,
-        0,
-        6.54
-      ],
-      "rotation": 90,
-      "scale": 0.81
-    },
-    {
-      "type": "anemone",
-      "position": [
-        26.44,
-        0,
-        2.38
-      ],
-      "rotation": 180,
-      "scale": 1.16
+      "scale": 0.87
     },
     {
       "type": "rock_small",
       "position": [
-        10.47,
+        7.27,
         0,
-        24.47
+        12.32
+      ],
+      "rotation": 0,
+      "scale": 1.22
+    },
+    {
+      "type": "anemone",
+      "position": [
+        28.67,
+        0,
+        18.58
+      ],
+      "rotation": 90,
+      "scale": 1.05
+    },
+    {
+      "type": "kelp_cluster",
+      "position": [
+        24.73,
+        0,
+        4.43
       ],
       "rotation": 270,
+      "scale": 1.13
+    },
+    {
+      "type": "shell_pile",
+      "position": [
+        17.46,
+        0,
+        32.56
+      ],
+      "rotation": 180,
+      "scale": 0.81
+    },
+    {
+      "type": "skull",
+      "position": [
+        30.5,
+        0,
+        2.3
+      ],
+      "rotation": 0,
       "scale": 1.18
     },
     {
-      "type": "rock_small",
-      "position": [
-        11.38,
-        0,
-        6.53
-      ],
-      "rotation": 0,
-      "scale": 1.11
-    },
-    {
-      "type": "kelp_cluster",
-      "position": [
-        8.51,
-        0,
-        30.45
-      ],
-      "rotation": 0,
-      "scale": 0.99
-    },
-    {
-      "type": "rock_small",
-      "position": [
-        22.49,
-        0,
-        14.54
-      ],
-      "rotation": 270,
-      "scale": 0.82
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        13.29,
-        0,
-        14.4
-      ],
-      "rotation": 90,
-      "scale": 0.86
-    },
-    {
-      "type": "rock_small",
-      "position": [
-        12.31,
-        0,
-        0.58
-      ],
-      "rotation": 90,
-      "scale": 0.93
-    },
-    {
-      "type": "rock_small",
-      "position": [
-        18.57,
-        0,
-        7.58
-      ],
-      "rotation": 180,
-      "scale": 1.08
-    },
-    {
-      "type": "vent_bubble",
-      "position": [
-        31.56,
-        0,
-        8.46
-      ],
-      "rotation": 180,
-      "scale": 1.2
-    },
-    {
-      "type": "kelp_cluster",
-      "position": [
-        21.53,
-        0,
-        26.38
-      ],
-      "rotation": 0,
-      "scale": 1.22
-    },
-    {
-      "type": "coral_fan",
-      "position": [
-        32.67,
-        0,
-        1.51
-      ],
-      "rotation": 90,
-      "scale": 0.97
-    },
-    {
-      "type": "rock_large",
-      "position": [
-        30.27,
-        0,
-        10.49
-      ],
-      "rotation": 0,
-      "scale": 1.1
-    },
-    {
-      "type": "rock_small",
-      "position": [
-        21.59,
-        0,
-        17.47
-      ],
-      "rotation": 180,
-      "scale": 0.78
-    },
-    {
-      "type": "vent_bubble",
-      "position": [
-        17.44,
-        0,
-        19.73
-      ],
-      "rotation": 90,
-      "scale": 1.19
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        29.59,
-        0,
-        13.34
-      ],
-      "rotation": 270,
-      "scale": 1.19
-    },
-    {
-      "type": "skull",
-      "position": [
-        3.52,
-        0,
-        20.72
-      ],
-      "rotation": 0,
-      "scale": 0.83
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        9.37,
-        0,
-        4.48
-      ],
-      "rotation": 270,
-      "scale": 1.16
-    },
-    {
-      "type": "trench_edge",
-      "position": [
-        1.35,
-        0,
-        29.6
-      ],
-      "rotation": 270,
-      "scale": 1.2
-    },
-    {
-      "type": "rock_large",
-      "position": [
-        15.43,
-        0,
-        1.57
-      ],
-      "rotation": 90,
-      "scale": 0.81
-    },
-    {
-      "type": "vent_bubble",
-      "position": [
-        10.31,
-        0,
-        17.4
-      ],
-      "rotation": 90,
-      "scale": 0.83
-    },
-    {
-      "type": "coral_fan",
-      "position": [
-        15.57,
-        0,
-        15.32
-      ],
-      "rotation": 180,
-      "scale": 1.02
-    },
-    {
-      "type": "coral_fan",
-      "position": [
-        3.43,
-        0,
-        26.52
-      ],
-      "rotation": 90,
-      "scale": 0.95
-    },
-    {
-      "type": "rock_small",
-      "position": [
-        0.59,
-        0,
-        1.43
-      ],
-      "rotation": 270,
-      "scale": 1.12
-    },
-    {
-      "type": "skull",
-      "position": [
-        11.71,
-        0,
-        26.56
-      ],
-      "rotation": 270,
-      "scale": 0.95
-    },
-    {
-      "type": "trench_edge",
-      "position": [
-        20.39,
-        0,
-        0.66
-      ],
-      "rotation": 0,
-      "scale": 1.02
-    },
-    {
-      "type": "rock_large",
-      "position": [
-        3.71,
-        0,
-        17.68
-      ],
-      "rotation": 270,
-      "scale": 1.22
-    },
-    {
-      "type": "rock_large",
-      "position": [
-        3.61,
-        0,
-        8.66
-      ],
-      "rotation": 270,
-      "scale": 1.05
-    },
-    {
-      "type": "vent_bubble",
-      "position": [
-        13.66,
-        0,
-        11.72
-      ],
-      "rotation": 90,
-      "scale": 0.85
-    },
-    {
-      "type": "skull",
-      "position": [
-        27.4,
-        0,
-        22.56
-      ],
-      "rotation": 0,
-      "scale": 0.88
-    },
-    {
-      "type": "kelp_cluster",
-      "position": [
-        20.38,
-        0,
-        28.72
-      ],
-      "rotation": 270,
-      "scale": 1.01
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        26.73,
-        0,
-        30.7
-      ],
-      "rotation": 270,
-      "scale": 0.93
-    },
-    {
-      "type": "anemone",
-      "position": [
-        7.62,
-        0,
-        19.31
-      ],
-      "rotation": 0,
-      "scale": 1.16
-    },
-    {
-      "type": "rock_small",
-      "position": [
-        30.4,
-        0,
-        28.56
-      ],
-      "rotation": 0,
-      "scale": 1.11
-    },
-    {
-      "type": "rock_small",
-      "position": [
-        7.26,
-        0,
-        12.28
-      ],
-      "rotation": 0,
-      "scale": 0.92
-    },
-    {
-      "type": "anemone",
-      "position": [
-        28.72,
-        0,
-        18.71
-      ],
-      "rotation": 270,
-      "scale": 1.11
-    },
-    {
       "type": "coral_branch",
-      "position": [
-        24.37,
-        0,
-        4.6
-      ],
-      "rotation": 270,
-      "scale": 0.95
-    },
-    {
-      "type": "kelp_cluster",
-      "position": [
-        17.38,
-        0,
-        32.39
-      ],
-      "rotation": 0,
-      "scale": 0.8
-    },
-    {
-      "type": "rock_small",
       "position": [
         1.56,
         0,
-        2.68
+        2.43
       ],
       "rotation": 90,
-      "scale": 1.07
-    },
-    {
-      "type": "skull",
-      "position": [
-        20.61,
-        0,
-        31.32
-      ],
-      "rotation": 270,
-      "scale": 1.01
+      "scale": 1.14
     },
     {
       "type": "vent_bubble",
       "position": [
-        27.73,
+        20.3,
         0,
-        30.39
-      ],
-      "rotation": 270,
-      "scale": 0.81
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        11.65,
-        0,
-        23.46
-      ],
-      "rotation": 0,
-      "scale": 0.95
-    },
-    {
-      "type": "shell_pile",
-      "position": [
-        23.45,
-        0,
-        5.63
-      ],
-      "rotation": 180,
-      "scale": 0.95
-    },
-    {
-      "type": "coral_fan",
-      "position": [
-        9.42,
-        0,
-        11.46
+        31.69
       ],
       "rotation": 90,
-      "scale": 0.94
-    },
-    {
-      "type": "coral_fan",
-      "position": [
-        21.39,
-        0,
-        15.74
-      ],
-      "rotation": 0,
-      "scale": 1.16
+      "scale": 0.91
     },
     {
       "type": "anemone",
       "position": [
-        22.34,
+        27.4,
         0,
-        2.53
+        30.63
       ],
-      "rotation": 180,
-      "scale": 1.03
-    },
-    {
-      "type": "coral_fan",
-      "position": [
-        20.35,
-        0,
-        24.48
-      ],
-      "rotation": 270,
-      "scale": 0.98
+      "rotation": 0,
+      "scale": 1.14
     },
     {
       "type": "rock_small",
       "position": [
-        19.52,
+        11.54,
         0,
-        1.62
+        23.27
       ],
-      "rotation": 0,
-      "scale": 0.84
+      "rotation": 90,
+      "scale": 1.18
     },
     {
-      "type": "skull",
+      "type": "kelp_cluster",
       "position": [
-        25.47,
+        23.49,
         0,
-        13.62
+        5.56
       ],
-      "rotation": 180,
-      "scale": 0.99
+      "rotation": 270,
+      "scale": 1.03
     },
     {
-      "type": "coral_branch",
+      "type": "rock_small",
       "position": [
-        2.46,
+        9.56,
         0,
-        17.52
+        11.47
       ],
-      "rotation": 180,
-      "scale": 1.12
-    },
-    {
-      "type": "trench_edge",
-      "position": [
-        20.33,
-        0,
-        8.46
-      ],
-      "rotation": 180,
-      "scale": 1.22
+      "rotation": 90,
+      "scale": 1.2
     },
     {
       "type": "rock_large",
       "position": [
-        1.54,
+        21.34,
         0,
-        22.43
-      ],
-      "rotation": 90,
-      "scale": 1.09
-    },
-    {
-      "type": "trench_edge",
-      "position": [
-        5.32,
-        0,
-        30.3
+        15.65
       ],
       "rotation": 180,
-      "scale": 1.05
+      "scale": 0.79
     },
     {
       "type": "rock_small",
       "position": [
-        9.44,
+        22.72,
         0,
-        12.49
+        2.44
       ],
-      "rotation": 90,
-      "scale": 0.95
+      "rotation": 270,
+      "scale": 0.84
     },
     {
       "type": "shell_pile",
       "position": [
-        14.4,
+        20.26,
         0,
-        6.67
+        24.34
       ],
       "rotation": 0,
-      "scale": 1.12
-    },
-    {
-      "type": "coral_branch",
-      "position": [
-        15.42,
-        0,
-        7.63
-      ],
-      "rotation": 90,
-      "scale": 1.12
+      "scale": 1.13
     },
     {
       "type": "rock_large",
       "position": [
-        6.7,
+        19.48,
         0,
-        18.63
+        1.73
       ],
-      "rotation": 180,
-      "scale": 1.01
+      "rotation": 270,
+      "scale": 1.13
     }
   ]
 }

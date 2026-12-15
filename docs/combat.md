@@ -58,7 +58,7 @@ Every tower follows this loop:
 | Tower           | L1                                    | L2   | L3                              |
 | --------------- | ------------------------------------- | ---- | ------------------------------- |
 | Tideheart Laser | 0.1s (continuous beam, DPS tick rate) | 0.1s | 0.08s                           |
-| Bubble Shotgun  | 1.5s                                  | 1.1s | 0.75s                           |
+| Bubble Shotgun  | 1.875s                                | 1.375s | 0.9375s                       |
 | Vibration Zone  | 0.5s (tick rate for slow reapply)     | 0.5s | 0.3s (tick rate for slow + DoT) |
 | Current Cannon  | 2.5s                                  | 2.0s | 1.5s                            |
 | Ink Veil        | 3.0s (cloud redeploy)                 | 3.0s | Persistent (no cooldown)        |

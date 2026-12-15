@@ -26,6 +26,8 @@ function spreadAnglesForLevel(level: DefenseLevel): number[] {
 }
 
 export type BubbleProjectileState = {
+  /** Matches the muzzle event's seed for render-only attachment to the firing nozzle. */
+  volleyId?: number;
   gx: number;
   gz: number;
   vgx: number;
@@ -54,6 +56,7 @@ export function spawnBubbleVolley(
   towerPos: GridPos,
   aim: GridPos,
   level: DefenseLevel,
+  volleyId?: number,
 ): BubbleProjectileState[] {
   const dx = aim[0] - towerPos[0];
   const dz = aim[1] - towerPos[1];
@@ -69,6 +72,7 @@ export function spawnBubbleVolley(
     const rx = ux * cos - uz * sin;
     const rz = ux * sin + uz * cos;
     return {
+      volleyId,
       gx: towerPos[0],
       gz: towerPos[1],
       vgx: rx,
@@ -84,17 +88,13 @@ export function spawnBubbleVolley(
 function collectKills(
   enemies: Map<string, EnemyController>,
   economy: EconomyController,
-  onKillShell?: (pop: KillShellPop) => void,
+  onKillShell?: (pop: KillShellPop, enemy: EnemyController) => void,
 ): void {
   for (const e of [...enemies.values()]) {
     if (!e.isAlive()) {
       const pos = e.getGridPosition();
       economy.earn(KILL_SHELL_REWARD);
-      onKillShell?.({
-        gx: pos[0],
-        gz: pos[1],
-        shells: KILL_SHELL_REWARD,
-      });
+      onKillShell?.({ gx: pos[0], gz: pos[1], shells: KILL_SHELL_REWARD }, e);
       enemies.delete(e.id);
     }
   }
@@ -107,7 +107,7 @@ export function tickBubbleProjectiles(
   economy: EconomyController,
   popFxOut?: BubblePopFx[],
   columnFxOut?: BubbleColumnFxEvent[],
-  onKillShell?: (pop: KillShellPop) => void,
+  onKillShell?: (pop: KillShellPop, enemy: EnemyController) => void,
 ): void {
   outer: for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i]!;

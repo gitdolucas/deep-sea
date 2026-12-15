@@ -1,0 +1,44 @@
+import { loadAbyssalColossusSpriteTextures } from "./abyssal-colossus-sprite-textures.js";
+import { loadArcSpineModels } from "./arc-spine-models.js";
+import { loadBubbleShotgunModels } from "./bubble-shotgun-models.js";
+import { loadCitadelModels } from "./citadel-models.js";
+import { loadEnemyModels } from "./enemy-models.js";
+import { loadEntitySpriteAtlas } from "./entity-sprite-atlas.js";
+import { loadMapTileModels } from "./map-tile-models.js";
+import { loadRazoreelSpriteTextures } from "./razoreel-sprite-textures.js";
+import { loadTideheartLaserModels } from "./tideheart-laser-models.js";
+
+async function loadSpriteFallback<T>(
+  load: () => Promise<T>,
+  label: string,
+): Promise<T | null> {
+  try {
+    return await load();
+  } catch {
+    console.warn(
+      `[deep-sea] Could not load ${label}. Using primitive visuals where needed.`,
+    );
+    return null;
+  }
+}
+
+export async function loadSceneAssets() {
+  const [atlas, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels] = await Promise.all([
+    loadSpriteFallback(loadEntitySpriteAtlas, "the tower and Stoneclaw atlas"),
+    loadEnemyModels(),
+    loadArcSpineModels(),
+    loadMapTileModels(),
+    loadBubbleShotgunModels(),
+    loadCitadelModels(),
+    loadTideheartLaserModels(),
+  ]);
+  const [razoreel, colossus] = await Promise.all([
+    enemyModels.razoreel
+      ? null
+      : loadSpriteFallback(loadRazoreelSpriteTextures, "Razoreel sprites"),
+    enemyModels.abyssal_colossus
+      ? null
+      : loadSpriteFallback(loadAbyssalColossusSpriteTextures, "Abyssal Colossus sprites"),
+  ]);
+  return [atlas, razoreel, colossus, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels] as const;
+}

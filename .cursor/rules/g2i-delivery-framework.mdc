@@ -1,0 +1,16 @@
+---
+description: G2I delivery workflow (brief→spec→tdd→code→review→draft-pr); files in g2i-agents/
+alwaysApply: false
+---
+
+# G2I delivery framework
+
+This project includes the [g2i-ai/agents](https://github.com/g2i-ai/agents) framework under **`g2i-agents/`** at the repo root.
+
+- **Orchestrator:** `g2i-agents/skills/workflow/SKILL.md` — full pipeline or a subset of stages
+- **Stage skills:** `g2i-agents/skills/<name>/SKILL.md` — e.g. `brief`, `spec`, `tdd`, `code`, `review`, `draft-pr`, `pr-description`, `test`
+- **Role wrappers (subagents):** `g2i-agents/subagents/*.md`
+- **Templates:** `g2i-agents/templates/`
+- **Typical outputs:** `docs/briefs/`, `docs/specs/`, `docs/qa/reports/` (create as needed per skill)
+
+If you relocate `g2i-agents/`, update path references in `g2i-agents/skills/**/SKILL.md` accordingly.

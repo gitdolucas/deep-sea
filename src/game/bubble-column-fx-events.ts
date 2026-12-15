@@ -13,6 +13,8 @@ export interface BubbleColumnFxEvent {
   preset: BubbleColumnFxPreset;
   /** Stable hash for particle placement / phase. */
   seed: number;
+  /** Firing tower for a volley. Enemy spawn columns have no defense ID. */
+  defenseId?: string;
   from: GridPos;
   /** Required for `segment`; ignored for `world_up` if absent (falls back to short +Z offset). */
   to?: GridPos;

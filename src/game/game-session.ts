@@ -39,7 +39,7 @@ import {
   type TargetingContext,
 } from "./targeting-system.js";
 import type { BubbleColumnFxEvent } from "./bubble-column-fx-events.js";
-import type { KillShellPop } from "./kill-shell-pop.js";
+import type { EnemyKill, KillShellPop } from "./kill-shell-pop.js";
 import type { WaveFeedbackUiState } from "./wave-types.js";
 import {
   spawnBubbleVolley,
@@ -74,12 +74,13 @@ export class GameSession {
   private pendingCombat: TowerAttackResult[] = [];
   private readonly laserBeamAccum = new Map<string, number>();
   private bubbleProjectiles: BubbleProjectileState[] = [];
+  private readonly bubbleShotgunAims = new Map<string, GridPos>();
   private bubblePopFx: BubblePopFx[] = [];
   private bubbleColumnFxEvents: BubbleColumnFxEvent[] = [];
   private nextBubbleColumnFxSeed = 1;
   private cannonProjectiles: CannonProjectileState[] = [];
   private readonly defensePops = new Map<string, number>();
-  private killShellPops: KillShellPop[] = [];
+  private killShellPops: EnemyKill[] = [];
 
   constructor(
     doc: MapDocument,
@@ -122,9 +123,7 @@ export class GameSession {
         const prev = this.defensePops.get(defenseId) ?? 0;
         this.defensePops.set(defenseId, prev + count);
       },
-      onKillShell: (pop) => {
-        this.killShellPops.push(pop);
-      },
+      onKillShell: (pop, enemy) => this.recordKill(pop, enemy),
     };
   }
 
@@ -160,6 +159,10 @@ export class GameSession {
     return this.bubbleProjectiles;
   }
 
+  getBubbleShotgunAim(defenseId: string): GridPos | undefined {
+    return this.bubbleShotgunAims.get(defenseId);
+  }
+
   /** Current Cannon water bolts for render (read-only; mutated next tick). */
   getCannonProjectiles(): readonly CannonProjectileState[] {
     return this.cannonProjectiles;
@@ -181,12 +184,21 @@ export class GameSession {
     return out;
   }
 
-  /** Kill loot floats for the render layer; cleared when consumed. */
-  consumeKillShellPops(): KillShellPop[] {
+  /** Enemy deaths and their loot for the render layer. Drained on read. */
+  consumeKillShellPops(): EnemyKill[] {
     if (this.killShellPops.length === 0) return [];
     const out = this.killShellPops.slice();
     this.killShellPops.length = 0;
     return out;
+  }
+
+  private recordKill(pop: KillShellPop, enemy: EnemyController): void {
+    this.killShellPops.push({
+      ...pop,
+      enemyId: enemy.id,
+      enemyType: enemy.enemyType,
+      direction: enemy.getPathTangentGrid(),
+    });
   }
 
   tryPurchaseDefenseL1(
@@ -397,9 +409,7 @@ export class GameSession {
       this.economy,
       this.bubblePopFx,
       this.bubbleColumnFxEvents,
-      (pop) => {
-        this.killShellPops.push(pop);
-      },
+      (pop, enemy) => this.recordKill(pop, enemy),
     );
     this.tickTideheartLasers(deltaSeconds);
     this.tickMainDefenses(deltaSeconds);
@@ -430,11 +440,7 @@ export class GameSession {
       if (!e.isAlive()) {
         const pos = e.getGridPosition();
         this.economy.earn(KILL_SHELL_REWARD);
-        this.killShellPops.push({
-          gx: pos[0],
-          gz: pos[1],
-          shells: KILL_SHELL_REWARD,
-        });
+        this.recordKill({ gx: pos[0], gz: pos[1], shells: KILL_SHELL_REWARD }, e);
         this.enemies.delete(e.id);
       }
     }
@@ -453,6 +459,8 @@ export class GameSession {
       const defense = new DefenseController(snap);
       const range = attackRangeTiles(snap.type, snap.level);
       const hits: TowerAttackResult["hits"] = [];
+      let lastVolleyStart = 0;
+      let cooldown = this.getDefenseCooldownRemaining(snap.id) - dt;
 
       while (acc >= interval) {
         acc -= interval;
@@ -466,6 +474,7 @@ export class GameSession {
           targ,
           beamCount,
         );
+        const firstHit = hits.length;
         for (const t of targets) {
           if (!t.isAlive()) continue;
           const dealt = damageAfterArmorEffective(t, dmg);
@@ -480,18 +489,28 @@ export class GameSession {
             position: [...t.getGridPosition()] as GridPos,
           });
         }
+        if (hits.length > firstHit) {
+          lastVolleyStart = firstHit;
+          cooldown = interval - acc;
+        }
         this.collectDeadEnemies();
       }
 
       this.laserBeamAccum.set(snap.id, acc);
+      this.defenseCooldowns.set(snap.id, Math.max(0, cooldown));
       if (hits.length > 0) {
-        this.pendingCombat.push({ defenseId: snap.id, hits });
+        this.pendingCombat.push({
+          defenseId: snap.id,
+          hits,
+          tideheartBeamHits: hits.slice(lastVolleyStart),
+        });
       }
     }
   }
 
   private tickMainDefenses(dt: number): void {
     const ctx = this.targetingCtx();
+    this.bubbleShotgunAims.clear();
     for (const snap of this.map.getDefenses()) {
       if (
         snap.type === "tideheart_laser" ||
@@ -503,30 +522,29 @@ export class GameSession {
 
       let cd = this.defenseCooldowns.get(snap.id) ?? 0;
       cd -= dt;
-      if (cd > 0) {
-        this.defenseCooldowns.set(snap.id, cd);
-        continue;
-      }
-
       if (snap.type === "bubble_shotgun") {
-        const alive = [...this.enemies.values()].filter((e) => e.isAlive());
         const range = attackRangeTiles(snap.type, snap.level);
         const defense = new DefenseController(snap);
         const target = TargetingSystem.selectTarget(
           defense,
-          alive,
+          [...this.enemies.values()],
           snap.targetMode,
           { maxAttackRangeTiles: range },
           ctx,
         );
-        if (target) {
-          const aim = target.getGridPosition();
+        const aim = target?.getGridPosition();
+        if (aim) this.bubbleShotgunAims.set(snap.id, aim);
+        if (cd > 0) {
+          this.defenseCooldowns.set(snap.id, cd);
+        } else if (aim) {
+          const seed = (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0;
           this.bubbleProjectiles.push(
-            ...spawnBubbleVolley(snap.position, aim, snap.level),
+            ...spawnBubbleVolley(snap.position, aim, snap.level, seed),
           );
           this.bubbleColumnFxEvents.push({
             preset: "bubble_shotgun_muzzle",
-            seed: (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0,
+            seed,
+            defenseId: snap.id,
             from: snap.position,
             to: aim,
             axis: "segment",
@@ -537,6 +555,11 @@ export class GameSession {
             fireIntervalFor(snap.type, snap.level),
           );
         }
+        continue;
+      }
+
+      if (cd > 0) {
+        this.defenseCooldowns.set(snap.id, cd);
         continue;
       }
 

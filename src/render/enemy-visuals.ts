@@ -1,18 +1,40 @@
 import * as THREE from "three";
 import type { EnemyTypeKey } from "../game/types.js";
 import { COLORS } from "./constants.js";
+import {
+  createEnemyModel,
+  type EnemyModelMotion,
+  type EnemyModels,
+} from "./enemy-models.js";
 import type { EntitySpriteAtlas } from "./entity-sprite-atlas.js";
 import {
+  configurePixelArtTexture,
   ENTITY_SPRITE_RECTS_PX,
   getEntitySpriteTextureForEnemy,
   worldSizeForSpriteRect,
 } from "./entity-sprite-atlas.js";
+import {
+  applyAbyssalColossusWalkFrame,
+  type AbyssalColossusSpriteTextures,
+  worldSizeForAbyssalColossusSprite,
+  walkFrameHeightPixels,
+} from "./abyssal-colossus-sprite-textures.js";
+import type { RazoreelSpriteTextures } from "./razoreel-sprite-textures.js";
+import {
+  applyRazoreelStripFrame,
+  RAZOREEL_STRIP_FRAME_PX,
+  RAZOREEL_WALK_FRAME_COUNT,
+  worldSizeForRazoreelFrame,
+} from "./razoreel-sprite-textures.js";
 
 export interface EnemyVisualBuild {
   root: THREE.Group;
   /** Local Y for the HP bar (above the silhouette). */
   hpBarY: number;
-  /** Stoneclaw atlas visual ({@link THREE.Sprite} faces the camera automatically). */
+  /** Model instance uses geometry and materials shared with the loaded asset. */
+  model?: THREE.Group;
+  motion?: EnemyModelMotion;
+  /** Fallback billboard faces the camera automatically. */
   spriteBillboard?: THREE.Sprite;
 }
 
@@ -55,15 +77,88 @@ function makeStoneclawSprite(map: THREE.Texture): {
   return { sprite, hpBarY: height + 0.06 };
 }
 
-/**
- * Placeholder meshes per `EnemyTypeKey` (docs/map-schema.md + docs/style-bible.md colors).
- * Pass `spriteAtlas` so Stoneclaw uses `public/textures/sprites.png` (see `entity-sprite-atlas.ts`).
- */
+/** Matches placeholder mesh: body center y=0.1, half-height 0.08 → bottom at 0.02. */
+const RAZOREEL_SPRITE_FOOT_LOCAL_Y = 0.02;
+
+const ABYSSAL_COLOSSUS_SPRITE_FOOT_LOCAL_Y = 0.02;
+
+function makeAbyssalColossusWalkSprite(bundle: AbyssalColossusSpriteTextures): {
+  sprite: THREE.Sprite;
+  hpBarY: number;
+} {
+  const walkTop = bundle.walkTop.clone();
+  const walkBottom = bundle.walkBottom.clone();
+  configurePixelArtTexture(walkTop);
+  configurePixelArtTexture(walkBottom);
+  const frameH = walkFrameHeightPixels(bundle.walkTop);
+  applyAbyssalColossusWalkFrame(walkBottom, 0);
+  const { width, height } = worldSizeForAbyssalColossusSprite(frameH);
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: walkBottom,
+      transparent: true,
+      alphaTest: 0.01,
+      depthWrite: false,
+      sizeAttenuation: true,
+    }),
+  );
+  sprite.scale.set(width, height, 1);
+  sprite.center.set(0.5, 0);
+  sprite.position.y = ABYSSAL_COLOSSUS_SPRITE_FOOT_LOCAL_Y;
+  sprite.userData.kind = "enemy_sprite";
+  sprite.userData.enemyType = "abyssal_colossus";
+  sprite.userData.abyssalColossusWalk = { frameH, walkTop, walkBottom };
+  const topY = ABYSSAL_COLOSSUS_SPRITE_FOOT_LOCAL_Y + height;
+  return { sprite, hpBarY: topY + 0.06 };
+}
+
+function makeRazoreelWalkSprite(walkBase: THREE.Texture): {
+  sprite: THREE.Sprite;
+  hpBarY: number;
+} {
+  const tex = walkBase.clone();
+  configurePixelArtTexture(tex);
+  applyRazoreelStripFrame(tex, 0, RAZOREEL_WALK_FRAME_COUNT);
+  const { width, height } = worldSizeForRazoreelFrame(RAZOREEL_STRIP_FRAME_PX);
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      alphaTest: 0.01,
+      depthWrite: false,
+      sizeAttenuation: true,
+    }),
+  );
+  sprite.scale.set(width, height, 1);
+  /** Bottom-center pivot: feet on sand line (same baseline as primitive box). */
+  sprite.center.set(0.5, 0);
+  sprite.position.y = RAZOREEL_SPRITE_FOOT_LOCAL_Y;
+  sprite.userData.kind = "enemy_sprite";
+  sprite.userData.enemyType = "razoreel";
+  sprite.userData.razoreelWalk = {
+    frameCount: RAZOREEL_WALK_FRAME_COUNT,
+    fps: 10,
+  };
+  const topY = RAZOREEL_SPRITE_FOOT_LOCAL_Y + height;
+  return { sprite, hpBarY: topY + 0.06 };
+}
+
+/** Prefer a loaded model and use sprite or primitive visuals as fallbacks. */
 export function createEnemyVisual(
   enemyType: EnemyTypeKey,
   spriteAtlas?: EntitySpriteAtlas | null,
+  razoreelTextures?: RazoreelSpriteTextures | null,
+  abyssalColossusTextures?: AbyssalColossusSpriteTextures | null,
+  enemyModels?: EnemyModels,
 ): EnemyVisualBuild {
   const root = new THREE.Group();
+  const asset = enemyModels?.[enemyType];
+  if (asset) {
+    const instance = createEnemyModel(asset);
+    root.add(instance.model);
+    return { root, hpBarY: asset.hpBarY, ...instance };
+  }
+
   switch (enemyType) {
     case "stoneclaw": {
       const tex = getEntitySpriteTextureForEnemy(spriteAtlas, enemyType);
@@ -87,6 +182,11 @@ export function createEnemyVisual(
       return { root, hpBarY: 0.52 };
     }
     case "razoreel": {
+      if (razoreelTextures) {
+        const { sprite, hpBarY } = makeRazoreelWalkSprite(razoreelTextures.walk);
+        root.add(sprite);
+        return { root, hpBarY, spriteBillboard: sprite };
+      }
       const body = new THREE.Mesh(
         new THREE.BoxGeometry(0.22, 0.16, 0.78),
         stdMat(COLORS.razoreelBody, {
@@ -108,6 +208,13 @@ export function createEnemyVisual(
       return { root, hpBarY: 0.36 };
     }
     case "abyssal_colossus": {
+      if (abyssalColossusTextures) {
+        const { sprite, hpBarY } = makeAbyssalColossusWalkSprite(
+          abyssalColossusTextures,
+        );
+        root.add(sprite);
+        return { root, hpBarY, spriteBillboard: sprite };
+      }
       const core = new THREE.Mesh(
         new THREE.BoxGeometry(0.88, 0.68, 0.88),
         stdMat(COLORS.abyssalColossusBody, {

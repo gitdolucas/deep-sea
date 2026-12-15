@@ -161,7 +161,11 @@ function scatterDecorations(doc) {
 }
 
 function main() {
-  const files = readdirSync(MAPS_DIR).filter((f) => f.endsWith(".json"));
+  const argv = process.argv.slice(2).filter((a) => !a.startsWith("-"));
+  const files =
+    argv.length > 0
+      ? argv.map((f) => (f.endsWith(".json") ? f : `${f}.json`))
+      : readdirSync(MAPS_DIR).filter((f) => f.endsWith(".json"));
   for (const f of files) {
     const path = join(MAPS_DIR, f);
     const doc = JSON.parse(readFileSync(path, "utf8"));

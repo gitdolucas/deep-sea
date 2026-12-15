@@ -236,7 +236,8 @@ export function createArcSpineLightningLine(
   points: THREE.Vector3[],
   primaryHex: number,
   bounceHex: number,
-): THREE.Mesh {
+  halfWidth = ARC_SPINE_CHAIN_HALF_WIDTH,
+): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const rng = Math.random;
   const hops = points.length - 1;
   const geometry = new THREE.BufferGeometry();
@@ -270,7 +271,6 @@ export function createArcSpineLightningLine(
   const pathT: number[] = [];
   const indices: number[] = [];
   let segIdx = 0;
-  const halfW = ARC_SPINE_CHAIN_HALF_WIDTH;
 
   for (let h = 0; h < hops; h++) {
     const poly = polylines[h]!;
@@ -282,7 +282,7 @@ export function createArcSpineLightningLine(
       const ptA = segIdx / div;
       const ptB = (segIdx + 1) / div;
       segIdx++;
-      pushRibbonQuad(qa, qb, col, ptA, ptB, halfW, positions, colors, pathT, indices);
+      pushRibbonQuad(qa, qb, col, ptA, ptB, halfWidth, positions, colors, pathT, indices);
     }
   }
 

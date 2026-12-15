@@ -26,7 +26,7 @@ export const BUBBLE_SPLASH_L3 = 15;
 export const FIRE_COOLDOWN_SEC: Record<DefenseTypeKey, Record<DefenseLevel, number>> =
   {
     tideheart_laser: { 1: 0.1, 2: 0.1, 3: 0.08 },
-    bubble_shotgun: { 1: 1.5, 2: 1.1, 3: 0.75 },
+    bubble_shotgun: { 1: 1.875, 2: 1.375, 3: 0.9375 },
     vibration_zone: { 1: 0.5, 2: 0.5, 3: 0.3 },
     current_cannon: { 1: 2.5, 2: 2.0, 3: 1.5 },
     ink_veil: { 1: 3.0, 2: 3.0, 3: 3.0 },

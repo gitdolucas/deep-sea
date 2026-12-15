@@ -21,6 +21,7 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+__pycache__/
 
 # Vite
 .vite/
@@ -34,3 +35,4 @@ Thumbs.db
 
 # TypeScript
 *.tsbuildinfo
+.orchestrator/

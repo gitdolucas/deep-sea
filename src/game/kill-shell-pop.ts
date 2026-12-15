@@ -1,6 +1,15 @@
+import type { EnemyTypeKey } from "./types.js";
+
 /** Grid position + shells credited when an enemy dies (for HUD float above corpse). */
 export type KillShellPop = {
   gx: number;
   gz: number;
   shells: number;
+};
+
+/** Render event for a fatal hit, including kills before an enemy's first draw. */
+export type EnemyKill = KillShellPop & {
+  enemyId: string;
+  enemyType: EnemyTypeKey;
+  direction: { dx: number; dz: number };
 };

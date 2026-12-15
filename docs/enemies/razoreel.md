@@ -33,6 +33,10 @@ Once graceful hunters of the mid-waters, Razoreels have been twisted by The Murk
   - Body: `#1a6e8a` (dark teal)
   - Electric charge: `#00ffcc` (bright cyan-green)
 
+## Ground base (board read)
+
+A **thin elliptical water sheen** or shallow ripple disk directly beneath the eel, with **occasional cyan arc ticks** along the outer edge (saltwater charge bleeding into the sand). Stays visually **subordinate** to the body so the assassin read stays sharp; does not double the apparent strike zone. Flavor + path readability only — not a tower-style level progression (`docs/style-bible.md`, **Grid miniatures and totem bases**).
+
 ## Animation States
 
 | State    | Description                                          |

@@ -5,6 +5,7 @@ import type { MapDocument } from "../game/map-types.js";
 import type { BubbleColumnFxEvent } from "../game/bubble-column-fx-events.js";
 import type { BubbleProjectileState } from "../game/bubble-projectiles.js";
 import { spawnBubbleVolley } from "../game/bubble-projectiles.js";
+import { fireIntervalFor } from "../game/damage-resolver.js";
 import type { CannonProjectileState } from "../game/cannon-projectiles.js";
 import type { EnemyTypeKey, GridPos } from "../game/types.js";
 import { validateMapDocument } from "../game/map-validation.js";
@@ -12,19 +13,41 @@ import {
   buildMapBoard,
   createMapGroundFog,
   createPathCellMesh,
+  MAP_TILE_SURFACE_Y,
+  type MapBoard,
   type PathCellMaterialKey,
   worldFromGrid,
   worldGroundGridSpan,
 } from "./board.js";
 import { buildDecorationsGroup } from "./decorations.js";
+import type { CitadelModels } from "./citadel-models.js";
+import { createDecorationMotion, type DecorationMotion } from "./decoration-motion.js";
+import type { MapTileModels } from "./map-tile-models.js";
 import { createSeabedOverlay } from "./seabed-overlay.js";
-import { COLORS } from "./constants.js";
+import { COLORS, TIDEHEART_BEAM_FX_DURATION } from "./constants.js";
 import {
   createDefenseTowerMesh,
+  DEFENSE_TOWER_ANCHOR_Y,
   syncVibrationZoneDomeForDefense,
+  type DefenseTowerVisual,
 } from "./defense-tower-visuals.js";
+import type { BubbleShotgunModels } from "./bubble-shotgun-models.js";
+import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
+import {
+  type AbyssalColossusSpriteTextures,
+  updateAbyssalColossusWalkSprite,
+} from "./abyssal-colossus-sprite-textures.js";
 import type { EntitySpriteAtlas } from "./entity-sprite-atlas.js";
+import type { RazoreelSpriteTextures } from "./razoreel-sprite-textures.js";
+import { updateRazoreelWalkSprite } from "./razoreel-sprite-textures.js";
 import { syncInkVeilAuraForDefense } from "./ink-veil-aura.js";
+import {
+  faceEnemyModel,
+  releaseEnemyModel,
+  seekEnemyModelMotion,
+  type EnemyModelMotion,
+  type EnemyModels,
+} from "./enemy-models.js";
 import { createEnemyVisual } from "./enemy-visuals.js";
 import {
   ensureBubbleProjectilePool,
@@ -52,17 +75,17 @@ import {
   type CannonColumnHitFx,
 } from "./cannon-column-hit-fx.js";
 import { createArcSpineLightningLine } from "./arc-spine-chain-fx.js";
+import type { ArcSpineModels } from "./arc-spine-models.js";
+import { ArcSpineTower } from "./arc-spine-tower.js";
 import {
   ARC_SPINE_SPARKLE_BURST_DURATION_SEC,
   spawnArcSpineHitSparkles,
   updateArcSpineHitSparkles,
   type ArcSpineHitSparkleBurst,
 } from "./arc-spine-hit-sparkles.js";
-import {
-  alignTideheartLaserMesh,
-  beamWidthForTideheartLevel,
-  createTideheartLaserBeam,
-} from "./tideheart-laser-beam-fx.js";
+import { TideheartLaserBeam } from "./tideheart-laser-beam-fx.js";
+import type { TideheartLaserModels } from "./tideheart-laser-models.js";
+import { TideheartLaserTower } from "./tideheart-laser-tower.js";
 import { getVibrationDomeTuning } from "./vibration-dome-tuning.js";
 import { registerVisualShowcaseRuntime } from "./visual-showcase-runtime.js";
 import { getShowcaseFxLoopSeconds } from "./visual-showcase-tuning.js";
@@ -124,7 +147,8 @@ function disposeObject3DTree(root: THREE.Object3D): void {
       obj instanceof THREE.Line ||
       obj instanceof THREE.Points
     ) {
-      obj.geometry.dispose();
+      if (!obj.geometry.userData.sharedBubbleShotgunModel &&
+          !obj.geometry.userData.sharedTideheartLaserModel) obj.geometry.dispose();
       const mat = obj.material;
       if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
       else (mat as THREE.Material).dispose();
@@ -168,6 +192,7 @@ export class VisualShowcaseApp {
   private fxTick = 0.18;
   private readonly orbitControls: OrbitControls;
   private readonly seabedMat: THREE.ShaderMaterial;
+  private readonly decorationMotion: DecorationMotion;
   private readonly abortController = new AbortController();
   private readonly bubbleProjectileGroup = new THREE.Group();
   private readonly bubbleColumnGroup = new THREE.Group();
@@ -187,20 +212,28 @@ export class VisualShowcaseApp {
     mat: THREE.ShaderMaterial;
   }[] = [];
   private readonly tideheartBeams: {
-    obj: THREE.Mesh;
-    mat: THREE.ShaderMaterial;
+    mesh: TideheartLaserBeam;
+    tower?: TideheartLaserTower;
+    emitterIndex: number;
     start: THREE.Vector3;
     end: THREE.Vector3;
-    width: number;
   }[] = [];
   private arcSpineSparkles: ArcSpineHitSparkleBurst[] = [];
   private enemyBars: THREE.Group[] = [];
+  private readonly enemyModelInstances: {
+    model: THREE.Group;
+    motion?: EnemyModelMotion;
+  }[] = [];
   private readonly entitySpriteAtlas: EntitySpriteAtlas | null;
+  private readonly razoreelTextures: RazoreelSpriteTextures | null;
+  private readonly abyssalColossusTextures: AbyssalColossusSpriteTextures | null;
+  private razoreelShowcaseSprite: THREE.Sprite | null = null;
+  private abyssalColossusShowcaseSprite: THREE.Sprite | null = null;
   private defenseRoots = new Map<
     string,
     {
       root: THREE.Group;
-      tower: THREE.Mesh | THREE.Sprite;
+      tower: DefenseTowerVisual;
       bar: BarBillboard;
       vibrationDome?: THREE.Group;
       vibrationDomeKey?: string;
@@ -209,10 +242,20 @@ export class VisualShowcaseApp {
     }
   >();
 
+  private readonly board: MapBoard;
+
   constructor(
     doc: MapDocument,
     mount: HTMLElement,
     entitySpriteAtlas?: EntitySpriteAtlas | null,
+    razoreelTextures?: RazoreelSpriteTextures | null,
+    abyssalColossusTextures?: AbyssalColossusSpriteTextures | null,
+    private readonly enemyModels?: EnemyModels,
+    private readonly arcSpineModels?: ArcSpineModels,
+    mapTileModels?: MapTileModels,
+    private readonly bubbleShotgunModels?: BubbleShotgunModels,
+    citadelModels?: CitadelModels,
+    private readonly tideheartLaserModels?: TideheartLaserModels,
   ) {
     const issues = validateMapDocument(doc);
     if (issues.length > 0) {
@@ -221,6 +264,8 @@ export class VisualShowcaseApp {
     this.doc = doc;
     this.mount = mount;
     this.entitySpriteAtlas = entitySpriteAtlas ?? null;
+    this.razoreelTextures = razoreelTextures ?? null;
+    this.abyssalColossusTextures = abyssalColossusTextures ?? null;
 
     const aimDx = BUBBLE_SHOTGUN_AIM[0] - BUBBLE_SHOTGUN_TOWER[0];
     const aimDz = BUBBLE_SHOTGUN_AIM[1] - BUBBLE_SHOTGUN_TOWER[1];
@@ -249,9 +294,11 @@ export class VisualShowcaseApp {
     sun.position.set(8, 18, 10);
     this.scene.add(sun);
 
-    const { root: boardRoot } = buildMapBoard(doc);
-    this.scene.add(boardRoot);
-    this.scene.add(buildDecorationsGroup(doc));
+    this.board = buildMapBoard(doc, { tileModels: mapTileModels, citadelModels });
+    this.scene.add(this.board.root);
+    const decorations = buildDecorationsGroup(doc, mapTileModels);
+    this.scene.add(decorations);
+    this.decorationMotion = createDecorationMotion(decorations);
 
     const gridSpan = worldGroundGridSpan(doc);
     const grid = new THREE.GridHelper(
@@ -315,14 +362,23 @@ export class VisualShowcaseApp {
       getSeabedMaterial: () => this.seabedMat,
     });
 
-    this.renderer.setAnimationLoop(() => this.frame());
+    this.renderer.setAnimationLoop((time) => this.frame(time / 1000));
   }
 
   dispose(): void {
     registerVisualShowcaseRuntime(null);
     this.abortController.abort();
     this.renderer.setAnimationLoop(null);
+    for (const { model, motion } of this.enemyModelInstances) {
+      releaseEnemyModel(model, motion);
+    }
     this.orbitControls.dispose();
+    for (const beam of this.tideheartBeams) beam.mesh.dispose();
+    for (const { tower } of this.defenseRoots.values()) {
+      if (tower instanceof TideheartLaserTower) disposeObject3DTree(tower);
+    }
+    this.decorationMotion.dispose();
+    this.board.disposeTileVisuals();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
@@ -384,13 +440,25 @@ export class VisualShowcaseApp {
 
   private placeDefensesFromMap(): void {
     for (const d of this.doc.defenses) {
-      const w = worldFromGrid(d.position[0], d.position[1], this.doc, 0.35);
+      const w = worldFromGrid(
+        d.position[0],
+        d.position[1],
+        this.doc,
+        DEFENSE_TOWER_ANCHOR_Y,
+      );
       const root = new THREE.Group();
       const tower = createDefenseTowerMesh(
         d.id,
         d.type,
+        d.level,
         this.entitySpriteAtlas,
+        this.arcSpineModels,
+        this.bubbleShotgunModels,
+        this.tideheartLaserModels,
       );
+      if (tower instanceof BubbleShotgunTower) {
+        tower.aimAt(d.position, BUBBLE_SHOTGUN_AIM);
+      }
       root.add(tower);
       const bar = makeBarBillboard(
         0.44,
@@ -428,18 +496,27 @@ export class VisualShowcaseApp {
 
   private placeEnemies(): void {
     const positions: [number, number][] = [
-      [4, 6],
-      [8, 6],
-      [12, 6],
+      [18, 17],
+      [21, 17],
+      [24, 17],
     ];
     for (let i = 0; i < ENEMY_TYPES.length; i++) {
       const t = ENEMY_TYPES[i]!;
       const [gx, gz] = positions[i]!;
-      const { root, hpBarY } = createEnemyVisual(
+      const { root, hpBarY, model, motion, spriteBillboard } = createEnemyVisual(
         t,
         this.entitySpriteAtlas,
+        this.razoreelTextures,
+        this.abyssalColossusTextures,
+        this.enemyModels,
       );
-      const w = worldFromGrid(gx, gz, this.doc, 0);
+      if (model) this.enemyModelInstances.push({ model, motion });
+      if (t === "razoreel") {
+        this.razoreelShowcaseSprite = spriteBillboard ?? null;
+      } else if (t === "abyssal_colossus") {
+        this.abyssalColossusShowcaseSprite = spriteBillboard ?? null;
+      }
+      const w = worldFromGrid(gx, gz, this.doc, model ? MAP_TILE_SURFACE_Y : 0);
       root.position.set(w.x, w.y, w.z);
       this.scene.add(root);
       const bar = makeBarBillboard(0.5, 0.07, 0x1a2230, 0x39ff6e);
@@ -466,24 +543,22 @@ export class VisualShowcaseApp {
     this.scene.add(chain);
     this.chainLines.push({ obj: chain, mat: chainMat });
 
-    const thStart = worldFromGrid(18, 10, doc, 0.6);
-    const thEnd = worldFromGrid(24, 10, doc, 0.6);
-    const beam = createTideheartLaserBeam(
-      thStart,
-      thEnd,
-      2,
-      this.camera,
-    );
-    const beamMat = beam.material as THREE.ShaderMaterial;
-    beamMat.uniforms.uFade.value = 1;
-    this.scene.add(beam);
-    this.tideheartBeams.push({
-      obj: beam,
-      mat: beamMat,
-      start: thStart.clone(),
-      end: thEnd.clone(),
-      width: beamWidthForTideheartLevel(2),
-    });
+    for (const d of doc.defenses) {
+      if (d.type !== "tideheart_laser") continue;
+      const visual = this.defenseRoots.get(d.id)?.tower;
+      const tower = visual instanceof TideheartLaserTower ? visual : undefined;
+      const [gx, gz] = d.position;
+      tower?.aimAt(worldFromGrid(gx + 6, gz, doc, 0.6), true);
+      for (let i = 0; i < d.level; i++) {
+        const mesh = new TideheartLaserBeam(d.level);
+        this.scene.add(mesh);
+        this.tideheartBeams.push({
+          mesh, tower, emitterIndex: i,
+          start: worldFromGrid(gx, gz, doc, 0.6),
+          end: worldFromGrid(gx + 6, gz + (i - (d.level - 1) / 2) * 1.4, doc, 0.6),
+        });
+      }
+    }
 
     ensureBubbleProjectilePool(
       this.bubbleProjectileGroup,
@@ -608,26 +683,15 @@ export class VisualShowcaseApp {
     );
   }
 
-  private frame(): void {
+  private frame(animationTime: number): void {
     const t = this.getFxTimeSec();
 
     this.seabedMat.uniforms.uTime.value = t;
+    this.decorationMotion.update(animationTime);
 
     for (const c of this.chainLines) {
       c.mat.uniforms.uTime.value = t;
       c.mat.uniforms.uFade.value = 1;
-    }
-
-    for (const b of this.tideheartBeams) {
-      b.mat.uniforms.uTime.value = t;
-      b.mat.uniforms.uFade.value = 1;
-      alignTideheartLaserMesh(
-        b.obj,
-        b.start,
-        b.end,
-        b.width,
-        this.camera,
-      );
     }
 
     syncBubbleProjectileMeshes(
@@ -704,14 +768,45 @@ export class VisualShowcaseApp {
     for (const g of this.enemyBars) {
       g.quaternion.copy(this.camera.quaternion);
     }
+    const fxT = this.getFxTimeSec();
+    {
+      const ang = fxT * 0.5;
+      const dir = { dx: Math.cos(ang), dz: Math.sin(ang) };
+      for (const { model, motion } of this.enemyModelInstances) {
+        faceEnemyModel(model, dir);
+        if (motion) seekEnemyModelMotion(motion, animationTime);
+      }
+      updateRazoreelWalkSprite(
+        this.razoreelShowcaseSprite ?? undefined,
+        dir,
+        this.camera,
+        fxT,
+      );
+      updateAbyssalColossusWalkSprite(
+        this.abyssalColossusShowcaseSprite ?? undefined,
+        dir,
+        this.camera,
+        fxT,
+      );
+    }
+    const tideheartAge = this.fxTick * TIDEHEART_BEAM_FX_DURATION * 1.35;
     for (const d of this.doc.defenses) {
       const vis = this.defenseRoots.get(d.id);
       if (!vis) continue;
       vis.bar.group.quaternion.copy(this.camera.quaternion);
-      if (vis.tower.userData.entitySprite === true) {
-        const mat = vis.tower.material as THREE.SpriteMaterial;
-        mat.color.setRGB(1, 1, 1);
-      } else {
+      if (vis.tower instanceof ArcSpineTower) {
+        vis.tower.updateMotion(animationTime, this.fxTick, false);
+      } else if (vis.tower instanceof BubbleShotgunTower) {
+        const age = this.fxTick * fireIntervalFor(d.type, d.level);
+        vis.tower.updateMotion(animationTime, this.fxTick, animationTime - age);
+        vis.bar.setFillRatio(1 - this.fxTick);
+      } else if (vis.tower instanceof TideheartLaserTower) {
+        const ready = Math.min(1, tideheartAge / fireIntervalFor(d.type, d.level));
+        vis.tower.updateMotion(animationTime, 0, ready, false, tideheartAge);
+        vis.bar.setFillRatio(1 - ready);
+      } else if (vis.tower instanceof THREE.Sprite) {
+        vis.tower.material.color.setRGB(1, 1, 1);
+      } else if (vis.tower instanceof THREE.Mesh) {
         const mat = vis.tower.material as THREE.MeshStandardMaterial;
         mat.emissiveIntensity = 0.22;
       }
@@ -720,6 +815,11 @@ export class VisualShowcaseApp {
     }
 
     this.orbitControls.update();
+    const beamFade = 1 - THREE.MathUtils.smoothstep(tideheartAge / TIDEHEART_BEAM_FX_DURATION, 0.52, 1);
+    for (const beam of this.tideheartBeams) {
+      beam.tower?.writeEmitterPosition(beam.emitterIndex, beam.start);
+      beam.mesh.update(beam.start, beam.end, this.camera, t, beamFade);
+    }
     this.renderer.transmissionResolutionScale =
       getVibrationDomeTuning().transmissionResolutionScale;
     this.renderer.render(this.scene, this.camera);

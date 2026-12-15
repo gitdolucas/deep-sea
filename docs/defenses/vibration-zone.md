@@ -15,22 +15,30 @@ Resonance emitters embedded in the coral floor pulse with low-frequency waves, d
 | L2    | Larger emitter, crystal ring      | Medium | Stronger slow effect                    |
 | L3    | Pulsing resonance array           | Large  | Slow + damage over time                 |
 
+## Totem base (grid pedestal)
+
+| Level | Base silhouette | Thematic decoration (defense-unique) | Level-readability cue |
+|-------|-----------------|--------------------------------------|------------------------|
+| L1 | Thin flush ring barely above sand | Four tiny tuning pegs at cardinal points | Nearly flush with tile; minimal height |
+| L2 | Raised torus collar | Crystal amplifier studs around outer lip; concentric groove | Clear raised collar; studs read as L2 reinforcement |
+| L3 | Thick annulus with inner well | Multiple concentric ridges; glowing resonance glyphs in well floor | Heaviest ring; brightest glyph ring; slow sync pulse |
+
 ## Sprite Specs
 
 ### Level 1
-- Small circular device flush with the coral floor
-- Faint ripple rings emanating outward
-- Subtle vibration idle
+- **Base:** Thin flush ring with four tuning pegs; sits nearly level with coral floor.
+- **Body:** Small circular emitter at center.
+- **VFX / idle:** Faint ripple rings outward; subtle vibration idle.
 
 ### Level 2
-- Larger device with crystal amplifiers around the edge
-- Visible slow radius ring on ground, brighter ripples
-- Steady pulse idle
+- **Base:** Raised torus collar with crystal studs on outer lip and concentric groove.
+- **Body:** Larger central device.
+- **VFX / idle:** Visible slow radius ring on ground, brighter ripples; steady pulse idle.
 
 ### Level 3
-- Full resonance array with multiple emitters
-- Intense ripple waves, bright pulsing ground effect
-- Continuous breathing glow cycle, ground trembles
+- **Base:** Thick annulus with inner well, ridges, and glowing glyphs in well floor.
+- **Body:** Full resonance array with multiple emitters.
+- **VFX / idle:** Intense ripple waves, bright pulsing ground effect; continuous breathing glow, ground trembles.
 
 ## Build Cost
 

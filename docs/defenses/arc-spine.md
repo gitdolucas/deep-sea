@@ -15,22 +15,30 @@ Chains a bio-electric pulse between nearby enemies. The more enemies clustered t
 | L2    | Taller spine, crystal nodes       | 4      | Chains to 4 targets                      |
 | L3    | Full arc array, crackling         | 6      | Chains to 6 targets, leaves burn DoT     |
 
+## Totem base (grid pedestal)
+
+| Level | Base silhouette | Thematic decoration (defense-unique) | Level-readability cue |
+|-------|-----------------|--------------------------------------|------------------------|
+| L1 | Low circular coral disk | Single tarnished copper band encircling the disk | Plain stone/coral; dim or no rim glow; compact footprint |
+| L2 | Wider octagonal plinth | Embedded crystal nodes at the rim, small arc sigils between faces | Heavier silhouette; crystal inlays; brighter rim than L1 |
+| L3 | Thick “arc anvil” stack (segmented tiers) | Crackling conductive filigree; micro-sparks crawl the rim | Strongest rim glow and ornament; slow pulse; reads clearly above L2 |
+
 ## Sprite Specs
 
 ### Level 1
-- Small jagged spine rising from coral base
-- Faint electric spark on fire
-- Static idle with occasional spark
+- **Base:** Rough coral disk with copper band; minimal glow.
+- **Body:** Small jagged spine antenna.
+- **VFX / idle:** Faint electric spark on fire; static idle with occasional spark.
 
 ### Level 2
-- Taller spine with crystal amplifier nodes
-- Visible chain lightning between targets, radius ring
-- Periodic spark pulse idle
+- **Base:** Widened plinth; crystal nodes at rim; brighter rim read.
+- **Body:** Taller spine with crystal amplifier nodes.
+- **VFX / idle:** Visible chain lightning between targets, radius ring; periodic spark pulse idle.
 
 ### Level 3
-- Multi-spine array crackling with constant energy
-- Bright chain lightning, pulsing radius ring
-- Continuous crackling animation, arcs between spines
+- **Base:** Multi-segment anvil pedestal; crackling rim filigree; strongest pedestal glow.
+- **Body:** Multi-spine array with constant energy.
+- **VFX / idle:** Bright chain lightning, pulsing radius ring; continuous crackling, arcs between spines.
 
 ## Build Cost
 

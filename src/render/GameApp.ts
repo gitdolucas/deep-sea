@@ -2,8 +2,8 @@ import * as THREE from "three";
 import Stats from "stats.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { MapDocument } from "../game/map-types.js";
-import type { KillShellPop } from "../game/kill-shell-pop.js";
-import { GameSession } from "../game/game-session.js";
+import type { EnemyKill, KillShellPop } from "../game/kill-shell-pop.js";
+import { GameSession, type GameOutcome } from "../game/game-session.js";
 import {
   DefenseController,
   arcSpineChainSearchRadius,
@@ -12,6 +12,7 @@ import {
   attackRangeTiles,
   auraRadiusTiles,
   fireIntervalFor,
+  type TowerHitRecord,
 } from "../game/damage-resolver.js";
 import {
   ARMORY_DEFENSE_ORDER,
@@ -32,20 +33,43 @@ import type {
   DefenseLevel,
   DefenseSnapshot,
   DefenseTypeKey,
+  EnemyTypeKey,
 } from "../game/types.js";
 import type { WaveFeedbackUiState } from "../game/wave-types.js";
 import {
   buildMapBoard,
   createMapGroundFog,
+  MAP_TILE_SURFACE_Y,
+  type MapBoard,
   worldFromGrid,
   worldGroundGridSpan,
 } from "./board.js";
+import {
+  buildMapBoardIntro,
+  stepMapBoardIntro,
+  type MapBoardIntroPiece,
+} from "./map-board-intro.js";
+import {
+  playCitadelDestroyedSfx,
+  playDefenseBuySfx,
+  playDefenseDetailCloseSfx,
+  playDefenseDetailOpenSfx,
+  playDefenseUpgradeSfx,
+  playMobDieSfx,
+  playTileLandSubtle,
+  playWaveReleaseSfx,
+  prefetchGameSfx,
+  shouldPlayCitadelDestroyedSfx,
+} from "./game-sfx.js";
 import { placementCinematicPivotForCellWorld } from "./placement-camera-math.js";
 import { buildDecorationsGroup } from "./decorations.js";
+import type { CitadelModels } from "./citadel-models.js";
+import { createDecorationMotion, type DecorationMotion } from "./decoration-motion.js";
+import type { MapTileModels } from "./map-tile-models.js";
 import { createSeabedOverlay } from "./seabed-overlay.js";
 import {
   COLORS,
-  CHAIN_FX_DURATION,
+  ARC_SPINE_TIER_FX,
   DAMAGE_POP_DURATION_SEC,
   SHELL_EARN_POP_DURATION_SEC,
   TIDEHEART_BEAM_FX_DURATION,
@@ -79,32 +103,68 @@ import {
   type CannonColumnHitFx,
 } from "./cannon-column-hit-fx.js";
 import { createArcSpineLightningLine } from "./arc-spine-chain-fx.js";
+import type { ArcSpineModels } from "./arc-spine-models.js";
+import { ArcSpineTower } from "./arc-spine-tower.js";
 import {
   spawnArcSpineHitSparkles,
   updateArcSpineHitSparkles,
   type ArcSpineHitSparkleBurst,
 } from "./arc-spine-hit-sparkles.js";
+import { TideheartLaserBeam } from "./tideheart-laser-beam-fx.js";
+import type { TideheartLaserModels } from "./tideheart-laser-models.js";
+import { TideheartLaserTower } from "./tideheart-laser-tower.js";
 import {
-  alignTideheartLaserMesh,
-  beamWidthForTideheartLevel,
-  createTideheartLaserBeam,
-} from "./tideheart-laser-beam-fx.js";
-import { createEnemyVisual } from "./enemy-visuals.js";
+  faceEnemyModel,
+  releaseEnemyModel,
+  startEnemyModelDeath,
+  stepEnemyModelDeath,
+  stepEnemyModelMotion,
+  type EnemyModelMotion,
+  type EnemyModels,
+} from "./enemy-models.js";
+import { createEnemyVisual, type EnemyVisualBuild } from "./enemy-visuals.js";
+import {
+  type AbyssalColossusSpriteTextures,
+  updateAbyssalColossusWalkSprite,
+} from "./abyssal-colossus-sprite-textures.js";
 import type { EntitySpriteAtlas } from "./entity-sprite-atlas.js";
+import type { RazoreelSpriteTextures } from "./razoreel-sprite-textures.js";
+import { updateRazoreelWalkSprite } from "./razoreel-sprite-textures.js";
 import {
   createDefenseTowerMesh,
+  DEFENSE_TOWER_ANCHOR_Y,
   syncVibrationZoneDomeForDefense,
+  type DefenseTowerVisual,
 } from "./defense-tower-visuals.js";
+import type { BubbleShotgunModels } from "./bubble-shotgun-models.js";
+import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
+import type { BubbleProjectileState } from "../game/bubble-projectiles.js";
 import { syncInkVeilAuraForDefense } from "./ink-veil-aura.js";
 import { getVibrationDomeTuning } from "./vibration-dome-tuning.js";
 import { GAMEPLAY_TIPS } from "./gameplay-tips.js";
-import { mountDefenseCardIcon } from "./entity-sprite-dom.js";
+import {
+  mountDefenseCardIcon,
+  mountDefenseInventoryThumb,
+} from "./entity-sprite-dom.js";
 
 type BarBillboard = {
   group: THREE.Group;
   fill: THREE.Mesh;
   setFillRatio: (ratio: number) => void;
 };
+
+type EnemyDeathVisual = {
+  root: THREE.Group;
+  model: THREE.Group;
+  motion: EnemyModelMotion;
+  action: THREE.AnimationAction;
+  elapsed: number;
+  liftY: number;
+  liftRotation: THREE.Quaternion;
+};
+
+const DEATH_SETTLE_SECONDS = 0.22;
+const NEUTRAL_ENEMY_ROTATION = new THREE.Quaternion();
 
 function makeBarBillboard(
   width: number,
@@ -150,12 +210,22 @@ function makeBarBillboard(
 
 function disposeObject3DTree(root: THREE.Object3D): void {
   root.traverse((obj) => {
+    if (obj instanceof THREE.Sprite) {
+      const mat = obj.material;
+      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+      else (mat as THREE.Material).dispose();
+      return;
+    }
     if (
       obj instanceof THREE.Mesh ||
       obj instanceof THREE.Line ||
       obj instanceof THREE.Points
     ) {
-      obj.geometry.dispose();
+      if (!obj.geometry.userData.sharedArcSpineModel &&
+          !obj.geometry.userData.sharedBubbleShotgunModel &&
+          !obj.geometry.userData.sharedTideheartLaserModel) {
+        obj.geometry.dispose();
+      }
       const mat = obj.material;
       if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
       else (mat as THREE.Material).dispose();
@@ -208,6 +278,10 @@ const ORTHO_CAMERA_FAR = 200;
 /** Zoom in limit (larger = closer view). Must be >= placement preview targets. */
 const ORTHO_MAX_ZOOM = 20;
 
+const CITADEL_DEFEAT_APPROACH_SEC = 0.55;
+const CITADEL_DEFEAT_FRAME_WIDTH = 2.35;
+const CITADEL_DEFEAT_FRAME_HEIGHT = 2.65;
+
 /** NDC margin for map-fit probe (1 = use full view width/height). */
 const ORTHO_MAP_FIT_NDC_MARGIN = 0.9;
 
@@ -259,7 +333,7 @@ const PLACEMENT_GHOST_OPACITY = 0.58;
 const PLACEMENT_PREVIEW_DEFENSE_ID = "__preview__";
 
 /** World Y for look-at point on a tower (matches {@link GameApp.syncDefenses} root height). */
-const DEFENSE_FOCUS_LOOK_AT_Y = 0.35;
+const DEFENSE_FOCUS_LOOK_AT_Y = DEFENSE_TOWER_ANCHOR_Y;
 
 /** Wired from main: post-mission navigation (overlay buttons). */
 export type MissionEndNavigation = {
@@ -285,9 +359,12 @@ function makeRangeRingMesh(
     opacity,
     side: THREE.DoubleSide,
     depthWrite: false,
+    /** Ortho diagonal view: floor tiles otherwise win depth and hide the ring on grid cells. */
+    depthTest: false,
   });
   const mesh = new THREE.Mesh(geom, mat);
   mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 8;
   return mesh;
 }
 
@@ -307,6 +384,17 @@ export class GameApp {
   private simTimeScale: SimTimeScale = 1;
   private cellPickEntries: { mesh: THREE.Mesh; gx: number; gz: number }[] =
     [];
+  private readonly board: MapBoard;
+  private readonly decorationsGroup: THREE.Group;
+  private decorationMotion?: DecorationMotion;
+  private mapBoardIntroPieces: MapBoardIntroPiece[] = [];
+  private mapBoardIntroPieceEaseSec = 1;
+  private mapBoardIntroElapsed = 0;
+  private mapBoardIntroActive = false;
+  private readonly mapBoardIntroScratchA = new THREE.Vector3();
+  private readonly mapBoardIntroScratchB = new THREE.Vector3();
+  /** Previous session outcome for one-shot lose SFX in {@link updateUiState}. */
+  private lastUiOutcome: GameOutcome | null = null;
   private readonly rangePreviewGroup = new THREE.Group();
   /** Semi-transparent tile tint while placing (blue = legal + affordable, red = blocked or broke). */
   private readonly placementFootprintGroup = new THREE.Group();
@@ -320,7 +408,7 @@ export class GameApp {
   private selectionRangeCacheKey: string | null = null;
   private selectedDefenseId: string | null = null;
   private placementType: DefenseTypeKey | null = null;
-  /** Semi-transparent tower sprite at the hover or locked placement cell. */
+  /** Semi-transparent tower at the hover or locked placement cell. */
   private readonly placementGhostGroup = new THREE.Group();
   private placementGhostDefenseType: DefenseTypeKey | null = null;
   /** Live cell under the ray while placing (for dwell / pre-lock preview). */
@@ -355,13 +443,15 @@ export class GameApp {
   private readonly tmpPlacementOrbitLookAt = new THREE.Vector3();
   private enemyObjects = new Map<
     string,
-    { root: THREE.Group; bar: BarBillboard; spriteBillboard?: THREE.Sprite }
+    EnemyVisualBuild & { bar: BarBillboard; pathLength: number; pathProgress: number }
   >();
+  private readonly enemyDeaths: EnemyDeathVisual[] = [];
   private defenseObjects = new Map<
     string,
     {
       root: THREE.Group;
-      tower: THREE.Mesh | THREE.Sprite;
+      tower: DefenseTowerVisual;
+      towerLevel: DefenseLevel;
       bar: BarBillboard;
       vibrationDome?: THREE.Group;
       vibrationDomeKey?: string;
@@ -369,19 +459,23 @@ export class GameApp {
       inkVeilAuraKey?: string;
     }
   >();
-  private chainLines: { obj: THREE.Mesh; t: number; mat: THREE.ShaderMaterial }[] =
-    [];
-  private arcSpineHitSparkles: ArcSpineHitSparkleBurst[] = [];
-  private tideheartBeams: {
+  private chainLines: {
     obj: THREE.Mesh;
     t: number;
+    duration: number;
     mat: THREE.ShaderMaterial;
-    start: THREE.Vector3;
-    end: THREE.Vector3;
-    width: number;
   }[] = [];
+  private arcSpineHitSparkles: ArcSpineHitSparkleBurst[] = [];
+  private readonly tideheartVolleys = new Map<string, {
+    firedAt: number;
+    beamCount: number;
+    fallbackStart: THREE.Vector3;
+    beams: { mesh: TideheartLaserBeam; enemyId: string; end: THREE.Vector3 }[];
+  }>();
+  private readonly tideheartBeamStart = new THREE.Vector3();
   private readonly bubbleProjectileGroup = new THREE.Group();
   private bubbleProjectilePool: THREE.Points[] = [];
+  private readonly bubbleMuzzleOrigins = new WeakMap<BubbleProjectileState, THREE.Vector3>();
   private bubblePopRings: BubblePopRing[] = [];
   private readonly bubbleColumnGroup = new THREE.Group();
   private bubbleColumnActive: ActiveBubbleColumn[] = [];
@@ -407,6 +501,12 @@ export class GameApp {
   /** Offset from pivot to camera position (matches initial diagonal framing). */
   private readonly pivotToCameraOffset = new THREE.Vector3(6, 14, 12);
   private readonly tmpCameraPivotWorld = new THREE.Vector3();
+  private citadelDefeatShot?: {
+    startPivot: THREE.Vector3;
+    focus: THREE.Vector3;
+    startZoom: number;
+    elapsed: number;
+  };
   private readonly mapPanRightScratch = new THREE.Vector3();
   private readonly mapPanUpScratch = new THREE.Vector3();
   private mapPanActive = false;
@@ -461,18 +561,30 @@ export class GameApp {
   /** Cached drawer UI key so we do not rebuild DOM every frame. */
   private defenseDrawerUiCache: string | null = null;
   private readonly entitySpriteAtlas: EntitySpriteAtlas | null;
+  private readonly razoreelTextures: RazoreelSpriteTextures | null;
+  private readonly abyssalColossusTextures: AbyssalColossusSpriteTextures | null;
 
   constructor(
     doc: MapDocument,
     mount?: HTMLElement,
     missionEndNav?: MissionEndNavigation | null,
     entitySpriteAtlas?: EntitySpriteAtlas | null,
+    razoreelTextures?: RazoreelSpriteTextures | null,
+    abyssalColossusTextures?: AbyssalColossusSpriteTextures | null,
+    private readonly enemyModels?: EnemyModels,
+    private readonly arcSpineModels?: ArcSpineModels,
+    mapTileModels?: MapTileModels,
+    private readonly bubbleShotgunModels?: BubbleShotgunModels,
+    citadelModels?: CitadelModels,
+    private readonly tideheartLaserModels?: TideheartLaserModels,
   ) {
     this.doc = doc;
     this.session = new GameSession(doc);
     this.mount = mount ?? document.body;
     this.missionEndNav = missionEndNav ?? null;
     this.entitySpriteAtlas = entitySpriteAtlas ?? null;
+    this.razoreelTextures = razoreelTextures ?? null;
+    this.abyssalColossusTextures = abyssalColossusTextures ?? null;
     this.armoryNarrowMql = window.matchMedia("(max-width: 720px)");
     this.armoryExpanded = this.readArmoryExpandedInitial();
     this.missionBarExpanded = this.readMissionBarExpandedInitial();
@@ -503,10 +615,11 @@ export class GameApp {
     sun.position.set(8, 18, 10);
     this.scene.add(sun);
 
-    const { root, cells } = buildMapBoard(doc);
-    this.scene.add(root);
-    this.scene.add(buildDecorationsGroup(doc));
-    this.cellPickEntries = cells;
+    this.board = buildMapBoard(doc, { tileModels: mapTileModels, citadelModels, animateTiles: true });
+    this.scene.add(this.board.root);
+    this.decorationsGroup = buildDecorationsGroup(doc, mapTileModels);
+    this.scene.add(this.decorationsGroup);
+    this.cellPickEntries = this.board.cells;
 
     this.rangePreviewGroup.visible = false;
     this.scene.add(this.rangePreviewGroup);
@@ -568,6 +681,8 @@ export class GameApp {
     this.mapPanOffset.set(0, 0, 0);
     this.applyCameraFromPivot();
     this.syncOrbitWithPlacement();
+    void prefetchGameSfx();
+    this.beginMapBoardIntro();
 
     const ac = { signal: this.abortController.signal };
     this.renderer.domElement.addEventListener(
@@ -766,6 +881,7 @@ export class GameApp {
     this.defenseInventoryScrollRo = null;
     this.abortController.abort();
     this.renderer.setAnimationLoop(null);
+    this.decorationMotion?.dispose();
     this.stats.dom.remove();
     this.scene.remove(this.sceneGridHelper);
     disposeObject3DTree(this.sceneGridHelper);
@@ -781,12 +897,7 @@ export class GameApp {
       s.mat.dispose();
     }
     this.arcSpineHitSparkles = [];
-    for (const b of this.tideheartBeams) {
-      this.scene.remove(b.obj);
-      b.obj.geometry.dispose();
-      b.mat.dispose();
-    }
-    this.tideheartBeams = [];
+    for (const id of this.tideheartVolleys.keys()) this.disposeTideheartVolley(id);
     for (const r of this.bubblePopRings) {
       this.scene.remove(r.mesh);
       r.mesh.geometry.dispose();
@@ -825,9 +936,26 @@ export class GameApp {
     }
     this.cannonBlastDecals.length = 0;
     disposeCannonAttackFxShared();
+    for (const vis of this.enemyObjects.values()) {
+      releaseEnemyModel(vis.model, vis.motion);
+    }
+    for (const death of this.enemyDeaths) {
+      releaseEnemyModel(death.model, death.motion);
+      death.root.removeFromParent();
+    }
+    this.enemyDeaths.length = 0;
+    this.board.disposeTileVisuals();
+    this.board.citadel.dispose();
+    this.mapBoardIntroPieces = [];
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
-        obj.geometry?.dispose();
+        if (!obj.geometry.userData.sharedArcSpineModel &&
+            !obj.geometry.userData.sharedBubbleShotgunModel &&
+            !obj.geometry.userData.sharedTideheartLaserModel &&
+            !obj.geometry.userData.sharedCitadelModel &&
+            !obj.geometry.userData.sharedMapTileModel) {
+          obj.geometry.dispose();
+        }
         const mat = obj.material;
         if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
         else (mat as THREE.Material | undefined)?.dispose?.();
@@ -897,6 +1025,11 @@ export class GameApp {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h);
+    if (this.citadelDefeatShot) {
+      this.updateOrthoFrustum(w, h);
+      this.applyCitadelDefeatCamera();
+      return;
+    }
     this.recomputeMapFullFrameZoom(w, h);
     this.camera.zoom = Math.max(this.camera.zoom, this.mapFullFrameZoom);
     this.camera.updateProjectionMatrix();
@@ -1054,7 +1187,79 @@ export class GameApp {
     this.camera.lookAt(this.tmpCameraPivotWorld);
   }
 
+  private stepCitadelDefeatCamera(dt: number): void {
+    if (this.citadelDefeatShot) {
+      if (this.citadelDefeatShot.elapsed === CITADEL_DEFEAT_APPROACH_SEC) return;
+      this.citadelDefeatShot.elapsed = Math.min(
+        this.citadelDefeatShot.elapsed + Math.min(dt, 0.12),
+        CITADEL_DEFEAT_APPROACH_SEC,
+      );
+    } else {
+      const focus = this.board.citadel.getCrystalWorldCenter(new THREE.Vector3());
+      focus.y -= 0.10;
+      this.citadelDefeatShot = {
+        startPivot: this.cameraCinematicPivot.clone().add(this.mapPanOffset),
+        focus,
+        startZoom: this.camera.zoom,
+        elapsed: 0,
+      };
+      this.mapPanOffset.set(0, 0, 0);
+      this.mapPanRecenterActive = false;
+      this.updateMapNavigateEnabled();
+    }
+    this.applyCitadelDefeatCamera();
+  }
+
+  private applyCitadelDefeatCamera(): void {
+    const shot = this.citadelDefeatShot;
+    if (!shot) return;
+    const blend = THREE.MathUtils.smoothstep(shot.elapsed, 0, CITADEL_DEFEAT_APPROACH_SEC);
+    const zoom = Math.min(
+      (this.camera.right - this.camera.left) / CITADEL_DEFEAT_FRAME_WIDTH,
+      (this.camera.top - this.camera.bottom) / CITADEL_DEFEAT_FRAME_HEIGHT,
+      ORTHO_MAX_ZOOM,
+    );
+    this.cameraCinematicPivot.lerpVectors(shot.startPivot, shot.focus, blend);
+    this.camera.zoom = THREE.MathUtils.lerp(shot.startZoom, zoom, blend);
+    this.camera.updateProjectionMatrix();
+    this.applyCameraFromPivot();
+  }
+
+  private beginMapBoardIntro(): void {
+    const intro = buildMapBoardIntro(
+      this.doc,
+      this.cellPickEntries,
+      this.board.root,
+      this.decorationsGroup,
+      this.camera,
+      this.mapBoardIntroScratchA,
+      this.mapBoardIntroScratchB,
+    );
+    this.mapBoardIntroPieces = intro.pieces;
+    this.mapBoardIntroPieceEaseSec = intro.pieceEaseSec;
+    this.mapBoardIntroElapsed = 0;
+    this.mapBoardIntroActive = this.mapBoardIntroPieces.length > 0;
+  }
+
+  private finishMapBoardIntro(): void {
+    this.board.finishTileIntro();
+    this.decorationMotion = createDecorationMotion(this.decorationsGroup);
+    this.mapBoardIntroPieces = [];
+    this.mapBoardIntroActive = false;
+    for (const v of this.defenseObjects.values()) {
+      v.root.visible = true;
+    }
+    for (const v of this.enemyObjects.values()) {
+      v.root.visible = true;
+    }
+  }
+
   private updateMapNavigateEnabled(): void {
+    if (this.citadelDefeatShot) {
+      this.mapPanEnabled = false;
+      this.mapZoomEnabled = false;
+      return;
+    }
     const playing = this.session.getOutcome() === "playing";
     const focused = playing && this.selectedDefenseId !== null;
     this.mapPanEnabled = playing && !this.placementType && !focused;
@@ -1134,18 +1339,16 @@ export class GameApp {
     this.placementGhostDefenseType = null;
   }
 
-  private applyGhostTowerOpacity(obj: THREE.Mesh | THREE.Sprite): void {
-    if (obj instanceof THREE.Sprite) {
-      const m = obj.material as THREE.SpriteMaterial;
-      m.transparent = true;
-      m.opacity = PLACEMENT_GHOST_OPACITY;
-      m.depthWrite = false;
-    } else {
-      const m = obj.material as THREE.MeshStandardMaterial;
-      m.transparent = true;
-      m.opacity = PLACEMENT_GHOST_OPACITY;
-      m.depthWrite = false;
-    }
+  private applyGhostTowerOpacity(tower: DefenseTowerVisual): void {
+    tower.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh || obj instanceof THREE.Sprite)) return;
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const material of materials) {
+        material.transparent = true;
+        material.opacity = PLACEMENT_GHOST_OPACITY;
+        material.depthWrite = false;
+      }
+    });
   }
 
   private rebuildPlacementGhost(): void {
@@ -1155,7 +1358,11 @@ export class GameApp {
     const tower = createDefenseTowerMesh(
       PLACEMENT_PREVIEW_DEFENSE_ID,
       t,
+      1,
       this.entitySpriteAtlas,
+      this.arcSpineModels,
+      this.bubbleShotgunModels,
+      this.tideheartLaserModels,
     );
     tower.userData.defenseId = undefined;
     this.applyGhostTowerOpacity(tower);
@@ -1396,7 +1603,7 @@ export class GameApp {
       return;
     }
     this.ensurePlacementGhostBuilt();
-    const w = worldFromGrid(c.gx, c.gz, this.doc, 0.35);
+    const w = worldFromGrid(c.gx, c.gz, this.doc, DEFENSE_TOWER_ANCHOR_Y);
     this.placementGhostGroup.position.set(w.x, w.y, w.z);
     this.placementGhostGroup.visible = true;
   }
@@ -1743,7 +1950,7 @@ export class GameApp {
       key.setAttribute("aria-hidden", "true");
       const thumb = document.createElement("span");
       thumb.className = "defense-inventory__thumb";
-      mountDefenseCardIcon(thumb, type, 64, 64);
+      mountDefenseInventoryThumb(thumb, type);
       const invSvg = thumb.querySelector(".defense-focus-card__icon-svg");
       if (invSvg) {
         invSvg.classList.remove("defense-focus-card__icon-svg");
@@ -2109,6 +2316,7 @@ export class GameApp {
     const id = this.selectedDefenseId;
     if (!id || this.session.getOutcome() !== "playing") return;
     if (this.session.tryUpgradeDefense(id)) {
+      playDefenseUpgradeSfx();
       this.updateHud();
       this.defenseDrawerUiCache = null;
       this.syncDefenseDrawerUi();
@@ -2199,6 +2407,14 @@ export class GameApp {
     this.updateMapNavigateEnabled();
   }
 
+  focusDefense(id: string | null): void {
+    if (id === null) {
+      this.clearSelection();
+    } else if (this.session.map.getDefenses().some((defense) => defense.id === id)) {
+      this.selectDefense(id);
+    }
+  }
+
   private selectDefense(id: string): void {
     if (this.placementType !== null) {
       this.placementType = null;
@@ -2213,6 +2429,7 @@ export class GameApp {
     }
     const prevSelected = this.selectedDefenseId;
     this.selectedDefenseId = id;
+    playDefenseDetailOpenSfx();
     if (prevSelected === null) {
       this.orthoZoomAtFocusStart = this.camera.zoom;
     }
@@ -2228,11 +2445,14 @@ export class GameApp {
   }
 
   private clearSelection(): void {
+    const hadDrawer = this.selectedDefenseId !== null;
+    const playing = this.session.getOutcome() === "playing";
     this.selectedDefenseId = null;
     this.selectionRangeCacheKey = null;
     this.selectionRangeGroup.visible = false;
     this.defenseDrawerUiCache = null;
     this.syncDefenseDrawerUi();
+    if (hadDrawer && playing) playDefenseDetailCloseSfx();
   }
 
   private updateSelectionRangeOverlay(): void {
@@ -2276,6 +2496,22 @@ export class GameApp {
     return true;
   }
 
+  /** Successful L1 purchase at `cell` while {@link placementType} is set; SFX + HUD refresh. */
+  private tryCommitDefensePurchaseAt(cell: { gx: number; gz: number }): void {
+    const placing = this.placementType;
+    if (!placing || !this.canPlaceTower(cell.gx, cell.gz)) return;
+    const id = `def_${this.nextDefenseId++}`;
+    const ok = this.session.tryPurchaseDefenseL1(placing, id, [
+      cell.gx,
+      cell.gz,
+    ]);
+    if (ok) {
+      playDefenseBuySfx();
+      this.refreshInventoryUi();
+      this.updateHud();
+    }
+  }
+
   /** Legal tower tile + afford current {@link placementType} (matches {@link applyPlacementPreviewVisuals} `allowed`). */
   private placementCellQualifiesForStableDrag(gx: number, gz: number): boolean {
     if (this.placementType === null) return false;
@@ -2316,10 +2552,12 @@ export class GameApp {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const meshes = [...this.defenseObjects.values()].map((v) => v.tower);
     if (meshes.length === 0) return null;
-    const hits = this.raycaster.intersectObjects(meshes, false);
-    if (hits.length === 0) return null;
-    const id = hits[0]!.object.userData.defenseId as string | undefined;
-    return typeof id === "string" ? id : null;
+    const hits = this.raycaster.intersectObjects(meshes, true);
+    for (let obj: THREE.Object3D | null = hits[0]?.object ?? null; obj; obj = obj.parent) {
+      const id: unknown = obj.userData.defenseId;
+      if (typeof id === "string") return id;
+    }
+    return null;
   }
 
   private hideTowerHoverTip(): void {
@@ -2479,35 +2717,14 @@ export class GameApp {
         if (insideCanvas) {
           const cell0 =
             savedLockedForCommit ?? this.pickGridCell(e);
-          if (
-            cell0 &&
-            this.canPlaceTower(cell0.gx, cell0.gz)
-          ) {
-            const placing = this.placementType;
-            const id = `def_${this.nextDefenseId++}`;
-            const ok = this.session.tryPurchaseDefenseL1(placing, id, [
-              cell0.gx,
-              cell0.gz,
-            ]);
-            if (ok) {
-              this.refreshInventoryUi();
-              this.updateHud();
-            }
+          if (cell0 && this.canPlaceTower(cell0.gx, cell0.gz)) {
+            this.tryCommitDefensePurchaseAt(cell0);
           }
         }
       } else if (dx * dx + dy * dy <= 25 && insideCanvas) {
         const cell1 = this.pickGridCell(e);
         if (cell1 && this.canPlaceTower(cell1.gx, cell1.gz)) {
-          const placing = this.placementType;
-          const id = `def_${this.nextDefenseId++}`;
-          const ok = this.session.tryPurchaseDefenseL1(placing, id, [
-            cell1.gx,
-            cell1.gz,
-          ]);
-          if (ok) {
-            this.refreshInventoryUi();
-            this.updateHud();
-          }
+          this.tryCommitDefensePurchaseAt(cell1);
         }
       }
       this.placementDownOnTowerId = null;
@@ -2542,7 +2759,11 @@ export class GameApp {
   }
 
   private onSendWave(): void {
+    const willRelease =
+      this.session.getOutcome() === "playing" &&
+      this.session.waveDirector.getPhase() === "prep";
     this.session.startWaveEarly();
+    if (willRelease) playWaveReleaseSfx();
   }
 
   private setSimTimeScale(scale: SimTimeScale): void {
@@ -2682,7 +2903,26 @@ export class GameApp {
   private frame(): void {
     this.stats.begin();
     const dt = this.clock.getDelta();
-    if (this.session.getOutcome() === "playing") {
+    if (this.mapBoardIntroActive) {
+      this.mapBoardIntroElapsed += dt;
+      if (
+        stepMapBoardIntro(
+          this.mapBoardIntroPieces,
+          this.mapBoardIntroElapsed,
+          this.mapBoardIntroPieceEaseSec,
+          {
+            onPieceLanded: (piece) => {
+              if (piece.root.userData?.kind === "grid_cell") {
+                playTileLandSubtle();
+              }
+            },
+          },
+        )
+      ) {
+        this.finishMapBoardIntro();
+      }
+    }
+    if (this.session.getOutcome() === "playing" && !this.mapBoardIntroActive) {
       const focus =
         this.selectedDefenseId !== null &&
         this.session.getOutcome() === "playing";
@@ -2692,16 +2932,30 @@ export class GameApp {
         this.session.tick(simDt);
       }
     }
-    this.syncDefenses();
+    const castleHp = this.session.castle.getCurrentHp();
+    const holdFinalCollapse = castleHp === 0 &&
+      (this.citadelDefeatShot?.elapsed ?? 0) < CITADEL_DEFEAT_APPROACH_SEC;
+    this.board.citadel.setHealth(castleHp, this.session.castle.maxHp);
+    if (castleHp === 0 && !this.mapBoardIntroActive) this.stepCitadelDefeatCamera(dt);
+    this.board.citadel.update(dt, holdFinalCollapse);
+    this.syncDefenses(dt);
     this.updateSelectionRangeOverlay();
-    this.syncEnemies();
+    const kills = this.session.consumeKillShellPops();
+    this.syncEnemies(dt, kills);
+    if (this.mapBoardIntroActive) {
+      for (const v of this.defenseObjects.values()) {
+        v.root.visible = false;
+      }
+      for (const v of this.enemyObjects.values()) {
+        v.root.visible = false;
+      }
+    }
     this.syncBubbleAttackFx(dt);
     this.applyCombatVfx();
-    this.applyKillShellFloats();
+    this.applyKillShellFloats(kills);
     this.syncCannonAttackFx(dt);
     this.updateChainFx(dt);
     updateArcSpineHitSparkles(this.arcSpineHitSparkles, dt, this.scene);
-    this.updateTideheartBeamFx(dt);
     this.updateHud();
     this.syncWaveProgress();
     this.refreshInventoryUi();
@@ -2714,12 +2968,20 @@ export class GameApp {
     if (this.placementType !== null && this.session.getOutcome() === "playing") {
       this.ensurePlacementGhostBuilt();
       this.syncPlacementGhostFromPreview();
+      const ghost = this.placementGhostGroup.children[0];
+      if (ghost instanceof TideheartLaserTower && this.placementGhostGroup.visible) {
+        ghost.updateMotion(this.clock.elapsedTime, dt, 1);
+      }
     }
-    this.syncDefenseFocusCamera(dt);
-    this.applyCameraFromPivot();
-    this.stepMapPanRecenter(dt);
-    this.applyCameraFromPivot();
+    if (!this.citadelDefeatShot) {
+      this.syncDefenseFocusCamera(dt);
+      this.applyCameraFromPivot();
+      this.stepMapPanRecenter(dt);
+      this.applyCameraFromPivot();
+    this.updateTideheartBeamFx();
+    }
     this.seabedMat.uniforms.uTime.value = this.clock.elapsedTime;
+    this.decorationMotion?.update(this.clock.elapsedTime);
     this.renderer.transmissionResolutionScale =
       getVibrationDomeTuning().transmissionResolutionScale;
     this.renderer.render(this.scene, this.camera);
@@ -2860,31 +3122,100 @@ export class GameApp {
     }
   }
 
-  private syncEnemies(): void {
+  private buildEnemyVisual(type: EnemyTypeKey): EnemyVisualBuild {
+    return createEnemyVisual(
+      type,
+      this.entitySpriteAtlas,
+      this.razoreelTextures,
+      this.abyssalColossusTextures,
+      this.enemyModels,
+    );
+  }
+
+  private startEnemyDeath(kill: EnemyKill): void {
+    const live = this.enemyObjects.get(kill.enemyId);
+    if (!live && !this.enemyModels?.[kill.enemyType]?.clips?.death) return;
+    const { root, model, motion } = live ?? this.buildEnemyVisual(kill.enemyType);
+    if (!model || !motion) return;
+    const action = startEnemyModelDeath(motion);
+    if (!action) return;
+
+    const liftY = live ? Math.max(0, root.position.y - MAP_TILE_SURFACE_Y) : 0;
+    const liftRotation = root.quaternion.clone();
+    const position = worldFromGrid(kill.gx, kill.gz, this.doc, MAP_TILE_SURFACE_Y + liftY);
+    root.position.copy(position);
+    faceEnemyModel(model, kill.direction);
+    model.traverse((obj) => {
+      if (obj instanceof THREE.SkinnedMesh) obj.frustumCulled = false;
+    });
+    if (live) {
+      live.bar.group.removeFromParent();
+      disposeObject3DTree(live.bar.group);
+    } else {
+      this.scene.add(root);
+    }
+    this.enemyObjects.delete(kill.enemyId);
+    this.enemyDeaths.push({ root, model, motion, action, elapsed: 0, liftY, liftRotation });
+  }
+
+  private stepEnemyDeaths(dt: number): void {
+    for (let i = this.enemyDeaths.length - 1; i >= 0; i--) {
+      const death = this.enemyDeaths[i]!;
+      death.elapsed += Math.min(dt, .1);
+      const settle = Math.min(1, death.elapsed / DEATH_SETTLE_SECONDS);
+      death.root.position.y = MAP_TILE_SURFACE_Y + death.liftY * (1 - settle * settle);
+      death.root.quaternion.slerpQuaternions(
+        death.liftRotation,
+        NEUTRAL_ENEMY_ROTATION,
+        settle,
+      );
+      if (stepEnemyModelDeath(death.motion, death.action, death.elapsed)) {
+        releaseEnemyModel(death.model, death.motion);
+        death.root.removeFromParent();
+        this.enemyDeaths.splice(i, 1);
+      }
+    }
+  }
+
+  private syncEnemies(dt: number, kills: readonly EnemyKill[]): void {
+    this.stepEnemyDeaths(dt);
     const alive = new Set<string>();
     for (const [id, e] of this.session.getEnemies()) {
       if (!e.isAlive()) continue;
       alive.add(id);
       const pos = e.getGridPosition();
-      const w = worldFromGrid(pos[0], pos[1], this.doc, 0.28);
+      const progress = e.getPathProgress();
       let vis = this.enemyObjects.get(id);
       if (!vis) {
-        const { root, hpBarY, spriteBillboard } = createEnemyVisual(
-          e.enemyType,
-          this.entitySpriteAtlas,
-        );
+        const visual = this.buildEnemyVisual(e.enemyType);
         const bar = makeBarBillboard(
           0.52,
           0.072,
           COLORS.enemyHpBarBg,
           COLORS.enemyHpBarFill,
         );
-        bar.group.position.set(0, hpBarY, 0);
-        root.add(bar.group);
-        this.scene.add(root);
-        vis = { root, bar, spriteBillboard };
+        bar.group.position.y = visual.hpBarY;
+        visual.root.add(bar.group);
+        this.scene.add(visual.root);
+        vis = {
+          ...visual,
+          bar,
+          pathLength: e.totalPathLength(),
+          pathProgress: progress,
+        };
         this.enemyObjects.set(id, vis);
       }
+      const w = worldFromGrid(
+        pos[0],
+        pos[1],
+        this.doc,
+        vis.model ? MAP_TILE_SURFACE_Y : 0.28,
+      );
+      if (vis.motion) {
+        const distance = Math.max(0, progress - vis.pathProgress) * vis.pathLength;
+        stepEnemyModelMotion(vis.motion, distance, dt);
+      }
+      vis.pathProgress = progress;
       vis.root.position.set(
         w.x,
         w.y + e.getCannonLiftYOffset(),
@@ -2895,66 +3226,104 @@ export class GameApp {
       const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 0;
       vis.bar.setFillRatio(hpRatio);
       vis.bar.group.quaternion.copy(this.camera.quaternion);
+      if (vis.model) {
+        faceEnemyModel(vis.model, e.getPathTangentGrid());
+      } else if (e.enemyType === "razoreel") {
+        updateRazoreelWalkSprite(
+          vis.spriteBillboard,
+          e.getPathTangentGrid(),
+          this.camera,
+          this.clock.elapsedTime,
+        );
+      } else if (e.enemyType === "abyssal_colossus") {
+        updateAbyssalColossusWalkSprite(
+          vis.spriteBillboard,
+          e.getPathTangentGrid(),
+          this.camera,
+          this.clock.elapsedTime,
+        );
+      }
     }
+    for (const kill of kills) this.startEnemyDeath(kill);
     for (const [id, vis] of [...this.enemyObjects]) {
       if (!alive.has(id)) {
         this.scene.remove(vis.root);
+        releaseEnemyModel(vis.model, vis.motion);
         disposeObject3DTree(vis.root);
         this.enemyObjects.delete(id);
       }
     }
   }
 
-  private syncDefenses(): void {
+  private syncDefenses(dt: number): void {
     const wanted = new Set<string>();
     for (const d of this.session.map.getDefenses()) {
       wanted.add(d.id);
-      const w = worldFromGrid(d.position[0], d.position[1], this.doc, 0.35);
+      const w = worldFromGrid(
+        d.position[0],
+        d.position[1],
+        this.doc,
+        DEFENSE_TOWER_ANCHOR_Y,
+      );
+      const usesTierModel = d.type === "arc_spine" || d.type === "bubble_shotgun" || d.type === "tideheart_laser";
+      const towerLevel = usesTierModel ? d.level : 1;
       let vis = this.defenseObjects.get(d.id);
-      if (!vis) {
-        const root = new THREE.Group();
+      if (!vis || vis.towerLevel !== towerLevel) {
         const tower = createDefenseTowerMesh(
           d.id,
           d.type,
+          towerLevel,
           this.entitySpriteAtlas,
+          this.arcSpineModels,
+          this.bubbleShotgunModels,
+          this.tideheartLaserModels,
         );
-        root.add(tower);
-        const bar = makeBarBillboard(
-          0.44,
-          0.062,
-          COLORS.cooldownBarBg,
-          COLORS.cooldownBarFill,
-        );
-        const barY =
-          typeof tower.userData.cooldownBarLocalY === "number"
-            ? tower.userData.cooldownBarLocalY
-            : 0.44;
-        bar.group.position.set(0, barY, 0);
-        root.add(bar.group);
-        this.scene.add(root);
-        vis = { root, tower, bar };
-        this.defenseObjects.set(d.id, vis);
+        if (vis) {
+          this.disposeTideheartVolley(d.id);
+          vis.tower.removeFromParent();
+          disposeObject3DTree(vis.tower);
+          vis.tower = tower;
+          vis.towerLevel = towerLevel;
+          vis.root.add(tower);
+        } else {
+          const root = new THREE.Group();
+          const bar = makeBarBillboard(
+            0.44,
+            0.062,
+            COLORS.cooldownBarBg,
+            COLORS.cooldownBarFill,
+          );
+          root.add(tower, bar.group);
+          this.scene.add(root);
+          vis = { root, tower, bar, towerLevel };
+          this.defenseObjects.set(d.id, vis);
+        }
+        vis.bar.group.position.y = tower.userData.cooldownBarLocalY ?? 0.44;
       }
-      vis.root.position.set(w.x, w.y, w.z);
-      vis.tower.userData.defenseId = d.id;
+      if (d.type === "tideheart_laser" && !vis.root.position.equals(w)) this.disposeTideheartVolley(d.id);
+      vis.root.position.copy(w);
       const interval = fireIntervalFor(d.type, d.level);
       const remaining = this.session.getDefenseCooldownRemaining(d.id);
       const cdRatio = interval > 0 ? remaining / interval : 0;
       vis.bar.setFillRatio(cdRatio);
       vis.bar.group.quaternion.copy(this.camera.quaternion);
-      if (vis.tower.userData.entitySprite === true) {
-        const mat = vis.tower.material as THREE.SpriteMaterial;
-        const ready = interval > 0 ? 1 - remaining / interval : 1;
-        const glow = 0.8 + 0.2 * Math.max(0, Math.min(1, ready));
-        const selected = this.selectedDefenseId === d.id;
+      const ready = THREE.MathUtils.clamp(1 - cdRatio, 0, 1);
+      const selected = this.selectedDefenseId === d.id;
+      if (vis.tower instanceof ArcSpineTower) {
+        vis.tower.updateMotion(this.clock.elapsedTime, ready, selected);
+      } else if (vis.tower instanceof BubbleShotgunTower) {
+        const aim = this.session.getBubbleShotgunAim(d.id);
+        if (aim) vis.tower.aimAt(d.position, aim, dt);
+        vis.tower.updateMotion(this.clock.elapsedTime, ready);
+      } else if (vis.tower instanceof TideheartLaserTower) {
+        vis.tower.updateMotion(this.clock.elapsedTime, dt, ready, selected);
+      } else if (vis.tower instanceof THREE.Sprite) {
+        const glow = 0.8 + 0.2 * ready;
         const g = selected ? Math.min(1, glow + 0.14) : glow;
-        mat.color.setRGB(g, g, g);
-      } else {
+        vis.tower.material.color.setRGB(g, g, g);
+      } else if (vis.tower instanceof THREE.Mesh) {
         const mat = vis.tower.material as THREE.MeshStandardMaterial;
-        const ready = interval > 0 ? 1 - remaining / interval : 1;
-        const baseEmit = 0.08 + 0.28 * Math.max(0, Math.min(1, ready));
-        const selected = this.selectedDefenseId === d.id;
-        mat.emissiveIntensity = selected ? baseEmit + 0.32 : baseEmit;
+        mat.emissiveIntensity = 0.08 + 0.28 * ready + (selected ? 0.32 : 0);
       }
 
       syncVibrationZoneDomeForDefense(
@@ -2974,6 +3343,7 @@ export class GameApp {
     }
     for (const [id, vis] of [...this.defenseObjects]) {
       if (!wanted.has(id)) {
+        this.disposeTideheartVolley(id);
         this.scene.remove(vis.root);
         disposeObject3DTree(vis.root);
         this.defenseObjects.delete(id);
@@ -2982,7 +3352,26 @@ export class GameApp {
   }
 
   private syncBubbleAttackFx(dt: number): void {
+    const events = this.session.consumeBubbleColumnFxEvents();
+    const shots = new Map<number, { center: THREE.Vector3; spread: THREE.Vector3[]; index: number }>();
+    for (const event of events) {
+      if (!event.defenseId || !event.to) continue;
+      const tower = this.defenseObjects.get(event.defenseId)?.tower;
+      if (tower instanceof BubbleShotgunTower) {
+        const muzzle = tower.attack(this.clock.elapsedTime, event.from, event.to);
+        shots.set(event.seed, { ...muzzle, index: 0 });
+      }
+    }
     const projs = this.session.getBubbleProjectiles();
+    if (shots.size > 0) {
+      for (const projectile of projs) {
+        if (projectile.volleyId === undefined) continue;
+        const shot = shots.get(projectile.volleyId);
+        if (shot) {
+          this.bubbleMuzzleOrigins.set(projectile, shot.spread[shot.index++] ?? shot.center);
+        }
+      }
+    }
     ensureBubbleProjectilePool(
       this.bubbleProjectileGroup,
       this.bubbleProjectilePool,
@@ -2993,6 +3382,7 @@ export class GameApp {
       projs,
       this.doc,
       this.clock.elapsedTime,
+      this.bubbleMuzzleOrigins,
     );
     spawnBubblePopRings(
       this.session.consumeBubblePopFx(),
@@ -3002,11 +3392,12 @@ export class GameApp {
     );
     updateBubblePopRings(this.bubblePopRings, dt, this.scene);
     spawnBubbleColumns(
-      this.session.consumeBubbleColumnFxEvents(),
+      events,
       this.doc,
       this.bubbleColumnGroup,
       this.bubbleColumnActive,
       this.bubbleColumnFreePool,
+      (event) => shots.get(event.seed)?.center,
     );
     updateBubbleColumns(
       this.bubbleColumnGroup,
@@ -3063,6 +3454,12 @@ export class GameApp {
         this.doc,
         0.6,
       );
+      if (evt.chainLightningVfx === true && evt.hits.length > 0) {
+        const tower = this.defenseObjects.get(snap.id)?.tower;
+        if (tower instanceof ArcSpineTower) {
+          tower.attack(this.clock.elapsedTime, start);
+        }
+      }
       const pts: THREE.Vector3[] = [start];
       evt.hits.forEach((h, hi) => {
         pts.push(
@@ -3081,34 +3478,10 @@ export class GameApp {
         }
       });
       if (evt.chainLightningVfx === true && pts.length >= 2) {
-        this.addChain(pts);
+        this.addChain(pts, snap.level);
       }
-      if (
-        snap.type === "tideheart_laser" &&
-        evt.hits.length > 0 &&
-        !evt.chainLightningVfx
-      ) {
-        const width = beamWidthForTideheartLevel(snap.level);
-        for (const h of evt.hits) {
-          const beamEnd = worldFromGrid(h.position[0], h.position[1], this.doc, 0.6);
-          const beam = createTideheartLaserBeam(
-            start,
-            beamEnd,
-            snap.level,
-            this.camera,
-          );
-          const mat = beam.material as THREE.ShaderMaterial;
-          mat.uniforms.uFade.value = 1;
-          this.scene.add(beam);
-          this.tideheartBeams.push({
-            obj: beam,
-            t: TIDEHEART_BEAM_FX_DURATION,
-            mat,
-            start: start.clone(),
-            end: beamEnd.clone(),
-            width,
-          });
-        }
+      if (evt.tideheartBeamHits?.length) {
+        this.fireTideheartVolley(snap, evt.tideheartBeamHits, start);
       }
       if (evt.cannonBlast) cannonBlasts.push(evt.cannonBlast);
       if (evt.cannonColumnHit) cannonColumns.push(evt.cannonColumnHit);
@@ -3132,26 +3505,25 @@ export class GameApp {
     }
   }
 
-  private addChain(points: THREE.Vector3[]): void {
+  private addChain(points: THREE.Vector3[], level: DefenseLevel): void {
+    const { chainSec, chainHalfWidth } = ARC_SPINE_TIER_FX[level].attack;
     const line = createArcSpineLightningLine(
       points,
       COLORS.chainLightningPrimary,
       COLORS.chainLightningBounce,
+      chainHalfWidth,
     );
-    const mat = line.material as THREE.ShaderMaterial;
+    const mat = line.material;
     mat.uniforms.uFade.value = 1;
     this.scene.add(line);
-    this.chainLines.push({ obj: line, t: CHAIN_FX_DURATION, mat });
+    this.chainLines.push({ obj: line, t: chainSec, duration: chainSec, mat });
   }
 
   private updateChainFx(dt: number): void {
     this.chainLines = this.chainLines.filter((c) => {
       c.t -= dt;
       c.mat.uniforms.uTime.value = this.clock.elapsedTime;
-      c.mat.uniforms.uFade.value = Math.max(
-        0,
-        CHAIN_FX_DURATION > 0 ? c.t / CHAIN_FX_DURATION : 0,
-      );
+      c.mat.uniforms.uFade.value = Math.max(0, c.t / c.duration);
       if (c.t <= 0) {
         this.scene.remove(c.obj);
         c.obj.geometry.dispose();
@@ -3162,21 +3534,68 @@ export class GameApp {
     });
   }
 
-  private updateTideheartBeamFx(dt: number): void {
-    const dur = TIDEHEART_BEAM_FX_DURATION;
-    this.tideheartBeams = this.tideheartBeams.filter((b) => {
-      b.t -= dt;
-      b.mat.uniforms.uTime.value = this.clock.elapsedTime;
-      b.mat.uniforms.uFade.value = Math.max(0, dur > 0 ? b.t / dur : 0);
-      alignTideheartLaserMesh(b.obj, b.start, b.end, b.width, this.camera);
-      if (b.t <= 0) {
-        this.scene.remove(b.obj);
-        b.obj.geometry.dispose();
-        b.mat.dispose();
-        return false;
+  private fireTideheartVolley(
+    snap: DefenseSnapshot,
+    hits: readonly TowerHitRecord[],
+    start: THREE.Vector3,
+  ): void {
+    const now = this.clock.elapsedTime;
+    let volley = this.tideheartVolleys.get(snap.id);
+    if (!volley) {
+      volley = { firedAt: now, beamCount: 0, fallbackStart: start, beams: [] };
+      this.tideheartVolleys.set(snap.id, volley);
+    }
+    volley.firedAt = now;
+    volley.beamCount = hits.length;
+    for (const [index, hit] of hits.entries()) {
+      const end = worldFromGrid(hit.position[0], hit.position[1], this.doc, 0.6);
+      const beam = volley.beams[index];
+      if (beam) {
+        beam.enemyId = hit.enemyId;
+        beam.end.copy(end);
+      } else {
+        const mesh = new TideheartLaserBeam(snap.level);
+        this.scene.add(mesh);
+        volley.beams.push({ mesh, enemyId: hit.enemyId, end });
       }
-      return true;
-    });
+    }
+    const tower = this.defenseObjects.get(snap.id)?.tower;
+    if (tower instanceof TideheartLaserTower) tower.attack(now, volley.beams[0]!.end);
+  }
+
+  private disposeTideheartVolley(id: string): void {
+    const volley = this.tideheartVolleys.get(id);
+    if (!volley) return;
+    for (const beam of volley.beams) beam.mesh.dispose();
+    this.tideheartVolleys.delete(id);
+  }
+
+  private updateTideheartBeamFx(): void {
+    const now = this.clock.elapsedTime;
+    for (const [id, volley] of this.tideheartVolleys) {
+      if (volley.beamCount === 0) continue;
+      const progress = (now - volley.firedAt) / TIDEHEART_BEAM_FX_DURATION;
+      if (progress >= 1) volley.beamCount = 0;
+      const fade = 1 - THREE.MathUtils.smoothstep(progress, 0.52, 1);
+      const tower = this.defenseObjects.get(id)?.tower;
+      for (const [index, beam] of volley.beams.entries()) {
+        if (index >= volley.beamCount) {
+          beam.mesh.visible = false;
+          continue;
+        }
+        const enemy = this.enemyObjects.get(beam.enemyId);
+        if (enemy) {
+          beam.end.copy(enemy.root.position);
+          beam.end.y += enemy.hpBarY * 0.52;
+        }
+        const start = this.tideheartBeamStart.copy(volley.fallbackStart);
+        if (tower instanceof TideheartLaserTower) {
+          if (index === 0) tower.aimAt(beam.end);
+          tower.writeEmitterPosition(index, start);
+        }
+        beam.mesh.update(start, beam.end, this.camera, now, fade);
+      }
+    }
   }
 
   private spawnDamagePopup(dmg: number, gx: number, gz: number): void {
@@ -3195,8 +3614,9 @@ export class GameApp {
     window.setTimeout(() => el.remove(), DAMAGE_POP_DURATION_SEC * 1000);
   }
 
-  private applyKillShellFloats(): void {
-    for (const pop of this.session.consumeKillShellPops()) {
+  private applyKillShellFloats(kills: readonly KillShellPop[]): void {
+    for (const pop of kills) {
+      playMobDieSfx();
       this.spawnShellEarnPopup(pop);
     }
   }
@@ -3441,6 +3861,10 @@ export class GameApp {
 
   private updateUiState(): void {
     const out = this.session.getOutcome();
+    const awaitingShatter = out === "lose" && this.board.citadel.stage !== 0;
+    if (!awaitingShatter && shouldPlayCitadelDestroyedSfx(this.lastUiOutcome, out)) {
+      playCitadelDestroyedSfx();
+    }
     const overlay = document.getElementById("overlay");
     const title = document.getElementById("overlayTitle");
     const sub = document.getElementById("overlaySub");
@@ -3479,10 +3903,16 @@ export class GameApp {
     if (out === "playing") {
       overlay?.classList.remove("visible", "overlay--lose");
       overlayActions?.setAttribute("hidden", "");
+      this.lastUiOutcome = out;
       return;
     }
     this.clearPlacementMode();
     this.clearSelection();
+    if (out === "win" && this.enemyDeaths.length > 0) return;
+    if (out === "lose" && this.board.citadel.isFinalCollapsePlaying()) {
+      if (!awaitingShatter) this.lastUiOutcome = out;
+      return;
+    }
     overlay?.classList.add("visible");
     overlay?.classList.toggle("overlay--lose", out === "lose");
     if (overlayActions) {
@@ -3510,5 +3940,6 @@ export class GameApp {
         sub.textContent = "The citadel has been breached.";
       }
     }
+    this.lastUiOutcome = out;
   }
 }

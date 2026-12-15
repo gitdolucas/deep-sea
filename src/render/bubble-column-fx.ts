@@ -411,24 +411,19 @@ function placeColumnInWorld(
   event: BubbleColumnFxEvent,
   doc: MapDocument,
   config: BubbleColumnRenderConfig,
+  origin?: THREE.Vector3,
 ): void {
-  _start.copy(
-    worldFromGrid(event.from[0], event.from[1], doc, config.baseY),
-  );
-
-  const useWorldUp =
-    event.axis === "world_up" ||
-    event.to === undefined ||
-    (event.to[0] === event.from[0] && event.to[1] === event.from[1]);
-
-  if (useWorldUp) {
+  _start.copy(origin ?? worldFromGrid(event.from[0], event.from[1], doc, config.baseY));
+  const to = event.to;
+  if (event.axis === "world_up" || !to ||
+      (to[0] === event.from[0] && to[1] === event.from[1])) {
     pts.position.copy(_start);
     pts.quaternion.identity();
     return;
   }
 
   _end.copy(
-    worldFromGrid(event.to[0], event.to[1], doc, config.baseY),
+    worldFromGrid(to[0], to[1], doc, config.baseY),
   );
   _dir.subVectors(_end, _start);
   const len = _dir.length();
@@ -531,6 +526,7 @@ export function spawnBubbleColumns(
   parent: THREE.Group,
   active: ActiveBubbleColumn[],
   freePool: THREE.Points[],
+  getOrigin?: (event: BubbleColumnFxEvent) => THREE.Vector3 | undefined,
 ): void {
   const room = BUBBLE_COLUMN_MAX_ACTIVE - active.length;
   const take = Math.max(0, Math.min(room, events.length));
@@ -542,7 +538,7 @@ export function spawnBubbleColumns(
     const mat = pts.material as THREE.ShaderMaterial;
     applyConfigToMaterial(mat, cfg);
     mat.uniforms.uAge.value = 0;
-    placeColumnInWorld(pts, ev, doc, cfg);
+    placeColumnInWorld(pts, ev, doc, cfg, getOrigin?.(ev));
     pts.renderOrder = cfg.renderOrder;
     parent.add(pts);
     active.push({

@@ -4,11 +4,9 @@ import type {
   DecorationTypeKey,
   MapDocument,
 } from "../game/map-types.js";
-import { worldFromGrid } from "./board.js";
+import { MAP_TILE_SURFACE_Y, worldFromGrid } from "./board.js";
 import { COLORS } from "./constants.js";
-
-/** Top of grid cell tiles — matches `CELL_BOX` height in board.ts. */
-const FLOOR_TOP_Y = 0.055;
+import { createMapTileDecoration, type MapTileModels } from "./map-tile-models.js";
 
 function stdMat(
   color: number,
@@ -17,8 +15,6 @@ function stdMat(
     emissiveIntensity?: number;
     roughness?: number;
     metalness?: number;
-    transparent?: boolean;
-    opacity?: number;
   },
 ): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
@@ -27,8 +23,6 @@ function stdMat(
     metalness: opts?.metalness ?? 0.04,
     emissive: opts?.emissive ?? 0x000000,
     emissiveIntensity: opts?.emissiveIntensity ?? 0,
-    transparent: opts?.transparent ?? false,
-    opacity: opts?.opacity ?? 1,
   });
 }
 
@@ -143,21 +137,7 @@ function placeholderFor(type: DecorationTypeKey): THREE.Object3D {
       );
       vent.position.y = 0.06;
       root.add(vent);
-      const glow = stdMat(COLORS.crystal, {
-        emissive: COLORS.crystal,
-        emissiveIntensity: 0.55,
-        transparent: true,
-        opacity: 0.65,
-      });
-      for (let i = 0; i < 4; i++) {
-        const b = new THREE.Mesh(new THREE.SphereGeometry(0.035 + i * 0.01, 8, 8), glow);
-        b.position.set(
-          (i % 2) * 0.06 - 0.03,
-          0.22 + i * 0.07,
-          Math.floor(i / 2) * 0.05 - 0.025,
-        );
-        root.add(b);
-      }
+      root.userData.ventMouthY = 0.12;
       break;
     }
     case "trench_edge": {
@@ -248,7 +228,7 @@ function placeDecoration(obj: THREE.Object3D, def: DecorationDefinition, doc: Ma
   const EPS = 1e-5;
   const dx = Math.abs(fx) < EPS ? 0 : fx - 0.5;
   const dz = Math.abs(fz) < EPS ? 0 : fz - 0.5;
-  const base = worldFromGrid(ix, iz, doc, hy + FLOOR_TOP_Y);
+  const base = worldFromGrid(ix, iz, doc, hy + MAP_TILE_SURFACE_Y);
   obj.position.set(base.x + dx, base.y, base.z + dz);
   obj.rotation.y = THREE.MathUtils.degToRad(def.rotation);
   const s = def.scale;
@@ -258,11 +238,12 @@ function placeDecoration(obj: THREE.Object3D, def: DecorationDefinition, doc: Ma
 /**
  * Non-pickable ambiance props from `doc.decorations` (docs/map-schema.md).
  */
-export function buildDecorationsGroup(doc: MapDocument): THREE.Group {
+export function buildDecorationsGroup(doc: MapDocument, tileModels?: MapTileModels): THREE.Group {
   const group = new THREE.Group();
   group.name = "decorations";
   for (const def of doc.decorations) {
-    const mesh = placeholderFor(def.type);
+    const mesh = createMapTileDecoration(tileModels, def) ?? placeholderFor(def.type);
+    mesh.userData.decorationType = def.type;
     placeDecoration(mesh, def, doc);
     group.add(mesh);
   }

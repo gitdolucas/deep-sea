@@ -83,5 +83,12 @@ describe("EnemyController", () => {
       const e = makeStoneclaw({ pathProgress: 1 });
       expect(e.getGridPosition()).toEqual([4, 3]);
     });
+
+    it("getPathTangentGrid matches the active segment (normalized)", () => {
+      const e = makeStoneclaw({ pathProgress: 0.1 });
+      const t = e.getPathTangentGrid();
+      expect(t.dx).toBeCloseTo(0, 5);
+      expect(t.dz).toBeCloseTo(1, 5);
+    });
   });
 });

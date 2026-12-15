@@ -33,6 +33,10 @@ Bottom-dwellers, barely a threat alone. Their shells absorb the Murk's energy an
   - Body: `#8b4513` (rust brown)
   - Shell: `#c0a060` (sandy shell)
 
+## Ground base (board read)
+
+A **small calcareous disk** under the crab: cracked pale coral ring, a few scattered sand crumbs, and a hint of barnacle grit. Keeps the unit readable as a **miniature on the path** without suggesting a larger gameplay footprint than the sprite already implies. This is **identity and clarity**, not an upgrade tier (see **Grid miniatures and totem bases** in `docs/style-bible.md`).
+
 ## Animation States
 
 | State    | Description                                        |

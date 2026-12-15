@@ -15,22 +15,30 @@ Fires concentrated artificial currents that **stun** lighter enemies on a direct
 | L2    | Reinforced funnel, wider mouth    | Medium   | Stronger damage + larger splash radius                                   |
 | L3    | Vortex generator, glowing core    | Strong   | Strongest damage + largest splash; same **1s** primary stun/lift rule |
 
+## Totem base (grid pedestal)
+
+| Level | Base silhouette | Thematic decoration (defense-unique) | Level-readability cue |
+|-------|-----------------|--------------------------------------|------------------------|
+| L1 | Low hex stone plinth | Carved current-arrow grooves; one drain notch | Compact; matte stone; little rim glow |
+| L2 | Wider tiered plinth | Spiral channel cuts filled with faint cyan; small anchor bolts | Wider footprint; crystal veins begin at pedestal rim |
+| L3 | Heavy circular dais | Glowing intake grilles; rotating micro-glyph ring at outer edge | Thickest tiers; strongest rim glow; pulse suggests full generator |
+
 ## Sprite Specs
 
 ### Level 1
-- Small coral funnel on a stone base
-- Faint water current particles on fire
-- Static idle
+- **Base:** Hex stone plinth with carved grooves and drain notch.
+- **Body:** Small coral funnel.
+- **VFX / idle:** Faint water current particles on fire; static idle.
 
 ### Level 2
-- Wider funnel with crystal veins running through it
-- Visible swirling water particles, radius ring
-- Slow rotation idle
+- **Base:** Tiered plinth with spiral channels and anchor bolts; cyan in grooves.
+- **Body:** Wider funnel with crystal veins through the body.
+- **VFX / idle:** Visible swirling water particles, radius ring; slow rotation idle.
 
 ### Level 3
-- Full vortex generator with a bright cyan core
-- Intense swirling particles, pulsing radius ring
-- Continuous spiral animation at barrel
+- **Base:** Heavy dais with intake grilles and glyph ring at rim.
+- **Body:** Full vortex generator with bright cyan core.
+- **VFX / idle:** Intense swirling particles, pulsing radius ring; continuous spiral animation at barrel.
 
 ## Build Cost
 

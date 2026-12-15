@@ -1,5 +1,5 @@
 import { validateMapDocument } from "../game/map-validation.js";
-import { loadEntitySpriteAtlas } from "./entity-sprite-atlas.js";
+import { loadSceneAssets } from "./scene-assets.js";
 import { mountVisualShowcaseLeva } from "./mount-visual-showcase-leva.js";
 import { SHOWCASE_MAP_DOCUMENT } from "./showcase-map-document.js";
 import { VisualShowcaseApp } from "./visual-showcase-app.js";
@@ -15,14 +15,7 @@ if (!mount) {
 }
 
 void (async () => {
-  let atlas = null;
-  try {
-    atlas = await loadEntitySpriteAtlas();
-  } catch {
-    console.warn(
-      "[visual-showcase] /textures/sprites.png missing — primitives for towers/enemies.",
-    );
-  }
-  new VisualShowcaseApp(SHOWCASE_MAP_DOCUMENT, mount, atlas);
+  const assets = await loadSceneAssets();
+  new VisualShowcaseApp(SHOWCASE_MAP_DOCUMENT, mount, ...assets);
 })();
 mountVisualShowcaseLeva();

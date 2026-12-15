@@ -15,22 +15,30 @@ A defensive tower that releases a cloud of dark bio-ink, blinding enemies and re
 | L2    | Larger sac, darker ink              | Medium   | Wider cloud, longer duration             |
 | L3    | Ink storm generator                 | Large    | Persistent ink storm, also reduces armor |
 
+## Totem base (grid pedestal)
+
+| Level | Base silhouette | Thematic decoration (defense-unique) | Level-readability cue |
+|-------|-----------------|--------------------------------------|------------------------|
+| L1 | Short coral stump pedestal | Streaked with faint ink stains; one small drip spout | Small footprint; muted; stalk grows from center |
+| L2 | Wider dish-shaped base | Ink veins in the stone; violet crystal chips pressed into rim | Dish reads wider than L1; crystal inlays at rim |
+| L3 | Broad cistern ring with outer collar | Overflow weep holes; murk runes etched between collar segments | Heaviest ring; darkest stone; strongest violet rim pulse |
+
 ## Sprite Specs
 
 ### Level 1
-- Small dark sac mounted on coral stalk
-- Releases small puff of dark particles on fire
-- Gentle sway idle
+- **Base:** Short coral stump with ink stains and drip spout.
+- **Body:** Small dark sac on stalk.
+- **VFX / idle:** Small puff of dark particles on fire; gentle sway idle.
 
 ### Level 2
-- Larger sac with visible ink veins, crystal base
-- Darker, wider cloud effect, visible radius ring
-- Pulsing sac idle
+- **Base:** Wider dish with ink veins and violet crystal chips at rim.
+- **Body:** Larger sac with visible ink veins.
+- **VFX / idle:** Darker, wider cloud, visible radius ring; pulsing sac idle.
 
 ### Level 3
-- Imposing ink storm generator with swirling dark cloud above
-- Persistent dark particle field, pulsing radius ring
-- Continuous swirl animation, ink dripping
+- **Base:** Cistern ring with collar, weep holes, and murk runes.
+- **Body:** Imposing ink storm generator with swirling dark cloud above.
+- **VFX / idle:** Persistent dark particle field, pulsing radius ring; continuous swirl, ink dripping.
 
 ## Build Cost
 

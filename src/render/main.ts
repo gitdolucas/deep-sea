@@ -1,11 +1,9 @@
 import { MINIMAL_MAP_DOCUMENT } from "../game/minimal-map-document.js";
+import { CRACA_DEMO_MAP } from "../game/craca-demo-map.js";
 import { validateMapDocument } from "../game/map-validation.js";
 import type { MapDocument } from "../game/map-types.js";
 import { GameApp, type MissionEndNavigation } from "./GameApp.js";
-import {
-  loadEntitySpriteAtlas,
-  type EntitySpriteAtlas,
-} from "./entity-sprite-atlas.js";
+import { loadSceneAssets } from "./scene-assets.js";
 import { LEVELS } from "./levels.js";
 import { createMapOverviewElement } from "./map-overview.js";
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
@@ -65,6 +63,7 @@ const quitDialog = document.getElementById("quitDialog");
 const quitConfirmYes = document.getElementById("quitConfirmYes");
 const quitConfirmNo = document.getElementById("quitConfirmNo");
 const levelSelectHost = document.getElementById("levelSelectHost");
+const cracaDemoControls = document.getElementById("cracaDemoControls");
 const skipToContent = document.getElementById(
   "skipToContent",
 ) as HTMLAnchorElement | null;
@@ -94,6 +93,7 @@ skipToContent?.addEventListener("click", () => {
 });
 
 let app: GameApp | null = null;
+let missionRequest = 0;
 let selectedLevelId = LEVELS[0]?.id ?? MINIMAL_MAP_DOCUMENT.id;
 /** Map for the active run (retry / nav); set whenever a mission starts. */
 let activeMissionDoc: MapDocument | null = null;
@@ -157,17 +157,6 @@ syncSkipLinkTarget();
 
 const playtestDocument = takePlaytestDocument();
 
-async function loadSpritesOrNull(): Promise<EntitySpriteAtlas | null> {
-  try {
-    return await loadEntitySpriteAtlas();
-  } catch {
-    console.warn(
-      "[deep-sea] Missing or invalid /textures/sprites.png — using primitive tower/enemy meshes.",
-    );
-    return null;
-  }
-}
-
 function buildMissionEndNav(): MissionEndNavigation {
   const doc = activeMissionDoc;
   if (!doc) {
@@ -182,18 +171,7 @@ function buildMissionEndNav(): MissionEndNavigation {
   const hasNext = idx >= 0 && idx < LEVELS.length - 1;
   return {
     retry: () => {
-      void (async () => {
-        if (!gameMount || !activeMissionDoc) return;
-        app?.dispose();
-        const atlas = await loadSpritesOrNull();
-        app = new GameApp(
-          activeMissionDoc,
-          gameMount,
-          buildMissionEndNav(),
-          atlas,
-        );
-        app.start();
-      })();
+      void startMission(doc);
     },
     nextMap: () => {
       if (!gameMount || idx < 0) return;
@@ -212,6 +190,7 @@ function buildMissionEndNav(): MissionEndNavigation {
 }
 
 function showMainMenu(): void {
+  missionRequest++;
   if (app) {
     app.dispose();
     app = null;
@@ -221,6 +200,7 @@ function showMainMenu(): void {
   document.getElementById("overlayActions")?.setAttribute("hidden", "");
   gameScreen?.removeAttribute("data-active-map");
   gameScreen?.setAttribute("hidden", "");
+  cracaDemoControls?.setAttribute("hidden", "");
   mainMenu?.classList.add("visible");
   btnPlay?.removeAttribute("disabled");
   syncSkipLinkTarget();
@@ -238,16 +218,20 @@ function showQuitDialog(): void {
 
 async function startMission(doc: MapDocument): Promise<void> {
   if (!gameMount) return;
+  const request = ++missionRequest;
   activeMissionDoc = doc;
-  selectedLevelId = doc.id;
+  if (LEVELS.some((level) => level.id === doc.id)) selectedLevelId = doc.id;
   btnPlay?.setAttribute("disabled", "");
   mainMenu?.classList.remove("visible");
   gameScreen?.removeAttribute("hidden");
   gameScreen?.setAttribute("data-active-map", doc.id);
+  cracaDemoControls?.toggleAttribute("hidden", doc.id !== CRACA_DEMO_MAP.id);
   syncSkipLinkTarget();
   app?.dispose();
-  const atlas = await loadSpritesOrNull();
-  app = new GameApp(doc, gameMount, buildMissionEndNav(), atlas);
+  app = null;
+  const assets = await loadSceneAssets();
+  if (request !== missionRequest) return;
+  app = new GameApp(doc, gameMount, buildMissionEndNav(), ...assets);
   app.start();
   btnPlay?.removeAttribute("disabled");
 }
@@ -258,6 +242,13 @@ function startGame(): void {
 
 btnPlay?.addEventListener("click", () => {
   startGame();
+});
+
+cracaDemoControls?.addEventListener("click", (event) => {
+  if (!(event.target instanceof HTMLButtonElement)) return;
+  const id = event.target.dataset.cracaDefense;
+  if (id !== undefined) app?.focusDefense(id || null);
+  if (event.target.id === "cracaDemoReplay") void startMission(CRACA_DEMO_MAP);
 });
 
 btnMainMenu?.addEventListener("click", () => {
@@ -287,15 +278,8 @@ window.addEventListener(
   true,
 );
 
-if (playtestDocument && gameMount) {
-  mainMenu?.classList.remove("visible");
-  gameScreen?.removeAttribute("hidden");
-  gameScreen?.setAttribute("data-active-map", playtestDocument.id);
-  syncSkipLinkTarget();
-  activeMissionDoc = playtestDocument;
-  void (async () => {
-    const atlas = await loadSpritesOrNull();
-    app = new GameApp(playtestDocument, gameMount, buildMissionEndNav(), atlas);
-    app.start();
-  })();
+if (playtestDocument) {
+  void startMission(playtestDocument);
+} else if (new URLSearchParams(location.search).get("craca") === "1") {
+  void startMission(CRACA_DEMO_MAP);
 }

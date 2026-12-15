@@ -25,7 +25,16 @@ This creates a **strategic tension**: fully upgrading one tower (7x) vs. buildin
 
 ## Visual Upgrade Cues
 
-These are consistent across all tower types:
+Level changes split across two layers (see **Grid miniatures and totem bases** in `docs/style-bible.md`):
+
+| Layer | What scales with level |
+|--------|-------------------------|
+| **Totem base (pedestal)** | Material step-up, rim glow, added rings, gems, barnacles, or shell skirts; footprint reads **heavier** at higher tiers |
+| **Upper structure (body)** | Weapon-specific growth — extra barrels, spines, emitters, prisms, sac size, funnel mouth, etc. |
+
+**Defense-specific** thematic ornaments on the pedestal (per tower fantasy) are spelled out in each defense page under `docs/defenses/` in **Totem base (grid pedestal)**.
+
+These cues stay consistent across all tower types:
 
 | Cue              | L1                  | L2                    | L3                           |
 |------------------|---------------------|-----------------------|------------------------------|

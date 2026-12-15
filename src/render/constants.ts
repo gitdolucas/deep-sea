@@ -62,7 +62,46 @@ export const COLORS = {
 export const WORLD_GROUND_GRID_EXTENT = 256;
 
 export const CHAIN_FX_DURATION = 0.15;
-/** Slightly longer than fastest Tideheart tick (0.08s) so beams overlap — steady beam read. */
+export const ARC_SPINE_MOTION = {
+  groundOffset: 0.024,
+  chargeSegments: 48,
+  chargeMargin: 0.068,
+  chargeEchoOffset: 0.066,
+} as const;
+
+export const ARC_SPINE_TIER_FX = {
+  1: {
+    idle: { rate: 1.75, phaseStep: 0, pitch: 0.033, roll: 0.015, yaw: 0.014, lift: 0.009 },
+    attack: {
+      staggerSec: 0, tilt: 0.14, travel: 0.038, recoverySec: 0.26, flash: 1.8,
+      gapSec: 0.12, gapHalfWidth: 0.008, chainSec: 0.13, chainHalfWidth: 0.022,
+    },
+    charge: { width: 0.026, opacity: 0.65, glow: 0.64, echo: false },
+    pulses: [{ delaySec: 0, durationSec: 0.24, start: 0.74, end: 1.19, alpha: 0.64 }],
+  },
+  2: {
+    idle: { rate: 2.35, phaseStep: Math.PI, pitch: 0.048, roll: 0.038, yaw: 0.043, lift: 0.015 },
+    attack: {
+      staggerSec: 0.041, tilt: 0.19, travel: 0.055, recoverySec: 0.33, flash: 2.8,
+      gapSec: 0.15, gapHalfWidth: 0.010, chainSec: CHAIN_FX_DURATION, chainHalfWidth: 0.028,
+    },
+    charge: { width: 0.037, opacity: 0.83, glow: 0.88, echo: false },
+    pulses: [{ delaySec: 0, durationSec: 0.29, start: 0.72, end: 1.38, alpha: 0.78 }],
+  },
+  3: {
+    idle: { rate: 3.0, phaseStep: (Math.PI * 2) / 3, pitch: 0.069, roll: 0.061, yaw: 0.084, lift: 0.021 },
+    attack: {
+      staggerSec: 0.061, tilt: 0.26, travel: 0.082, recoverySec: 0.42, flash: 4.1,
+      gapSec: 0.20, gapHalfWidth: 0.014, chainSec: 0.21, chainHalfWidth: 0.038,
+    },
+    charge: { width: 0.052, opacity: 1.0, glow: 1.34, echo: true },
+    pulses: [
+      { delaySec: 0, durationSec: 0.36, start: 0.72, end: 1.64, alpha: 0.94 },
+      { delaySec: 0.10, durationSec: 0.31, start: 0.82, end: 1.47, alpha: 0.63 },
+    ],
+  },
+} as const;
+/** Short persistence between damage ticks keeps a locked beam visually continuous. */
 export const TIDEHEART_BEAM_FX_DURATION = 0.14;
 export const DAMAGE_POP_DURATION_SEC = 0.9;
 /** Floating "+N" shell reward over kill position (HUD layer). */

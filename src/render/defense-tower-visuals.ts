@@ -1,7 +1,17 @@
 import * as THREE from "three";
 import type { MapDocument } from "../game/map-types.js";
 import { auraRadiusTiles } from "../game/damage-resolver.js";
-import type { DefenseSnapshot, DefenseTypeKey } from "../game/types.js";
+import type {
+  DefenseLevel,
+  DefenseSnapshot,
+  DefenseTypeKey,
+} from "../game/types.js";
+import type { ArcSpineModels } from "./arc-spine-models.js";
+import { ArcSpineTower } from "./arc-spine-tower.js";
+import type { BubbleShotgunModels } from "./bubble-shotgun-models.js";
+import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
+import type { TideheartLaserModels } from "./tideheart-laser-models.js";
+import { TideheartLaserTower } from "./tideheart-laser-tower.js";
 import { COLORS } from "./constants.js";
 import type { EntitySpriteAtlas } from "./entity-sprite-atlas.js";
 import {
@@ -23,7 +33,10 @@ import {
   updateVibrationZoneDomeMaterial,
   vibrationDomeDebugWireframeFromUrl,
 } from "./vibration-zone-dome.js";
-import { worldFromGrid } from "./board.js";
+import { MAP_TILE_SURFACE_Y, worldFromGrid } from "./board.js";
+
+/** World Y of the defense root, shared by sprites, model placement and auras. */
+export const DEFENSE_TOWER_ANCHOR_Y = 0.35;
 
 /** Placeholder tower tint per defense (until sprites). */
 export const DEFENSE_TOWER_COLOR: Record<DefenseTypeKey, number> = {
@@ -35,11 +48,45 @@ export const DEFENSE_TOWER_COLOR: Record<DefenseTypeKey, number> = {
   ink_veil: 0x7b2fff,
 };
 
+export type DefenseTowerVisual = THREE.Group | THREE.Mesh | THREE.Sprite;
+
 export function createDefenseTowerMesh(
   defenseId: string,
   type: DefenseTypeKey,
+  level: DefenseLevel,
   spriteAtlas?: EntitySpriteAtlas | null,
-): THREE.Mesh | THREE.Sprite {
+  arcSpineModels?: ArcSpineModels,
+  bubbleShotgunModels?: BubbleShotgunModels,
+  tideheartLaserModels?: TideheartLaserModels,
+): DefenseTowerVisual {
+  const tideheartModel = type === "tideheart_laser" ? tideheartLaserModels?.[level] : undefined;
+  if (tideheartModel) {
+    const tower = new TideheartLaserTower(tideheartModel, level);
+    tower.position.y = MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y;
+    tower.userData.kind = "defense_tower";
+    tower.userData.defenseId = defenseId;
+    tower.userData.cooldownBarLocalY = tower.position.y + tideheartModel.height + 0.08;
+    return tower;
+  }
+
+  const bubbleModel = type === "bubble_shotgun" ? bubbleShotgunModels?.[level] : undefined;
+  if (bubbleModel) {
+    const tower = new BubbleShotgunTower(bubbleModel, level);
+    tower.position.y = MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y;
+    tower.userData.kind = "defense_tower";
+    tower.userData.defenseId = defenseId;
+    tower.userData.cooldownBarLocalY = tower.position.y + bubbleModel.height + 0.08;
+    return tower;
+  }
+
+  const model = type === "arc_spine" ? arcSpineModels?.[level] : undefined;
+  if (model) {
+    const tower = new ArcSpineTower(defenseId, model, level);
+    tower.position.y = MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y;
+    tower.userData.cooldownBarLocalY = tower.position.y + model.height + 0.08;
+    return tower;
+  }
+
   const tex = getEntitySpriteTextureForDefense(spriteAtlas, type);
   if (tex) {
     const rect =
@@ -102,7 +149,12 @@ export function syncVibrationZoneDomeForDefense(
   disposeSubtree: (root: THREE.Object3D) => void,
   elapsedSec: number,
 ): void {
-  const w = worldFromGrid(d.position[0], d.position[1], doc, 0.35);
+  const w = worldFromGrid(
+    d.position[0],
+    d.position[1],
+    doc,
+    DEFENSE_TOWER_ANCHOR_Y,
+  );
   if (d.type === "vibration_zone") {
     const rTiles = auraRadiusTiles("vibration_zone", d.level);
     const tune = getVibrationDomeTuning();

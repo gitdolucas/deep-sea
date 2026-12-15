@@ -825,6 +825,14 @@
         flex-shrink: 0;
       }
 
+      .defense-inventory__thumb > img,
+      .defense-detail-drawer__icon > img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+
       .defense-inventory__icon-svg {
         width: 40px;
         height: 40px;
@@ -3998,6 +4006,55 @@
       .gameplay-tips__btn:active {
         transform: scale(0.96);
       }
+      .craca-demo-link,
+      .craca-demo-controls button,
+      .craca-demo-controls a {
+        border: 1px solid rgba(117, 220, 238, 0.7);
+        border-radius: 6px;
+        padding: 7px 10px;
+        background: #0a2035;
+        color: #d9f6ff;
+        font: 600 0.8rem var(--font-ui);
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      .craca-demo-link:hover,
+      .craca-demo-controls button:hover,
+      .craca-demo-controls a:hover {
+        background: #17445d;
+      }
+
+      .craca-demo-controls:not([hidden]) {
+        position: fixed;
+        z-index: 400;
+        top: max(14px, env(safe-area-inset-top));
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 5px;
+      }
+
+      .craca-demo-controls .craca-video-link {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px 4px 4px;
+      }
+
+      .craca-video-link img {
+        width: 42px;
+        height: 24px;
+        border-radius: 3px;
+        object-fit: cover;
+      }
+
+      @media (max-width: 720px) {
+        .craca-demo-controls:not([hidden]) {
+          top: auto;
+          bottom: max(110px, env(safe-area-inset-bottom));
+        }
+      }
     </style>
   </head>
   <body>
@@ -4023,10 +4080,22 @@
         aria-labelledby="levelSelectLabel"
       ></div>
       <button type="button" id="btnPlay">Begin mission</button>
+      <a class="craca-demo-link" href="?craca=1">Ver Craca L1–L3</a>
     </main>
 
     <div id="gameScreen" hidden tabindex="-1">
     <div id="gameMount"></div>
+    <nav id="cracaDemoControls" class="craca-demo-controls" aria-label="Demonstração da Craca" hidden>
+      <button type="button" data-craca-defense="">Geral</button>
+      <button type="button" data-craca-defense="craca-l1">L1</button>
+      <button type="button" data-craca-defense="craca-l2">L2</button>
+      <button type="button" data-craca-defense="craca-l3">L3</button>
+      <button type="button" id="cracaDemoReplay">Repetir</button>
+      <a class="craca-video-link" href="./demos/craca-em-acao.mp4" target="_blank" rel="noopener">
+        <img src="./demos/craca-em-acao-thumbnail.jpg" width="42" height="24" alt="" />
+        Vídeo
+      </a>
+    </nav>
     <div id="gameHud" aria-label="In-game HUD">
       <aside id="hudMissionRail" class="hud-mission-rail" aria-label="Mission controls">
         <div class="hud-mission-rail__panel">

@@ -17,6 +17,49 @@
 - **States per enemy:** idle, walk, attack, damaged, K.O.
 - **Underwater feel:** Slight wobble animation on idle to sell the floating feel
 
+## Grid miniatures and totem bases
+
+Units are read as **miniatures on a grid**: a clear **ground relationship** (pedestal or floor decal) plus the character or weapon stack above. This matches one **build tile** per defense in map data (`docs/map-schema.md`); art stacks vertically on that footprint.
+
+### Defense totem
+
+A defense is a **vertical stack**:
+
+1. **Totem base (pedestal)** — The lower block that sits on the sand tile. This layer is the **primary place for upgrade level legibility** (L1 vs L2 vs L3): material step-up, rim glow, rings, inlays, and “weight” of silhouette.
+2. **Body (weapon / emitter)** — The upper structure that sells **which** defense it is (barrels, spines, ink sac, crystal array, etc.).
+
+Shared L1→L3 rules for glow, size, radius ring, and idle motion live in `docs/upgrades.md` (**Visual Upgrade Cues**). Per-defense **thematic** pedestal ornaments live in each file under `docs/defenses/`.
+
+```mermaid
+flowchart TB
+  floor[Ocean_floor_tile]
+  base[Totem_base_pedestal]
+  body[Defense_body_weapon]
+  floor --> base --> body
+```
+
+### Enemy miniature
+
+Enemies are not placed on build tiles; they follow paths. Their **ground read** is still totem-like for board clarity: a small **plinth, murk ring, coral disk, or ink halo** under the sprite (bottom rows of the pixel sheet or a separate ground-aligned billboard). Purpose: **silhouette, faction color, and readability** on the ocean floor — not a second gameplay footprint or a larger hitbox than gameplay defines.
+
+Enemy-specific treatments are documented in `docs/enemies/*.md` (**Ground base (board read)**). They express **identity**, not upgrade tier.
+
+```mermaid
+flowchart TB
+  floor2[Ocean_floor_tile]
+  gbase[Ground_base_decal]
+  character[Enemy_character]
+  floor2 --> gbase --> character
+```
+
+### Base hierarchy (defenses only)
+
+| Tier | Pedestal direction |
+|------|--------------------|
+| L1 | Plain ocean stone / coral; minimal ornament; dim or no rim glow |
+| L2 | Wider silhouette; reinforced banding; bioluminescent crystal inlays; stronger rim read |
+| L3 | Heaviest, most ornate base; strongest glow at the **rim**; optional slow pulse — reads as clearly superior to L2 |
+
 ## Color Palette
 
 | Role                    | Color                                                    |

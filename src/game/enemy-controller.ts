@@ -85,6 +85,37 @@ export class EnemyController {
     return this.positionFromProgress(this.pathProgress);
   }
 
+  /**
+   * Normalized movement direction on the current path segment (grid XZ).
+   * For render-facing (8-way / diagonal art). Defaults to (1,0) if degenerate.
+   */
+  getPathTangentGrid(): { dx: number; dz: number } {
+    if (this.waypoints.length < 2) return { dx: 1, dz: 0 };
+    const p = this.clamp(this.pathProgress, 0, 1);
+    const total = this.totalPathLength();
+    if (total <= 0) return { dx: 1, dz: 0 };
+
+    let remaining = p * total;
+    for (let i = 1; i < this.waypoints.length; i++) {
+      const a = this.waypoints[i - 1]!;
+      const b = this.waypoints[i]!;
+      const len = this.segmentLength(a, b);
+      const isLast = i === this.waypoints.length - 1;
+      if (remaining <= len || isLast) {
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const d = Math.hypot(dx, dz);
+        if (d < 1e-8) {
+          if (isLast) return { dx: 1, dz: 0 };
+          continue;
+        }
+        return { dx: dx / d, dz: dz / d };
+      }
+      remaining -= len;
+    }
+    return { dx: 1, dz: 0 };
+  }
+
   getInkArmorShred(): number {
     return this.inInkCloud ? this.inkArmorShredActive : 0;
   }

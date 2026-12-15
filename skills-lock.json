@@ -1,135 +1,142 @@
 {
-  "version": 1,
   "skills": {
     "add-3d-assets": {
+      "computedHash": "b147300e3b5c9506de6c4d01b3aaa2b8918992b6ccaf480eab8e87c132228326",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "dd86664f97d5260aa13484f63ba66414d8d38c0ada923df2715c67101454e7cb"
+      "sourceType": "github"
     },
     "add-assets": {
+      "computedHash": "9adb22ddea696985a568baaa5948064ef7fd2d4d1d3fae33fdc2ce59b020ffc5",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "5f9546ea597c28d695aa1429a0e19a190e8e43ca84113e6e9acb0e01b87ef32c"
+      "sourceType": "github"
     },
     "add-audio": {
+      "computedHash": "d10060fdd276c18b319300dc6b2b0b45030253f9007c3ba12d636f1b2b295d56",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "8be325ab91f00fd6430ad2a061e0162c716940ef7609a9925b913f8db7554824"
+      "sourceType": "github"
     },
     "add-feature": {
+      "computedHash": "cbbf6c006b628a6bd3e113270d279f1ac973d902b6bbed50ab3b4162ae3ae970",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "4f2bfca00f15f15492886ab3c71722724770d7a3a760858166622cd3dc0bfaea"
+      "sourceType": "github"
+    },
+    "blender-lpm-skill": {
+      "commit": "687d0a46f1280bc7d11dbf83539840100ec909dc",
+      "computedHash": "089f15df071d6744013722a00b3c7e8c838e04bec06a55a0ddecbd1a44c7878d",
+      "skillPath": "skills/blender-lpm-skill/SKILL.md",
+      "source": "ozanzeng/blender-LPM-skill",
+      "sourceType": "github"
     },
     "design-game": {
+      "computedHash": "80ef2f16e41c823fe09563b1c56fc39b73bdfc954a4777c1d64b98085b3d7572",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "402b58b6a11d13f8bc0922122279aae9b7e2c0791366ebe745cb91aa1d42ed00"
+      "sourceType": "github"
     },
     "fetch-tweet": {
+      "computedHash": "19c63e30cbc9448cd82557aad946c45eec6e97a16924f08e557baf3f6c2d9724",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "00ca2f5ed3e55ca58ff9ca1c1da33aeee73d2f21c364831b891e62577426574f"
+      "sourceType": "github"
     },
     "game-3d-assets": {
+      "computedHash": "7c45b1b6cfe270252d95ad828619d374d266630d3f6f5dc0fc16ae4cfe7b3b99",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "8f41076a32d4d52bed7ec2a23d267e97c763fbbd9fbef2f06973c29ed3a50a33"
+      "sourceType": "github"
     },
     "game-architecture": {
+      "computedHash": "ad7a596b9d2292d4c7053288b90e446b5a52e30aa55b6a79bd748e0245b8975f",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "319d2befd2e7d11e484450c49244c91999695a4b66282e553e40ecdf1a558d31"
+      "sourceType": "github"
     },
     "game-assets": {
+      "computedHash": "b1e012530399ee4beca091c8a989b5330ad3d5d4417e0b5c5cb8cb6aea6681b3",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "3296abec73c2a29d170a6ab4f549b3b31e525f294bb6be0b1c87778100c8241b"
+      "sourceType": "github"
     },
     "game-audio": {
+      "computedHash": "ca4bdca76187bf9f04f37c2ed5b3ec66b7b347c8e50c0d94a643201e139eb9d1",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "6375c20972b4c59831ea21be26136851738f46f7902e1bcbba9e350806dd81b3"
+      "sourceType": "github"
     },
     "game-deploy": {
+      "computedHash": "20a9bda7cc280e4982a6660d881a24bc7e6036399ff26796e10c5e20a30e4b93",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "6b57fbae8a976f2b7d2f56afe25ffd7d14a58201d3a90a2e7453f50d68a300fb"
+      "sourceType": "github"
     },
     "game-designer": {
+      "computedHash": "48ce2f7b0e4b1b69cc4178a89e4cf3279a0c7f67cff322d41f954ecfb0d5e9dd",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "051d3e1e033f0beffeaef7a82af944d23102ef82fc6606aca4064f1100be95b7"
+      "sourceType": "github"
     },
     "game-qa": {
+      "computedHash": "2c4d2a7dd3efac4541092d8a94946f132bda5c7490318530d05990d4ce17bf19",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "afcc914a5e307f4058917097c65d7cb1bde160a5b27b76cda9cd07594f758045"
+      "sourceType": "github"
     },
     "improve-game": {
+      "computedHash": "43215d9c0353df04413e122c9b27f1aedbba2b9fcc5c5cd3e3a839406173d79c",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "ed91c9a70920450795be1937599016e8b7e133df80c6b1c3408184d489dd88f2"
+      "sourceType": "github"
     },
     "make-game": {
+      "computedHash": "1eb89f57acadf1b98a6ec7fa6200779bd16288d895c5c6bc35705946a6c45a55",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "6efa7a9fe8351657efa6545cc0a8dc3102893ea3ae77370de5cc6ef70a469ea3"
+      "sourceType": "github"
     },
     "meshyai": {
+      "computedHash": "b3745f968d120f75df2f2cd87ab51fda26590733a0d627b8df4b91e019ee50a3",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "85bb85266c42205ec4f2dcde4ce85f854a699430ae22fb3529144857f32c4d0e"
+      "sourceType": "github"
     },
     "monetize-game": {
+      "computedHash": "7e401afc5b3212f72cef5d0e3f6e02e44ad3e7b45691702dad0a48eaf5721cfc",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "f1fe4419e7d7cf55950652b596187a781e1adcbb7f28845329827666d68378b9"
+      "sourceType": "github"
     },
     "phaser": {
+      "computedHash": "623a157e5b5a663fd28c73f43753ce45d1aaa0ca879525e7755dd4805167456a",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "2e8bd40c41fc4b367678e86f02b0eb4ba7aaa1770ad42cfe30b7ce74c4913364"
+      "sourceType": "github"
     },
     "promo-video": {
+      "computedHash": "86db4b98c6fac4fb2be93650265dcc9ece880d2f39745315da3ef63848a4c662",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "7a1f702960a3fc5f258fe670b9f6483101a1169cb2fcf5a5d22622fc6a5d9e23"
+      "sourceType": "github"
     },
     "qa-game": {
+      "computedHash": "ea347961fa92c887b52a659b64b5080eba0807284678425c7f73e9b84b20e7e3",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "5d841e56b396a843c5237f9494e1b981bfbfd8b5bbdb41350adebc00303d9423"
+      "sourceType": "github"
     },
     "quick-game": {
+      "computedHash": "699482fa004977f13d06d8ff90b82e28440d3958cf5c101dbc8964e0cd3597f7",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "ad81fad5a73c455e80b73fc159cc48b20478f8cd70d2aeb766abc3e66f349974"
+      "sourceType": "github"
     },
     "record-promo": {
+      "computedHash": "87d3a672247a008974d3a1bda3766f2c9a5a2dfe5dc9d16d7d122af36e110c67",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "e1575abca5e8ed9cefd4fea84f91489149feeeb62d3ee4fa7d377581d2acf07f"
+      "sourceType": "github"
     },
     "review-game": {
+      "computedHash": "7004af6f89d33b368a9f581f2499194223c2b635e4b4c2c4bc191578d7e49640",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "549e542e3809f2015df229e7f60861de82c299f834bf3264cafcba54f5e9e0c3"
+      "sourceType": "github"
     },
     "threejs-game": {
+      "computedHash": "17115a498cedc9867b67ae988723b77d6e26c57f686390c08cfb2a30b7187fe2",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "3b541b7f11038235ef0ebe36d318faedc4d264dc94bd31d2ba99cfd80dcf8bd8"
+      "sourceType": "github"
     },
     "use-template": {
+      "computedHash": "f0f23ecd0fcad4502e239256a258ac14c2aa1ddc8262df556aa6553d0eefcd00",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "98699a372f93e9c7a2a2e7feb001ab83e2f327d6ebe7ad8c44e11de8e48b74ac"
+      "sourceType": "github"
     },
     "worldlabs": {
+      "computedHash": "563191641f9e5ac19064da3e01dc30ec435c5a48cf18d7e8db5a748eb5b00ce6",
       "source": "OpusGameLabs/game-creator",
-      "sourceType": "github",
-      "computedHash": "48be2abcffa851e4923c0f9552865a04d71813b0ac3da21f279b9fed76b7dc35"
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
