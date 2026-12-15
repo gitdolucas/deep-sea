@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ARMOR_TRIAL_MAP } from "../src/game/armor-trial-map.js";
+import { enemySpawnStats } from "../src/game/enemy-variants.js";
 import { GameSession } from "../src/game/game-session.js";
 import type { MapDocument } from "../src/game/map-types.js";
 
@@ -80,6 +81,15 @@ describe("GameSession", () => {
     expect(session.getOutcome()).toBe("win");
     expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
     expect(killsByVariant.size).toBe(6);
+    let enemyHp = 0;
+    for (const group of ARMOR_TRIAL_MAP.waves.flatMap((wave) => wave.groups)) {
+      const { maxHp, maxArmorHp } = enemySpawnStats(group);
+      enemyHp += group.count * (maxHp + maxArmorHp);
+    }
+    const stats = session.getMatchStats();
+    expect(stats.damageDealt).toBeCloseTo(enemyHp);
+    expect(stats.enemiesDestroyed).toBe(6);
+    expect(stats.armorBroken).toBe(3);
     for (const type of ["stoneclaw", "razoreel", "abyssal_colossus"]) {
       const unarmoredHits = killsByVariant.get(`${type}-false`)!;
       const armoredHits = killsByVariant.get(`${type}-true`)!;
@@ -102,12 +112,14 @@ describe("GameSession", () => {
     const centralBubble = session.getBubbleProjectiles()[1]!;
     expect(centralBubble.vgx).toBeCloseTo((targetX - towerX) / distance);
     expect(centralBubble.vgz).toBeCloseTo((targetZ - towerZ) / distance);
+    expect(session.getMatchStats().bubblesFired).toBe(3);
 
     session.tick(0.1);
     const enemy = [...session.getEnemies().values()][0]!;
     expect(session.getDefenseCooldownRemaining("d1")).toBeGreaterThan(0);
     expect(session.getBubbleShotgunAim("d1")).toEqual(enemy.getGridPosition());
     expect(session.getBubbleShotgunAim("d1")).not.toEqual([targetX, targetZ]);
+    expect(session.getMatchStats().bubblesFired).toBe(3);
   });
 
   it("runs wave spawn, tower damage, and wave advance", () => {
@@ -169,6 +181,7 @@ describe("GameSession", () => {
     expect(session.consumeKillShellPops().map((kill) => kill.shells)).toEqual([8]);
     expect(session.economy.getTotalShellsEarned()).toBe(21);
     expect(session.getOutcome()).toBe("win");
+    expect(session.getMatchStats()).toMatchObject({ enemiesDestroyed: 5, enemiesLeaked: 2 });
   });
 
   it("starts with MVP shells and can place Arc Spine L1", () => {
@@ -179,6 +192,13 @@ describe("GameSession", () => {
     expect(session.tryPurchaseArcSpineL1("t1", [2, 2])).toBe(true);
     expect(session.economy.getShells()).toBe(20);
     expect(session.map.getDefenses()).toHaveLength(1);
+    expect(session.tryUpgradeDefense("t1")).toBe(false);
+    expect(session.tryPurchaseArcSpineL1("t2", [2, 2])).toBe(false);
+    session.economy.earn(40);
+    expect(session.tryUpgradeDefense("t1")).toBe(true);
+    expect(session.trySalvageDefense("t1")).toBe(true);
+    expect(session.getMatchStats()).toMatchObject({ shellsSpent: 90, defensesBuilt: 1, upgrades: 1 });
+    expect(new GameSession(doc).getMatchStats()).toMatchObject({ shellsSpent: 0, defensesBuilt: 0, upgrades: 0 });
   });
 
   it("can place other defense types at their L1 shell cost", () => {
@@ -350,12 +370,14 @@ describe("GameSession", () => {
         targetMode: "first",
       },
     ];
+    doc.waves[0]!.groups[0]!.count = 2;
     const session = new GameSession(doc);
     expect(session.getDefenseCooldownRemaining("d_arc")).toBe(0);
     session.tick(0.05);
     const r = session.getDefenseCooldownRemaining("d_arc");
     expect(r).toBeGreaterThan(1.2);
     expect(r).toBeLessThanOrEqual(1.275);
+    expect(session.getMatchStats().shocksLanded).toBe(2);
   });
 
   it("keeps all Tideheart damage ticks but exposes only the latest volley and its cooldown", () => {

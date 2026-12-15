@@ -87,7 +87,7 @@ test("mobile briefing keeps Dive in view and traps keyboard focus", async ({ pag
   await expect(page.locator("#btnQuickDive")).toBeFocused();
 });
 
-test("victory returns to the campaign and persists the next mission", async ({ page }) => {
+test("victory shows match stats and persists campaign progress", async ({ page }) => {
   const wave = campaignOpener.waves[0]!;
   const group = wave.groups[0]!;
   await page.route(/\/data\/campaign\/map-01-tutorial\.json(?:\?.*)?$/, (route) =>
@@ -102,6 +102,17 @@ test("victory returns to the campaign and persists the next mission", async ({ p
 
   await beginMission(page);
   await page.locator("#sendWave").click();
+  const result = page.getByRole("dialog", { name: "Victory" });
+  await expect(result).toBeVisible({ timeout: 30_000 });
+  await expect(result.locator("#overlayMission")).toHaveText("Tidebreak Shoals");
+  await expect(result.locator("#overlayWaves")).toHaveText("1 / 1");
+  await expect(result.locator('[data-match-stat="enemiesLeaked"]')).toHaveText("1");
+  await expect(result.locator('[data-match-stat="enemiesDestroyed"]')).toHaveText("0");
+  const returnButton = result.getByRole("button", { name: "Return to the descent" });
+  await expect(returnButton).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(result).toBeVisible();
+  await returnButton.click();
   await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
   const missions = page.locator(".descent-node-item");
   await expect(missions.first()).toHaveClass(/is-cleared/);

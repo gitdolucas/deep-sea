@@ -5,7 +5,7 @@ import { ENEMY_VARIANTS, type EnemyVariantKey } from "../game/enemy-variants.js"
 import type { MapDocument } from "../game/map-types.js";
 import type { TutorialObjective } from "../game/tutorial-objectives.js";
 import type { EnemyKill, KillShellPop } from "../game/kill-shell-pop.js";
-import { GameSession, type GameOutcome } from "../game/game-session.js";
+import { GameSession, type GameOutcome, type MatchStats } from "../game/game-session.js";
 import {
   DefenseController,
   arcSpineChainSearchRadius,
@@ -288,6 +288,7 @@ const ORTHO_MAX_ZOOM = 20;
 const CITADEL_DEFEAT_APPROACH_SEC = 0.55;
 const CITADEL_DEFEAT_FRAME_WIDTH = 2.35;
 const CITADEL_DEFEAT_FRAME_HEIGHT = 2.65;
+const MATCH_STAT_FORMAT = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 
 /** NDC margin for map-fit probe (1 = use full view width/height). */
 const ORTHO_MAP_FIT_NDC_MARGIN = 0.9;
@@ -353,10 +354,9 @@ export type MissionEndNavigation = {
   hasNextMap: boolean;
   /** Playtest from map builder — return to editor with draft in sessionStorage. */
   returnToMapBuilder?: () => void;
-  /** Called once on victory. Return true when the navigation supplies its own result screen. */
-  onVictory?: () => boolean | void;
-  /** Campaign wins surface automatically after the result. */
-  returnAfterVictory?: boolean;
+  /** Save progress and indicate when the campaign has been unlocked. */
+  onVictory?: () => "tutorial-complete" | void;
+  returnToDescent?: boolean;
   /** Use the same combat timestep as the campaign balance simulations. */
   fixedCombatStep?: boolean;
   /** When supplied, teach the first armor break and record the player's acknowledgment. */
@@ -583,8 +583,7 @@ export class GameApp {
   /** `camera.zoom` when defense focus started (new selection from none); used to lerp zoom in/out. */
   private orthoZoomAtFocusStart = 1;
   private readonly missionEndNav: MissionEndNavigation | null;
-  private victoryReported = false;
-  private hasCustomVictoryScreen = false;
+  private readonly matchResult = document.querySelector<HTMLDialogElement>("#overlay");
   private readonly stats: Stats;
   private readonly environmentTarget: THREE.WebGLRenderTarget;
   private readonly reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -871,6 +870,7 @@ export class GameApp {
       ac,
     );
     if (missionEndNav) {
+      this.matchResult?.addEventListener("cancel", (event) => event.preventDefault(), ac);
       document.getElementById("overlayBtnNext")?.addEventListener(
         "click",
         () => missionEndNav.nextMap(),
@@ -977,6 +977,7 @@ export class GameApp {
    * Stop the render loop, release WebGL and Three.js resources, and remove listeners.
    */
   dispose(): void {
+    this.matchResult?.close();
     this.stopGameplayTips();
     this.tutorialArmorLesson?.dispose();
     if (this.tutorialUi) {
@@ -4324,9 +4325,6 @@ export class GameApp {
     if (!tutorialFailed && !awaitingShatter && shouldPlayCitadelDestroyedSfx(this.lastUiOutcome, out)) {
       playCitadelDestroyedSfx();
     }
-    const overlay = document.getElementById("overlay");
-    const title = document.getElementById("overlayTitle");
-    const sub = document.getElementById("overlaySub");
     const send = document.getElementById("sendWave") as HTMLButtonElement | null;
     const hudSpeed = document.getElementById("hudSpeed") as HTMLSelectElement | null;
     const sendSub = document.getElementById("sendWaveSub");
@@ -4364,16 +4362,11 @@ export class GameApp {
         sendSub.textContent = "";
       }
     }
-    const overlayActions = document.getElementById("overlayActions");
-    const overlayNext = document.getElementById("overlayBtnNext");
-    const surfacing = out === "win" && this.missionEndNav?.returnAfterVictory;
-
     if (out === "playing") {
-      overlay?.classList.remove("visible", "overlay--lose");
-      overlayActions?.setAttribute("hidden", "");
       this.lastUiOutcome = out;
       return;
     }
+    if (this.matchResult?.open) return;
     this.clearPlacementMode();
     this.clearSelection();
     if (out === "win" && this.enemyDeaths.length > 0) return;
@@ -4381,45 +4374,59 @@ export class GameApp {
       if (!awaitingShatter) this.lastUiOutcome = out;
       return;
     }
-    if (out === "win" && !this.victoryReported) {
-      this.victoryReported = true;
-      this.hasCustomVictoryScreen = this.missionEndNav?.onVictory?.() === true;
-    }
-    if (out === "win" && this.hasCustomVictoryScreen) return;
-    overlay?.classList.add("visible");
-    overlay?.classList.toggle("overlay--lose", out === "lose");
-    if (overlayActions) {
-      if (this.missionEndNav) {
-        overlayActions.removeAttribute("hidden");
-        overlayNext?.toggleAttribute(
-          "hidden",
-          Boolean(surfacing) || !(out === "win" && this.missionEndNav.hasNextMap),
-        );
-        document.getElementById("overlayBtnRetry")?.toggleAttribute("hidden", Boolean(surfacing));
-        const menuButton = document.getElementById("overlayBtnMenu");
-        if (menuButton) menuButton.textContent = surfacing ? "Return to the descent" : "Main menu";
-        const obMb = document.getElementById("overlayBtnMapBuilder");
-        obMb?.toggleAttribute(
-          "hidden",
-          !this.missionEndNav.returnToMapBuilder,
-        );
-      } else {
-        overlayActions.setAttribute("hidden", "");
-      }
-    }
-    if (title && sub) {
-      if (out === "win") {
-        title.textContent = "THE DEEP ENDURES";
-        const hp = this.session.castle.getCurrentHp();
-        sub.textContent = surfacing ? `Citadel HP: ${hp}. Returning to the descent…` : `Citadel HP: ${hp}.`;
-      } else if (tutorialFailed) {
-        title.textContent = "OBJECTIVES INCOMPLETE";
-        sub.textContent = "All waves cleared. Retry the mission and complete the tutorial objectives.";
-      } else {
-        title.textContent = "THE DEEP FALLS";
-        sub.textContent = "The citadel has been breached.";
-      }
-    }
+    this.showMatchResult(out, tutorialFailed);
     this.lastUiOutcome = out;
+  }
+
+  private showMatchResult(out: "win" | "lose", tutorialFailed: boolean): void {
+    const dialog = this.matchResult;
+    const nav = this.missionEndNav;
+    if (!dialog || !nav) return;
+
+    const won = out === "win";
+    const tutorialComplete = won && nav.onVictory?.() === "tutorial-complete";
+    const heading = tutorialComplete ? "Tutorial complete" : won ? "Victory" :
+      tutorialFailed ? "Objectives incomplete" : "Defeat";
+    const subtitle = tutorialComplete ? "All campaign missions are unlocked." : tutorialFailed ?
+      "Complete the remaining tutorial objectives on your next attempt." : "";
+    dialog.dataset.outcome = out;
+    dialog.querySelector("#overlayTitle")!.textContent = heading;
+    dialog.querySelector("#overlayMission")!.textContent = this.doc.name;
+    const description = dialog.querySelector<HTMLElement>("#overlaySub")!;
+    description.hidden = !subtitle;
+    description.textContent = subtitle;
+
+    const session = this.session;
+    const waves = session.map.getWaves().length;
+    const wavesCleared = session.waveDirector.getPhase() === "completed" ?
+      waves : session.waveDirector.getWaveIndex();
+    dialog.querySelector("#overlayWaves")!.textContent = `${wavesCleared} / ${waves}`;
+    dialog.querySelector("#overlayCitadel")!.textContent =
+      `${session.castle.getCurrentHp()} / ${session.castle.maxHp}`;
+    const stats = session.getMatchStats();
+    for (const [key, value] of Object.entries(stats) as [keyof MatchStats, number][]) {
+      const cell = dialog.querySelector(`[data-match-stat="${key}"]`);
+      if (cell) cell.textContent = MATCH_STAT_FORMAT.format(value);
+    }
+
+    const campaign = dialog.querySelector<HTMLAnchorElement>("#overlayLinkCampaign")!;
+    const next = dialog.querySelector<HTMLButtonElement>("#overlayBtnNext")!;
+    const retry = dialog.querySelector<HTMLButtonElement>("#overlayBtnRetry")!;
+    const menu = dialog.querySelector<HTMLButtonElement>("#overlayBtnMenu")!;
+    const builder = dialog.querySelector<HTMLButtonElement>("#overlayBtnMapBuilder")!;
+    campaign.hidden = !tutorialComplete;
+    next.hidden = !won || !nav.hasNextMap || !!nav.returnToDescent;
+    menu.hidden = tutorialComplete;
+    builder.hidden = !nav.returnToMapBuilder;
+    retry.textContent = won ? "Replay mission" : "Retry mission";
+    menu.textContent = nav.returnToDescent ? "Return to the descent" : "Main menu";
+    const primary = tutorialComplete ? campaign : !next.hidden ? next :
+      won ? (builder.hidden ? menu : builder) : retry;
+    for (const action of [campaign, next, retry, menu, builder]) {
+      action.classList.toggle("overlay-btn--primary", action === primary);
+    }
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    primary.focus({ preventScroll: true });
   }
 }

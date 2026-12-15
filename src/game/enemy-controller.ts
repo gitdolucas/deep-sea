@@ -38,6 +38,7 @@ export class EnemyController {
   armorHp: number;
   readonly maxArmorHp: number;
   speedMultiplier: number;
+  onDamageApplied?: (damage: number, armorBroken: boolean) => void;
 
   private auraSlowFrac = 0;
   private inInkCloud = false;
@@ -303,8 +304,10 @@ export class EnemyController {
   applyDamage(amount: number): void {
     if (amount <= 0 || !this.isAlive()) return;
     const absorbed = Math.min(this.armorHp, amount);
+    const healthDamage = Math.min(this.hp, amount - absorbed);
     this.armorHp -= absorbed;
-    this.hp = Math.max(0, this.hp - (amount - absorbed));
+    this.hp -= healthDamage;
+    this.onDamageApplied?.(absorbed + healthDamage, absorbed > 0 && this.armorHp === 0);
   }
 
   private effectiveSpeedTilesPerSec(): number {

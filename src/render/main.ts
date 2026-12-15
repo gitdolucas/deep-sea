@@ -17,7 +17,7 @@ import { markMissionCleared } from "./campaign-progress.js";
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
 import { shouldMountCannonDnaHelixLeva } from "./cannon-dna-helix-tuning.js";
 import { shouldMountInkVeilLeva } from "./ink-veil-tuning.js";
-import "./tutorial-complete.css";
+import "./match-result.css";
 
 if (shouldMountInkVeilLeva()) {
   void import("./mount-ink-veil-leva.js").then((m) => m.mountInkVeilLeva());
@@ -36,7 +36,6 @@ if (shouldMountCannonDnaHelixLeva()) {
 }
 
 const PLAYTEST_SESSION_KEY = "deepSeaPlaytestMap";
-const TUTORIAL_COMPLETE_DISPLAY_MS = 6500;
 const tutorial = ["/tutorial", "/tutorial/", "/tutorial/index.html"].includes(location.pathname);
 const campaignLocked = !tutorial && !hasCompletedTutorial();
 
@@ -67,7 +66,6 @@ const quitDialog = document.getElementById("quitDialog");
 const quitConfirmYes = document.getElementById("quitConfirmYes");
 const quitConfirmNo = document.getElementById("quitConfirmNo");
 const cracaDemoControls = document.getElementById("cracaDemoControls");
-const tutorialComplete = document.querySelector<HTMLDialogElement>("#tutorialComplete");
 const skipToContent = document.getElementById(
   "skipToContent",
 ) as HTMLAnchorElement | null;
@@ -120,7 +118,6 @@ skipToContent?.addEventListener("click", () => {
 
 let app: GameApp | null = null;
 let missionRequest = 0;
-let victoryReturnTimer: number | undefined;
 let winningMissionId: string | undefined;
 /** Map for the active run (retry / nav); set whenever a mission starts. */
 let activeMissionDoc: MapDocument | null = null;
@@ -156,22 +153,6 @@ const descent = mainMenu
 
 syncSkipLinkTarget();
 
-function returnToCampaign(): void {
-  window.clearTimeout(victoryReturnTimer);
-  window.location.replace("/");
-}
-
-tutorialComplete?.addEventListener("cancel", (event) => {
-  event.preventDefault();
-  returnToCampaign();
-});
-
-tutorialComplete?.querySelector("a")?.addEventListener("click", (event) => {
-  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  returnToCampaign();
-});
-
 function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
   const doc = activeMissionDoc;
   if (!doc) {
@@ -199,17 +180,12 @@ function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
     hasNextMap: hasNext,
     onVictory: campaign ? () => {
       markMissionCleared(doc.id);
-      if (tutorial && idx === TUTORIAL_LEVELS.length - 1 && hasCompletedTutorial() && tutorialComplete) {
-        hideQuitDialog();
-        tutorialComplete.showModal();
-        victoryReturnTimer = window.setTimeout(returnToCampaign, TUTORIAL_COMPLETE_DISPLAY_MS);
-        return true;
-      }
       winningMissionId = doc.id;
-      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      victoryReturnTimer = window.setTimeout(showMainMenu, reduceMotion ? 450 : 1300);
+      if (tutorial && idx === TUTORIAL_LEVELS.length - 1 && hasCompletedTutorial()) {
+        return "tutorial-complete";
+      }
     } : undefined,
-    returnAfterVictory: campaign,
+    returnToDescent: campaign,
     fixedCombatStep: campaign,
     onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialArmorLesson()
       ? markTutorialArmorLessonSeen
@@ -224,8 +200,6 @@ function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
 
 function showMainMenu(): void {
   missionRequest++;
-  window.clearTimeout(victoryReturnTimer);
-  tutorialComplete?.close();
   const completedMission = winningMissionId;
   winningMissionId = undefined;
   hideQuitDialog();
@@ -234,8 +208,6 @@ function showMainMenu(): void {
     app = null;
   }
   activeMissionDoc = null;
-  document.getElementById("overlay")?.classList.remove("visible");
-  document.getElementById("overlayActions")?.setAttribute("hidden", "");
   gameScreen?.removeAttribute("data-active-map");
   gameScreen?.setAttribute("hidden", "");
   if (gameScreen) gameScreen.inert = false;
@@ -268,7 +240,7 @@ async function startMission(
     ? { ...doc, tutorialObjectives: undefined }
     : doc;
   const request = ++missionRequest;
-  window.clearTimeout(victoryReturnTimer);
+  hideQuitDialog();
   winningMissionId = undefined;
   activeMissionDoc = doc;
   if (!opts.keepMenu) {

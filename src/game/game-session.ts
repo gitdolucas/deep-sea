@@ -57,6 +57,18 @@ import {
 
 export type GameOutcome = "playing" | "win" | "lose";
 
+export type MatchStats = {
+  damageDealt: number;
+  shellsSpent: number;
+  defensesBuilt: number;
+  upgrades: number;
+  bubblesFired: number;
+  shocksLanded: number;
+  enemiesDestroyed: number;
+  armorBroken: number;
+  enemiesLeaked: number;
+};
+
 type TideheartTargetBonus = {
   enemyId: string;
   enemyType: EnemyTypeKey;
@@ -82,6 +94,17 @@ export class GameSession {
   private defenseCooldowns = new Map<string, number>();
   private nextEnemyId = 1;
   private outcome: GameOutcome = "playing";
+  private readonly matchStats: MatchStats = {
+    damageDealt: 0,
+    shellsSpent: 0,
+    defensesBuilt: 0,
+    upgrades: 0,
+    bubblesFired: 0,
+    shocksLanded: 0,
+    enemiesDestroyed: 0,
+    armorBroken: 0,
+    enemiesLeaked: 0,
+  };
   private pendingCombat: TowerAttackResult[] = [];
   private readonly laserBeamAccum = new Map<string, number>();
   private readonly tideheartHits = new Map<string, WeakMap<EnemyController, number>>();
@@ -109,6 +132,7 @@ export class GameSession {
     this.castle = new CastleController(this.map.castle.hp);
     this.waveDirector = new WaveDirector(this.map, {
       spawnEnemy: (e) => {
+        e.onDamageApplied = this.recordDamage;
         this.enemies.set(e.id, e);
         const from = e.getGridPosition();
         this.bubbleColumnFxEvents.push({
@@ -149,6 +173,10 @@ export class GameSession {
 
   getOutcome(): GameOutcome {
     return this.outcome;
+  }
+
+  getMatchStats(): Readonly<MatchStats> {
+    return { ...this.matchStats };
   }
 
   hasFailedTutorial(): boolean {
@@ -259,7 +287,13 @@ export class GameSession {
     return out;
   }
 
+  private readonly recordDamage = (damage: number, armorBroken: boolean): void => {
+    this.matchStats.damageDealt += damage;
+    if (armorBroken) this.matchStats.armorBroken++;
+  };
+
   private recordKill(pop: KillShellPop, enemy: EnemyController): void {
+    this.matchStats.enemiesDestroyed++;
     this.killShellPops.push({
       ...pop,
       enemyId: enemy.id,
@@ -327,6 +361,8 @@ export class GameSession {
       this.economy.refund(cost);
       return false;
     }
+    this.matchStats.shellsSpent += cost;
+    this.matchStats.defensesBuilt++;
     this.recordTutorialCredit(defense, buildCostL1(type) - cost);
     this.tutorial?.record("build", defense);
     return true;
@@ -350,6 +386,8 @@ export class GameSession {
       this.economy.refund(cost);
       return false;
     }
+    this.matchStats.shellsSpent += cost;
+    this.matchStats.upgrades++;
     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
     this.recordTutorialCredit(after, normalCost - cost);
     this.defenseCooldowns.set(
@@ -510,6 +548,7 @@ export class GameSession {
         const damage = base * ENEMY_GLOBAL_STRENGTH_MULT * armorMult *
           enemy.getCitadelLeakMultiplier();
         this.castle.applyDamage(Math.max(0, Math.floor(damage)));
+        this.matchStats.enemiesLeaked++;
         this.enemies.delete(enemy.id);
       }
     }
@@ -663,9 +702,9 @@ export class GameSession {
           this.defenseCooldowns.set(snap.id, cd);
         } else if (aim) {
           const seed = (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0;
-          this.bubbleProjectiles.push(
-            ...spawnBubbleVolley(snap.position, aim, snap.level, seed),
-          );
+          const volley = spawnBubbleVolley(snap.position, aim, snap.level, seed);
+          this.bubbleProjectiles.push(...volley);
+          this.matchStats.bubblesFired += volley.length;
           this.bubbleColumnFxEvents.push({
             preset: "bubble_shotgun_muzzle",
             seed,
@@ -720,6 +759,7 @@ export class GameSession {
 
       const result = DamageResolver.resolveTowerAttack(snap, this.combatCtx());
       if (result) {
+        if (snap.type === "arc_spine") this.matchStats.shocksLanded += result.hits.length;
         this.pendingCombat.push(result);
         this.defenseCooldowns.set(
           snap.id,

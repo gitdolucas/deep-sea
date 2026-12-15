@@ -9,6 +9,13 @@ import { seedTutorialProgress, tutorialMissionIds } from "./tutorial-progress.js
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 test.describe.configure({ timeout: 90_000 });
 
+async function returnFromVictory(page: Page): Promise<void> {
+  const result = page.getByRole("dialog", { name: "Victory" });
+  await expect(result).toBeVisible({ timeout: 30_000 });
+  await result.getByRole("button", { name: "Return to the descent" }).click();
+  await expect(page.locator("#mainMenu")).toBeVisible();
+}
+
 /** Exercise the full result flow with one quick enemy leak. */
 async function shortenPhase(
   page: Page,
@@ -94,7 +101,11 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
   await expect(objectives).toContainText("2 / 2");
   await expect(speed).toHaveValue("2");
-  await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
+  const result = page.getByRole("dialog", { name: "Victory" });
+  await expect(result).toBeVisible({ timeout: 30_000 });
+  await expect(result.locator('[data-match-stat="shellsSpent"]')).toHaveText("90");
+  await expect(result.locator('[data-match-stat="upgrades"]')).toHaveText("1");
+  await returnFromVictory(page);
   await expect(page.locator("#descentProgress")).toHaveText("1 / 4 cleared");
 });
 
@@ -154,10 +165,11 @@ test("clearing the waves with a missing objective requires a retry", async ({ pa
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", "tutorial_01_first_spark");
   await page.locator("#sendWave").click();
-  await expect(page.locator("#overlayTitle")).toHaveText("OBJECTIVES INCOMPLETE", { timeout: 35_000 });
+  await expect(page.getByRole("dialog", { name: "Objectives incomplete" })).toBeVisible({ timeout: 35_000 });
   await expect(page.locator("#overlayBtnNext")).toBeHidden();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaClearedMissions"))).toBeNull();
   await page.locator("#overlayBtnRetry").click();
+  await expect(page.locator("#overlay")).toBeHidden();
   await expect(page.locator("#tutorialObjectives")).toContainText("0 / 1");
   await expect(page.locator("#hudSpeed")).toHaveValue("1");
 });
@@ -207,7 +219,7 @@ test("the first armor break slows Bubble Narrows before pausing for Continue", a
   await continueButton.press("Enter");
   await expect(lesson).toBeHidden();
   await expect(speed).toHaveValue("5");
-  await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
+  await returnFromVictory(page);
   await expect(page.locator("#descentProgress")).toHaveText("2 / 4 cleared");
 });
 
@@ -229,7 +241,7 @@ test("clearing First Spark unlocks Bubble Narrows and Bubble Shotgun after reloa
   await expect(armory).toHaveCount(1);
   await expect(armory).toHaveAttribute("data-defense", "arc_spine");
   await page.locator("#sendWave").click();
-  await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
+  await returnFromVictory(page);
   await expect(page.locator("#descentProgress")).toHaveText("1 / 4 cleared");
   await expect(phases.nth(1)).toBeEnabled();
   await expect(phases.nth(2)).toBeDisabled();
@@ -264,7 +276,7 @@ test("clearing Bubble Narrows unlocks Tideheart Reach, Vibration Zone, and Tideh
   await expect(page.locator("#defenseInventoryGrid [data-defense=vibration_zone]")).toHaveCount(0);
   await expect(page.locator("#defenseInventoryGrid [data-defense=tideheart_laser]")).toHaveCount(0);
   await page.locator("#sendWave").click();
-  await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
+  await returnFromVictory(page);
   await expect(page.locator("#descentProgress")).toHaveText("2 / 4 cleared");
   await expect(third).toBeEnabled();
   await expect(page.locator(".descent-node").nth(3)).toBeDisabled();
@@ -331,7 +343,7 @@ test("clearing Tideheart Reach unlocks the ten-wave Citadel Crossroads", async (
   await page.locator("#btnQuickDive").click();
   await dive(page, "Tideheart Reach", "tutorial_05_tideheart_reach");
   await page.locator("#sendWave").click();
-  await expect(page.locator("#mainMenu")).toBeVisible({ timeout: 30_000 });
+  await returnFromVictory(page);
   await expect(page.locator("#descentProgress")).toHaveText("3 / 4 cleared");
   await expect(finale).toBeEnabled();
 
@@ -344,12 +356,19 @@ test("clearing Tideheart Reach unlocks the ten-wave Citadel Crossroads", async (
 });
 
 test("losing a tutorial phase keeps the next phase locked", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await shortenPhase(page, "01-first-spark.json", firstSpark, 1);
   await page.goto("/tutorial/");
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", "tutorial_01_first_spark");
   await page.locator("#sendWave").click();
-  await expect(page.locator("#overlayBtnMenu")).toBeVisible({ timeout: 30_000 });
+  const result = page.getByRole("dialog", { name: "Defeat" });
+  await expect(result).toBeVisible({ timeout: 30_000 });
+  await expect(result.locator("#overlayCitadel")).toHaveText("0 / 1");
+  await expect(result.locator("#overlayWaves")).toHaveText("0 / 1");
+  await expect(result.locator('[data-match-stat="enemiesLeaked"]')).toHaveText("1");
+  await expect(result.getByRole("button", { name: "Retry mission" })).toBeFocused();
+  await expect(page.locator("#overlayBtnMenu")).toBeInViewport();
   await page.locator("#overlayBtnMenu").click();
   await expect(page.locator("#descentProgress")).toHaveText("0 / 4 cleared");
   await expect(page.locator(".descent-node").nth(1)).toBeDisabled();
@@ -375,7 +394,10 @@ test("winning the tutorial finale opens its completion screen and unlocks the wh
 
   const completion = page.getByRole("dialog", { name: "Tutorial complete" });
   await expect(completion).toBeVisible({ timeout: 30_000 });
-  await expect(completion.getByRole("link", { name: "Enter the campaign" })).toBeFocused();
+  await expect(completion.locator('[data-match-stat="defensesBuilt"]')).toHaveText("1");
+  const enterCampaign = completion.getByRole("link", { name: "Enter the campaign" });
+  await expect(enterCampaign).toBeFocused();
+  await enterCampaign.click();
   await expect(page).toHaveURL(new URL("/", page.url()).href, { timeout: 15_000 });
   await expect(page.locator(".descent-node:enabled")).toHaveCount(17);
   await expect(page.locator("#descentProgress")).toHaveText("0 / 17 cleared");
