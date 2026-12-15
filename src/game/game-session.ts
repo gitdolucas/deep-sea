@@ -15,6 +15,7 @@ import {
   type TowerAttackResult,
 } from "./damage-resolver.js";
 import {
+  ARMORED_ENEMY_LEAK_DAMAGE_MULT,
   ENEMY_GLOBAL_STRENGTH_MULT,
   ENEMY_LEAK_DAMAGE,
 } from "./enemy-stats.js";
@@ -73,6 +74,7 @@ export class GameSession {
   readonly economy: EconomyController;
   readonly castle: CastleController;
   readonly waveDirector: WaveDirector;
+  readonly availableDefenses: MapDocument["availableDefenses"];
 
   private readonly enemies = new Map<string, EnemyController>();
   private defenseCooldowns = new Map<string, number>();
@@ -95,6 +97,7 @@ export class GameSession {
     economy?: Partial<EconomyInitialState>,
   ) {
     this.map = new MapController(doc);
+    this.availableDefenses = doc.availableDefenses;
     this.economy = new EconomyController({
       shells:
         economy?.shells ?? doc.startingShells ?? MVP_STARTING_SHELLS,
@@ -223,6 +226,7 @@ export class GameSession {
       ...pop,
       enemyId: enemy.id,
       enemyType: enemy.enemyType,
+      ...(enemy.maxArmorHp > 0 ? { armored: true } : {}),
       direction: enemy.getPathTangentGrid(),
     });
   }
@@ -233,6 +237,7 @@ export class GameSession {
     position: GridPos,
   ): boolean {
     if (this.outcome !== "playing") return false;
+    if (this.availableDefenses && !this.availableDefenses.includes(type)) return false;
     const cost = buildCostL1(type);
     if (!this.economy.trySpend(cost)) return false;
     const placed = this.map.placeDefense({
@@ -416,10 +421,10 @@ export class GameSession {
       enemy.tickMovement(deltaSeconds);
       if (enemy.getPathProgress() >= 1) {
         const base = ENEMY_LEAK_DAMAGE[enemy.enemyType];
-        const mult = enemy.getCitadelLeakMultiplier();
-        this.castle.applyDamage(
-          Math.max(0, Math.floor(base * ENEMY_GLOBAL_STRENGTH_MULT * mult)),
-        );
+        const armorMult = enemy.maxArmorHp > 0 ? ARMORED_ENEMY_LEAK_DAMAGE_MULT : 1;
+        const damage = base * ENEMY_GLOBAL_STRENGTH_MULT * armorMult *
+          enemy.getCitadelLeakMultiplier();
+        this.castle.applyDamage(Math.max(0, Math.floor(damage)));
         this.enemies.delete(enemy.id);
       }
     }

@@ -6,6 +6,7 @@ JSON format for saving and loading complete map states. Used for level design (p
 
 ```
 data/maps/{map_id}.json
+tutorial/NN-name.json
 ```
 
 ---
@@ -16,8 +17,9 @@ data/maps/{map_id}.json
 {
   "id": "string",           // unique map identifier
   "name": "string",         // display name
-  "description": "string",  // optional; main-menu card blurb (non-empty when present)
+  "description": "string",  // optional mission briefing (non-empty when present)
   "difficulty": "string",   // "normal" | "hard" | "nightmare"
+  "availableDefenses": ["arc_spine"], // optional armory and hotkey order
   "gridSize": [x, z],       // map dimensions in tiles
   "castle": { ... },        // citadel placement & state
   "spawnPoints": [ ... ],   // where enemies enter (Null Trench exits)
@@ -116,6 +118,8 @@ The **walkable path footprint** on the grid is the **union** of every cell touch
 
 Towers currently placed on the map. Empty array for a fresh map. Populated during save.
 
+Use `availableDefenses` to set which towers the player can buy, in hotbar order. Each key must be unique. Omit the field to use the standard armory. On a map with a custom armory, `description` also appears as an in-game tip.
+
 ```jsonc
 [
   {
@@ -158,12 +162,17 @@ Array of wave definitions. Each wave contains groups of enemies that spawn with 
         "interval": 1.2,        // seconds between each enemy in this group
         "delay": 0,             // seconds after wave start before this group begins
         "hpMultiplier": 1.0,    // scales base HP (for difficulty progression)
-        "speedMultiplier": 1.0  // scales base speed
+        "speedMultiplier": 1.0, // scales base speed
+        "armored": true         // optional, defaults to false
       }
     ]
   }
 ]
 ```
+
+Set `armored` per group in the Map Builder’s **Waves** section. To mix armored and unarmored enemies of the same type, add separate groups to the wave.
+
+Armored enemies spawn with armor equal to their scaled max HP, doubling the damage needed to defeat them. Damage depletes the blue armor bar first. Excess damage carries over to HP. Armored variants deal 50% more damage to the citadel before rounding, even after their armor breaks.
 
 #### Enemy Type Keys
 

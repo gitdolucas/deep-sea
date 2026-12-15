@@ -95,6 +95,8 @@ export class CartoonOutline {
 
   apply(root: THREE.Object3D): void {
     root.traverse((object) => {
+      // The body outlines the enemy. Expanding every plate and rivet obscures the armor at board scale.
+      if (object.userData.kind === "enemy_armor") return;
       if (object instanceof THREE.Sprite && object.material.map) {
         this.applySprite(object.material);
       } else if (object instanceof THREE.Mesh && object.geometry.hasAttribute("normal")) {

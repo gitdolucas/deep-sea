@@ -1,3 +1,5 @@
+import type { WaveDefinition } from "../game/map-types.js";
+import type { EnemyTypeKey } from "../game/types.js";
 import { loadAbyssalColossusSpriteTextures } from "./abyssal-colossus-sprite-textures.js";
 import { loadArcSpineModels } from "./arc-spine-models.js";
 import { loadBubbleShotgunModels } from "./bubble-shotgun-models.js";
@@ -23,10 +25,16 @@ async function loadSpriteFallback<T>(
   }
 }
 
-export async function loadSceneAssets() {
+export async function loadSceneAssets(waves: readonly WaveDefinition[] = []) {
+  const armoredTypes = new Set<EnemyTypeKey>();
+  for (const wave of waves) {
+    for (const group of wave.groups) {
+      if (group.armored) armoredTypes.add(group.enemyType);
+    }
+  }
   const [atlas, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels, vibrationZoneModels] = await Promise.all([
     loadSpriteFallback(loadEntitySpriteAtlas, "the tower and Stoneclaw atlas"),
-    loadEnemyModels(),
+    loadEnemyModels(armoredTypes),
     loadArcSpineModels(),
     loadMapTileModels(),
     loadBubbleShotgunModels(),

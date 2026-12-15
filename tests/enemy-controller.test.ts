@@ -36,6 +36,19 @@ function makeStoneclaw(
 }
 
 describe("EnemyController", () => {
+  it("depletes armor before taking HP damage, including excess damage on the breaking hit", () => {
+    const enemy = makeStoneclaw({ maxArmorHp: 5 });
+    enemy.applyDamage(2);
+    expect(enemy.armorHp).toBe(3);
+    expect(enemy.hp).toBe(10);
+
+    enemy.applyDamage(4);
+    expect(enemy.armorHp).toBe(0);
+    expect(enemy.hp).toBe(9);
+    enemy.applyDamage(9);
+    expect(enemy.isAlive()).toBe(false);
+  });
+
   describe("private helpers (white-box)", () => {
     it("clamp limits to [min, max]", () => {
       const e = makeStoneclaw();
@@ -71,6 +84,12 @@ describe("EnemyController", () => {
   });
 
   describe("public movement", () => {
+    it("moves a Razoreel 2.2 tiles in one second at base speed", () => {
+      const enemy = makeStoneclaw({ enemyType: "razoreel" });
+      enemy.tickMovement(1);
+      expect(enemy.getGridPosition()[1]).toBeCloseTo(2.2);
+    });
+
     it("tick advances pathProgress toward 1", () => {
       const e = makeStoneclaw();
       const before = e.getPathProgress();

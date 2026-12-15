@@ -1,7 +1,9 @@
 import * as THREE from "three";
+import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 import { describe, expect, it } from "vitest";
 import type { EnemyTypeKey } from "../src/game/types.js";
 import {
+  attachEnemyArmor,
   faceEnemyModel,
   startEnemyModelDeath,
   stepEnemyModelDeath,
@@ -47,7 +49,7 @@ describe("createEnemyVisual", () => {
     expect(template.rotation.y).toBe(0);
   });
 
-  it("samples walking by path distance and death by time on independent skeletons", () => {
+  it("moves armor with its owner's walk and death poses on independent skeletons", () => {
     const template = new THREE.Group();
     const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
     const foot = new THREE.Bone();
@@ -55,6 +57,19 @@ describe("createEnemyVisual", () => {
     mesh.add(foot);
     mesh.bind(new THREE.Skeleton([foot]));
     template.add(mesh);
+
+    const armorScene = new THREE.Group();
+    const armorRig = foot.clone();
+    armorScene.add(armorRig);
+    const armorGeometry = new THREE.BufferGeometry();
+    armorGeometry.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0], 3));
+    armorGeometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([0, 0, 0, 0], 4));
+    armorGeometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([1, 0, 0, 0], 4));
+    const armorSource = new THREE.SkinnedMesh(armorGeometry, new THREE.MeshBasicMaterial());
+    armorScene.add(armorSource);
+    armorSource.bind(new THREE.Skeleton([armorRig]));
+    const armoredTemplate = cloneSkeleton(template) as THREE.Group;
+    attachEnemyArmor(armoredTemplate, armorScene);
 
     const track = (middleY: number) => new THREE.VectorKeyframeTrack(
       "Foot.position",
@@ -65,6 +80,7 @@ describe("createEnemyVisual", () => {
       stoneclaw: {
         template,
         hpBarY: 0.45,
+        armored: { template: armoredTemplate, hpBarY: 0.6 },
         clips: {
           move: new THREE.AnimationClip("Walk", 1, [track(0.2)]),
           idle: new THREE.AnimationClip("Idle", 1, [track(0)]),
@@ -75,15 +91,30 @@ describe("createEnemyVisual", () => {
         },
       },
     };
-    const first = createEnemyVisual("stoneclaw", null, null, null, models);
-    const second = createEnemyVisual("stoneclaw", null, null, null, models);
+    const first = createEnemyVisual("stoneclaw", null, null, null, models, true);
+    const second = createEnemyVisual("stoneclaw", null, null, null, models, true);
+    const plain = createEnemyVisual("stoneclaw", null, null, null, models);
     const firstSkin = first.model!.children[0] as THREE.SkinnedMesh;
     const secondSkin = second.model!.children[0] as THREE.SkinnedMesh;
     const firstFoot = firstSkin.skeleton.bones[0]!;
+    const firstArmor = first.model!.children[1] as THREE.SkinnedMesh;
+    const secondArmor = second.model!.children[1] as THREE.SkinnedMesh;
+    expect(firstArmor.skeleton.bones[0]).toBe(firstFoot);
+    expect(secondArmor.skeleton.bones[0]).toBe(secondSkin.skeleton.bones[0]);
+    expect(firstArmor.geometry).toBe(secondArmor.geometry);
+    expect(plain.model!.children).toHaveLength(1);
+    expect(first.hpBarY).toBe(0.6);
+    expect(plain.hpBarY).toBe(0.45);
+
+    const armorHeight = () => {
+      first.model!.updateMatrixWorld(true);
+      return firstArmor.getVertexPosition(0, new THREE.Vector3()).y;
+    };
 
     stepEnemyModelMotion(first.motion!, 0.25, 0.2);
     expect(first.motion!.move.time).toBe(0.5);
     expect(firstFoot.position.y).toBeCloseTo(0.2);
+    expect(armorHeight()).toBeCloseTo(0.2);
     expect(secondSkin.skeleton.bones[0]!.position.y).toBe(0);
     expect(foot.position.y).toBe(0);
 
@@ -94,6 +125,7 @@ describe("createEnemyVisual", () => {
     const death = startEnemyModelDeath(first.motion!)!;
     expect(stepEnemyModelDeath(first.motion!, death, 0.5)).toBe(false);
     expect(firstFoot.position.y).toBeCloseTo(-0.5);
+    expect(armorHeight()).toBeCloseTo(-0.5);
     expect(stepEnemyModelDeath(first.motion!, death, 1.2)).toBe(true);
     expect(firstFoot.position.y).toBeCloseTo(-1);
     expect(secondSkin.skeleton.bones[0]!.position.y).toBe(0);

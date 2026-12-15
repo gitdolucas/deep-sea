@@ -150,13 +150,14 @@ export function createEnemyVisual(
   razoreelTextures?: RazoreelSpriteTextures | null,
   abyssalColossusTextures?: AbyssalColossusSpriteTextures | null,
   enemyModels?: EnemyModels,
+  armored = false,
 ): EnemyVisualBuild {
   const root = new THREE.Group();
   const asset = enemyModels?.[enemyType];
   if (asset) {
-    const instance = createEnemyModel(asset);
+    const instance = createEnemyModel(asset, armored);
     root.add(instance.model);
-    return { root, hpBarY: asset.hpBarY, ...instance };
+    return { root, ...instance };
   }
 
   switch (enemyType) {

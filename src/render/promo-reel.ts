@@ -3,8 +3,8 @@ import type { GameSession } from "../game/game-session.js";
 import { GameApp } from "./GameApp.js";
 import { mapGridOrigin } from "./board.js";
 import { PROMO_MAP } from "./promo-scenario.js";
-import { renderPromoSplash } from "./promo-splash.js";
 import { loadSceneAssets } from "./scene-assets.js";
+import splashUrl from "../../assets/splash/reels-splash.png?url";
 
 const DURATION = 15;
 const LOGO_START = 14;
@@ -51,8 +51,9 @@ output.height = size.height;
 const ctx = output.getContext("2d", { alpha: false })!;
 ctx.scale(scale, scale);
 
-const assets = await loadSceneAssets();
-const splash = renderPromoSplash(assets, size.width, size.height);
+const splash = new Image();
+splash.src = splashUrl;
+const [assets] = await Promise.all([loadSceneAssets(), splash.decode()]);
 
 const app = new GameApp(PROMO_MAP, document.querySelector<HTMLElement>("#game-source")!, null, ...assets, size);
 const drone = new PerspectiveCamera(60, size.width / size.height, .08, 150);
@@ -114,7 +115,7 @@ vignette.addColorStop(1, "rgba(1, 7, 16, .64)");
 function drawLogo(time: number): void {
   const progress = time - LOGO_START;
   const height = SAFE_HEIGHT * (1.02 + progress * .05);
-  const width = height * splash.width / splash.height;
+  const width = height * splash.naturalWidth / splash.naturalHeight;
   ctx.drawImage(splash, (SAFE_WIDTH - width) / 2, (SAFE_HEIGHT - height) / 2, width, height);
   const mask = ctx.createLinearGradient(0, 160, 0, 1130);
   mask.addColorStop(0, "rgba(1, 9, 22, .28)");
@@ -205,7 +206,6 @@ if (params.has("capture")) {
   Object.assign(window, {
     promo: {
       duration: DURATION,
-      splash: () => splash.toDataURL("image/png").split(",", 2)[1],
       frame(frame: number, fps: number) {
         renderFrame(frame, fps);
         return output.toDataURL("image/jpeg", .94).split(",", 2)[1];

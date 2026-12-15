@@ -27,11 +27,10 @@ export interface MissionDepth {
 }
 
 /**
- * Spreads `count` missions over the four zones in order (roughly a quarter each)
+ * Spreads `count` missions over the selected number of starting zones
  * and places each mission evenly inside its zone's depth range.
  */
-export function missionDepths(count: number): MissionDepth[] {
-  const zones = DESCENT_ZONES.length;
+export function missionDepths(count: number, zones = DESCENT_ZONES.length): MissionDepth[] {
   const zoneOf = (i: number): number =>
     Math.min(zones - 1, Math.floor((i * zones) / Math.max(1, count)));
   const perZone = new Array<number>(zones).fill(0);

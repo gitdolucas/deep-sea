@@ -171,6 +171,9 @@ type EnemyDeathVisual = {
 
 const DEATH_SETTLE_SECONDS = 0.22;
 const NEUTRAL_ENEMY_ROTATION = new THREE.Quaternion();
+const ENEMY_BAR_WIDTH = 0.52;
+const ENEMY_BAR_HEIGHT = 0.072;
+const ENEMY_ARMOR_BAR_OFFSET = 0.11;
 const ENEMY_DISPLAY_NAMES: Record<EnemyTypeKey, string> = {
   stoneclaw: "Stoneclaw",
   razoreel: "Razoreel",
@@ -392,6 +395,7 @@ const SCENE_GRID_VISUAL_Y = 0.02;
 export class GameApp {
   readonly session: GameSession;
   private readonly doc: MapDocument;
+  private readonly armoryDefenses: readonly DefenseTypeKey[];
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly cartoonOutline = new CartoonOutline();
@@ -464,7 +468,12 @@ export class GameApp {
   private readonly tmpPlacementOrbitLookAt = new THREE.Vector3();
   private enemyObjects = new Map<
     string,
-    EnemyVisualBuild & { bar: BarBillboard; pathLength: number; pathProgress: number }
+    EnemyVisualBuild & {
+      bar: BarBillboard;
+      armorBar?: BarBillboard;
+      pathLength: number;
+      pathProgress: number;
+    }
   >();
   private readonly enemyDeaths: EnemyDeathVisual[] = [];
   private defenseObjects = new Map<
@@ -611,6 +620,7 @@ export class GameApp {
   ) {
     this.doc = doc;
     this.session = new GameSession(doc);
+    this.armoryDefenses = this.session.availableDefenses ?? ARMORY_DEFENSE_ORDER;
     this.defenseCellUi = new DefenseCellUi(document.getElementById("gameHud"), {
       select: (id) => this.selectDefense(id),
       upgrade: () => this.onDefenseUpgrade(),
@@ -929,7 +939,11 @@ export class GameApp {
   start(): void {
     document.body.appendChild(this.stats.dom);
     this.clock.start();
-    this.stopGameplayTips();
+    if (this.session.availableDefenses && this.doc.description) {
+      this.startGameplayTips(this.doc.description);
+    } else {
+      this.stopGameplayTips();
+    }
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
@@ -1052,11 +1066,17 @@ export class GameApp {
     }
   }
 
-  private startGameplayTips(): void {
+  private startGameplayTips(missionTip?: string): void {
     this.stopGameplayTips();
     const wrap = document.getElementById("gameplayTips");
     if (!wrap) return;
+    wrap.toggleAttribute("data-mission-tip", missionTip !== undefined);
     wrap.removeAttribute("hidden");
+    if (missionTip !== undefined) {
+      const text = document.getElementById("gameplayTipsText");
+      if (text) text.textContent = missionTip;
+      return;
+    }
     this.gameplayTipIndex = Math.floor(Math.random() * GAMEPLAY_TIPS.length);
     this.renderGameplayTip();
     this.restartGameplayTipsAutoAdvance();
@@ -1094,7 +1114,7 @@ export class GameApp {
 
   private stepGameplayTip(delta: number): void {
     const wrap = document.getElementById("gameplayTips");
-    if (!wrap || wrap.hasAttribute("hidden")) return;
+    if (!wrap || wrap.hasAttribute("hidden") || wrap.hasAttribute("data-mission-tip")) return;
     const n = GAMEPLAY_TIPS.length;
     this.gameplayTipIndex = (this.gameplayTipIndex + delta + n) % n;
     this.renderGameplayTip();
@@ -1870,8 +1890,8 @@ export class GameApp {
     if (this.session.getOutcome() !== "playing") return;
 
     const idx = hotbarIndexFromKey(ev.key);
-    if (idx === null || idx >= ARMORY_DEFENSE_ORDER.length) return;
-    this.onArmoryDefenseClick(ARMORY_DEFENSE_ORDER[idx]!);
+    if (idx === null || idx >= this.armoryDefenses.length) return;
+    this.onArmoryDefenseClick(this.armoryDefenses[idx]!);
   }
 
   private onArmoryDefenseClick(type: DefenseTypeKey): void {
@@ -2028,7 +2048,14 @@ export class GameApp {
     const grid = document.getElementById("defenseInventoryGrid");
     if (!grid) return;
     grid.replaceChildren();
-    ARMORY_DEFENSE_ORDER.forEach((type, index) => {
+    const hotkeyHint = document.getElementById("hudHotkeyHint");
+    const [firstDefense] = this.armoryDefenses;
+    if (hotkeyHint && firstDefense) {
+      hotkeyHint.textContent = this.armoryDefenses.length === 1
+        ? `Press 1 to select ${ARMORY_DISPLAY_NAME[firstDefense]}`
+        : `Keys 1–${this.armoryDefenses.length} select a defense`;
+    }
+    this.armoryDefenses.forEach((type, index) => {
       const hotkey = String(index + 1);
       const btn = document.createElement("button");
       btn.type = "button";
@@ -2928,7 +2955,7 @@ export class GameApp {
     const shells = this.session.economy.getShells();
     const selectedType = this.placementType;
 
-    for (const type of ARMORY_DEFENSE_ORDER) {
+    for (const type of this.armoryDefenses) {
       const cost = buildCostL1(type);
       const canAfford = shells >= cost;
       const selected = selectedType === type;
@@ -3281,13 +3308,14 @@ export class GameApp {
     }
   }
 
-  private buildEnemyVisual(type: EnemyTypeKey): EnemyVisualBuild {
+  private buildEnemyVisual(type: EnemyTypeKey, armored: boolean): EnemyVisualBuild {
     const visual = createEnemyVisual(
       type,
       this.entitySpriteAtlas,
       this.razoreelTextures,
       this.abyssalColossusTextures,
       this.enemyModels,
+      armored,
     );
     this.cartoonOutline.apply(visual.root);
     return visual;
@@ -3296,7 +3324,7 @@ export class GameApp {
   private startEnemyDeath(kill: EnemyKill): void {
     const live = this.enemyObjects.get(kill.enemyId);
     if (!live && !this.enemyModels?.[kill.enemyType]?.clips?.death) return;
-    const { root, model, motion } = live ?? this.buildEnemyVisual(kill.enemyType);
+    const { root, model, motion } = live ?? this.buildEnemyVisual(kill.enemyType, kill.armored === true);
     if (!model || !motion) return;
     const action = startEnemyModelDeath(motion);
     if (!action) return;
@@ -3349,20 +3377,32 @@ export class GameApp {
       const progress = e.getPathProgress();
       let vis = this.enemyObjects.get(id);
       if (!vis) {
-        const visual = this.buildEnemyVisual(e.enemyType);
+        const visual = this.buildEnemyVisual(e.enemyType, e.maxArmorHp > 0);
         const bar = makeBarBillboard(
-          0.52,
-          0.072,
+          ENEMY_BAR_WIDTH,
+          ENEMY_BAR_HEIGHT,
           COLORS.enemyHpBarBg,
           COLORS.enemyHpBarFill,
         );
         bar.group.position.y = visual.hpBarY;
         bar.group.visible = !this.captureSize;
+        let armorBar: BarBillboard | undefined;
+        if (e.maxArmorHp > 0) {
+          armorBar = makeBarBillboard(
+            ENEMY_BAR_WIDTH,
+            ENEMY_BAR_HEIGHT,
+            COLORS.enemyHpBarBg,
+            COLORS.enemyArmorBarFill,
+          );
+          armorBar.group.position.y = ENEMY_ARMOR_BAR_OFFSET;
+          bar.group.add(armorBar.group);
+        }
         visual.root.add(bar.group);
         this.scene.add(visual.root);
         vis = {
           ...visual,
           bar,
+          armorBar,
           pathLength: e.totalPathLength(),
           pathProgress: progress,
         };
@@ -3393,6 +3433,10 @@ export class GameApp {
       const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 0;
       vis.bar.setFillRatio(hpRatio);
       vis.bar.group.quaternion.copy(camera.quaternion);
+      if (vis.armorBar) {
+        vis.armorBar.group.visible = e.armorHp > 0;
+        vis.armorBar.setFillRatio(e.armorHp / e.maxArmorHp);
+      }
       if (vis.model) {
         faceEnemyModel(vis.model, heading);
       } else if (e.enemyType === "razoreel") {
@@ -4004,8 +4048,8 @@ export class GameApp {
     }
     const hotkeyHint = document.getElementById("hudHotkeyHint");
     if (hotkeyHint) {
-      const playing = this.session.getOutcome() === "playing";
-      hotkeyHint.classList.toggle("hud-hotkey-hint--visible", playing);
+      const showHint = this.armoryDefenses.length > 0 && this.session.getOutcome() === "playing";
+      hotkeyHint.classList.toggle("hud-hotkey-hint--visible", showHint);
     }
   }
 

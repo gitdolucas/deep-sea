@@ -1,4 +1,4 @@
-import type { DefenseSnapshot, EnemyTypeKey, GridPos } from "./types.js";
+import type { DefenseSnapshot, DefenseTypeKey, EnemyTypeKey, GridPos } from "./types.js";
 
 export type MapDifficulty = "normal" | "hard" | "nightmare";
 
@@ -21,6 +21,7 @@ export interface PathDefinition {
 
 export interface WaveGroupDefinition {
   enemyType: EnemyTypeKey;
+  armored?: boolean;
   count: number;
   spawnId: string;
   pathId: string;
@@ -60,11 +61,13 @@ export interface DecorationDefinition {
 export interface MapDocument {
   id: string;
   name: string;
-  /** Player-facing blurb for main menu cards; omit if unused. */
+  /** Mission briefing, also shown as the tip on maps with a custom armory. */
   description?: string;
   difficulty: MapDifficulty;
   /** Starting shell balance; defaults to `MVP_STARTING_SHELLS` when omitted. */
   startingShells?: number;
+  /** Purchasable defenses in hotbar order. Omit for the standard armory. */
+  availableDefenses?: readonly DefenseTypeKey[];
   gridSize: readonly [number, number];
   castle: CastleDefinition;
   spawnPoints: readonly SpawnPointDefinition[];

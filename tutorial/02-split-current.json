@@ -1,0 +1,133 @@
+{
+  "id": "tutorial_02_split_current",
+  "name": "Split Current",
+  "description": "Build left, then right. Reinforce the left for armored Stoneclaws in wave 5.",
+  "difficulty": "normal",
+  "startingShells": 45,
+  "availableDefenses": ["arc_spine"],
+  "gridSize": [15, 13],
+  "castle": { "position": [7, 11], "hp": 20, "size": [1, 1] },
+  "spawnPoints": [
+    { "id": "spawn_left", "position": [0, 0], "pathIds": ["path_left"] },
+    { "id": "spawn_right", "position": [10, 1], "pathIds": ["path_right"] }
+  ],
+  "paths": [
+    { "id": "path_left", "waypoints": [[0, 0], [0, 3], [3, 3], [3, 9], [7, 9], [7, 11]] },
+    { "id": "path_right", "waypoints": [[10, 1], [12, 1], [12, 3], [11, 3], [11, 11], [7, 11]] }
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 22,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 4,
+          "spawnId": "spawn_left",
+          "pathId": "path_left",
+          "interval": 2.8,
+          "delay": 0,
+          "hpMultiplier": 0.8,
+          "speedMultiplier": 1
+        }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 20,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 5,
+          "spawnId": "spawn_right",
+          "pathId": "path_right",
+          "interval": 1.35,
+          "delay": 0,
+          "hpMultiplier": 0.8,
+          "speedMultiplier": 0.9
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 16,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 7,
+          "spawnId": "spawn_left",
+          "pathId": "path_left",
+          "interval": 0.9,
+          "delay": 0,
+          "hpMultiplier": 1,
+          "speedMultiplier": 1
+        }
+      ]
+    },
+    {
+      "wave": 4,
+      "prepTime": 16,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 9,
+          "spawnId": "spawn_right",
+          "pathId": "path_right",
+          "interval": 1.05,
+          "delay": 0,
+          "hpMultiplier": 1,
+          "speedMultiplier": 0.95
+        }
+      ]
+    },
+    {
+      "wave": 5,
+      "prepTime": 22,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": true,
+          "count": 5,
+          "spawnId": "spawn_left",
+          "pathId": "path_left",
+          "interval": 1.45,
+          "delay": 0,
+          "hpMultiplier": 1,
+          "speedMultiplier": 0.95
+        }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "coral_branch", "position": [2.5, 0, 0.5], "rotation": 25, "scale": 0.85 },
+    { "type": "rock_small", "position": [5.5, 0, 1.5], "rotation": 70, "scale": 0.9 },
+    { "type": "kelp_cluster", "position": [8.5, 0, 0.5], "rotation": 200, "scale": 0.95 },
+    { "type": "coral_fan", "position": [14.5, 0, 5.5], "rotation": 115, "scale": 0.85 },
+    { "type": "shell_pile", "position": [6.5, 0, 3.5], "rotation": 50, "scale": 0.8 },
+    { "type": "anemone", "position": [8.5, 0, 4.5], "rotation": 12, "scale": 0.9 },
+    { "type": "kelp_cluster", "position": [0.5, 0, 5.5], "rotation": 45, "scale": 0.95 },
+    { "type": "rock_small", "position": [4.5, 0, 5.5], "rotation": 85, "scale": 0.8 },
+    { "type": "coral_branch", "position": [10.5, 0, 5.5], "rotation": 210, "scale": 0.9 },
+    { "type": "rock_large", "position": [1.5, 0, 7.5], "rotation": 90, "scale": 0.8 },
+    { "type": "coral_fan", "position": [6.5, 0, 7.5], "rotation": 35, "scale": 1 },
+    { "type": "shell_pile", "position": [8.5, 0, 7.5], "rotation": 230, "scale": 0.85 },
+    { "type": "kelp_cluster", "position": [13.5, 0, 6.5], "rotation": 170, "scale": 0.95 },
+    { "type": "anemone", "position": [14.5, 0, 9.5], "rotation": 120, "scale": 0.85 },
+    { "type": "coral_fan", "position": [0.5, 0, 10.5], "rotation": 160, "scale": 0.9 },
+    { "type": "shell_pile", "position": [2.5, 0, 12.5], "rotation": 75, "scale": 0.9 },
+    { "type": "rock_small", "position": [5.5, 0, 11.5], "rotation": 10, "scale": 0.8 },
+    { "type": "kelp_cluster", "position": [7.5, 0, 12.5], "rotation": 135, "scale": 0.95 },
+    { "type": "coral_branch", "position": [9.5, 0, 10.5], "rotation": 45, "scale": 0.95 },
+    { "type": "rock_small", "position": [12.5, 0, 12.5], "rotation": 140, "scale": 0.85 }
+  ]
+}

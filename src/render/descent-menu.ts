@@ -31,6 +31,8 @@ type Phase = "trail" | "cloud" | "brief" | "descending" | "reveal";
 export interface DescentMenuOptions {
   root: HTMLElement;
   levels: readonly LevelEntry[];
+  /** Shallow training trail with missions unlocked by victory in order. */
+  tutorial?: boolean;
   /** Prepare the mission behind the cloud. Resolve `true` once it can be revealed. */
   onDive: (doc: MapDocument) => Promise<boolean>;
   /** Start the board intro on the first visible frame of the reveal. */
@@ -194,6 +196,7 @@ const afterPaint = (): Promise<void> =>
 export class DescentMenu {
   private readonly root: HTMLElement;
   private readonly levels: readonly LevelEntry[];
+  private readonly tutorial: boolean;
   private readonly onDive: DescentMenuOptions["onDive"];
   private readonly onReveal?: () => void;
   private readonly onHidden?: () => void;
@@ -245,10 +248,11 @@ export class DescentMenu {
   constructor(opts: DescentMenuOptions) {
     this.root = opts.root;
     this.levels = opts.levels;
+    this.tutorial = opts.tutorial ?? false;
     this.onDive = opts.onDive;
     this.onReveal = opts.onReveal;
     this.onHidden = opts.onHidden;
-    this.depths = missionDepths(this.levels.length);
+    this.depths = missionDepths(this.levels.length, this.tutorial ? 1 : undefined);
     this.geos = this.levels.map((l) => mapPreviewGeometry(l.document));
 
     const q = <T extends Element>(sel: string): T => {
@@ -305,9 +309,9 @@ export class DescentMenu {
     this.setStatus("");
     this.setPhase("trail");
     this.resetVisuals();
-    if (clearedMissionId) this.cleared.add(clearedMissionId);
-    this.refreshProgress();
     const wonIndex = this.levels.findIndex((level) => level.id === clearedMissionId);
+    if (wonIndex >= 0) this.cleared.add(this.levels[wonIndex]!.id);
+    this.refreshProgress();
     window.requestAnimationFrame(() => {
       if (!this.isVisible() || this.phase !== "trail") return;
       this.layoutTrail();
@@ -392,6 +396,7 @@ export class DescentMenu {
         el("span", "descent__eyebrow", `Mission ${num} · ${formatDepth(depth.depth)}`),
         el("span", "descent-node__name", level.name),
         meta,
+        el("span", "descent-node__lock"),
       );
       item.append(btn, label);
       this.nodesList.append(item);
@@ -470,21 +475,31 @@ export class DescentMenu {
   /* ——— Trail state & layout ——— */
 
   private refreshProgress(): void {
-    for (const mission of loadClearedMissions()) this.cleared.add(mission);
+    const saved = loadClearedMissions();
+    for (const { id } of this.levels) {
+      if (saved.has(id)) this.cleared.add(id);
+    }
     this.nextIndex = this.levels.findIndex((l) => !this.cleared.has(l.id));
-    const clearedCount = this.levels.filter((l) => this.cleared.has(l.id)).length;
+    const clearedCount = this.cleared.size;
 
     this.levels.forEach((level, i) => {
       const item = this.nodeItems[i]!;
+      const button = this.nodeButtons[i]!;
       const isCleared = this.cleared.has(level.id);
       const isNext = i === this.nextIndex && !isCleared;
+      const locked = this.tutorial && !isCleared && !isNext;
+      const lockMessage = locked ? `Clear ${this.levels[i - 1]!.name} to unlock.` : "";
       item.classList.toggle("is-cleared", isCleared);
       item.classList.toggle("is-next", isNext);
+      item.classList.toggle("is-locked", locked);
+      button.disabled = locked;
+      const lockLabel = item.querySelector(".descent-node__lock");
+      if (lockLabel) lockLabel.textContent = lockMessage;
       const doc = level.document;
-      const state = isCleared ? "cleared" : isNext ? "next up" : "not yet cleared";
-      this.nodeButtons[i]!.setAttribute(
+      const state = locked ? "locked" : isCleared ? "cleared" : isNext ? "next up" : "not yet cleared";
+      button.setAttribute(
         "aria-label",
-        `Mission ${i + 1}: ${level.name}. ${formatDepth(this.depths[i]!.depth)}. ${doc.waves.length} ${doc.waves.length === 1 ? "wave" : "waves"}, ${DIFFICULTY_LABEL[doc.difficulty]}, ${state}. Open briefing.`,
+        `Mission ${i + 1}: ${level.name}. ${formatDepth(this.depths[i]!.depth)}. ${doc.waves.length} ${doc.waves.length === 1 ? "wave" : "waves"}, ${DIFFICULTY_LABEL[doc.difficulty]}, ${state}. ${locked ? lockMessage : "Open briefing."}`,
       );
     });
 
@@ -581,7 +596,7 @@ export class DescentMenu {
     const next = this.levels[this.nextIndex];
     this.victory.textContent = next
       ? `${won.name} cleared · Next: ${next.name}`
-      : `${won.name} cleared · Campaign complete`;
+      : `${won.name} cleared · ${this.tutorial ? "Tutorial" : "Campaign"} complete`;
     this.victory.classList.add("is-on");
     this.later(4200, () => this.victory.classList.remove("is-on"));
     const reduce = this.reduceMotion();
@@ -799,7 +814,7 @@ export class DescentMenu {
   }
 
   private async open(index: number, returnFocus: HTMLElement): Promise<void> {
-    if (this.phase !== "trail" || !this.levels[index]) return;
+    if (this.phase !== "trail" || !this.levels[index] || this.nodeButtons[index]?.disabled) return;
     this.clearTimers();
     const transition = this.transitionId;
     this.victory.classList.remove("is-on");

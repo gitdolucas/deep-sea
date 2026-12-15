@@ -1,5 +1,6 @@
 import type { WaveGroupDefinition } from "./map-types.js";
 import {
+  ENEMY_ARMOR_HP_FRACTION,
   ENEMY_BASE_MAX_HP,
   ENEMY_GLOBAL_STRENGTH_MULT,
 } from "./enemy-stats.js";
@@ -32,6 +33,7 @@ export function spawnEnemyFromWaveGroup(
     pathProgress: 0,
     hp: maxHp,
     maxHp,
+    maxArmorHp: group.armored ? Math.ceil(maxHp * ENEMY_ARMOR_HP_FRACTION) : 0,
     speedMultiplier: group.speedMultiplier,
   });
 }

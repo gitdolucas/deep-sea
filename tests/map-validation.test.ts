@@ -61,6 +61,20 @@ describe("validateMapDocument", () => {
     expect(isValidMapDocument(doc)).toBe(true);
   });
 
+  it.each([true, false, "true", null])("validates optional group armor %s", (armored) => {
+    const doc = minimalValidMap();
+    Object.assign(doc.waves[0]!.groups[0]!, { armored });
+    const issues = validateMapDocument(doc);
+    if (typeof armored === "boolean") {
+      expect(issues).toEqual([]);
+    } else {
+      expect(issues).toContainEqual(expect.objectContaining({
+        code: "group.armored",
+        path: "waves[0].groups[0].armored",
+      }));
+    }
+  });
+
   it("accepts castle-only draft (empty paths, spawns, waves)", () => {
     const doc: MapDocument = {
       id: "draft",
@@ -97,6 +111,18 @@ describe("validateMapDocument", () => {
     const doc = { ...minimalValidMap(), description: "" };
     const issues = validateMapDocument(doc);
     expect(issues.some((i) => i.code === "shape.description")).toBe(true);
+  });
+
+  it("rejects unknown and duplicate keys in a custom armory", () => {
+    const doc = {
+      ...minimalValidMap(),
+      availableDefenses: ["arc_spine", "unknown", "arc_spine"],
+    };
+
+    expect(validateMapDocument(doc).map(({ path }) => path)).toEqual([
+      "availableDefenses[1]",
+      "availableDefenses[2]",
+    ]);
   });
 
   it("rejects defense on path cell", () => {

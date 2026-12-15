@@ -79,8 +79,8 @@ export const CANNON_SPLASH_RADIUS_TILES: Record<DefenseLevel, number> = {
 /** Splash uses this fraction of the tower’s direct hit raw damage (before armor). */
 export const CANNON_SPLASH_DAMAGE_FRAC = 0.5;
 
-/** Bubble / cannon projectile speed (tiles / sec) — provisional. */
-export const BUBBLE_PROJECTILE_SPEED = 7.5;
+/** Bubble / cannon projectile speed (tiles / sec). */
+export const BUBBLE_PROJECTILE_SPEED = 6;
 export const CANNON_PROJECTILE_SPEED = 14;
 
 export const INK_BLIND_LINGER_SEC = 0.5;

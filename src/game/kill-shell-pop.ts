@@ -11,5 +11,6 @@ export type KillShellPop = {
 export type EnemyKill = KillShellPop & {
   enemyId: string;
   enemyType: EnemyTypeKey;
+  armored?: boolean;
   direction: { dx: number; dz: number };
 };

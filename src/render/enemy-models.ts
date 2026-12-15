@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
+import colossusArmorUrl from "../../assets/enemies/armor/medieval/abyssal-colossus-armor.glb?url";
+import razoreelArmorUrl from "../../assets/enemies/armor/medieval/razoreel-armor.glb?url";
+import stoneclawArmorUrl from "../../assets/enemies/armor/medieval/stoneclaw-armor.glb?url";
 import colossusUrl from "../../assets/enemies/abyssal-colossus/abyssal-colossus.glb?url";
 import razoreelUrl from "../../assets/enemies/razoreel/razoreel.glb?url";
 import stoneclawUrl from "../../assets/enemies/stoneclaw/stoneclaw.glb?url";
@@ -8,17 +11,21 @@ import type { EnemyTypeKey } from "../game/types.js";
 
 /** Longest horizontal dimension in tile units, plus clearance for the swimming eel. */
 const MODEL_CONFIG = {
-  stoneclaw: { url: stoneclawUrl, footprint: 0.94, hoverY: 0 },
-  razoreel: { url: razoreelUrl, footprint: 1.2, hoverY: 0.14 },
-  abyssal_colossus: { url: colossusUrl, footprint: 1.95, hoverY: 0 },
-} satisfies Record<EnemyTypeKey, { url: string; footprint: number; hoverY: number }>;
+  stoneclaw: { url: stoneclawUrl, armorUrl: stoneclawArmorUrl, footprint: 0.94, hoverY: 0 },
+  razoreel: { url: razoreelUrl, armorUrl: razoreelArmorUrl, footprint: 1.2, hoverY: 0.14 },
+  abyssal_colossus: { url: colossusUrl, armorUrl: colossusArmorUrl, footprint: 1.95, hoverY: 0 },
+} satisfies Record<EnemyTypeKey, { url: string; armorUrl: string; footprint: number; hoverY: number }>;
 
 const HP_BAR_CLEARANCE = 0.12;
 const DEATH_BLEND_SECONDS = 0.1;
 
-interface EnemyModelAsset {
+interface EnemyModelVariant {
   template: THREE.Group;
   hpBarY: number;
+}
+
+interface EnemyModelAsset extends EnemyModelVariant {
+  armored?: EnemyModelVariant;
   clips?: {
     move: THREE.AnimationClip;
     idle: THREE.AnimationClip;
@@ -39,6 +46,7 @@ export interface EnemyModelMotion {
 }
 
 const loads = new Map<EnemyTypeKey, Promise<EnemyModelAsset | null>>();
+const armorLoads = new WeakMap<EnemyModelAsset, Promise<EnemyModelVariant | null>>();
 
 function loadEnemyModel(type: EnemyTypeKey): Promise<EnemyModelAsset | null> {
   const cached = loads.get(type);
@@ -101,9 +109,61 @@ function loadEnemyModel(type: EnemyTypeKey): Promise<EnemyModelAsset | null> {
   return promise;
 }
 
-export async function loadEnemyModels(): Promise<EnemyModels> {
+/** Bind an armor-only GLB to the matching joints already animated by the body. */
+export function attachEnemyArmor(bodyScene: THREE.Object3D, armorScene: THREE.Object3D): THREE.SkinnedMesh {
+  const body = bodyScene.getObjectByProperty("isSkinnedMesh", true);
+  const armor = armorScene.getObjectByProperty("isSkinnedMesh", true);
+  if (!(body instanceof THREE.SkinnedMesh) || !(armor instanceof THREE.SkinnedMesh)) {
+    throw new Error("Enemy and armor assets must contain skinned meshes");
+  }
+
+  const bodyJoints = new Map(body.skeleton.bones.map((bone) => [bone.name, bone]));
+  const bones = armor.skeleton.bones.map(({ name }) => {
+    const bone = bodyJoints.get(name);
+    if (!bone) throw new Error(`Armor joint "${name}" is missing from the enemy model`);
+    return bone;
+  });
+  const skeleton = new THREE.Skeleton(bones, armor.skeleton.boneInverses);
+
+  // Preserve the exported pose space before parenting under the body's centered scene.
+  armorScene.updateMatrixWorld(true);
+  armor.matrixWorld.decompose(armor.position, armor.quaternion, armor.scale);
+  bodyScene.add(armor);
+  armor.bind(skeleton, armor.bindMatrix);
+  armor.userData.kind = "enemy_armor";
+  return armor;
+}
+
+function loadArmoredEnemyModel(type: EnemyTypeKey, asset: EnemyModelAsset): Promise<EnemyModelVariant | null> {
+  const cached = armorLoads.get(asset);
+  if (cached) return cached;
+
+  const promise = new GLTFLoader().loadAsync(MODEL_CONFIG[type].armorUrl)
+    .then(({ scene }) => {
+      const template = cloneSkeleton(asset.template) as THREE.Group;
+      const body = template.children[0]!;
+      const armor = attachEnemyArmor(body, scene);
+      template.updateMatrixWorld(true);
+      const armorTop = new THREE.Box3().setFromObject(armor, true).max.y;
+      return { template, hpBarY: Math.max(asset.hpBarY, armorTop + HP_BAR_CLEARANCE) };
+    })
+    .catch((error: unknown) => {
+      armorLoads.delete(asset);
+      console.warn(`[deep-sea] Failed to load ${type} armor visual.`, error);
+      return null;
+    });
+  armorLoads.set(asset, promise);
+  return promise;
+}
+
+export async function loadEnemyModels(armoredTypes?: ReadonlySet<EnemyTypeKey>): Promise<EnemyModels> {
   const types = Object.keys(MODEL_CONFIG) as EnemyTypeKey[];
-  const assets = await Promise.all(types.map(loadEnemyModel));
+  const assets = await Promise.all(types.map(async (type) => {
+    const asset = await loadEnemyModel(type);
+    if (!asset || !armoredTypes?.has(type)) return asset;
+    const armored = await loadArmoredEnemyModel(type, asset);
+    return armored ? { ...asset, armored } : asset;
+  }));
   const models: EnemyModels = {};
   types.forEach((type, i) => {
     const asset = assets[i];
@@ -112,12 +172,14 @@ export async function loadEnemyModels(): Promise<EnemyModels> {
   return models;
 }
 
-export function createEnemyModel(asset: EnemyModelAsset): {
+export function createEnemyModel(asset: EnemyModelAsset, armored = false): {
   model: THREE.Group;
+  hpBarY: number;
   motion?: EnemyModelMotion;
 } {
-  const { template, clips } = asset;
-  if (!clips) return { model: template.clone(true) };
+  const { template, hpBarY } = (armored ? asset.armored : undefined) ?? asset;
+  const { clips } = asset;
+  if (!clips) return { model: template.clone(true), hpBarY };
 
   const model = cloneSkeleton(template) as THREE.Group;
   const mixer = new THREE.AnimationMixer(model);
@@ -128,6 +190,7 @@ export function createEnemyModel(asset: EnemyModelAsset): {
   mixer.update(0);
   return {
     model,
+    hpBarY,
     motion: { mixer, move, idle, death: clips.death, stride: clips.stride, weight: 0 },
   };
 }

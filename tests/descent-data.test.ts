@@ -88,6 +88,13 @@ describe("missionDepths", () => {
     expect(missionDepths(0)).toEqual([]);
     expect(missionDepths(1)[0]!.zoneIndex).toBe(0);
   });
+
+  it("keeps a tutorial trail within the shallows", () => {
+    expect(missionDepths(2, 1)).toEqual([
+      { depth: 50, zoneIndex: 0 },
+      { depth: 150, zoneIndex: 0 },
+    ]);
+  });
 });
 
 describe("depthAtMissionIndex", () => {

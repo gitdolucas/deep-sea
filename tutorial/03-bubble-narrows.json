@@ -1,0 +1,111 @@
+{
+  "id": "tutorial_03_bubble_narrows",
+  "name": "Bubble Narrows",
+  "description": "Build Bubble Shotgun near the last bend to catch grouped Stoneclaws. Razoreels come from the upper trench in wave 2. Cover both routes where they meet.",
+  "difficulty": "normal",
+  "startingShells": 60,
+  "availableDefenses": ["arc_spine", "bubble_shotgun"],
+  "gridSize": [15, 12],
+  "castle": { "position": [12, 10], "hp": 20, "size": [2, 2] },
+  "spawnPoints": [
+    { "id": "spawn_reef", "position": [0, 3], "pathIds": ["path_reef"] },
+    { "id": "spawn_trench", "position": [12, 0], "pathIds": ["path_trench"] }
+  ],
+  "paths": [
+    {
+      "id": "path_reef",
+      "waypoints": [[0, 3], [6, 3], [6, 6], [9, 6], [9, 9], [12, 9], [12, 10]]
+    },
+    {
+      "id": "path_trench",
+      "waypoints": [[12, 0], [12, 4], [9, 4], [9, 9], [12, 9], [12, 10]]
+    }
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 24,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 6,
+          "spawnId": "spawn_reef",
+          "pathId": "path_reef",
+          "interval": 0.9,
+          "delay": 0,
+          "hpMultiplier": 0.85,
+          "speedMultiplier": 1
+        }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 20,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "razoreel",
+          "armored": false,
+          "count": 2,
+          "spawnId": "spawn_trench",
+          "pathId": "path_trench",
+          "interval": 2.5,
+          "delay": 0,
+          "hpMultiplier": 0.58,
+          "speedMultiplier": 1
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 18,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 6,
+          "spawnId": "spawn_reef",
+          "pathId": "path_reef",
+          "interval": 0.9,
+          "delay": 0,
+          "hpMultiplier": 0.9,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "razoreel",
+          "armored": false,
+          "count": 4,
+          "spawnId": "spawn_trench",
+          "pathId": "path_trench",
+          "interval": 2.15,
+          "delay": 5.5,
+          "hpMultiplier": 0.64,
+          "speedMultiplier": 0.96
+        }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "coral_fan", "position": [0.5, 0, 0.5], "rotation": 40, "scale": 0.9 },
+    { "type": "kelp_cluster", "position": [3.5, 0, 0.5], "rotation": 95, "scale": 0.95 },
+    { "type": "rock_small", "position": [5.5, 0, 1.5], "rotation": 25, "scale": 0.8 },
+    { "type": "coral_branch", "position": [8.5, 0, 1.5], "rotation": 118, "scale": 0.9 },
+    { "type": "shell_pile", "position": [11.5, 0, 1.5], "rotation": 65, "scale": 0.85 },
+    { "type": "kelp_cluster", "position": [14.5, 0, 2.5], "rotation": 185, "scale": 0.9 },
+    { "type": "anemone", "position": [1.5, 0, 5.5], "rotation": 22, "scale": 0.85 },
+    { "type": "rock_large", "position": [3.5, 0, 5.5], "rotation": 130, "scale": 0.82 },
+    { "type": "coral_fan", "position": [7.5, 0, 4.5], "rotation": 194, "scale": 0.95 },
+    { "type": "coral_branch", "position": [11.5, 0, 6.5], "rotation": 154, "scale": 0.86 },
+    { "type": "rock_small", "position": [13.5, 0, 5.5], "rotation": 38, "scale": 0.9 },
+    { "type": "kelp_cluster", "position": [0.5, 0, 8.5], "rotation": 140, "scale": 1 },
+    { "type": "shell_pile", "position": [3.5, 0, 9.5], "rotation": 88, "scale": 0.85 },
+    { "type": "coral_branch", "position": [5.5, 0, 8.5], "rotation": 215, "scale": 0.92 },
+    { "type": "coral_fan", "position": [7.5, 0, 10.5], "rotation": 37, "scale": 0.9 },
+    { "type": "rock_small", "position": [10.5, 0, 11.5], "rotation": 46, "scale": 0.8 },
+    { "type": "anemone", "position": [14.5, 0, 8.5], "rotation": 156, "scale": 0.87 }
+  ]
+}

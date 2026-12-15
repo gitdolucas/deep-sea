@@ -170,6 +170,32 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
     }
   }
 
+  if (doc.availableDefenses !== undefined) {
+    const available = doc.availableDefenses;
+    if (!Array.isArray(available)) {
+      push(
+        issues,
+        "shape.availableDefenses",
+        "availableDefenses",
+        "Expected an array of defense types.",
+      );
+    } else {
+      const seen = new Set<DefenseTypeKey>();
+      for (const [index, type] of available.entries()) {
+        if (!DEFENSE_TYPES.has(type) || seen.has(type)) {
+          push(
+            issues,
+            "defense.availability",
+            `availableDefenses[${index}]`,
+            "Expected a unique, known defense type.",
+          );
+          continue;
+        }
+        seen.add(type);
+      }
+    }
+  }
+
   const gridSize = doc.gridSize;
   if (
     !Array.isArray(gridSize) ||
@@ -692,6 +718,14 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
             "group.enemyType",
             `${gPath}.enemyType`,
             "Unknown `enemyType` (see docs/map-schema.md § Enemy Type Keys).",
+          );
+        }
+        if (g.armored !== undefined && typeof g.armored !== "boolean") {
+          push(
+            issues,
+            "group.armored",
+            `${gPath}.armored`,
+            "`armored` must be boolean when provided.",
           );
         }
         if (

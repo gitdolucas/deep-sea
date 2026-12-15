@@ -64,6 +64,30 @@ describe("spawnEnemyFromWaveGroup", () => {
     );
     expect(e).not.toBeNull();
     expect(e!.maxHp).toBe(72);
+    expect(e!.maxArmorHp).toBe(0);
     expect(e!.getPathProgress()).toBe(0);
   });
+
+  it.each(["stoneclaw", "razoreel", "abyssal_colossus"] as const)(
+    "spawns armored %s with a second pool equal to its scaled max HP",
+    (enemyType) => {
+      const enemy = spawnEnemyFromWaveGroup(
+        {
+          enemyType,
+          armored: true,
+          count: 1,
+          spawnId: "s1",
+          pathId: "p1",
+          interval: 0,
+          delay: 0,
+          hpMultiplier: 1.17,
+          speedMultiplier: 1,
+        },
+        new MapController(tinyMap()),
+        "e1",
+      )!;
+      expect(enemy.maxArmorHp).toBe(enemy.maxHp);
+      expect(enemy.armorHp).toBe(enemy.maxArmorHp);
+    },
+  );
 });

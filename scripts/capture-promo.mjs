@@ -9,7 +9,7 @@ import { parseArgs } from "node:util";
 import { createServer } from "vite";
 
 const { values } = parseArgs({
-  options: { draft: { type: "boolean" }, stills: { type: "boolean" }, splash: { type: "boolean" } },
+  options: { draft: { type: "boolean" }, stills: { type: "boolean" } },
 });
 const width = values.draft ? 540 : 1080;
 const height = values.draft ? 960 : 1920;
@@ -102,12 +102,7 @@ try {
   const capture = (frame) => page.evaluate(({ frame, fps }) => window.promo.frame(frame, fps), { frame, fps });
   const sampleFrames = [0, 24, 65, 92, 143, 206, 228, 281, 316, 368, 414, 435];
 
-  if (values.splash) {
-    const png = Buffer.from(await page.evaluate(() => window.promo.splash()), "base64");
-    const name = values.draft ? "deep-abyss-splash-draft.png" : "deep-abyss-splash.png";
-    await writeFile(join(output, name), png);
-    console.log(join(output, name));
-  } else if (values.stills) {
+  if (values.stills) {
     for (const frame of sampleFrames) {
       const jpg = await capture(frame);
       await writeFile(join(output, `promo-still-${frame}.jpg`), Buffer.from(jpg, "base64"));
@@ -115,7 +110,6 @@ try {
   } else {
     const effects = await writeSoundEffects(duration);
     const movie = join(scratch, "reel.mp4");
-    const splash = Buffer.from(await page.evaluate(() => window.promo.splash()), "base64");
     const music = resolve("public/assets/audios/background-music.mp3");
     encoder = spawn(ffmpeg, [
       "-hide_banner", "-loglevel", "warning", "-y",
@@ -148,10 +142,7 @@ try {
     if (code !== 0) throw new Error(`FFmpeg exited with code ${code}`);
     if (errors.length) throw new Error(errors.join("\n"));
     await rename(movie, join(output, filename));
-    if (!values.draft) {
-      await rename(join(scratch, "cover.jpg"), join(output, "deep-abyss-reels-cover.jpg"));
-      await writeFile(join(output, "deep-abyss-splash.png"), splash);
-    }
+    if (!values.draft) await rename(join(scratch, "cover.jpg"), join(output, "deep-abyss-reels-cover.jpg"));
     console.log(join(output, filename));
   }
   if (errors.length) throw new Error(errors.join("\n"));

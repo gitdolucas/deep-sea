@@ -1,3 +1,4 @@
+import { ARMOR_TRIAL_MAP } from "../game/armor-trial-map.js";
 import { MINIMAL_MAP_DOCUMENT } from "../game/minimal-map-document.js";
 import { gridCellKey, pathCellKeySetUnion } from "../game/path-cells.js";
 import type {
@@ -8,12 +9,21 @@ import type {
   PathDefinition,
   SpawnPointDefinition,
   WaveDefinition,
+  WaveGroupDefinition,
 } from "../game/map-types.js";
 import { analyzeMapStrategyHints } from "../game/map-strategy-hints.js";
 import { validateMapDocument } from "../game/map-validation.js";
+import type { EnemyTypeKey } from "../game/types.js";
+import { TUTORIAL_LEVELS } from "./tutorial-levels.js";
 
 const PLAYTEST_SESSION_KEY = "deepSeaPlaytestMap";
 const MAP_BUILDER_DRAFT_KEY = "deepSeaMapBuilderDraft";
+const DEFAULT_WAVE_PREP_SECONDS = 10;
+const WAVE_ENEMY_NAMES: Record<EnemyTypeKey, string> = {
+  stoneclaw: "Stoneclaw",
+  razoreel: "Razoreel",
+  abyssal_colossus: "Abyssal Colossus",
+};
 
 const DECORATION_OPTIONS: DecorationTypeKey[] = [
   "coral_branch",
@@ -84,6 +94,7 @@ function elField(
   wrap.className = className;
   const lab = document.createElement("label");
   lab.textContent = label;
+  if (child.id) lab.htmlFor = child.id;
   wrap.append(lab, child);
   return wrap;
 }
@@ -284,10 +295,22 @@ btnPlaytest.type = "button";
 btnPlaytest.className = "secondary";
 btnPlaytest.textContent = "Playtest";
 
+const selectTutorialMap = document.createElement("select");
+selectTutorialMap.id = "tutorialMap";
+for (const level of TUTORIAL_LEVELS) {
+  selectTutorialMap.add(new Option(`${level.number} · ${level.name}`, level.id));
+}
+
 const btnLoadTutorial = document.createElement("button");
 btnLoadTutorial.type = "button";
 btnLoadTutorial.className = "secondary";
 btnLoadTutorial.textContent = "Load tutorial map";
+btnLoadTutorial.disabled = TUTORIAL_LEVELS.length === 0;
+
+const btnLoadArmorTrial = document.createElement("button");
+btnLoadArmorTrial.type = "button";
+btnLoadArmorTrial.className = "secondary";
+btnLoadArmorTrial.textContent = "Load Armor Trial";
 
 const legend = document.createElement("div");
 legend.className = "map-builder__legend";
@@ -407,10 +430,47 @@ decoWrap.append(decoGrid, decoRow2);
 
 const secDeco = section("Decorations", [elField("Type, Y, rotation°, scale", decoWrap)]);
 
+const selectWave = document.createElement("select");
+selectWave.id = "wave-select";
+const waveGroups = document.createElement("ul");
+waveGroups.className = "map-builder__wave-groups";
+
+const selectWaveEnemy = document.createElement("select");
+selectWaveEnemy.id = "wave-enemy";
+for (const [key, name] of Object.entries(WAVE_ENEMY_NAMES)) {
+  selectWaveEnemy.add(new Option(name, key));
+}
+
+const inputWaveCount = document.createElement("input");
+inputWaveCount.id = "wave-enemy-count";
+inputWaveCount.type = "number";
+inputWaveCount.min = "1";
+inputWaveCount.step = "1";
+inputWaveCount.value = "1";
+
+function armorCheckbox(labelText: string, checked = false): HTMLLabelElement {
+  const label = document.createElement("label");
+  label.className = "map-builder__wave-armor";
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = checked;
+  label.append(input, labelText);
+  return label;
+}
+
+const newGroupArmor = armorCheckbox("Armor for new group");
+const inputWaveArmor = newGroupArmor.querySelector("input")!;
+const btnAddWaveGroup = document.createElement("button");
+btnAddWaveGroup.type = "button";
+btnAddWaveGroup.className = "map-builder__mini";
+btnAddWaveGroup.textContent = "Add enemy group";
+
+const addGroupActions = document.createElement("div");
+addGroupActions.className = "map-builder__wave-actions";
+addGroupActions.append(newGroupArmor, btnAddWaveGroup);
+
 const wavesNote = document.createElement("p");
 wavesNote.className = "map-builder__waves-note";
-wavesNote.textContent =
-  "Wave data starts empty. Playtest injects a single Stoneclaw wave (first path + spawn) when you have no waves; export stays as authored. Full wave JSON lives in shipped maps and a future editor.";
 
 sidebarBody.append(
   hintP,
@@ -418,7 +478,14 @@ sidebarBody.append(
   secGrid,
   secTools,
   secDeco,
-  section("Waves", [wavesNote]),
+  section("Waves", [
+    elField("Wave", selectWave),
+    waveGroups,
+    elField("Enemy", selectWaveEnemy),
+    elField("Count", inputWaveCount),
+    addGroupActions,
+    wavesNote,
+  ]),
   section("Validation", [
     elField("Schema (blocking for download / playtest)", errorsEl),
     elField("Layout hints (deep-sea-map-strategy)", hintsEl),
@@ -431,8 +498,8 @@ sidebarBody.append(
     row1.append(btnDownload, btnPlaytest);
     const row2 = document.createElement("div");
     row2.className = "map-builder__actions-row";
-    row2.append(btnLoadTutorial);
-    a.append(row1, row2);
+    row2.append(btnLoadTutorial, btnLoadArmorTrial);
+    a.append(row1, elField("Tutorial map", selectTutorialMap), row2);
     return a;
   })(),
 );
@@ -515,7 +582,76 @@ function syncFormFromState(): void {
   inputDecoRot.value = String(decoRot);
   inputDecoScale.value = String(decoScale);
 
+  syncWaveEditor();
   refreshBottomToolbar();
+}
+
+function activeWaveLane() {
+  const spawn = state.spawnPoints.find((s) => s.id === selectedSpawnId);
+  const path = state.paths.find((p) => p.id === selectedPathId);
+  if (!spawn || !path || path.waypoints.length < 2) return null;
+  return { spawnId: spawn.id, pathId: path.id };
+}
+
+function syncWaveLane(): void {
+  const lane = activeWaveLane();
+  const count = inputWaveCount.valueAsNumber;
+  btnAddWaveGroup.disabled = !lane || !Number.isSafeInteger(count) || count < 1;
+  wavesNote.textContent = lane
+    ? `New groups use the active lane (${lane.spawnId} → ${lane.pathId}).`
+    : "Paint or select a spawn and a path to add enemy groups.";
+}
+
+function syncWaveEditor(selection = selectWave.selectedIndex < 0 ? "0" : selectWave.value): void {
+  selectWave.replaceChildren(
+    ...state.waves.map((wave, index) => new Option(`Wave ${wave.wave}`, String(index))),
+    new Option("New wave", ""),
+  );
+  selectWave.value = selection;
+  if (selectWave.selectedIndex < 0) selectWave.value = "";
+  renderWaveGroups();
+  syncWaveLane();
+}
+
+function renderWaveGroups(): void {
+  waveGroups.replaceChildren();
+  if (selectWave.value === "") return;
+  const waveIndex = Number(selectWave.value);
+  const wave = state.waves[waveIndex]!;
+  wave.groups.forEach((group, groupIndex) => {
+    const row = document.createElement("li");
+    const name = document.createElement("span");
+    const enemyName = WAVE_ENEMY_NAMES[group.enemyType];
+    name.textContent = `${group.count} × ${enemyName}`;
+    name.title = `${group.spawnId} → ${group.pathId}`;
+    const armor = armorCheckbox("Armor", group.armored === true);
+    const checkbox = armor.querySelector("input")!;
+    checkbox.setAttribute("aria-label", `Armor for ${enemyName}, group ${groupIndex + 1}`);
+    checkbox.addEventListener("change", () => {
+      group.armored = checkbox.checked;
+    });
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "map-builder__mini";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `Remove ${enemyName} group ${groupIndex + 1}`);
+    remove.addEventListener("click", () => {
+      const groups = wave.groups.filter((_, index) => index !== groupIndex);
+      if (groups.length > 0) {
+        wave.groups = groups;
+        if (group.enemyType === "abyssal_colossus") {
+          wave.isBoss = groups.some((g) => g.enemyType === "abyssal_colossus");
+        }
+      } else {
+        state.waves = state.waves.filter((_, index) => index !== waveIndex);
+      }
+      syncWaveEditor();
+      showValidation();
+    });
+    row.append(name, armor, remove);
+    waveGroups.append(row);
+  });
 }
 
 function refreshBottomToolbar(): void {
@@ -871,9 +1007,7 @@ function replacePath(id: string, def: PathDefinition): void {
 
 function exportDoc(): MapDocument {
   syncStateFromFormMeta();
-  const raw = structuredClone(state) as MapDocument & { description?: string };
-  delete raw.description;
-  return raw as MapDocument;
+  return cloneDoc(state);
 }
 
 /** One test wave for playtest when the draft has paths + spawns but no `waves` yet. */
@@ -884,7 +1018,7 @@ function ensurePlayableWavesForPlaytest(doc: MapDocument): MapDocument {
   if (!p || !s || p.waypoints.length < 2) return doc;
   const stub: WaveDefinition = {
     wave: 1,
-    prepTime: 10,
+    prepTime: DEFAULT_WAVE_PREP_SECONDS,
     isBoss: false,
     groups: [
       {
@@ -920,10 +1054,47 @@ btnCleanup.addEventListener("click", () => {
 
 selectPath.addEventListener("change", () => {
   selectedPathId = selectPath.value;
+  syncWaveLane();
 });
 
 selectSpawn.addEventListener("change", () => {
   selectedSpawnId = selectSpawn.value;
+  syncWaveLane();
+});
+
+selectWave.addEventListener("change", renderWaveGroups);
+inputWaveCount.addEventListener("input", syncWaveLane);
+btnAddWaveGroup.addEventListener("click", () => {
+  const lane = activeWaveLane();
+  if (!lane || btnAddWaveGroup.disabled) return;
+  const enemyType = selectWaveEnemy.value as EnemyTypeKey;
+  const group: WaveGroupDefinition = {
+    ...lane,
+    enemyType,
+    armored: inputWaveArmor.checked,
+    count: inputWaveCount.valueAsNumber,
+    interval: 1,
+    delay: 0,
+    hpMultiplier: 1,
+    speedMultiplier: 1,
+  };
+  const isBoss = enemyType === "abyssal_colossus";
+  const waveIndex = selectWave.value === "" ? state.waves.length : Number(selectWave.value);
+  const wave = state.waves[waveIndex];
+  if (wave) {
+    wave.groups = [...wave.groups, group];
+    wave.isBoss ||= isBoss;
+  } else {
+    const lastNumber = Math.max(0, ...state.waves.map((w) => w.wave));
+    state.waves = [...state.waves, {
+      wave: lastNumber + 1,
+      prepTime: DEFAULT_WAVE_PREP_SECONDS,
+      isBoss,
+      groups: [group],
+    }];
+  }
+  syncWaveEditor(String(waveIndex));
+  showValidation();
 });
 
 btnNewPath.addEventListener("click", () => {
@@ -1047,27 +1218,38 @@ function cleanWholeMapLayout(): void {
   const preserve = {
     id: state.id,
     name: state.name,
+    description: state.description,
     difficulty: state.difficulty,
     startingShells: state.startingShells,
+    availableDefenses: state.availableDefenses,
   };
   state = cloneDoc(MINIMAL_MAP_DOCUMENT);
   state.id = preserve.id;
   state.name = preserve.name;
+  state.description = preserve.description;
   state.difficulty = preserve.difficulty;
   state.startingShells = preserve.startingShells;
+  state.availableDefenses = preserve.availableDefenses;
   selectedPathId = state.paths[0]?.id ?? "";
   selectedSpawnId = state.spawnPoints[0]?.id ?? "";
   syncFormFromState();
   rebuildGrid();
 }
 
-btnLoadTutorial.addEventListener("click", () => {
-  state = cloneDoc(MINIMAL_MAP_DOCUMENT);
+function loadDraft(doc: MapDocument): void {
+  state = cloneDoc(doc);
   selectedPathId = state.paths[0]?.id ?? "";
   selectedSpawnId = state.spawnPoints[0]?.id ?? "";
+  selectWave.selectedIndex = -1;
   syncFormFromState();
   rebuildGrid();
+}
+
+btnLoadTutorial.addEventListener("click", () => {
+  const level = TUTORIAL_LEVELS[selectTutorialMap.selectedIndex];
+  if (level) loadDraft(level.document);
 });
+btnLoadArmorTrial.addEventListener("click", () => loadDraft(ARMOR_TRIAL_MAP));
 
 btnCleanWholeMap.addEventListener("click", () => {
   cleanWholeMapLayout();
@@ -1085,6 +1267,9 @@ function tryRestoreFromSession(): boolean {
     state = cloneDoc(parsed as MapDocument);
     selectedPathId = state.paths[0]?.id ?? "";
     selectedSpawnId = state.spawnPoints[0]?.id ?? "";
+    if (TUTORIAL_LEVELS.some((level) => level.id === state.id)) {
+      selectTutorialMap.value = state.id;
+    }
     return true;
   } catch {
     return false;

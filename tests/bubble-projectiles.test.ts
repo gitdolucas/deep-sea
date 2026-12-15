@@ -14,6 +14,28 @@ describe("bubble projectiles", () => {
     expect(spawnBubbleVolley([0, 0], [1, 0], 3).length).toBe(7);
   });
 
+  it.each([[1, 4], [2, 5], [3, 6]] as const)(
+    "moves level %i bubbles at 6 tiles/sec up to %i tiles",
+    (level, range) => {
+      const volley = spawnBubbleVolley([2, 3], [9, 8], level);
+      const active = [...volley];
+      const enemies = new Map<string, EnemyController>();
+      const economy = new EconomyController({ shells: 0 });
+
+      tickBubbleProjectiles(active, 0.5, enemies, economy);
+      expect(active).toHaveLength(volley.length);
+      for (const bubble of active) {
+        expect(Math.hypot(bubble.gx - 2, bubble.gz - 3)).toBeCloseTo(3);
+      }
+
+      tickBubbleProjectiles(active, 1, enemies, economy);
+      expect(active).toHaveLength(0);
+      for (const bubble of volley) {
+        expect(Math.hypot(bubble.gx - 2, bubble.gz - 3)).toBeCloseTo(range);
+      }
+    },
+  );
+
   it("emits pop FX when a bubble connects", () => {
     const stoneclaw = new EnemyController({
       id: "claw1",
@@ -45,28 +67,29 @@ describe("bubble projectiles", () => {
     expect(columns[0]!.to).toBeDefined();
   });
 
-  it("hits Stoneclaw along the travel segment (no tunneling on large dt)", () => {
-    /** On path x-axis at [1,0]; bubble flies from (0,0) toward +x. One big step skips past x=1 if we only test the endpoint. */
-    const stoneclaw = new EnemyController({
-      id: "claw1",
-      enemyType: "stoneclaw",
-      pathId: "p",
-      waypoints: [
-        [0, 0],
-        [10, 0],
-      ],
-      pathProgress: 0.1,
-      hp: 40,
-      maxHp: 40,
-      speedMultiplier: 1,
-    });
-    expect(stoneclaw.getGridPosition()[0]).toBeCloseTo(1, 5);
+  it.each([[3, 17], [4, 17], [4.1, 40]])(
+    "clips the last flight segment with a Stoneclaw at %d tiles",
+    (x, expectedHp) => {
+      const stoneclaw = new EnemyController({
+        id: "claw1",
+        enemyType: "stoneclaw",
+        pathId: "p",
+        waypoints: [
+          [x, 0],
+          [10, 0],
+        ],
+        pathProgress: 0,
+        hp: 40,
+        maxHp: 40,
+        speedMultiplier: 1,
+      });
 
-    const enemies = new Map([[stoneclaw.id, stoneclaw]]);
-    const economy = new EconomyController({ shells: 0 });
-    const projs = spawnBubbleVolley([0, 0], [8, 0], 1);
-    const before = stoneclaw.hp;
-    tickBubbleProjectiles(projs, 0.45, enemies, economy);
-    expect(stoneclaw.hp).toBeLessThan(before);
-  });
+      const enemies = new Map([[stoneclaw.id, stoneclaw]]);
+      const economy = new EconomyController({ shells: 0 });
+      const projs = spawnBubbleVolley([0, 0], [8, 0], 1);
+      tickBubbleProjectiles(projs, 1, enemies, economy);
+      expect(stoneclaw.hp).toBe(expectedHp);
+      expect(projs).toHaveLength(0);
+    },
+  );
 });

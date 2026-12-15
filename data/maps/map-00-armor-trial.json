@@ -1,0 +1,56 @@
+{
+  "id": "armor-trial",
+  "name": "Armor Trial",
+  "description": "Compare one enemy per lane under matching Tideheart fire. The east lane equips medieval armor.",
+  "difficulty": "normal",
+  "startingShells": 220,
+  "gridSize": [13, 13],
+  "castle": { "position": [6, 1], "hp": 60, "size": [1, 1] },
+  "spawnPoints": [
+    { "id": "west-spawn", "position": [3, 11], "pathIds": ["west-lane"] },
+    { "id": "east-spawn", "position": [9, 11], "pathIds": ["east-lane"] }
+  ],
+  "paths": [
+    { "id": "west-lane", "waypoints": [[3, 11], [3, 3], [6, 3], [6, 1]] },
+    { "id": "east-lane", "waypoints": [[9, 11], [9, 3], [6, 3], [6, 1]] }
+  ],
+  "defenses": [
+    { "id": "west-laser", "type": "tideheart_laser", "position": [2, 5], "level": 1, "targetMode": "closest" },
+    { "id": "east-laser", "type": "tideheart_laser", "position": [10, 5], "level": 1, "targetMode": "closest" }
+  ],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 8,
+      "isBoss": false,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 1, "spawnId": "west-spawn", "pathId": "west-lane", "interval": 1, "delay": 0, "hpMultiplier": 1.35, "speedMultiplier": 0.45 },
+        { "enemyType": "stoneclaw", "armored": true, "count": 1, "spawnId": "east-spawn", "pathId": "east-lane", "interval": 1, "delay": 0, "hpMultiplier": 1.35, "speedMultiplier": 0.45 }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 6,
+      "isBoss": false,
+      "groups": [
+        { "enemyType": "razoreel", "count": 1, "spawnId": "west-spawn", "pathId": "west-lane", "interval": 1, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 0.35 },
+        { "enemyType": "razoreel", "armored": true, "count": 1, "spawnId": "east-spawn", "pathId": "east-lane", "interval": 1, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 0.35 }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 6,
+      "isBoss": true,
+      "groups": [
+        { "enemyType": "abyssal_colossus", "count": 1, "spawnId": "west-spawn", "pathId": "west-lane", "interval": 1, "delay": 0, "hpMultiplier": 0.115, "speedMultiplier": 1.45 },
+        { "enemyType": "abyssal_colossus", "armored": true, "count": 1, "spawnId": "east-spawn", "pathId": "east-lane", "interval": 1, "delay": 0, "hpMultiplier": 0.115, "speedMultiplier": 1.45 }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "coral_fan", "position": [1, 0, 10], "rotation": -0.45, "scale": 0.8 },
+    { "type": "coral_fan", "position": [11, 0, 10], "rotation": 0.45, "scale": 0.8 },
+    { "type": "rock_small", "position": [0, 0, 4], "rotation": 0.2, "scale": 0.8 },
+    { "type": "rock_small", "position": [12, 0, 4], "rotation": -0.2, "scale": 0.8 }
+  ]
+}

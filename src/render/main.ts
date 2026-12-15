@@ -1,3 +1,4 @@
+import { ARMOR_TRIAL_MAP } from "../game/armor-trial-map.js";
 import { MINIMAL_MAP_DOCUMENT } from "../game/minimal-map-document.js";
 import { CRACA_DEMO_MAP } from "../game/craca-demo-map.js";
 import { validateMapDocument } from "../game/map-validation.js";
@@ -5,6 +6,7 @@ import type { MapDocument } from "../game/map-types.js";
 import { GameApp, type MissionEndNavigation } from "./GameApp.js";
 import { loadSceneAssets } from "./scene-assets.js";
 import { LEVELS, type LevelEntry } from "./levels.js";
+import { TUTORIAL_LEVELS } from "./tutorial-levels.js";
 import { DescentMenu } from "./descent-menu.js";
 import { markMissionCleared } from "./campaign-progress.js";
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
@@ -28,10 +30,11 @@ if (shouldMountCannonDnaHelixLeva()) {
 }
 
 const PLAYTEST_SESSION_KEY = "deepSeaPlaytestMap";
+const tutorial = ["/tutorial", "/tutorial/", "/tutorial/index.html"].includes(location.pathname);
 
 /** Captured on first load so playtest return survives any later `history` tweaks. */
 const MAP_BUILDER_PLAYTEST_RETURN =
-  new URLSearchParams(location.search).get("mapBuilderReturn") === "1";
+  !tutorial && new URLSearchParams(location.search).get("mapBuilderReturn") === "1";
 
 function takePlaytestDocument(): MapDocument | null {
   try {
@@ -59,6 +62,25 @@ const cracaDemoControls = document.getElementById("cracaDemoControls");
 const skipToContent = document.getElementById(
   "skipToContent",
 ) as HTMLAnchorElement | null;
+
+if (tutorial) {
+  document.title = "Tutorial · Deep Abyss";
+  mainMenu?.setAttribute("data-trail", "tutorial");
+  for (const [id, text] of Object.entries({
+    mainMenuEyebrow: "Deep Abyss · Training",
+    mainMenuTitle: "Tutorial",
+    mainMenuTagline: "Read the routes, place your defenses, and protect the Citadel.",
+    descentTrailName: "Tutorial",
+  })) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = text;
+  }
+  const trailLink = document.querySelector<HTMLAnchorElement>("#descentTrailLink");
+  if (trailLink) {
+    trailLink.href = "/";
+    trailLink.textContent = "Back to campaign";
+  }
+}
 
 function syncSkipLinkTarget(): void {
   if (!skipToContent) return;
@@ -103,10 +125,12 @@ const CAMPAIGN: readonly LevelEntry[] =
         },
       ];
 
+const trailLevels = tutorial ? TUTORIAL_LEVELS : CAMPAIGN;
 const descent = mainMenu
   ? new DescentMenu({
       root: mainMenu,
-      levels: CAMPAIGN,
+      levels: trailLevels,
+      tutorial,
       onDive: (doc) => startMission(doc, { campaign: true, keepMenu: true }),
       onReveal: () => app?.start(),
       onHidden: () => {
@@ -119,8 +143,6 @@ const descent = mainMenu
 
 syncSkipLinkTarget();
 
-const playtestDocument = takePlaytestDocument();
-
 function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
   const doc = activeMissionDoc;
   if (!doc) {
@@ -131,15 +153,16 @@ function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
       hasNextMap: false,
     };
   }
-  const idx = LEVELS.findIndex((level) => level.id === doc.id);
-  const hasNext = idx >= 0 && idx < LEVELS.length - 1;
+  const levels = campaign ? trailLevels : LEVELS;
+  const idx = levels.findIndex((level) => level.id === doc.id);
+  const hasNext = idx >= 0 && idx < levels.length - 1;
   return {
     retry: () => {
       void startMission(doc, { campaign });
     },
     nextMap: () => {
       if (!gameMount || idx < 0) return;
-      const next = LEVELS[idx + 1];
+      const next = levels[idx + 1];
       if (!next) return;
       void startMission(next.document);
     },
@@ -216,7 +239,7 @@ async function startMission(
   app?.dispose();
   app = null;
   try {
-    const assets = await loadSceneAssets();
+    const assets = await loadSceneAssets(doc.waves);
     if (request !== missionRequest) return false;
     const mission = new GameApp(doc, gameMount, buildMissionEndNav(Boolean(opts.campaign)), ...assets);
     app = mission;
@@ -269,8 +292,14 @@ window.addEventListener(
   true,
 );
 
-if (playtestDocument) {
-  void startMission(playtestDocument);
-} else if (new URLSearchParams(location.search).get("craca") === "1") {
-  void startMission(CRACA_DEMO_MAP);
+if (!tutorial) {
+  const playtestDocument = takePlaytestDocument();
+  const params = new URLSearchParams(location.search);
+  if (playtestDocument) {
+    void startMission(playtestDocument);
+  } else if (params.get("armor") === "1") {
+    void startMission(ARMOR_TRIAL_MAP);
+  } else if (params.get("craca") === "1") {
+    void startMission(CRACA_DEMO_MAP);
+  }
 }

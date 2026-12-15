@@ -5,7 +5,7 @@ import type { MapDocument } from "../game/map-types.js";
 import type { BubbleColumnFxEvent } from "../game/bubble-column-fx-events.js";
 import type { BubbleProjectileState } from "../game/bubble-projectiles.js";
 import { spawnBubbleVolley } from "../game/bubble-projectiles.js";
-import { auraRadiusTiles, fireIntervalFor } from "../game/damage-resolver.js";
+import { attackRangeTiles, auraRadiusTiles, fireIntervalFor } from "../game/damage-resolver.js";
 import type { CannonProjectileState } from "../game/cannon-projectiles.js";
 import type { EnemyTypeKey, GridPos } from "../game/types.js";
 import { validateMapDocument } from "../game/map-validation.js";
@@ -174,8 +174,13 @@ const PATH_GALLERY_KINDS: readonly PathCellMaterialKey[] = [
 ];
 
 /** Bubble Shotgun showcase: L1 volley from tower → aim; matches impact column offset in `bubble-projectiles`. */
+const BUBBLE_SHOTGUN_LEVEL = 1;
 const BUBBLE_SHOTGUN_TOWER: GridPos = [17, 8];
-const BUBBLE_SHOTGUN_AIM: GridPos = [23, 8];
+const BUBBLE_SHOTGUN_RANGE = attackRangeTiles("bubble_shotgun", BUBBLE_SHOTGUN_LEVEL);
+const BUBBLE_SHOTGUN_AIM: GridPos = [
+  BUBBLE_SHOTGUN_TOWER[0] + BUBBLE_SHOTGUN_RANGE,
+  BUBBLE_SHOTGUN_TOWER[1],
+];
 const BUBBLE_SHOTGUN_FLIGHT_END_TICK = 0.55;
 const BUBBLE_COLUMN_VEL_TILES = 0.4;
 
@@ -205,7 +210,6 @@ export class VisualShowcaseApp {
   private bubbleColumnFreePool: THREE.Points[] = [];
   private bubblePopRings: BubblePopRing[] = [];
   private readonly bubbleShotgunBase: readonly BubbleProjectileState[];
-  private readonly bubbleShotgunFlightDist: number;
   private readonly cannonProjectileGroup = new THREE.Group();
   private cannonProjectilePool: THREE.Mesh[] = [];
   private cannonBlastDecals: CannonBlastDecal[] = [];
@@ -271,13 +275,10 @@ export class VisualShowcaseApp {
     this.razoreelTextures = razoreelTextures ?? null;
     this.abyssalColossusTextures = abyssalColossusTextures ?? null;
 
-    const aimDx = BUBBLE_SHOTGUN_AIM[0] - BUBBLE_SHOTGUN_TOWER[0];
-    const aimDz = BUBBLE_SHOTGUN_AIM[1] - BUBBLE_SHOTGUN_TOWER[1];
-    this.bubbleShotgunFlightDist = Math.max(0.2, Math.hypot(aimDx, aimDz));
     this.bubbleShotgunBase = spawnBubbleVolley(
       BUBBLE_SHOTGUN_TOWER,
       BUBBLE_SHOTGUN_AIM,
-      1,
+      BUBBLE_SHOTGUN_LEVEL,
     );
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -694,7 +695,7 @@ export class VisualShowcaseApp {
       return [];
     }
     const flightT = Math.min(1, tick / BUBBLE_SHOTGUN_FLIGHT_END_TICK);
-    const dist = this.bubbleShotgunFlightDist * flightT;
+    const dist = BUBBLE_SHOTGUN_RANGE * flightT;
     const sx = BUBBLE_SHOTGUN_TOWER[0];
     const sz = BUBBLE_SHOTGUN_TOWER[1];
     return this.bubbleShotgunBase.map((p) => ({

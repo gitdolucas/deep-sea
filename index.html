@@ -3661,6 +3661,26 @@
         text-wrap: pretty;
       }
 
+      .descent__trail-link {
+        min-height: 44px;
+        padding: 0 14px;
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--d-line);
+        border-radius: 12px;
+        background: var(--d-panel);
+        color: var(--d-glow);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .descent__trail-link:hover,
+      .descent__trail-link:focus-visible {
+        border-color: var(--d-glow);
+        color: #fff;
+      }
+
       .descent__quick {
         min-height: 46px;
         max-width: min(210px, 48vw);
@@ -3829,12 +3849,20 @@
           0 0 40px rgba(0, 212, 255, 0.45);
       }
 
-      .descent-node:hover .descent-node__port,
+      .descent-node:enabled:hover .descent-node__port,
       .descent-node:focus-visible .descent-node__port {
         transform: scale(1.09);
         box-shadow:
           0 0 0 2px var(--d-cyan),
           0 0 48px rgba(0, 212, 255, 0.5);
+      }
+
+      .is-locked .descent-node {
+        cursor: not-allowed;
+      }
+
+      .is-locked .descent-node__port {
+        opacity: 0.55;
       }
 
       .descent-node__pulse {
@@ -3920,6 +3948,16 @@
         color: var(--diff);
       }
 
+      .descent-node__lock {
+        color: var(--d-glow);
+        font-size: 12px;
+        text-wrap: pretty;
+      }
+
+      .descent-node__lock:empty {
+        display: none;
+      }
+
       .descent__zone {
         position: absolute;
         left: 0;
@@ -3964,6 +4002,10 @@
 
       .descent__floor .descent__eyebrow {
         color: #ff9a9a;
+      }
+
+      #mainMenu[data-trail="tutorial"] .descent__floor {
+        display: none;
       }
 
       .descent__bubbles {
@@ -4951,6 +4993,11 @@
         display: none !important;
       }
 
+      #gameplayTips[data-mission-tip] .gameplay-tips__meta,
+      #gameplayTips[data-mission-tip] .gameplay-tips__nav {
+        display: none;
+      }
+
       @keyframes gameplayTipsFloat {
         0%,
         100% {
@@ -5128,7 +5175,7 @@
             <span></span><span></span><span></span>
           </div>
           <header class="descent__hero">
-            <p class="descent__eyebrow descent__eyebrow--glow">
+            <p id="mainMenuEyebrow" class="descent__eyebrow descent__eyebrow--glow">
               The Abyssal Compact · Campaign
             </p>
             <h1 id="mainMenuTitle" class="descent__title">Deep Abyss</h1>
@@ -5136,6 +5183,7 @@
               Trenches between the last light and the Null Trench. Choose where
               to make your stand.
             </p>
+            <a id="descentTrailLink" class="descent__trail-link" href="/tutorial">Tutorial</a>
           </header>
           <div class="descent__track" id="descentTrack">
             <svg class="descent__path" id="descentPath" aria-hidden="true" focusable="false">
@@ -5174,7 +5222,7 @@
       <div class="descent__chrome">
         <div class="descent__topbar">
           <p class="descent__where descent__eyebrow">
-            <span>The Descent</span><span aria-hidden="true">·</span
+            <span id="descentTrailName">The Descent</span><span aria-hidden="true">·</span
             ><span id="descentZone">Sunlit Shallows</span
             ><span class="descent__where-depth" data-descent-depth>0 m</span>
           </p>
@@ -5446,9 +5494,7 @@
           <p
             id="hudHotkeyHint"
             class="hud-hotkey-hint hud-hotkey-hint--armory"
-          >
-            Keys 1–4 select a defense
-          </p>
+          ></p>
           <section id="section-armory" class="hud-armory" aria-label="Defense inventory">
             <div
               id="defenseInventoryScrollWrap"

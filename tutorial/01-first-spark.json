@@ -1,0 +1,100 @@
+{
+  "id": "tutorial_01_first_spark",
+  "name": "First Spark",
+  "description": "Place Arc Spine inside the first bend. Its lightning jumps between nearby Stoneclaws. Use the shells they drop to build a second tower.",
+  "difficulty": "normal",
+  "startingShells": 45,
+  "availableDefenses": ["arc_spine"],
+  "gridSize": [13, 11],
+  "castle": { "position": [10, 8], "hp": 20, "size": [2, 2] },
+  "spawnPoints": [
+    { "id": "spawn_trench", "position": [0, 2], "pathIds": ["path_bend"] }
+  ],
+  "paths": [
+    { "id": "path_bend", "waypoints": [[0, 2], [7, 2], [7, 7], [10, 7], [10, 8]] }
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 25,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 4,
+          "spawnId": "spawn_trench",
+          "pathId": "path_bend",
+          "interval": 3.2,
+          "delay": 0,
+          "hpMultiplier": 0.8,
+          "speedMultiplier": 1
+        }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 18,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 6,
+          "spawnId": "spawn_trench",
+          "pathId": "path_bend",
+          "interval": 0.95,
+          "delay": 0,
+          "hpMultiplier": 0.8,
+          "speedMultiplier": 1
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 15,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 5,
+          "spawnId": "spawn_trench",
+          "pathId": "path_bend",
+          "interval": 0.8,
+          "delay": 0,
+          "hpMultiplier": 1,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 5,
+          "spawnId": "spawn_trench",
+          "pathId": "path_bend",
+          "interval": 0.8,
+          "delay": 5.5,
+          "hpMultiplier": 1,
+          "speedMultiplier": 1
+        }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "coral_fan", "position": [0.4, 0, 0.5], "rotation": 15, "scale": 0.8 },
+    { "type": "kelp_cluster", "position": [3.5, 0, 0.5], "rotation": 30, "scale": 0.95 },
+    { "type": "coral_branch", "position": [6.5, 0, 0.5], "rotation": 100, "scale": 0.8 },
+    { "type": "rock_small", "position": [9.5, 0, 1.5], "rotation": 45, "scale": 0.85 },
+    { "type": "shell_pile", "position": [12.5, 0, 2.5], "rotation": 90, "scale": 0.9 },
+    { "type": "anemone", "position": [1.5, 0, 4.5], "rotation": 25, "scale": 0.85 },
+    { "type": "rock_large", "position": [3.5, 0, 5.5], "rotation": 110, "scale": 0.8 },
+    { "type": "coral_branch", "position": [5.5, 0, 7.5], "rotation": 240, "scale": 1 },
+    { "type": "coral_fan", "position": [10.5, 0, 4.5], "rotation": 160, "scale": 0.9 },
+    { "type": "rock_small", "position": [12.5, 0, 6.5], "rotation": 15, "scale": 0.9 },
+    { "type": "kelp_cluster", "position": [1.5, 0, 8.5], "rotation": 60, "scale": 1 },
+    { "type": "shell_pile", "position": [3.5, 0, 10.5], "rotation": 130, "scale": 0.85 },
+    { "type": "rock_small", "position": [7.5, 0, 10.5], "rotation": 20, "scale": 0.95 },
+    { "type": "coral_fan", "position": [12.5, 0, 10.5], "rotation": 220, "scale": 0.8 }
+  ]
+}

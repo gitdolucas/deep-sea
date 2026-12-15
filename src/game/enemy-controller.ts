@@ -10,13 +10,13 @@ import {
   VIBRATION_DOT_LINGER_SEC,
 } from "./combat-balance.js";
 import { getCannonLiftFxTuning } from "./cannon-hit-fx-tuning.js";
+import { ENEMY_ARMOR } from "./enemy-stats.js";
 
 const ARC_BURN_TICK_COUNT = Math.round(ARC_BURN_DURATION / ARC_BURN_TICK_INTERVAL);
-import { ENEMY_ARMOR } from "./enemy-stats.js";
 
 const BASE_SPEED_TILES_PER_SEC: Record<EnemyTypeKey, number> = {
   stoneclaw: 1.5,
-  razoreel: 1.1,
+  razoreel: 2.2,
   abyssal_colossus: 0.35,
 };
 
@@ -38,6 +38,8 @@ export class EnemyController {
   private pathProgress: number;
   hp: number;
   readonly maxHp: number;
+  armorHp: number;
+  readonly maxArmorHp: number;
   speedMultiplier: number;
 
   private auraSlowFrac = 0;
@@ -70,6 +72,8 @@ export class EnemyController {
     this.pathProgress = input.pathProgress;
     this.hp = input.hp;
     this.maxHp = input.maxHp;
+    this.maxArmorHp = input.maxArmorHp ?? 0;
+    this.armorHp = this.maxArmorHp;
     this.speedMultiplier = input.speedMultiplier;
   }
 
@@ -288,7 +292,9 @@ export class EnemyController {
 
   applyDamage(amount: number): void {
     if (amount <= 0 || !this.isAlive()) return;
-    this.hp = Math.max(0, this.hp - amount);
+    const absorbed = Math.min(this.armorHp, amount);
+    this.armorHp -= absorbed;
+    this.hp = Math.max(0, this.hp - (amount - absorbed));
   }
 
   private effectiveSpeedTilesPerSec(): number {

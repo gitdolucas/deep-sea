@@ -39,6 +39,7 @@ export interface EnemyInstanceInput {
   pathProgress: number;
   hp: number;
   maxHp: number;
+  maxArmorHp?: number;
   speedMultiplier: number;
 }
 

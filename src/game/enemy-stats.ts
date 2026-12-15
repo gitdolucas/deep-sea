@@ -2,9 +2,15 @@ import type { EnemyTypeKey } from "./types.js";
 
 /**
  * Scales spawn HP and citadel leak damage for all enemy types.
- * Armor stays at baseline so per-hit damage from towers stays comparable to design docs.
+ * Flat damage reduction stays at baseline so per-hit damage stays comparable to design docs.
  */
 export const ENEMY_GLOBAL_STRENGTH_MULT = 3;
+
+/** Armor HP for an armored wave group, as a fraction of each enemy's scaled max HP. */
+export const ENEMY_ARMOR_HP_FRACTION = 1;
+
+/** Citadel damage bonus for enemies spawned with armor, even after it breaks. */
+export const ARMORED_ENEMY_LEAK_DAMAGE_MULT = 1.5;
 
 /** Baseline tuning until per-enemy doc stats are wired. */
 export const ENEMY_BASE_MAX_HP: Record<EnemyTypeKey, number> = {

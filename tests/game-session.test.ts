@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ARMOR_TRIAL_MAP } from "../src/game/armor-trial-map.js";
 import { GameSession } from "../src/game/game-session.js";
 import type { MapDocument } from "../src/game/map-types.js";
 
@@ -53,6 +54,40 @@ function combatMap(): MapDocument {
 }
 
 describe("GameSession", () => {
+  it("compares the two armor variants under matching fire in Armor Trial", () => {
+    const session = new GameSession(ARMOR_TRIAL_MAP);
+    const hitsByEnemy = new Map<string, { count: number; towers: Set<string> }>();
+    const killsByVariant = new Map<string, number>();
+
+    for (let frame = 0; frame < 1800 && session.getOutcome() === "playing"; frame++) {
+      session.startWaveEarly();
+      session.tick(1 / 30);
+      for (const attack of session.consumeCombatEvents()) {
+        for (const hit of attack.hits) {
+          const tally = hitsByEnemy.get(hit.enemyId) ?? { count: 0, towers: new Set<string>() };
+          tally.count++;
+          tally.towers.add(attack.defenseId);
+          hitsByEnemy.set(hit.enemyId, tally);
+        }
+      }
+      for (const kill of session.consumeKillShellPops()) {
+        const tally = hitsByEnemy.get(kill.enemyId)!;
+        expect([...tally.towers]).toEqual([kill.armored ? "east-laser" : "west-laser"]);
+        killsByVariant.set(`${kill.enemyType}-${Boolean(kill.armored)}`, tally.count);
+      }
+    }
+
+    expect(session.getOutcome()).toBe("win");
+    expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
+    expect(killsByVariant.size).toBe(6);
+    for (const type of ["stoneclaw", "razoreel", "abyssal_colossus"]) {
+      const unarmoredHits = killsByVariant.get(`${type}-false`)!;
+      const armoredHits = killsByVariant.get(`${type}-true`)!;
+      expect(armoredHits / unarmoredHits).toBeGreaterThan(1.8);
+      expect(armoredHits / unarmoredHits).toBeLessThanOrEqual(2);
+    }
+  });
+
   it("points the Bubble Shotgun along the volley and tracks its target during cooldown", () => {
     const doc = combatMap();
     doc.defenses[0]!.type = "bubble_shotgun";
@@ -400,7 +435,11 @@ describe("GameSession", () => {
     expect(session.getDefenseCooldownRemaining("d_arc")).toBe(0);
   });
 
-  it("applies leak damage when an enemy finishes the path", () => {
+  it.each([
+    { armored: undefined, breakArmor: false, damage: 3 },
+    { armored: true, breakArmor: false, damage: 4 },
+    { armored: true, breakArmor: true, damage: 4 },
+  ])("deals $damage citadel damage (armored=$armored, broken=$breakArmor)", ({ armored, breakArmor, damage }) => {
     const doc = combatMap();
     doc.defenses = [];
     doc.waves = [
@@ -411,6 +450,7 @@ describe("GameSession", () => {
         groups: [
           {
             enemyType: "stoneclaw",
+            armored,
             count: 1,
             spawnId: "s1",
             pathId: "p1",
@@ -424,11 +464,17 @@ describe("GameSession", () => {
     ];
     const session = new GameSession(doc);
     session.tick(0.01);
+    if (breakArmor) {
+      const [enemy] = session.getEnemies().values();
+      enemy!.applyDamage(enemy!.maxArmorHp);
+      expect(enemy!.armorHp).toBe(0);
+      expect(enemy!.hp).toBe(enemy!.maxHp);
+    }
     for (let i = 0; i < 50 && session.getLivingEnemyCount() > 0; i++) {
       session.tick(0.05);
     }
     expect(session.getLivingEnemyCount()).toBe(0);
-    expect(session.castle.getCurrentHp()).toBeLessThan(session.castle.maxHp);
+    expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp - damage);
     expect(session.consumeKillShellPops()).toEqual([]);
   });
 

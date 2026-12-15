@@ -1,4 +1,9 @@
-import { BUBBLE_PROJECTILE_SPEED, BUBBLE_SPLASH_L3, DIRECT_DAMAGE } from "./combat-balance.js";
+import {
+  BUBBLE_PROJECTILE_SPEED,
+  BUBBLE_SPLASH_L3,
+  DIRECT_DAMAGE,
+  attackRangeTiles,
+} from "./combat-balance.js";
 import { damageAfterArmorEffective } from "./combat-damage.js";
 import type { EnemyController } from "./enemy-controller.js";
 import { KILL_SHELL_REWARD } from "./damage-resolver.js";
@@ -28,6 +33,7 @@ function spreadAnglesForLevel(level: DefenseLevel): number[] {
 export type BubbleProjectileState = {
   /** Matches the muzzle event's seed for render-only attachment to the firing nozzle. */
   volleyId?: number;
+  readonly origin: GridPos;
   gx: number;
   gz: number;
   vgx: number;
@@ -66,6 +72,7 @@ export function spawnBubbleVolley(
   const spreads = spreadAnglesForLevel(level);
   const dmg = DIRECT_DAMAGE.bubble_shotgun[level];
   const splash = level === 3 ? BUBBLE_SPLASH_L3 : 0;
+  const maxTravel = attackRangeTiles("bubble_shotgun", level);
   return spreads.map((s) => {
     const cos = Math.cos(s);
     const sin = Math.sin(s);
@@ -73,6 +80,7 @@ export function spawnBubbleVolley(
     const rz = ux * sin + uz * cos;
     return {
       volleyId,
+      origin: towerPos,
       gx: towerPos[0],
       gz: towerPos[1],
       vgx: rx,
@@ -80,7 +88,7 @@ export function spawnBubbleVolley(
       directDamage: dmg,
       splash,
       traveled: 0,
-      maxTravel: 9,
+      maxTravel,
     };
   });
 }
@@ -109,27 +117,23 @@ export function tickBubbleProjectiles(
   columnFxOut?: BubbleColumnFxEvent[],
   onKillShell?: (pop: KillShellPop, enemy: EnemyController) => void,
 ): void {
+  const step = BUBBLE_PROJECTILE_SPEED * dt;
   outer: for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i]!;
-    const step = BUBBLE_PROJECTILE_SPEED * dt;
     const ox = p.gx;
     const oz = p.gz;
-    p.gx += p.vgx * step;
-    p.gz += p.vgz * step;
-    p.traveled += step;
-    if (p.traveled >= p.maxTravel) {
-      projectiles.splice(i, 1);
-      continue;
-    }
+    p.traveled = Math.min(p.traveled + step, p.maxTravel);
+    p.gx = p.origin[0] + p.vgx * p.traveled;
+    p.gz = p.origin[1] + p.vgz * p.traveled;
+    const rangeSq = p.maxTravel * p.maxTravel;
     for (const e of enemies.values()) {
       if (!e.isAlive()) continue;
       const pos = e.getGridPosition();
+      if (tileDistanceSq(p.origin, pos) > rangeSq) continue;
       const ep = pos[0];
       const ez = pos[1];
       const dSeg = distanceSqPointToSegment(ep, ez, ox, oz, p.gx, p.gz);
-      const nearEnd =
-        tileDistanceSq([p.gx, p.gz], pos) <= HIT_RAD_SQ;
-      if (dSeg <= HIT_RAD_SQ || nearEnd) {
+      if (dSeg <= HIT_RAD_SQ) {
         popFxOut?.push({
           gx: ep,
           gz: ez,
@@ -166,5 +170,6 @@ export function tickBubbleProjectiles(
         continue outer;
       }
     }
+    if (p.traveled >= p.maxTravel) projectiles.splice(i, 1);
   }
 }

@@ -50,6 +50,7 @@ export const COLORS = {
   /** World-space enemy HP bar (fill). */
   enemyHpBarFill: 0xff9d9d,
   enemyHpBarBg: 0x1a2030,
+  enemyArmorBarFill: 0x40aaff,
   /** World-space tower cooldown bar (fill drains toward ready). */
   cooldownBarFill: 0x00d4ff,
   cooldownBarBg: 0x132535,
