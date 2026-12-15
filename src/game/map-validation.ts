@@ -1,4 +1,6 @@
 import { gridCellKey, pathCellKeySetUnion } from "./path-cells.js";
+import { ARMORY_DEFENSE_ORDER } from "./defense-build-costs.js";
+import { ENEMY_VARIANT_KEYS, type EnemyVariantKey } from "./enemy-variants.js";
 import type { MapDifficulty, MapDocument } from "./map-types.js";
 import type {
   DefenseTypeKey,
@@ -98,6 +100,67 @@ function castleFootprintCellKeys(
     }
   }
   return set;
+}
+
+function validateTutorialObjectives(
+  doc: Record<string, unknown>,
+  issues: MapValidationIssue[],
+  isBuildable: (x: number, z: number) => boolean,
+): void {
+  if (doc.tutorialObjectives === undefined) return;
+  if (!Array.isArray(doc.tutorialObjectives)) {
+    push(issues, "tutorial.shape", "tutorialObjectives", "`tutorialObjectives` must be an array.");
+    return;
+  }
+
+  const waveNumbers = new Set(Array.isArray(doc.waves) ? doc.waves.filter(isObject).map((wave) => wave.wave) : []);
+  const armory = Array.isArray(doc.availableDefenses) ? doc.availableDefenses : ARMORY_DEFENSE_ORDER;
+  const towers = new Map<string, { type: unknown; level: number }>();
+  for (const tower of Array.isArray(doc.defenses) ? doc.defenses.filter(isObject) : []) {
+    const pos = tower.position;
+    if (Array.isArray(pos) && isIntGridCoord(pos[0]) && isIntGridCoord(pos[1]) && typeof tower.level === "number") {
+      towers.set(gridCellKey(pos[0], pos[1]), { type: tower.type, level: tower.level });
+    }
+  }
+
+  let previousWave = 0;
+  for (const [index, objective] of doc.tutorialObjectives.entries()) {
+    const path = `tutorialObjectives[${index}]`;
+    if (!isObject(objective)) {
+      push(issues, "tutorial.objective", path, "Each objective must be an object.");
+      continue;
+    }
+    const { action, wave, defense, position, level } = objective;
+    if (typeof wave !== "number" || !waveNumbers.has(wave) || wave < previousWave) {
+      push(issues, "tutorial.wave", `${path}.wave`, "Objectives must reference existing waves in wave order.");
+    } else {
+      previousWave = wave;
+    }
+    if (typeof defense !== "string" || !armory.includes(defense as DefenseTypeKey)) {
+      push(issues, "tutorial.defense", `${path}.defense`, "Objective defense must be available in the armory.");
+    }
+    if (!Array.isArray(position) || position.length !== 2 ||
+        !isIntGridCoord(position[0]) || !isIntGridCoord(position[1]) ||
+        !isBuildable(position[0], position[1])) {
+      push(issues, "tutorial.position", `${path}.position`, "Objective position must be a buildable tile.");
+      continue;
+    }
+
+    const key = gridCellKey(position[0], position[1]);
+    const tower = towers.get(key);
+    if (action === "build") {
+      if (tower) push(issues, "tutorial.occupied", `${path}.position`, "Build objectives require an empty tile.");
+      else towers.set(key, { type: defense, level: 1 });
+    } else if (action === "upgrade") {
+      if (!tower || tower.type !== defense || (level !== 2 && level !== 3) || tower.level >= level) {
+        push(issues, "tutorial.upgrade", path, "Upgrade objectives need a matching tower and a higher level (2 or 3).");
+      } else {
+        tower.level = level;
+      }
+    } else {
+      push(issues, "tutorial.action", `${path}.action`, "Objective action must be build or upgrade.");
+    }
+  }
 }
 
 /**
@@ -691,6 +754,11 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
           "`isBoss` must be boolean.",
         );
       }
+      if (w.shellBudget !== undefined && (
+        typeof w.shellBudget !== "number" || !Number.isSafeInteger(w.shellBudget) || w.shellBudget < 0
+      )) {
+        push(issues, "wave.shellBudget", `${wPath}.shellBudget`, "`shellBudget` must be a non-negative integer.");
+      }
       if (!Array.isArray(w.groups) || w.groups.length === 0) {
         push(
           issues,
@@ -727,6 +795,9 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
             `${gPath}.armored`,
             "`armored` must be boolean when provided.",
           );
+        }
+        if (g.variant !== undefined && !ENEMY_VARIANT_KEYS.includes(g.variant as EnemyVariantKey)) {
+          push(issues, "group.variant", `${gPath}.variant`, "Expected standard, swift, guard, or heavy.");
         }
         if (
           typeof g.count !== "number" ||
@@ -798,6 +869,10 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
     }
   }
 
+  validateTutorialObjectives(doc, issues, (x, z) => {
+    const key = gridCellKey(x, z);
+    return inGrid(x, z) && !pathKeysUnion.has(key) && !decorationFloorKeys.has(key) && !castleKeysForDefense.has(key);
+  });
   return issues;
 }
 

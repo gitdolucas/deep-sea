@@ -1,10 +1,18 @@
 {
   "id": "tutorial_02_split_current",
   "name": "Split Current",
-  "description": "Build left, then right. Reinforce the left for armored Stoneclaws in wave 5.",
+  "description": "Build at the left bend, then cover the entrance and lower stretch of the right route. Upgrade the left bend for armored Stoneclaws.",
   "difficulty": "normal",
-  "startingShells": 45,
+  "startingShells": 58,
   "availableDefenses": ["arc_spine"],
+  "tutorialObjectives": [
+    { "wave": 1, "action": "build", "defense": "arc_spine", "position": [2, 4] },
+    { "wave": 2, "action": "build", "defense": "arc_spine", "position": [12, 4] },
+    { "wave": 2, "action": "build", "defense": "arc_spine", "position": [9, 6] },
+    { "wave": 3, "action": "build", "defense": "arc_spine", "position": [4, 7] },
+    { "wave": 4, "action": "build", "defense": "arc_spine", "position": [10, 7] },
+    { "wave": 5, "action": "upgrade", "defense": "arc_spine", "position": [2, 4], "level": 2 }
+  ],
   "gridSize": [15, 13],
   "castle": { "position": [7, 11], "hp": 20, "size": [1, 1] },
   "spawnPoints": [

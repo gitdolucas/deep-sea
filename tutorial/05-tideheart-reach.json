@@ -1,0 +1,310 @@
+{
+  "id": "tutorial_05_tideheart_reach",
+  "name": "Tideheart Reach",
+  "description": "Place Tideheart Laser inside the long bend so its beam stays on target and grows stronger. Upgrade it for the armored Colossus in wave 3 and cover the right trench with Bubble Shotgun. Reinforce both routes before mixed swarms reach the merge.",
+  "difficulty": "normal",
+  "startingShells": 82,
+  "availableDefenses": ["arc_spine", "bubble_shotgun", "vibration_zone", "tideheart_laser"],
+  "tutorialObjectives": [
+    { "wave": 1, "action": "build", "defense": "tideheart_laser", "position": [7, 6] },
+    { "wave": 3, "action": "upgrade", "defense": "tideheart_laser", "position": [7, 6], "level": 2 },
+    { "wave": 3, "action": "build", "defense": "bubble_shotgun", "position": [12, 7] },
+    { "wave": 4, "action": "build", "defense": "tideheart_laser", "position": [12, 4] },
+    { "wave": 4, "action": "build", "defense": "arc_spine", "position": [6, 5] },
+    { "wave": 4, "action": "build", "defense": "bubble_shotgun", "position": [7, 5] },
+    { "wave": 5, "action": "upgrade", "defense": "tideheart_laser", "position": [12, 4], "level": 2 },
+    { "wave": 5, "action": "upgrade", "defense": "bubble_shotgun", "position": [7, 5], "level": 2 },
+    { "wave": 5, "action": "build", "defense": "vibration_zone", "position": [12, 5] },
+    { "wave": 5, "action": "upgrade", "defense": "vibration_zone", "position": [12, 5], "level": 2 },
+    { "wave": 6, "action": "upgrade", "defense": "tideheart_laser", "position": [7, 6], "level": 3 },
+    { "wave": 6, "action": "upgrade", "defense": "bubble_shotgun", "position": [12, 7], "level": 2 }
+  ],
+  "gridSize": [15, 13],
+  "castle": { "position": [11, 10], "hp": 20, "size": [2, 2] },
+  "spawnPoints": [
+    { "id": "spawn_reach", "position": [0, 4], "pathIds": ["path_reach"] },
+    { "id": "spawn_right_trench", "position": [13, 0], "pathIds": ["path_right_trench"] }
+  ],
+  "paths": [
+    {
+      "id": "path_reach",
+      "waypoints": [[0, 4], [8, 4], [8, 9], [11, 9], [11, 10]]
+    },
+    {
+      "id": "path_right_trench",
+      "waypoints": [[13, 0], [13, 6], [11, 6], [11, 9], [11, 10]]
+    }
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 25,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "razoreel",
+          "armored": false,
+          "count": 8,
+          "spawnId": "spawn_reach",
+          "pathId": "path_reach",
+          "interval": 2.35,
+          "delay": 0,
+          "hpMultiplier": 0.6,
+          "speedMultiplier": 1
+        }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 20,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "abyssal_colossus",
+          "armored": false,
+          "count": 1,
+          "spawnId": "spawn_reach",
+          "pathId": "path_reach",
+          "interval": 1,
+          "delay": 0,
+          "hpMultiplier": 0.25,
+          "speedMultiplier": 1.4
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 23,
+      "isBoss": true,
+      "groups": [
+        {
+          "enemyType": "abyssal_colossus",
+          "armored": true,
+          "count": 1,
+          "spawnId": "spawn_reach",
+          "pathId": "path_reach",
+          "interval": 1,
+          "delay": 0,
+          "hpMultiplier": 0.25,
+          "speedMultiplier": 1.4
+        },
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 10,
+          "spawnId": "spawn_right_trench",
+          "pathId": "path_right_trench",
+          "interval": 0.56,
+          "delay": 14,
+          "hpMultiplier": 0.8,
+          "speedMultiplier": 1
+        }
+      ]
+    },
+    {
+      "wave": 4,
+      "prepTime": 22,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 13,
+          "spawnId": "spawn_reach",
+          "pathId": "path_reach",
+          "interval": 0.5,
+          "delay": 0,
+          "hpMultiplier": 0.8,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "stoneclaw",
+          "armored": true,
+          "count": 5,
+          "spawnId": "spawn_reach",
+          "pathId": "path_reach",
+          "interval": 0.9,
+          "delay": 2.8,
+          "hpMultiplier": 0.7,
+          "speedMultiplier": 0.9
+        },
+        {
+          "enemyType": "razoreel",
+          "armored": false,
+          "count": 7,
+          "spawnId": "spawn_right_trench",
+          "pathId": "path_right_trench",
+          "interval": 1.05,
+          "delay": 3.8,
+          "hpMultiplier": 0.56,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "razoreel",
+          "armored": true,
+          "count": 4,
+          "spawnId": "spawn_right_trench",
+          "pathId": "path_right_trench",
+          "interval": 1.3,
+          "delay": 4.6,
+          "hpMultiplier": 0.5,
+          "speedMultiplier": 0.92
+        }
+      ]
+    },
+    {
+      "wave": 5,
+      "prepTime": 21,
+      "isBoss": true,
+      "groups": [
+        {
+          "enemyType": "abyssal_colossus",
+          "armored": false,
+          "count": 1,
+          "spawnId": "spawn_right_trench",
+          "pathId": "path_right_trench",
+          "interval": 1,
+          "delay": 0,
+          "hpMultiplier": 0.28,
+          "speedMultiplier": 1.4
+        },
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 16,
+          "spawnId": "spawn_reach",
+          "pathId": "path_reach",
+          "interval": 0.43,
+          "delay": 4.5,
+          "hpMultiplier": 0.95,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "stoneclaw",
+          "armored": true,
+          "count": 7,
+          "spawnId": "spawn_reach",
+          "pathId": "path_reach",
+          "interval": 0.87,
+          "delay": 6.2,
+          "hpMultiplier": 0.85,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "razoreel",
+          "armored": false,
+          "count": 6,
+          "spawnId": "spawn_right_trench",
+          "pathId": "path_right_trench",
+          "interval": 0.95,
+          "delay": 7.4,
+          "hpMultiplier": 0.65,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "razoreel",
+          "armored": true,
+          "count": 8,
+          "spawnId": "spawn_right_trench",
+          "pathId": "path_right_trench",
+          "interval": 1.02,
+          "delay": 8.3,
+          "hpMultiplier": 0.6,
+          "speedMultiplier": 1
+        }
+      ]
+    },
+    {
+      "wave": 6,
+      "prepTime": 20,
+      "isBoss": true,
+      "groups": [
+        {
+          "enemyType": "abyssal_colossus",
+          "armored": true,
+          "count": 1,
+          "spawnId": "spawn_reach",
+          "pathId": "path_reach",
+          "interval": 1,
+          "delay": 0,
+          "hpMultiplier": 0.3,
+          "speedMultiplier": 1.4
+        },
+        {
+          "enemyType": "abyssal_colossus",
+          "armored": false,
+          "count": 1,
+          "spawnId": "spawn_right_trench",
+          "pathId": "path_right_trench",
+          "interval": 1,
+          "delay": 2,
+          "hpMultiplier": 0.3,
+          "speedMultiplier": 1.4
+        },
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 18,
+          "spawnId": "spawn_reach",
+          "pathId": "path_reach",
+          "interval": 0.4,
+          "delay": 6.5,
+          "hpMultiplier": 1,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "stoneclaw",
+          "armored": true,
+          "count": 8,
+          "spawnId": "spawn_reach",
+          "pathId": "path_reach",
+          "interval": 0.64,
+          "delay": 8,
+          "hpMultiplier": 0.9,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "razoreel",
+          "armored": false,
+          "count": 10,
+          "spawnId": "spawn_right_trench",
+          "pathId": "path_right_trench",
+          "interval": 0.86,
+          "delay": 8,
+          "hpMultiplier": 0.72,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "razoreel",
+          "armored": true,
+          "count": 8,
+          "spawnId": "spawn_right_trench",
+          "pathId": "path_right_trench",
+          "interval": 1.04,
+          "delay": 9.25,
+          "hpMultiplier": 0.68,
+          "speedMultiplier": 1
+        }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "coral_fan", "position": [1.5, 0, 0.5], "rotation": 48, "scale": 0.91 },
+    { "type": "kelp_cluster", "position": [4.5, 0, 1.5], "rotation": 125, "scale": 0.87 },
+    { "type": "rock_small", "position": [7.5, 0, 1.5], "rotation": 78, "scale": 0.81 },
+    { "type": "coral_branch", "position": [10.5, 0, 1.5], "rotation": 149, "scale": 0.84 },
+    { "type": "shell_pile", "position": [14.5, 0, 2.5], "rotation": 35, "scale": 0.82 },
+    { "type": "anemone", "position": [1.5, 0, 6.5], "rotation": 18, "scale": 0.9 },
+    { "type": "coral_fan", "position": [3.5, 0, 7.5], "rotation": 160, "scale": 0.82 },
+    { "type": "rock_small", "position": [5.5, 0, 8.5], "rotation": 95, "scale": 0.77 },
+    { "type": "shell_pile", "position": [9.5, 0, 6.5], "rotation": 210, "scale": 0.75 },
+    { "type": "kelp_cluster", "position": [14.5, 0, 6.5], "rotation": 174, "scale": 0.94 },
+    { "type": "rock_large", "position": [0.5, 0, 9.5], "rotation": 40, "scale": 0.86 },
+    { "type": "coral_branch", "position": [3.5, 0, 11.5], "rotation": 202, "scale": 0.84 },
+    { "type": "kelp_cluster", "position": [6.5, 0, 11.5], "rotation": 238, "scale": 0.93 },
+    { "type": "vent_bubble", "position": [8.5, 0, 11.5], "rotation": 15, "scale": 0.82 },
+    { "type": "shell_pile", "position": [10.5, 0, 12.5], "rotation": 70, "scale": 0.91 },
+    { "type": "anemone", "position": [14.5, 0, 10.5], "rotation": 112, "scale": 0.86 }
+  ]
+}

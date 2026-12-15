@@ -1,3 +1,4 @@
+import { enemyShieldRatio } from "../game/enemy-variants.js";
 import type { WaveDefinition } from "../game/map-types.js";
 import type { EnemyTypeKey } from "../game/types.js";
 import { loadAbyssalColossusSpriteTextures } from "./abyssal-colossus-sprite-textures.js";
@@ -29,7 +30,7 @@ export async function loadSceneAssets(waves: readonly WaveDefinition[] = []) {
   const armoredTypes = new Set<EnemyTypeKey>();
   for (const wave of waves) {
     for (const group of wave.groups) {
-      if (group.armored) armoredTypes.add(group.enemyType);
+      if (enemyShieldRatio(group) > 0) armoredTypes.add(group.enemyType);
     }
   }
   const [atlas, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels, vibrationZoneModels] = await Promise.all([

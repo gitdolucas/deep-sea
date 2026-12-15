@@ -1,10 +1,15 @@
 {
   "id": "tutorial_01_first_spark",
   "name": "First Spark",
-  "description": "Place Arc Spine inside the first bend. Its lightning jumps between nearby Stoneclaws. Use the shells they drop to build a second tower.",
+  "description": "Place Arc Spine inside the first bend. Its lightning jumps between nearby Stoneclaws. Build a second tower, then upgrade it before the final swarm.",
   "difficulty": "normal",
   "startingShells": 45,
   "availableDefenses": ["arc_spine"],
+  "tutorialObjectives": [
+    { "wave": 1, "action": "build", "defense": "arc_spine", "position": [6, 3] },
+    { "wave": 2, "action": "build", "defense": "arc_spine", "position": [8, 6] },
+    { "wave": 3, "action": "upgrade", "defense": "arc_spine", "position": [8, 6], "level": 2 }
+  ],
   "gridSize": [13, 11],
   "castle": { "position": [10, 8], "hp": 20, "size": [2, 2] },
   "spawnPoints": [

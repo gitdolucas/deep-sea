@@ -1,0 +1,131 @@
+{
+  "id": "tutorial_04_resonant_bend",
+  "name": "Resonant Bend",
+  "description": "Slow the first swarm in the hairpin with Vibration Zone, then use Bubble Shotgun and Arc Spine to cover the bend. Cover the upper trench and reinforce the merge before the final rush.",
+  "difficulty": "normal",
+  "startingShells": 90,
+  "availableDefenses": ["arc_spine", "bubble_shotgun", "vibration_zone"],
+  "tutorialObjectives": [
+    { "wave": 1, "action": "build", "defense": "vibration_zone", "position": [6, 4] },
+    { "wave": 1, "action": "build", "defense": "bubble_shotgun", "position": [5, 6] },
+    { "wave": 1, "action": "build", "defense": "arc_spine", "position": [5, 7] },
+    { "wave": 2, "action": "build", "defense": "arc_spine", "position": [11, 5] },
+    { "wave": 2, "action": "build", "defense": "bubble_shotgun", "position": [10, 7] },
+    { "wave": 3, "action": "build", "defense": "vibration_zone", "position": [8, 9] },
+    { "wave": 3, "action": "build", "defense": "bubble_shotgun", "position": [10, 9] }
+  ],
+  "gridSize": [15, 13],
+  "castle": { "position": [12, 10], "hp": 20, "size": [2, 2] },
+  "spawnPoints": [
+    { "id": "spawn_hairpin", "position": [0, 3], "pathIds": ["path_hairpin"] },
+    { "id": "spawn_upper_trench", "position": [13, 0], "pathIds": ["path_upper_trench"] }
+  ],
+  "paths": [
+    {
+      "id": "path_hairpin",
+      "waypoints": [[0, 3], [7, 3], [7, 5], [4, 5], [4, 8], [9, 8], [9, 10], [12, 10]]
+    },
+    {
+      "id": "path_upper_trench",
+      "waypoints": [[13, 0], [13, 4], [10, 4], [10, 6], [9, 6], [9, 10], [12, 10]]
+    }
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 25,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 12,
+          "spawnId": "spawn_hairpin",
+          "pathId": "path_hairpin",
+          "interval": 0.48,
+          "delay": 0,
+          "hpMultiplier": 0.85,
+          "speedMultiplier": 1
+        }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 22,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "razoreel",
+          "armored": true,
+          "count": 4,
+          "spawnId": "spawn_upper_trench",
+          "pathId": "path_upper_trench",
+          "interval": 3.4,
+          "delay": 0,
+          "hpMultiplier": 0.6,
+          "speedMultiplier": 0.93
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 19,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 15,
+          "spawnId": "spawn_hairpin",
+          "pathId": "path_hairpin",
+          "interval": 0.43,
+          "delay": 0,
+          "hpMultiplier": 1,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "razoreel",
+          "armored": false,
+          "count": 4,
+          "spawnId": "spawn_upper_trench",
+          "pathId": "path_upper_trench",
+          "interval": 1.45,
+          "delay": 8.2,
+          "hpMultiplier": 0.64,
+          "speedMultiplier": 1
+        },
+        {
+          "enemyType": "razoreel",
+          "armored": true,
+          "count": 3,
+          "spawnId": "spawn_upper_trench",
+          "pathId": "path_upper_trench",
+          "interval": 1.85,
+          "delay": 8.8,
+          "hpMultiplier": 0.68,
+          "speedMultiplier": 0.93
+        }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "coral_fan", "position": [1.5, 0, 0.5], "rotation": 28, "scale": 0.9 },
+    { "type": "kelp_cluster", "position": [4.5, 0, 1.5], "rotation": 105, "scale": 0.85 },
+    { "type": "rock_small", "position": [7.5, 0, 1.5], "rotation": 62, "scale": 0.8 },
+    { "type": "coral_branch", "position": [9.5, 0, 1.5], "rotation": 133, "scale": 0.85 },
+    { "type": "shell_pile", "position": [11.5, 0, 0.5], "rotation": 25, "scale": 0.92 },
+    { "type": "rock_small", "position": [14.5, 0, 2.5], "rotation": 85, "scale": 0.8 },
+    { "type": "anemone", "position": [2.5, 0, 5.5], "rotation": 46, "scale": 0.84 },
+    { "type": "coral_fan", "position": [8.5, 0, 4.5], "rotation": 155, "scale": 0.8 },
+    { "type": "kelp_cluster", "position": [14.5, 0, 5.5], "rotation": 174, "scale": 0.96 },
+    { "type": "rock_large", "position": [1.5, 0, 7.5], "rotation": 40, "scale": 0.87 },
+    { "type": "shell_pile", "position": [6.5, 0, 6.5], "rotation": 210, "scale": 0.75 },
+    { "type": "coral_branch", "position": [12.5, 0, 7.5], "rotation": 202, "scale": 0.83 },
+    { "type": "coral_fan", "position": [1.5, 0, 10.5], "rotation": 155, "scale": 0.89 },
+    { "type": "kelp_cluster", "position": [4.5, 0, 11.5], "rotation": 237, "scale": 0.95 },
+    { "type": "rock_small", "position": [7.5, 0, 11.5], "rotation": 14, "scale": 0.8 },
+    { "type": "shell_pile", "position": [10.5, 0, 12.5], "rotation": 61, "scale": 0.9 },
+    { "type": "anemone", "position": [14.5, 0, 10.5], "rotation": 112, "scale": 0.86 }
+  ]
+}

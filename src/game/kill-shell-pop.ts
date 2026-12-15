@@ -1,4 +1,5 @@
 import type { EnemyTypeKey } from "./types.js";
+import type { EnemyVariantKey } from "./enemy-variants.js";
 
 /** Grid position + shells credited when an enemy dies (for HUD float above corpse). */
 export type KillShellPop = {
@@ -11,6 +12,7 @@ export type KillShellPop = {
 export type EnemyKill = KillShellPop & {
   enemyId: string;
   enemyType: EnemyTypeKey;
+  variant?: EnemyVariantKey;
   armored?: boolean;
   direction: { dx: number; dz: number };
 };

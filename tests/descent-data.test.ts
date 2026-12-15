@@ -117,10 +117,60 @@ describe("summarizeMission", () => {
     expect(info.citadelHp).toBe(20);
     expect(info.spawnCount).toBe(1);
     expect(info.pathCount).toBe(1);
-    expect(info.threats).toEqual([
-      { type: "stoneclaw", count: 7 },
-      { type: "razoreel", count: 3 },
+    expect(info.threats).toMatchObject([
+      { type: "stoneclaw", armored: false, count: 7 },
+      { type: "razoreel", armored: false, count: 3 },
     ]);
+  });
+
+  it("totals each armor variant across waves and treats omitted armor as unarmored", () => {
+    const waves = makeDoc().waves;
+    const first = waves[0]!;
+    const second = waves[1]!;
+    const stoneclaw = first.groups[0]!;
+    const doc = makeDoc({
+      waves: [
+        { ...first, groups: [...first.groups, { ...stoneclaw, armored: true, count: 1 }] },
+        {
+          ...second,
+          groups: [
+            ...second.groups,
+            { ...stoneclaw, armored: false, count: 3 },
+            { ...stoneclaw, armored: true, count: 4 },
+            { ...second.groups[0]!, armored: true, count: 2 },
+          ],
+        },
+      ],
+    });
+    expect(summarizeMission(doc).threats).toMatchObject([
+      { type: "stoneclaw", armored: false, count: 10 },
+      { type: "stoneclaw", armored: true, count: 5 },
+      { type: "razoreel", armored: false, count: 3 },
+      { type: "razoreel", armored: true, count: 2 },
+    ]);
+  });
+
+  it("reports the actual stat ranges for a variant across different waves", () => {
+    const [first, second] = makeDoc().waves;
+    const swift = { ...first!.groups[0]!, variant: "swift" as const };
+    const { threats } = summarizeMission(makeDoc({
+      waves: [
+        { ...first!, groups: [swift] },
+        {
+          ...second!,
+          groups: [
+            { ...swift, armored: true, count: 3, hpMultiplier: 2, speedMultiplier: 0.75 },
+            { ...swift, armored: false, count: 1 },
+          ],
+        },
+      ],
+    }));
+    expect(threats).toMatchObject([
+      { type: "stoneclaw", variant: "swift", armored: true, count: 8, hp: [28, 56], shield: [6, 56] },
+      { type: "stoneclaw", variant: "swift", armored: false, count: 1, hp: [28, 28], shield: [0, 0] },
+    ]);
+    expect(threats[0]!.speed[0]).toBeCloseTo(1.395);
+    expect(threats[0]!.speed[1]).toBeCloseTo(1.86);
   });
 
   it("falls back to the MVP starting shells", () => {

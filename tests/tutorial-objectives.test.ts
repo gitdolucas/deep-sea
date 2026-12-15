@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import { GameSession } from "../src/game/game-session.js";
+import { buildCostL1 } from "../src/game/defense-build-costs.js";
+import { DefenseController } from "../src/game/defense-controller.js";
+import type { MapDocument } from "../src/game/map-types.js";
+import { validateMapDocument } from "../src/game/map-validation.js";
+import firstSpark from "../tutorial/01-first-spark.json" with { type: "json" };
+
+const maps = Object.values(import.meta.glob<MapDocument>("../tutorial/[0-9][0-9]-*.json", {
+  eager: true,
+  import: "default",
+}));
+
+describe("guided tutorial missions", () => {
+  const plans = maps.flatMap((doc) => [
+    { doc, name: doc.name, launch: "Send Wave" },
+    { doc, name: doc.name, launch: "prep countdown" },
+  ]);
+
+  it.each(plans)("defends the Citadel without leaks in $name with $launch", ({ doc, launch }) => {
+    expect(validateMapDocument(doc)).toEqual([]);
+    expect(doc.tutorialObjectives?.length).toBeGreaterThan(0);
+    const session = new GameSession(doc);
+
+    for (const [index, wave] of doc.waves.entries()) {
+      expect(session.waveDirector.getWaveIndex()).toBe(index);
+      for (const objective of doc.tutorialObjectives!.filter((step) => step.wave === wave.wave)) {
+        expect(session.tutorial?.next).toBe(objective);
+        if (objective.action === "build") {
+          const id = `guided_${session.map.getDefenses().length}`;
+          expect(session.getDefenseBuildCost(objective.defense, objective.position))
+            .toBe(buildCostL1(objective.defense));
+          expect(session.tryPurchaseDefenseL1(objective.defense, id, objective.position)).toBe(true);
+        } else {
+          const defense = session.map.getDefenseAt(objective.position);
+          expect(session.getDefenseUpgradeCost(defense!))
+            .toBe(DefenseController.upgradeShellCost(defense!.level, buildCostL1(objective.defense)));
+          expect(session.tryUpgradeDefense(defense!.id)).toBe(true);
+        }
+      }
+      if (launch === "Send Wave") {
+        session.startWaveEarly();
+      } else {
+        for (let frame = 0; frame < 3600 && session.waveDirector.getPhase() === "prep"; frame++) {
+          session.tick(Math.min(1 / 30, session.waveDirector.getPrepRemaining() || Number.EPSILON));
+        }
+      }
+      for (let frame = 0; frame < 3600 && session.waveDirector.getPhase() === "active"; frame++) {
+        if (session.getOutcome() !== "playing") break;
+        session.tick(1 / 30);
+      }
+      expect(session.castle.getCurrentHp(), `Citadel after wave ${wave.wave}`).toBe(doc.castle.hp);
+    }
+
+    expect(session.tutorial?.remaining).toBe(0);
+    expect(session.getOutcome()).toBe("win");
+  });
+
+  it("covers a build shortfall only on the due tile", () => {
+    const doc: MapDocument = {
+      ...firstSpark as unknown as MapDocument,
+      startingShells: 14,
+      tutorialObjectives: [
+        { action: "build", wave: 1, defense: "arc_spine", position: [6, 3] },
+        { action: "build", wave: 2, defense: "arc_spine", position: [8, 6] },
+      ],
+    };
+    const session = new GameSession(doc);
+    expect(session.economy.getShells()).toBe(14);
+    expect(session.getDefenseBuildCost("arc_spine", [6, 3])).toBe(14);
+    expect(session.tryPurchaseArcSpineL1("elsewhere", [2, 1])).toBe(false);
+    expect(session.tryPurchaseArcSpineL1("early", [8, 6])).toBe(false);
+    expect(session.tryPurchaseArcSpineL1("guided", [6, 3])).toBe(true);
+    expect(session.economy.getShells()).toBe(0);
+    expect(session.economy.getTotalShellsEarned()).toBe(0);
+    expect(session.trySalvageDefense("guided")).toBe(true);
+    expect(session.economy.getShells()).toBe(7);
+    expect(session.tryPurchaseArcSpineL1("replacement", [6, 3])).toBe(false);
+  });
+
+  it("covers only the marked upgrade and refunds only the paid shells on downgrade", () => {
+    const doc: MapDocument = {
+      ...firstSpark as unknown as MapDocument,
+      startingShells: 35,
+      defenses: [{ id: "other", type: "arc_spine", position: [9, 8], level: 1, targetMode: "first" }],
+      tutorialObjectives: [
+        { action: "build", wave: 1, defense: "arc_spine", position: [6, 3] },
+        { action: "upgrade", wave: 1, defense: "arc_spine", position: [6, 3], level: 2 },
+      ],
+    };
+    const session = new GameSession(doc);
+    expect(session.tryPurchaseArcSpineL1("guided", [6, 3])).toBe(true);
+    expect(session.tryUpgradeDefense("other")).toBe(false);
+    const guided = session.map.getDefenseAt([6, 3])!;
+    expect(session.getDefenseUpgradeCost(guided)).toBe(5);
+    expect(session.tryUpgradeDefense("guided")).toBe(true);
+    expect(session.tutorial?.remaining).toBe(0);
+    expect(session.getDefenseSalvageValue(guided)).toBe(17);
+    expect(session.tryDowngradeDefense("guided")).toBe(true);
+    expect(session.economy.getShells()).toBe(5);
+    expect(session.tryUpgradeDefense("guided")).toBe(false);
+  });
+
+  it("protects shells while waiting for later objectives and unlocks each marked action in order", () => {
+    const doc: MapDocument = {
+      ...firstSpark as unknown as MapDocument,
+      startingShells: 350,
+      waves: firstSpark.waves.map(({ wave }) => ({ wave, prepTime: 20, groups: [], isBoss: false })),
+      tutorialObjectives: [
+        { action: "build", wave: 1, defense: "arc_spine", position: [6, 3] },
+        { action: "build", wave: 2, defense: "arc_spine", position: [8, 6] },
+        { action: "upgrade", wave: 3, defense: "arc_spine", position: [6, 3], level: 3 },
+      ],
+    };
+    const session = new GameSession(doc);
+    expect(session.tryPurchaseArcSpineL1("elsewhere", [2, 1])).toBe(false);
+    expect(session.tryPurchaseArcSpineL1("early", [8, 6])).toBe(false);
+    expect(session.economy.getShells()).toBe(350);
+    expect(session.tryPurchaseArcSpineL1("first", [6, 3])).toBe(true);
+    expect(session.tryPurchaseArcSpineL1("early", [8, 6])).toBe(false);
+    expect(session.tryUpgradeDefense("first")).toBe(false);
+    expect(session.tryMoveDefenseStep("first", "down")).toBe(false);
+    expect(session.economy.getShells()).toBe(320);
+
+    session.startWaveEarly();
+    session.tick(1 / 30);
+    expect(session.tryPurchaseArcSpineL1("second", [8, 6])).toBe(true);
+    expect(session.tryUpgradeDefense("first")).toBe(false);
+    expect(session.tryUpgradeDefense("second")).toBe(false);
+    expect(session.economy.getShells()).toBe(290);
+
+    session.startWaveEarly();
+    session.tick(1 / 30);
+    expect(session.tryUpgradeDefense("second")).toBe(false);
+    expect(session.tryUpgradeDefense("first")).toBe(true);
+    expect(session.tutorial?.remaining).toBe(1);
+    expect(session.tryUpgradeDefense("first")).toBe(true);
+    expect(session.tutorial?.remaining).toBe(0);
+    expect(session.tryUpgradeDefense("second")).toBe(true);
+    expect(session.tryPurchaseArcSpineL1("extra", [2, 1])).toBe(false);
+  });
+
+  it("allows rebuilding a missing defense on its due upgrade tile", () => {
+    const session = new GameSession({
+      ...firstSpark as unknown as MapDocument,
+      tutorialObjectives: [
+        { action: "build", wave: 1, defense: "arc_spine", position: [6, 3] },
+        { action: "upgrade", wave: 1, defense: "arc_spine", position: [6, 3], level: 2 },
+      ],
+    });
+    expect(session.tryPurchaseArcSpineL1("first", [6, 3])).toBe(true);
+    expect(session.trySalvageDefense("first")).toBe(true);
+    expect(session.tryPurchaseArcSpineL1("replacement", [6, 3])).toBe(true);
+    expect(session.tutorial?.remaining).toBe(1);
+    expect(session.tryUpgradeDefense("replacement")).toBe(true);
+    expect(session.tutorial?.remaining).toBe(0);
+  });
+
+  it("requires a fresh attempt after clearing every wave without the objectives", () => {
+    const doc: MapDocument = {
+      ...firstSpark as unknown as MapDocument,
+      waves: [{ wave: 1, prepTime: 0, groups: [], isBoss: false }],
+      tutorialObjectives: [{ action: "build", wave: 1, defense: "arc_spine", position: [6, 3] }],
+    };
+    const session = new GameSession(doc);
+    session.tick(1 / 30);
+    expect(session.waveDirector.getPhase()).toBe("completed");
+    expect(session.castle.getCurrentHp()).toBe(doc.castle.hp);
+    expect(session.hasFailedTutorial()).toBe(true);
+    expect(session.getOutcome()).toBe("lose");
+    expect(session.tryPurchaseArcSpineL1("late", [6, 3])).toBe(false);
+    expect(new GameSession(doc).tutorial?.remaining).toBe(1);
+  });
+});

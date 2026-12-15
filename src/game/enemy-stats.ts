@@ -9,6 +9,9 @@ export const ENEMY_GLOBAL_STRENGTH_MULT = 3;
 /** Armor HP for an armored wave group, as a fraction of each enemy's scaled max HP. */
 export const ENEMY_ARMOR_HP_FRACTION = 1;
 
+/** Movement bonus after breakable armor is destroyed. */
+export const ENRAGED_ENEMY_SPEED_MULT = 1.005;
+
 /** Citadel damage bonus for enemies spawned with armor, even after it breaks. */
 export const ARMORED_ENEMY_LEAK_DAMAGE_MULT = 1.5;
 
@@ -16,7 +19,13 @@ export const ARMORED_ENEMY_LEAK_DAMAGE_MULT = 1.5;
 export const ENEMY_BASE_MAX_HP: Record<EnemyTypeKey, number> = {
   stoneclaw: 12,
   razoreel: 28,
-  abyssal_colossus: 400,
+  abyssal_colossus: 600,
+};
+
+export const ENEMY_BASE_SPEED_TILES_PER_SEC: Record<EnemyTypeKey, number> = {
+  stoneclaw: 1.5,
+  razoreel: 2.2,
+  abyssal_colossus: 0.35,
 };
 
 export const ENEMY_LEAK_DAMAGE: Record<EnemyTypeKey, number> = {

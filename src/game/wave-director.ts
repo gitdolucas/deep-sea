@@ -1,12 +1,13 @@
 import { spawnEnemyFromWaveGroup } from "./enemy-spawner.js";
 import type { MapController } from "./map-controller.js";
-import type { WaveGroupDefinition } from "./map-types.js";
+import type { WaveDefinition, WaveGroupDefinition } from "./map-types.js";
 import type { EnemyController } from "./enemy-controller.js";
 import type { WavePhase } from "./wave-types.js";
 
 export interface WaveDirectorHooks {
   spawnEnemy(enemy: EnemyController): void;
   assignEnemyId(): string;
+  onWaveStarted?(wave: WaveDefinition): void;
 }
 
 type GroupSpawnState = {
@@ -24,6 +25,7 @@ export class WaveDirector {
   private phase: WavePhase = "prep";
   private prepRemaining = 0;
   private groupStates: GroupSpawnState[] | null = null;
+  private readonly startedSpawns = new Set<string>();
 
   constructor(
     private readonly map: MapController,
@@ -42,6 +44,23 @@ export class WaveDirector {
 
   getPrepRemaining(): number {
     return this.prepRemaining;
+  }
+
+  /** Delay until the first enemy at this spawn during an active wave. */
+  getFirstSpawnDelayRemaining(spawnId: string): number | undefined {
+    if (this.phase !== "active" || !this.groupStates || this.startedSpawns.has(spawnId)) return;
+    const wave = this.map.getWaves()[this.waveIndex];
+    if (!wave) return;
+
+    let remaining = Infinity;
+    for (let i = 0; i < wave.groups.length; i++) {
+      const group = wave.groups[i]!;
+      const state = this.groupStates[i]!;
+      if (group.spawnId === spawnId && state.remainingToSpawn > 0) {
+        remaining = Math.min(remaining, state.delayRemaining + state.untilNextSpawn);
+      }
+    }
+    return Number.isFinite(remaining) ? remaining : undefined;
   }
 
   isWaveSpawnComplete(): boolean {
@@ -83,7 +102,6 @@ export class WaveDirector {
       timeLeft -= use;
       if (this.prepRemaining > 0) return;
       this.enterActivePhase();
-      if (this.phase !== "active") return;
     }
 
     if (!this.groupStates || timeLeft <= 0) return;
@@ -137,12 +155,14 @@ export class WaveDirector {
       return;
     }
     this.phase = "active";
+    this.startedSpawns.clear();
     this.groupStates = w.groups.map((g) => ({
       remainingToSpawn: g.count,
       delayRemaining: g.delay,
       interval: g.interval,
       untilNextSpawn: 0,
     }));
+    this.hooks.onWaveStarted?.(w);
   }
 
   private tickOneGroup(
@@ -173,7 +193,10 @@ export class WaveDirector {
         this.map,
         this.hooks.assignEnemyId(),
       );
-      if (enemy) this.hooks.spawnEnemy(enemy);
+      if (enemy) {
+        this.startedSpawns.add(group.spawnId);
+        this.hooks.spawnEnemy(enemy);
+      }
 
       st.remainingToSpawn--;
       if (st.remainingToSpawn > 0) {

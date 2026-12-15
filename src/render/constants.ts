@@ -55,12 +55,14 @@ export const COLORS = {
   cooldownBarFill: 0x00d4ff,
   cooldownBarBg: 0x132535,
   vibrationTrail: 0x57ff98,
+  enrageTrail: 0xff2536,
+  enrageTrailCore: 0xff9a8a,
 } as const;
 
 /** Rest camera offset from the map center, also used by the campaign lens. */
 export const MAP_CAMERA_OFFSET = [6, 14, 12] as const;
 
-export const VIBRATION_TRAIL_FX = {
+export const ENEMY_TRAIL_FX = {
   capacity: 512,
   sampleSpacing: 0.14,
   samplesPerEnemy: 18,

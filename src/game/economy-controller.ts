@@ -1,4 +1,7 @@
+import type { WaveDefinition } from "./map-types.js";
 import type { EconomySnapshot } from "./types.js";
+
+export const KILL_SHELL_REWARD = 8;
 
 export interface EconomyInitialState {
   shells: number;
@@ -16,6 +19,7 @@ export interface EconomyInitialState {
 export class EconomyController {
   private shells: number;
   private totalShellsEarned: number;
+  private waveKillBudget?: { shells: number; enemyCount: number; kills: number };
 
   constructor(initial: EconomyInitialState) {
     this.shells = this.floorNonNegative(initial.shells);
@@ -29,6 +33,29 @@ export class EconomyController {
 
   getTotalShellsEarned(): number {
     return this.totalShellsEarned;
+  }
+
+  beginWave(wave: WaveDefinition): void {
+    const shells = wave.shellBudget;
+    this.waveKillBudget = shells === undefined ? undefined : {
+      shells,
+      enemyCount: wave.groups.reduce((total, group) => total + group.count, 0),
+      kills: 0,
+    };
+  }
+
+  /** Credit the next kill's share of the wave budget and return the amount for the HUD. */
+  earnKillReward(): number {
+    const budget = this.waveKillBudget;
+    let reward = KILL_SHELL_REWARD;
+    if (budget) {
+      if (budget.kills >= budget.enemyCount) return 0;
+      const paid = Math.floor(budget.shells * budget.kills / budget.enemyCount);
+      budget.kills++;
+      reward = Math.floor(budget.shells * budget.kills / budget.enemyCount) - paid;
+    }
+    this.earn(reward);
+    return reward;
   }
 
   toSnapshot(): EconomySnapshot {

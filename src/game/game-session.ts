@@ -10,7 +10,6 @@ import { EnemyController } from "./enemy-controller.js";
 import {
   DamageResolver,
   fireIntervalFor,
-  KILL_SHELL_REWARD,
   type CombatResolveContext,
   type TowerAttackResult,
 } from "./damage-resolver.js";
@@ -26,7 +25,7 @@ import {
 } from "./defense-economy.js";
 import { DefenseController } from "./defense-controller.js";
 import { MVP_STARTING_SHELLS } from "./mvp-constants.js";
-import type { DefenseTypeKey, EnemyTypeKey, GridPos, TargetMode } from "./types.js";
+import type { DefenseLevel, DefenseSnapshot, DefenseTypeKey, EnemyTypeKey, GridPos, TargetMode } from "./types.js";
 import { applyAurasFromDefenses } from "./aura-system.js";
 import {
   DIRECT_DAMAGE,
@@ -43,6 +42,7 @@ import {
 import type { BubbleColumnFxEvent } from "./bubble-column-fx-events.js";
 import type { EnemyKill, KillShellPop } from "./kill-shell-pop.js";
 import type { WaveFeedbackUiState } from "./wave-types.js";
+import { TutorialObjectives, type TutorialObjective } from "./tutorial-objectives.js";
 import {
   spawnBubbleVolley,
   tickBubbleProjectiles,
@@ -75,6 +75,8 @@ export class GameSession {
   readonly castle: CastleController;
   readonly waveDirector: WaveDirector;
   readonly availableDefenses: MapDocument["availableDefenses"];
+  readonly tutorial: TutorialObjectives | undefined;
+  private readonly tutorialCreditsByDefense = new Map<string, Map<DefenseLevel, number>>();
 
   private readonly enemies = new Map<string, EnemyController>();
   private defenseCooldowns = new Map<string, number>();
@@ -98,6 +100,7 @@ export class GameSession {
   ) {
     this.map = new MapController(doc);
     this.availableDefenses = doc.availableDefenses;
+    if (doc.tutorialObjectives?.length) this.tutorial = new TutorialObjectives(doc.tutorialObjectives);
     this.economy = new EconomyController({
       shells:
         economy?.shells ?? doc.startingShells ?? MVP_STARTING_SHELLS,
@@ -117,6 +120,7 @@ export class GameSession {
         });
       },
       assignEnemyId: () => `enemy_${this.nextEnemyId++}`,
+      onWaveStarted: (wave) => this.economy.beginWave(wave),
     });
   }
 
@@ -145,6 +149,40 @@ export class GameSession {
 
   getOutcome(): GameOutcome {
     return this.outcome;
+  }
+
+  hasFailedTutorial(): boolean {
+    return this.outcome === "lose" && this.waveDirector.getPhase() === "completed" &&
+      (this.tutorial?.remaining ?? 0) > 0;
+  }
+
+  getDueTutorialObjective(): TutorialObjective | undefined {
+    if (!this.tutorial || this.outcome !== "playing") return;
+    const wave = this.map.getWaves()[this.waveDirector.getWaveIndex()];
+    return wave ? this.tutorial.due(wave.wave) : undefined;
+  }
+
+  getTutorialBuildTarget(): TutorialObjective | undefined {
+    const objective = this.getDueTutorialObjective();
+    if (objective?.action === "build") return objective;
+    if (objective?.action === "upgrade" && !this.map.getDefenseAt(objective.position)) return objective;
+  }
+
+  canPlaceDefense(type: DefenseTypeKey, position: GridPos): boolean {
+    if (this.outcome !== "playing") return false;
+    if (this.availableDefenses && !this.availableDefenses.includes(type)) return false;
+    if (!this.map.isLegalTowerTile(position) || this.map.getDefenseAt(position)) return false;
+    if (!this.tutorial) return true;
+    const target = this.getTutorialBuildTarget();
+    return target !== undefined && this.tutorial.matches(target, type, position);
+  }
+
+  isTutorialUpgradeLocked(defense: DefenseSnapshot): boolean {
+    if (!this.tutorial?.remaining) return false;
+    const objective = this.getDueTutorialObjective();
+    return objective?.action !== "upgrade" ||
+      !this.tutorial.matches(objective, defense.type, defense.position) ||
+      defense.level >= objective.level;
   }
 
   getEnemies(): ReadonlyMap<string, EnemyController> {
@@ -226,9 +264,48 @@ export class GameSession {
       ...pop,
       enemyId: enemy.id,
       enemyType: enemy.enemyType,
+      ...(enemy.variant !== "standard" ? { variant: enemy.variant } : {}),
       ...(enemy.maxArmorHp > 0 ? { armored: true } : {}),
       direction: enemy.getPathTangentGrid(),
     });
+  }
+
+  getDefenseBuildCost(type: DefenseTypeKey, position: GridPos): number {
+    return this.tutorialAdjustedCost("build", type, position, buildCostL1(type));
+  }
+
+  getDefenseUpgradeCost(defense: DefenseSnapshot): number | null {
+    const cost = DefenseController.upgradeShellCost(defense.level, buildCostL1(defense.type));
+    return cost === null ? null : this.tutorialAdjustedCost("upgrade", defense.type, defense.position, cost);
+  }
+
+  getDefenseSalvageValue(defense: DefenseSnapshot): number {
+    let credit = 0;
+    for (const amount of this.tutorialCreditsByDefense.get(defense.id)?.values() ?? []) credit += amount;
+    return salvageShellsForDefense(defense, credit);
+  }
+
+  private tutorialAdjustedCost(
+    action: "build" | "upgrade",
+    type: DefenseTypeKey,
+    position: GridPos,
+    cost: number,
+  ): number {
+    const objective = this.getDueTutorialObjective();
+    if (!objective || !this.tutorial?.matches(objective, type, position)) return cost;
+    // An upgrade objective can also cover replacing its missing tower.
+    if (action === "upgrade" && objective.action !== "upgrade") return cost;
+    return Math.min(cost, this.economy.getShells());
+  }
+
+  private recordTutorialCredit(defense: DefenseSnapshot, credit: number): void {
+    if (credit <= 0) return;
+    let credits = this.tutorialCreditsByDefense.get(defense.id);
+    if (!credits) {
+      credits = new Map();
+      this.tutorialCreditsByDefense.set(defense.id, credits);
+    }
+    credits.set(defense.level, credit);
   }
 
   tryPurchaseDefenseL1(
@@ -236,21 +313,22 @@ export class GameSession {
     defenseId: string,
     position: GridPos,
   ): boolean {
-    if (this.outcome !== "playing") return false;
-    if (this.availableDefenses && !this.availableDefenses.includes(type)) return false;
-    const cost = buildCostL1(type);
+    if (!this.canPlaceDefense(type, position)) return false;
+    const cost = this.getDefenseBuildCost(type, position);
     if (!this.economy.trySpend(cost)) return false;
-    const placed = this.map.placeDefense({
+    const defense = {
       id: defenseId,
       type,
-      position: [position[0], position[1]],
-      level: 1,
-      targetMode: "first",
-    });
-    if (!placed) {
+      position,
+      level: 1 as const,
+      targetMode: "first" as const,
+    };
+    if (!this.map.placeDefense(defense)) {
       this.economy.refund(cost);
       return false;
     }
+    this.recordTutorialCredit(defense, buildCostL1(type) - cost);
+    this.tutorial?.record("build", defense);
     return true;
   }
 
@@ -264,15 +342,16 @@ export class GameSession {
   tryUpgradeDefense(defenseId: string): boolean {
     if (this.outcome !== "playing") return false;
     const before = this.map.getDefenses().find((d) => d.id === defenseId);
-    if (!before || before.level >= 3) return false;
-    const base = buildCostL1(before.type);
-    const cost = DefenseController.upgradeShellCost(before.level, base);
-    if (cost === null || !this.economy.trySpend(cost)) return false;
+    if (!before || before.level >= 3 || this.isTutorialUpgradeLocked(before)) return false;
+    const normalCost = DefenseController.upgradeShellCost(before.level, buildCostL1(before.type));
+    const cost = this.getDefenseUpgradeCost(before);
+    if (normalCost === null || cost === null || !this.economy.trySpend(cost)) return false;
     if (!this.map.tryIncrementDefenseLevel(defenseId)) {
       this.economy.refund(cost);
       return false;
     }
     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
+    this.recordTutorialCredit(after, normalCost - cost);
     this.defenseCooldowns.set(
       defenseId,
       fireIntervalFor(after.type, after.level),
@@ -280,6 +359,7 @@ export class GameSession {
     if (after.type === "tideheart_laser") {
       this.laserBeamAccum.set(defenseId, 0);
     }
+    this.tutorial?.record("upgrade", after);
     return true;
   }
 
@@ -289,8 +369,11 @@ export class GameSession {
     if (!before || before.level <= 1) return false;
     const refundAmt = downgradeRefundForLevel(before.type, before.level);
     if (refundAmt === null) return false;
+    const level = before.level;
+    const credits = this.tutorialCreditsByDefense.get(defenseId);
     if (!this.map.tryDecrementDefenseLevel(defenseId)) return false;
-    this.economy.refund(refundAmt);
+    this.economy.refund(refundAmt - (credits?.get(level) ?? 0));
+    credits?.delete(level);
     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
     this.defenseCooldowns.set(
       defenseId,
@@ -306,9 +389,10 @@ export class GameSession {
     if (this.outcome !== "playing") return false;
     const before = this.map.getDefenses().find((d) => d.id === defenseId);
     if (!before) return false;
-    const salvage = salvageShellsForDefense(before);
+    const salvage = this.getDefenseSalvageValue(before);
     if (!this.map.removeDefense(defenseId)) return false;
     this.economy.refund(salvage);
+    this.tutorialCreditsByDefense.delete(defenseId);
     this.defenseCooldowns.delete(defenseId);
     this.laserBeamAccum.delete(defenseId);
     this.tideheartHits.delete(defenseId);
@@ -325,7 +409,7 @@ export class GameSession {
    * Resets fire cooldown (and Tideheart beam accum) like a reposition.
    */
   tryMoveDefenseStep(defenseId: string, step: DefenseMoveStep): boolean {
-    if (this.outcome !== "playing") return false;
+    if (this.outcome !== "playing" || this.tutorial) return false;
     const d = this.map.getDefenses().find((x) => x.id === defenseId);
     if (!d) return false;
     const [gx, gz] = d.position;
@@ -347,7 +431,8 @@ export class GameSession {
       default:
         return false;
     }
-    if (!this.map.tryMoveDefenseTo(defenseId, [ngx, ngz])) return false;
+    const position: GridPos = [ngx, ngz];
+    if (!this.map.tryMoveDefenseTo(defenseId, position)) return false;
     const after = this.map.getDefenses().find((x) => x.id === defenseId)!;
     this.defenseCooldowns.set(
       defenseId,
@@ -463,7 +548,7 @@ export class GameSession {
       return;
     }
     if (this.waveDirector.getPhase() === "completed") {
-      this.outcome = "win";
+      this.outcome = this.tutorial?.remaining ? "lose" : "win";
     }
   }
 
@@ -471,8 +556,8 @@ export class GameSession {
     for (const e of [...this.enemies.values()]) {
       if (!e.isAlive()) {
         const pos = e.getGridPosition();
-        this.economy.earn(KILL_SHELL_REWARD);
-        this.recordKill({ gx: pos[0], gz: pos[1], shells: KILL_SHELL_REWARD }, e);
+        const shells = this.economy.earnKillReward();
+        this.recordKill({ gx: pos[0], gz: pos[1], shells }, e);
         this.enemies.delete(e.id);
       }
     }

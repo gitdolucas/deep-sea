@@ -59,7 +59,7 @@ Every tower follows this loop:
 | --------------- | ------------------------------------- | ---- | ------------------------------- |
 | Tideheart Laser | 0.1s (continuous beam, DPS tick rate) | 0.1s | 0.08s                           |
 | Bubble Shotgun  | 1.875s                                | 1.375s | 0.9375s                       |
-| Vibration Zone  | 0.5s (tick rate for slow reapply)     | 0.5s | 0.3s (tick rate for slow + DoT) |
+| Vibration Zone  | Continuous slow                      | Continuous slow | Continuous slow + 0.5s damage ticks |
 | Current Cannon  | 2.5s                                  | 2.0s | 1.5s                            |
 | Ink Veil        | 3.0s (cloud redeploy)                 | 3.0s | Persistent (no cooldown)        |
 | Arc Spine       | 1.5s                                  | 1.2s | 1.0s                            |
@@ -76,7 +76,7 @@ Each tower delivers damage differently. This affects how hits are resolved.
 | --------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Tideheart Laser | **Hitscan**    | Instant beam — no travel time. Damage applies immediately per tick.                                                                     |
 | Bubble Shotgun  | **Projectile** | Bubbles travel in a cone spread. Each bubble is an independent projectile with travel time.                                             |
-| Vibration Zone  | **Aura**       | Continuous field — damage/slow applies every tick to all enemies in radius.                                                             |
+| Vibration Zone  | **Aura**       | Slows all enemies in radius. L3 adds periodic damage.                                                                                   |
 | Current Cannon  | **Projectile** | Single water blast travels to target. Primary hit: **stun** (path freeze) + render lift + column VFX; splash damage only.               |
 | Ink Veil        | **Aura**       | Cloud field — debuff applies to all enemies in radius while they're inside.                                                             |
 | Arc Spine       | **Chain**      | First hit is hitscan on primary target. Chain then jumps to nearest enemy within chain range, one jump per frame (fast visual cascade). |
@@ -179,7 +179,7 @@ Towers can apply effects beyond raw damage. Effects have a **source** and a **du
 | Effect              | Source                                   | Duration                            | Behavior                                                            |
 | ------------------- | ---------------------------------------- | ----------------------------------- | ------------------------------------------------------------------- |
 | **Slow**            | Vibration Zone (all levels)              | While in radius                     | Reduces move speed by a percentage                                  |
-| **DoT (Vibration)** | Vibration Zone L3                        | While in radius + 1s after leaving  | Damage per tick while inside                                        |
+| **DoT (Vibration)** | Vibration Zone L3                        | While in radius + 1s after leaving  | 2 damage every 0.5s                                                 |
 | **Burn**            | Arc Spine L3                             | 3s after hit                        | Damage per tick, does not stack — refreshes duration                |
 | **Blind**           | Ink Veil (all levels)                    | While in cloud + 0.5s after leaving | Reduces enemy damage to Citadel                                     |
 | **Armor Shred**     | Ink Veil L3                              | While in cloud                      | Flat armor reduction                                                |
@@ -193,11 +193,11 @@ Towers can apply effects beyond raw damage. Effects have a **source** and a **du
 | Vibration Zone Level | Slow Amount |
 | -------------------- | ----------- |
 | L1                   | 30%         |
-| L2                   | 50%         |
-| L3                   | 70%         |
+| L2                   | 40%         |
+| L3                   | 50%         |
 
 
-Slow does **not** stack from multiple Vibration Zones — only the strongest applies.
+Overlapping Vibration Zones apply the strongest slow and share one L3 damage effect per enemy.
 
 ### Blind Values
 
@@ -230,10 +230,10 @@ When towers overlap in coverage, their effects combine. These are the designed s
 Vibration Zone slows enemies, keeping them inside the Laser's beam longer. More time in beam = more ticks = more total damage.
 
 ```
-Extra ticks = (slow_percentage / 100) × base_ticks_in_range
+Time in range = base_time_in_range / (1 - slow_fraction)
 ```
 
-A Razoreel that normally crosses a Laser's range in 5 ticks at full speed will take **10 ticks** inside a L2 Vibration Zone (50% slow). That's 100% more damage dealt.
+A Razoreel inside a L2 Vibration Zone moves at 60% speed. If the aura covers its full route through the Laser's range, the Laser can fire for about 67% longer.
 
 **Best against:** Razoreels (negates their speed advantage)
 
@@ -268,11 +268,7 @@ Current Cannon **stuns** the primary target inside (or at the edge of) a Vibrati
 
 Both apply DoT. They stack because they are different effect types (Burn vs. Vibration DoT).
 
-```
-Combined DoT = Vibration DoT (2/tick) + Burn DoT (2/tick) = 4/tick
-```
-
-Over a 3-second window against a Stoneclaw group: each crab takes chain hit + 9 damage from stacked DoTs. Clears swarms without needing direct hits on every target.
+Each effect deals 4 damage per second. Vibration damages the whole group inside the aura. Arc Spine adds burn to its primary target.
 
 **Best against:** Stoneclaw swarms in chokepoints
 

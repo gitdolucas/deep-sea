@@ -1,0 +1,93 @@
+.spawn-wave-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.spawn-wave-chip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 9px));
+  isolation: isolate;
+  color: #f4f8ff;
+  font: 750 0.8125rem/1 var(--font-ui, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.spawn-wave-chip__list {
+  list-style: none;
+  margin: 0;
+  padding: 2px 6px;
+}
+
+.spawn-wave-chip__outline {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke-linejoin: round;
+}
+
+.spawn-wave-chip__frame {
+  fill: #061424f5;
+  stroke: #428d9b;
+  stroke-width: 1px;
+  filter: drop-shadow(0 2px 3px #020a1499);
+}
+
+.spawn-wave-chip__progress {
+  fill: none;
+  stroke: #65f4ff;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: var(--spawn-first-mob-remaining, 1);
+}
+
+.spawn-wave-chip__row {
+  display: grid;
+  grid-template-columns: 35px 10px minmax(2.5ch, auto);
+  align-items: center;
+  gap: 3px;
+  min-height: 27px;
+}
+
+.spawn-wave-chip__row + .spawn-wave-chip__row {
+  border-top: 1px solid #284156;
+}
+
+.spawn-wave-chip__row img {
+  width: 100%;
+  height: 25px;
+  object-fit: contain;
+}
+
+.spawn-wave-chip__shield {
+  grid-column: 2;
+  grid-row: 1;
+  width: 9px;
+  height: 11px;
+  background: #ffca71;
+  clip-path: polygon(50% 0, 100% 17%, 94% 64%, 75% 85%, 50% 100%, 25% 85%, 6% 64%, 0 17%);
+}
+
+.spawn-wave-chip__count {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .spawn-wave-chip__row {
+    grid-template-columns: 29px 9px minmax(2.5ch, auto);
+    min-height: 24px;
+  }
+
+  .spawn-wave-chip__row img {
+    height: 21px;
+  }
+}

@@ -5,9 +5,11 @@ import type { DefenseLevel, DefenseTypeKey } from "./types.js";
 
 /** L3 Vibration DoT per pulse (`EnemyController.tickDamageOverTime`). */
 export const VIBRATION_DOT_DAMAGE_PER_TICK = 2;
+export const VIBRATION_DOT_TICK = 0.5;
+export const VIBRATION_DOT_LINGER_SEC = 1;
 
 export const TIDEHEART_HITS_PER_DAMAGE_STACK = 5;
-export const TIDEHEART_DAMAGE_BONUS_PER_STACK = 0.01;
+export const TIDEHEART_DAMAGE_BONUS_PER_STACK = 0.005;
 
 export function tideheartDamageBonusForHits(hits: number): number {
   return Math.floor(hits / TIDEHEART_HITS_PER_DAMAGE_STACK) * TIDEHEART_DAMAGE_BONUS_PER_STACK;
@@ -34,7 +36,7 @@ export const FIRE_COOLDOWN_SEC: Record<DefenseTypeKey, Record<DefenseLevel, numb
   {
     tideheart_laser: { 1: 0.1, 2: 0.1, 3: 0.08 },
     bubble_shotgun: { 1: 1.875, 2: 1.375, 3: 0.9375 },
-    vibration_zone: { 1: 0.5, 2: 0.5, 3: 0.3 },
+    vibration_zone: { 1: 0.5, 2: 0.5, 3: VIBRATION_DOT_TICK },
     current_cannon: { 1: 2.5, 2: 2.0, 3: 1.5 },
     ink_veil: { 1: 3.0, 2: 3.0, 3: 3.0 },
     /** −15% vs docs/combat.md table (faster fire rate). */
@@ -44,8 +46,8 @@ export const FIRE_COOLDOWN_SEC: Record<DefenseTypeKey, Record<DefenseLevel, numb
 /** Vibration slow fraction (0–1) by level. */
 export const VIBRATION_SLOW: Record<DefenseLevel, number> = {
   1: 0.3,
-  2: 0.5,
-  3: 0.7,
+  2: 0.4,
+  3: 0.5,
 };
 
 /** Ink blind: citadel damage multiplier (1 - reduction from doc). L1 30% reduction → 0.7 */
@@ -61,10 +63,6 @@ export const INK_ARMOR_SHRED_L3 = 5;
 export const ARC_BURN_DAMAGE_PER_TICK = 2;
 export const ARC_BURN_TICK_INTERVAL = 0.5;
 export const ARC_BURN_DURATION = 3;
-
-/** Vibration L3 DoT tick matches aura tick at L3. */
-export const VIBRATION_DOT_TICK = 0.3;
-export const VIBRATION_DOT_LINGER_SEC = 1;
 
 /** Primary-hit stun + render lift duration (docs/combat.md Current Cannon). */
 export const CANNON_HIT_STUN_LIFT_SEC = 1;
@@ -100,7 +98,6 @@ export function attackRangeTiles(
   level: DefenseLevel,
 ): number {
   if (type === "arc_spine") return level === 1 ? 3.75 : 5;
-  if (type === "vibration_zone") return BASE_ATTACK_RANGE[type] * level;
   return BASE_ATTACK_RANGE[type] + (level - 1);
 }
 

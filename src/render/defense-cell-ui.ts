@@ -68,6 +68,10 @@ export class DefenseCellUi {
     this.layer.hidden = !visible;
   }
 
+  setTutorialUpgradeHighlighted(highlighted: boolean): void {
+    this.upgrade.classList.toggle("tutorial-upgrade-target", highlighted);
+  }
+
   syncUpgradeMarker(
     snap: DefenseSnapshot,
     affordable: boolean,
@@ -107,6 +111,7 @@ export class DefenseCellUi {
     position: Vector3,
     tileY: number,
     camera: Camera,
+    upgradeLocked: boolean,
   ): void {
     this.actions.hidden = !this.positionAt(this.actions, position, tileY, camera);
     this.actions.dataset.defenseId = snap.id;
@@ -116,7 +121,9 @@ export class DefenseCellUi {
     const costLabel = cost === null ? "" : String(cost);
     const upgradeTitle = cost === null
       ? "Maximum level reached"
-      : `Upgrade to level ${snap.level + 1} · ${cost} shells${shells < cost ? ` · Need ${cost - shells} more` : ""}`;
+      : upgradeLocked
+        ? `Upgrade to level ${snap.level + 1} · Locked by tutorial objectives`
+        : `Upgrade to level ${snap.level + 1} · ${cost} shells${shells < cost ? ` · Need ${cost - shells} more` : ""}`;
     if (this.upgradeLabel.textContent !== upgradeLabel) this.upgradeLabel.textContent = upgradeLabel;
     if (this.costLabel.textContent !== costLabel) this.costLabel.textContent = costLabel;
     if (this.upgrade.title !== upgradeTitle) {
@@ -124,7 +131,8 @@ export class DefenseCellUi {
       this.upgrade.setAttribute("aria-label", upgradeTitle);
     }
     this.costLabel.hidden = cost === null;
-    this.upgrade.disabled = cost === null || shells < cost;
+    this.upgrade.disabled = cost === null || upgradeLocked || shells < cost;
+    this.upgrade.classList.toggle("tutorial-upgrade-locked", upgradeLocked);
 
     this.target.hidden = !usesTargetPriority(snap.type);
     if (!this.target.hidden && this.targetMode !== snap.targetMode) {

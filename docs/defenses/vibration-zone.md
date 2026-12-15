@@ -11,9 +11,9 @@ Resonance emitters embedded in the coral floor pulse with low-frequency waves, d
 
 | Level | Visual                           | Radius | Behavior                                |
 |-------|-----------------------------------|--------|-----------------------------------------|
-| L1    | Small embedded emitter            | 2 tiles | Mild slow effect                        |
-| L2    | Larger emitter, crystal ring      | 4 tiles | Stronger slow effect                    |
-| L3    | Pulsing resonance array           | 6 tiles | Slow + damage over time                 |
+| L1    | Small embedded emitter            | 2 tiles | 30% slow                                |
+| L2    | Larger emitter, crystal ring      | 3 tiles | 40% slow                                |
+| L3    | Pulsing resonance array           | 4 tiles | 50% slow + 2 damage every 0.5s          |
 
 ## Totem base (grid pedestal)
 

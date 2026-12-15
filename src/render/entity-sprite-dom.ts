@@ -106,13 +106,14 @@ export function mountDefenseCardIcon(
 export function mountDefenseInventoryThumb(
   host: HTMLElement,
   type: DefenseTypeKey,
+  size = 64,
 ): void {
   const thumb = inventoryThumbs[type];
   if (thumb) {
-    mountRenderedThumb(host, thumb, 64, 64);
+    mountRenderedThumb(host, thumb, size, size);
     return;
   }
-  mountDefenseCardIcon(host, type, 64, 64);
+  mountDefenseCardIcon(host, type, size, size);
 }
 
 function mountRenderedThumb(host: HTMLElement, url: string, width: number, height: number): void {

@@ -1,10 +1,17 @@
 {
   "id": "tutorial_03_bubble_narrows",
   "name": "Bubble Narrows",
-  "description": "Build Bubble Shotgun near the last bend to catch grouped Stoneclaws. Razoreels come from the upper trench in wave 2. Cover both routes where they meet.",
+  "description": "Set Bubble Shotgun near the last bend, then cover the upper trench before Razoreels arrive. Reinforce the shared bend before armored Stoneclaws lead the final attack.",
   "difficulty": "normal",
   "startingShells": 60,
   "availableDefenses": ["arc_spine", "bubble_shotgun"],
+  "tutorialObjectives": [
+    { "wave": 1, "action": "build", "defense": "bubble_shotgun", "position": [10, 8] },
+    { "wave": 1, "action": "build", "defense": "arc_spine", "position": [8, 7] },
+    { "wave": 2, "action": "build", "defense": "arc_spine", "position": [10, 5] },
+    { "wave": 3, "action": "upgrade", "defense": "bubble_shotgun", "position": [10, 8], "level": 2 },
+    { "wave": 3, "action": "build", "defense": "bubble_shotgun", "position": [10, 7] }
+  ],
   "gridSize": [15, 12],
   "castle": { "position": [12, 10], "hp": 20, "size": [2, 2] },
   "spawnPoints": [
@@ -31,12 +38,12 @@
         {
           "enemyType": "stoneclaw",
           "armored": false,
-          "count": 6,
+          "count": 9,
           "spawnId": "spawn_reef",
           "pathId": "path_reef",
-          "interval": 0.9,
+          "interval": 0.65,
           "delay": 0,
-          "hpMultiplier": 0.85,
+          "hpMultiplier": 0.9,
           "speedMultiplier": 1
         }
       ]
@@ -49,12 +56,12 @@
         {
           "enemyType": "razoreel",
           "armored": false,
-          "count": 2,
+          "count": 5,
           "spawnId": "spawn_trench",
           "pathId": "path_trench",
-          "interval": 2.5,
+          "interval": 1.45,
           "delay": 0,
-          "hpMultiplier": 0.58,
+          "hpMultiplier": 0.66,
           "speedMultiplier": 1
         }
       ]
@@ -66,8 +73,8 @@
       "groups": [
         {
           "enemyType": "stoneclaw",
-          "armored": false,
-          "count": 6,
+          "armored": true,
+          "count": 2,
           "spawnId": "spawn_reef",
           "pathId": "path_reef",
           "interval": 0.9,
@@ -76,15 +83,26 @@
           "speedMultiplier": 1
         },
         {
+          "enemyType": "stoneclaw",
+          "armored": false,
+          "count": 13,
+          "spawnId": "spawn_reef",
+          "pathId": "path_reef",
+          "interval": 0.62,
+          "delay": 1.45,
+          "hpMultiplier": 1,
+          "speedMultiplier": 1
+        },
+        {
           "enemyType": "razoreel",
           "armored": false,
-          "count": 4,
+          "count": 9,
           "spawnId": "spawn_trench",
           "pathId": "path_trench",
-          "interval": 2.15,
-          "delay": 5.5,
-          "hpMultiplier": 0.64,
-          "speedMultiplier": 0.96
+          "interval": 1.08,
+          "delay": 3.85,
+          "hpMultiplier": 0.8,
+          "speedMultiplier": 1
         }
       ]
     }

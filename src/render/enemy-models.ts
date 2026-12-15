@@ -17,6 +17,7 @@ const MODEL_CONFIG = {
 } satisfies Record<EnemyTypeKey, { url: string; armorUrl: string; footprint: number; hoverY: number }>;
 
 const HP_BAR_CLEARANCE = 0.12;
+const MOTION_BLEND_PER_SEC = 8;
 const DEATH_BLEND_SECONDS = 0.1;
 
 interface EnemyModelVariant {
@@ -28,6 +29,7 @@ interface EnemyModelAsset extends EnemyModelVariant {
   armored?: EnemyModelVariant;
   clips?: {
     move: THREE.AnimationClip;
+    enraged?: { clip: THREE.AnimationClip; stride: number };
     idle: THREE.AnimationClip;
     death?: THREE.AnimationClip;
     stride: number;
@@ -39,6 +41,7 @@ export type EnemyModels = Partial<Record<EnemyTypeKey, EnemyModelAsset>>;
 export interface EnemyModelMotion {
   mixer: THREE.AnimationMixer;
   move: THREE.AnimationAction;
+  enraged?: { action: THREE.AnimationAction; stride: number; blend: number };
   idle: THREE.AnimationAction;
   death?: THREE.AnimationClip;
   stride: number;
@@ -74,9 +77,11 @@ function loadEnemyModel(type: EnemyTypeKey): Promise<EnemyModelAsset | null> {
       const move = animations.find(
         (clip) => clip.name === "Walk" || clip.name === "Swim",
       );
+      const enragedClip = animations.find((clip) => clip.name === "Enraged");
       const idle = animations.find((clip) => clip.name === "Idle");
       const death = animations.find((clip) => clip.name === "Death");
       let stride = 0;
+      let enragedStride = 0;
       let heightOffset = hoverY;
       scene.traverse(({ userData }) => {
         if (typeof userData.strideMeters === "number" && userData.strideMeters > 0) {
@@ -84,12 +89,18 @@ function loadEnemyModel(type: EnemyTypeKey): Promise<EnemyModelAsset | null> {
           template.userData.headingOffset =
             userData.locomotionAxis === "side" ? -Math.PI / 2 : 0;
         }
+        if (typeof userData.enragedStrideMeters === "number" && userData.enragedStrideMeters > 0) {
+          enragedStride = userData.enragedStrideMeters * scale;
+        }
         if (typeof userData.hoverMeters === "number") {
           heightOffset = userData.hoverMeters * scale;
         }
       });
       template.position.y = heightOffset;
-      const clips = move && idle && stride > 0 ? { move, idle, death, stride } : undefined;
+      const enraged = enragedClip && enragedStride > 0
+        ? { clip: enragedClip, stride: enragedStride }
+        : undefined;
+      const clips = move && idle && stride > 0 ? { move, enraged, idle, death, stride } : undefined;
       return {
         template,
         hpBarY: heightOffset + size.y * scale + HP_BAR_CLEARANCE,
@@ -185,36 +196,60 @@ export function createEnemyModel(asset: EnemyModelAsset, armored = false): {
   const mixer = new THREE.AnimationMixer(model);
   const move = mixer.clipAction(clips.move).setEffectiveWeight(0).play();
   const idle = mixer.clipAction(clips.idle).play();
+  const enraged = clips.enraged && {
+    action: mixer.clipAction(clips.enraged.clip).setEffectiveWeight(0).play(),
+    stride: clips.enraged.stride,
+    blend: 0,
+  };
+  if (enraged) enraged.action.paused = true;
   move.paused = true;
   idle.paused = true;
   mixer.update(0);
   return {
     model,
     hpBarY,
-    motion: { mixer, move, idle, death: clips.death, stride: clips.stride, weight: 0 },
+    motion: { mixer, move, enraged, idle, death: clips.death, stride: clips.stride, weight: 0 },
   };
+}
+
+function setLocomotionWeights(motion: EnemyModelMotion, weight: number): void {
+  const enragedBlend = motion.enraged?.blend ?? 0;
+  motion.move.setEffectiveWeight(weight * motion.weight * (1 - enragedBlend));
+  motion.enraged?.action.setEffectiveWeight(weight * motion.weight * enragedBlend);
+  motion.idle.setEffectiveWeight(weight * (1 - motion.weight));
 }
 
 export function stepEnemyModelMotion(
   motion: EnemyModelMotion,
   distance: number,
   dt: number,
+  isEnraged: boolean,
 ): void {
+  const blendDelta = MOTION_BLEND_PER_SEC * dt;
+  const { enraged } = motion;
+  let stride = motion.stride;
+  if (enraged) {
+    enraged.blend = THREE.MathUtils.clamp(enraged.blend + (isEnraged ? blendDelta : -blendDelta), 0, 1);
+    stride = THREE.MathUtils.lerp(stride, enraged.stride, enraged.blend);
+  }
+
+  // Keep both gaits on the same stride phase during the crossfade.
   const moveDuration = motion.move.getClip().duration;
-  motion.move.time =
-    (motion.move.time + (distance / motion.stride) * moveDuration) % moveDuration;
+  const phase = (motion.move.time / moveDuration + distance / stride) % 1;
+  motion.move.time = phase * moveDuration;
+  if (enraged) enraged.action.time = phase * enraged.action.getClip().duration;
   motion.idle.time = (motion.idle.time + dt) % motion.idle.getClip().duration;
-  const blend = distance > 1e-6 ? 8 * dt : -8 * dt;
+  const blend = distance > 1e-6 ? blendDelta : -blendDelta;
   motion.weight = THREE.MathUtils.clamp(motion.weight + blend, 0, 1);
-  motion.move.setEffectiveWeight(motion.weight);
-  motion.idle.setEffectiveWeight(1 - motion.weight);
+  setLocomotionWeights(motion, 1);
   motion.mixer.update(0);
 }
 
 export function seekEnemyModelMotion(motion: EnemyModelMotion, seconds: number): void {
   motion.move.time = seconds % motion.move.getClip().duration;
-  motion.move.setEffectiveWeight(1);
-  motion.idle.setEffectiveWeight(0);
+  motion.weight = 1;
+  if (motion.enraged) motion.enraged.blend = 0;
+  setLocomotionWeights(motion, 1);
   motion.mixer.update(0);
 }
 
@@ -235,8 +270,7 @@ export function stepEnemyModelDeath(
   const blend = Math.min(1, seconds / DEATH_BLEND_SECONDS);
   action.time = Math.min(seconds, duration);
   action.setEffectiveWeight(blend);
-  motion.move.setEffectiveWeight((1 - blend) * motion.weight);
-  motion.idle.setEffectiveWeight((1 - blend) * (1 - motion.weight));
+  setLocomotionWeights(motion, 1 - blend);
   motion.mixer.update(0);
   return seconds >= duration;
 }

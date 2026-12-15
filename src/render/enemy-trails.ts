@@ -1,31 +1,33 @@
 import * as THREE from "three";
 import type { EnemyTypeKey } from "../game/types.js";
 import { MAP_TILE_SURFACE_Y } from "./board.js";
-import { COLORS, VIBRATION_TRAIL_FX } from "./constants.js";
+import { COLORS, ENEMY_TRAIL_FX } from "./constants.js";
 
-const INSTANCE_STRIDE = 6;
+const INSTANCE_STRIDE = 7;
 const SAMPLE_STRIDE = 5;
-const { capacity, samplesPerEnemy, sampleSpacing, fadeSec, groundOffset } = VIBRATION_TRAIL_FX;
+const { capacity, samplesPerEnemy, sampleSpacing, fadeSec, groundOffset } = ENEMY_TRAIL_FX;
 
 const VERTEX = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
 
 attribute vec4 aOriginHeading;
-attribute vec2 aFadeSize;
+attribute vec3 aFadeSizeTint;
 
 varying vec2 vShape;
 varying float vFade;
+varying float vEnrage;
 
 void main() {
   vec2 forward = aOriginHeading.zw;
   vec2 across = vec2(-forward.y, forward.x);
-  float width = 0.19 * aFadeSize.y;
+  float width = 0.19 * aFadeSizeTint.y;
   vec2 world = aOriginHeading.xy + across * position.x * width;
-  world += forward * position.y * 0.12 * aFadeSize.y;
+  world += forward * position.y * 0.12 * aFadeSizeTint.y;
 
   vShape = position.xy;
-  vFade = aFadeSize.x;
+  vFade = aFadeSizeTint.x;
+  vEnrage = aFadeSizeTint.z;
   vec4 mvPosition = modelViewMatrix * vec4(world.x, ${MAP_TILE_SURFACE_Y + groundOffset}, world.y, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -36,12 +38,15 @@ const FRAGMENT = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
 
-uniform vec3 uTint;
+uniform vec3 uSlowTint;
+uniform vec3 uEnrageTint;
+uniform vec3 uEnrageCore;
 varying vec2 vShape;
 varying float vFade;
+varying float vEnrage;
 
 void main() {
-  // Crescent aligned across the path, with tapered ends and a soft green wake.
+  // Crescent aligned across the path, with tapered ends and a soft halo.
   float distanceToCrest = abs(vShape.y - (0.72 * vShape.x * vShape.x - 0.28));
   float core = 1.0 - smoothstep(0.035, 0.25, distanceToCrest);
   float halo = 1.0 - smoothstep(0.10, 0.62, distanceToCrest);
@@ -50,26 +55,30 @@ void main() {
   #ifdef USE_FOG
     fogFade -= smoothstep(fogNear, fogFar, vFogDepth);
   #endif
-  vec3 color = mix(uTint, vec3(0.79, 1.0, 0.89), 0.64 * core);
+  vec3 tint = mix(uSlowTint, uEnrageTint, vEnrage);
+  vec3 coreTint = mix(vec3(0.79, 1.0, 0.89), uEnrageCore, vEnrage);
+  vec3 color = mix(tint, coreTint, 0.64 * core);
   gl_FragColor = vec4(color, (0.65 * core + 0.27 * halo) * tips * vFade * fogFade);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
 `;
 
+type TrailEffect = "slow" | "enrage" | "both";
+
 interface EnemyTrail {
   samples: Float32Array;
-  next: number;
-  count: number;
+  nextSample: number;
   lastSampleDistance: number;
   distance: number;
   seenFrame: number;
   endedAt?: number;
-  profile: (typeof VIBRATION_TRAIL_FX.enemy)[EnemyTypeKey];
+  profile: (typeof ENEMY_TRAIL_FX.enemy)[EnemyTypeKey];
+  effect: TrailEffect;
 }
 
 /** Recent positions stay pinned to the seabed. One batch renders every enemy's trail. */
-export class VibrationEnemyTrails {
+export class EnemyTrails {
   private readonly buffer = new THREE.InstancedInterleavedBuffer(
     new Float32Array(capacity * INSTANCE_STRIDE), INSTANCE_STRIDE,
   ).setUsage(THREE.DynamicDrawUsage);
@@ -84,12 +93,14 @@ export class VibrationEnemyTrails {
       -1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0,
     ], 3));
     geometry.setAttribute("aOriginHeading", new THREE.InterleavedBufferAttribute(this.buffer, 4, 0));
-    geometry.setAttribute("aFadeSize", new THREE.InterleavedBufferAttribute(this.buffer, 2, 4));
+    geometry.setAttribute("aFadeSizeTint", new THREE.InterleavedBufferAttribute(this.buffer, 3, 4));
     geometry.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-        uTint: { value: new THREE.Color(COLORS.vibrationTrail) },
+        uSlowTint: { value: new THREE.Color(COLORS.vibrationTrail) },
+        uEnrageTint: { value: new THREE.Color(COLORS.enrageTrail) },
+        uEnrageCore: { value: new THREE.Color(COLORS.enrageTrailCore) },
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -98,7 +109,7 @@ export class VibrationEnemyTrails {
       fog: true,
     });
     this.mesh = new THREE.Mesh(geometry, material);
-    this.mesh.name = "vibration_enemy_trails";
+    this.mesh.name = "enemy_status_trails";
     this.mesh.renderOrder = 3;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
@@ -111,33 +122,34 @@ export class VibrationEnemyTrails {
     heading: { dx: number; dz: number },
     enemyType: EnemyTypeKey,
     distance: number,
+    effect: TrailEffect,
   ): void {
     let trail = this.trails.get(id);
     if (!trail || trail.endedAt !== undefined) {
       trail = {
         samples: new Float32Array(samplesPerEnemy * SAMPLE_STRIDE),
-        next: 0,
-        count: 0,
+        nextSample: 0,
         lastSampleDistance: -Infinity,
         distance,
         seenFrame: this.frame,
-        profile: VIBRATION_TRAIL_FX.enemy[enemyType],
+        profile: ENEMY_TRAIL_FX.enemy[enemyType],
+        effect,
       };
       this.trails.set(id, trail);
     }
     trail.seenFrame = this.frame;
     trail.distance = distance;
+    trail.effect = effect;
     if (distance - trail.lastSampleDistance < sampleSpacing) return;
 
-    const index = trail.next * SAMPLE_STRIDE;
+    const index = (trail.nextSample % samplesPerEnemy) * SAMPLE_STRIDE;
     const points = trail.samples;
     points[index] = position.x;
     points[index + 1] = position.z;
     points[index + 2] = heading.dx;
     points[index + 3] = heading.dz;
     points[index + 4] = distance;
-    trail.next = (trail.next + 1) % samplesPerEnemy;
-    trail.count = Math.min(trail.count + 1, samplesPerEnemy);
+    trail.nextSample++;
     trail.lastSampleDistance = distance;
   }
 
@@ -153,8 +165,10 @@ export class VibrationEnemyTrails {
         continue;
       }
       const points = trail.samples;
-      for (let i = 0; i < trail.count && i < quota && used < capacity; i++) {
-        const from = ((trail.next - 1 - i + samplesPerEnemy) % samplesPerEnemy) * SAMPLE_STRIDE;
+      const count = Math.min(trail.nextSample, samplesPerEnemy, quota);
+      for (let i = 0; i < count && used < capacity; i++) {
+        const sample = trail.nextSample - 1 - i;
+        const from = (sample % samplesPerEnemy) * SAMPLE_STRIDE;
         const age = (trail.distance - points[from + 4]!) / trail.profile.length;
         if (age >= 1) break;
         const fade = (1 - THREE.MathUtils.smoothstep(age, 0.25, 1)) * linger;
@@ -165,6 +179,8 @@ export class VibrationEnemyTrails {
         data[to + 3] = points[from + 3]!;
         data[to + 4] = fade;
         data[to + 5] = trail.profile.size;
+        // Anchor the alternating color to the sample so earlier marks keep their color as new ones appear.
+        data[to + 6] = Number(trail.effect === "enrage" || (trail.effect === "both" && sample % 2 === 1));
       }
     }
     this.frame++;

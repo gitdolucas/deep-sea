@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 import { describe, expect, it } from "vitest";
 import type { EnemyTypeKey } from "../src/game/types.js";
@@ -9,6 +10,7 @@ import {
   stepEnemyModelDeath,
   stepEnemyModelMotion,
 } from "../src/render/enemy-models.js";
+import { EnemyArmorBreakFx } from "../src/render/enemy-armor-break-fx.js";
 import { createEnemyVisual } from "../src/render/enemy-visuals.js";
 
 const ALL_ENEMY_TYPES: EnemyTypeKey[] = [
@@ -17,11 +19,76 @@ const ALL_ENEMY_TYPES: EnemyTypeKey[] = [
   "abyssal_colossus",
 ];
 
+describe("EnemyArmorBreakFx", () => {
+  it("drops posed armor parts once and releases the debris after it settles", () => {
+    const scene = new THREE.Scene();
+    const root = new THREE.Group();
+    scene.add(root);
+
+    const left = new THREE.BoxGeometry(0.2, 0.1, 0.3).translate(-0.25, 0, 0);
+    const right = new THREE.BoxGeometry(0.2, 0.1, 0.3).translate(0.25, 0, 0);
+    const geometry = mergeGeometries([left, right])!;
+    const count = geometry.getAttribute("position").count;
+    const weights = new Float32Array(count * 4);
+    for (let index = 0; index < count; index++) weights[index * 4] = 1;
+    geometry.setAttribute("skinIndex", new THREE.BufferAttribute(new Uint16Array(count * 4), 4));
+    geometry.setAttribute("skinWeight", new THREE.BufferAttribute(weights, 4));
+
+    const material = new THREE.MeshBasicMaterial();
+    const armor = new THREE.SkinnedMesh(geometry, material);
+    const bone = new THREE.Bone();
+    armor.add(bone);
+    root.add(armor);
+    armor.bind(new THREE.Skeleton([bone]));
+    bone.position.y = 0.65;
+    root.position.x = 2;
+    root.rotation.y = Math.PI / 2;
+
+    const fx = new EnemyArmorBreakFx(scene);
+    fx.shatter(root, armor, "stoneclaw", 0);
+    fx.shatter(root, armor, "stoneclaw", 0);
+    const debris = scene.children.filter((object): object is THREE.Mesh => object instanceof THREE.Mesh);
+    expect(armor.visible).toBe(false);
+    expect(debris).toHaveLength(2);
+    for (const piece of debris) {
+      expect(piece.position.x).toBeCloseTo(2);
+      expect(piece.position.y).toBeCloseTo(0.65);
+      expect(Math.abs(piece.position.z)).toBeCloseTo(0.25);
+      expect(piece.material).toBe(material);
+    }
+
+    fx.update(0.1);
+    expect(debris.every((piece) => piece.position.y > 0.65)).toBe(true);
+    fx.update(0.8);
+    for (const piece of debris) {
+      const bounds = new THREE.Box3().setFromObject(piece, true);
+      expect(bounds.min.y).toBeCloseTo(0.012, 3);
+      expect(piece.scale.x).toBe(1);
+    }
+
+    let disposedParts = 0;
+    for (const piece of debris) piece.geometry.addEventListener("dispose", () => disposedParts++);
+    fx.update(1.5);
+    expect(disposedParts).toBe(2);
+    expect(scene.children).toEqual([root]);
+  });
+});
+
 describe("createEnemyVisual", () => {
   it.each(ALL_ENEMY_TYPES)("builds a non-empty group for %s", (enemyType) => {
     const { root, hpBarY } = createEnemyVisual(enemyType);
     expect(root.children.length).toBeGreaterThan(0);
     expect(hpBarY).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["standard", 1],
+    ["swift", 0.93],
+    ["guard", 1.03],
+    ["heavy", 1.09],
+  ] as const)("uses the %s skin's uniform scale on the visual root", (variant, size) => {
+    const { root } = createEnemyVisual("stoneclaw", null, null, null, undefined, false, variant);
+    expect(root.scale.toArray()).toEqual([size, size, size]);
   });
 
   it("gives each enemy its own heading and shares the model's mesh resources", () => {
@@ -49,7 +116,7 @@ describe("createEnemyVisual", () => {
     expect(template.rotation.y).toBe(0);
   });
 
-  it("moves armor with its owner's walk and death poses on independent skeletons", () => {
+  it("moves independent skeletons through armored, enraged, idle and death poses", () => {
     const template = new THREE.Group();
     const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
     const foot = new THREE.Bone();
@@ -83,6 +150,7 @@ describe("createEnemyVisual", () => {
         armored: { template: armoredTemplate, hpBarY: 0.6 },
         clips: {
           move: new THREE.AnimationClip("Walk", 1, [track(0.2)]),
+          enraged: { clip: new THREE.AnimationClip("Enraged", 1, [track(0.6)]), stride: 0.25 },
           idle: new THREE.AnimationClip("Idle", 1, [track(0)]),
           death: new THREE.AnimationClip("Death", 1, [
             new THREE.VectorKeyframeTrack("Foot.position", [0, 1], [0, 0, 0, 0, -1, 0]),
@@ -111,18 +179,31 @@ describe("createEnemyVisual", () => {
       return firstArmor.getVertexPosition(0, new THREE.Vector3()).y;
     };
 
-    stepEnemyModelMotion(first.motion!, 0.25, 0.2);
+    stepEnemyModelMotion(first.motion!, 0.25, 0.2, false);
     expect(first.motion!.move.time).toBe(0.5);
     expect(firstFoot.position.y).toBeCloseTo(0.2);
     expect(armorHeight()).toBeCloseTo(0.2);
     expect(secondSkin.skeleton.bones[0]!.position.y).toBe(0);
     expect(foot.position.y).toBe(0);
 
-    stepEnemyModelMotion(first.motion!, 0, 0.2);
+    stepEnemyModelMotion(plain.motion!, 0.25, 0.2, false);
+    const plainFoot = (plain.model!.children[0] as THREE.SkinnedMesh).skeleton.bones[0]!;
+    expect(plainFoot.position.y).toBeCloseTo(0.2);
+    expect(plain.motion!.enraged!.action.getEffectiveWeight()).toBe(0);
+
+    stepEnemyModelMotion(first.motion!, 0, 0.2, false);
     expect(first.motion!.move.time).toBe(0.5);
     expect(firstFoot.position.y).toBeCloseTo(0);
 
+    stepEnemyModelMotion(first.motion!, 0.125, 0.0625, true);
+    expect(first.motion!.enraged!.action.getEffectiveWeight()).toBeCloseTo(0.25);
+    expect(first.motion!.enraged!.action.time).toBeCloseTo(0.5 + 0.125 / 0.375);
+    stepEnemyModelMotion(first.motion!, 0.25 * (1 - first.motion!.move.time + 0.5), 0.2, true);
+    expect(firstFoot.position.y).toBeCloseTo(0.6);
+
     const death = startEnemyModelDeath(first.motion!)!;
+    expect(stepEnemyModelDeath(first.motion!, death, 0.05)).toBe(false);
+    expect(firstFoot.position.y).toBeCloseTo(0.275);
     expect(stepEnemyModelDeath(first.motion!, death, 0.5)).toBe(false);
     expect(firstFoot.position.y).toBeCloseTo(-0.5);
     expect(armorHeight()).toBeCloseTo(-0.5);

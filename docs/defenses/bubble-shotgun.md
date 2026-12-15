@@ -66,3 +66,4 @@ moving nozzles. The L3 side nozzles emit the outside bubbles of the spread.
 - Primary counter to Stoneclaw swarms — spread damage clears groups
 - At L3, bubbles pop with AOE splash, hitting nearby enemies
 - Less effective against single fast targets (Razoreel slips through the spread)
+- A Razoreel’s intact armor limits a volley to one direct hit on that enemy, including the volley that breaks the armor.

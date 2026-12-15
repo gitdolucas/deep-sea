@@ -90,6 +90,28 @@ describe("EnemyController", () => {
       expect(enemy.getGridPosition()[1]).toBeCloseTo(2.2);
     });
 
+    it.each(["stoneclaw", "razoreel", "abyssal_colossus"] as const)(
+      "%s gains the 1.005× speed multiplier only after armor breaks",
+      (enemyType) => {
+        const armored = makeStoneclaw({ enemyType, maxArmorHp: 5, speedMultiplier: 1.2 });
+        const unarmored = makeStoneclaw({ enemyType, speedMultiplier: 1.2 });
+        armored.applyVibrationAura(0.25, false);
+        unarmored.applyVibrationAura(0.25, false);
+        armored.applyDamage(4);
+        expect(armored.isEnraged()).toBe(false);
+        expect(unarmored.isEnraged()).toBe(false);
+        armored.tickMovement(0.2);
+        unarmored.tickMovement(0.2);
+        const armoredProgress = armored.getPathProgress();
+        expect(unarmored.getPathProgress()).toBeCloseTo(armoredProgress, 10);
+
+        armored.applyDamage(1);
+        expect(armored.isEnraged()).toBe(true);
+        armored.tickMovement(0.2);
+        expect(armored.getPathProgress() - armoredProgress).toBeCloseTo(armoredProgress * 1.005, 10);
+      },
+    );
+
     it("tick advances pathProgress toward 1", () => {
       const e = makeStoneclaw();
       const before = e.getPathProgress();
@@ -108,6 +130,27 @@ describe("EnemyController", () => {
       const t = e.getPathTangentGrid();
       expect(t.dx).toBeCloseTo(0, 5);
       expect(t.dz).toBeCloseTo(1, 5);
+    });
+
+    it("samples position and heading along the path between movement ticks", () => {
+      const e = makeStoneclaw({ pathProgress: 2.9 / 7 });
+      expect(e.getInterpolatedPathProgress(0)).toBe(e.getPathProgress());
+
+      e.tickMovement(0.2);
+      const beforeBend = e.getInterpolatedPathProgress(0.25);
+      const afterBend = e.getInterpolatedPathProgress(0.75);
+      expect(e.getGridPosition(beforeBend)[0]).toBe(0);
+      expect(e.getGridPosition(beforeBend)[1]).toBeCloseTo(2.975);
+      expect(e.getGridPosition(afterBend)[0]).toBeCloseTo(0.125);
+      expect(e.getGridPosition(afterBend)[1]).toBe(3);
+      expect(e.getPathTangentGrid(beforeBend)).toEqual({ dx: 0, dz: 1 });
+      expect(e.getPathTangentGrid(afterBend)).toEqual({ dx: 1, dz: 0 });
+      expect(e.getGridPosition()[0]).toBeCloseTo(0.2);
+
+      e.addStun(1);
+      e.tickMovement(0.2);
+      expect(e.getInterpolatedPathProgress(0)).toBe(e.getPathProgress());
+      expect(e.getInterpolatedPathProgress(0.5)).toBe(e.getPathProgress());
     });
   });
 });

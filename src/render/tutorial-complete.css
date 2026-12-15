@@ -1,0 +1,135 @@
+.tutorial-complete {
+  --completion-glow: #80f6db;
+  width: min(40rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: #eafaff;
+  border: 1px solid #356c78;
+  border-radius: 1.1rem;
+  background:
+    radial-gradient(ellipse at 50% -35%, #19535b, transparent 68%),
+    #071827;
+  box-shadow: 0 2rem 6rem #020811cf, inset 0 1px #82f2ec2e;
+  font-family: var(--font-ui);
+}
+
+.tutorial-complete::backdrop {
+  background: radial-gradient(ellipse at 50% 45%, #071c2a96, #020810f2);
+  backdrop-filter: blur(3px);
+}
+
+.tutorial-complete[open] {
+  animation: tutorial-complete-rise 560ms cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.tutorial-complete__content {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: .85rem;
+  padding: clamp(1.5rem, 5vw, 3rem) 1rem clamp(1.6rem, 5vw, 3rem);
+  text-align: center;
+}
+
+.tutorial-complete__content::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: repeating-radial-gradient(
+    circle at 50% 4.3rem,
+    transparent 0 2.2rem,
+    #75ead323 2.25rem 2.28rem,
+    transparent 2.31rem 3.25rem
+  );
+  mask-image: linear-gradient(black, transparent 83%);
+  pointer-events: none;
+}
+
+.tutorial-complete__signal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  aspect-ratio: 1;
+  border: 1px solid #80f6db80;
+  border-radius: 50%;
+  background: #10313a;
+  box-shadow: 0 0 1.65rem #68dec16b;
+}
+
+.tutorial-complete__signal::before {
+  content: "";
+  width: .62rem;
+  height: 1.05rem;
+  border: solid var(--completion-glow);
+  border-width: 0 .16rem .16rem 0;
+  transform: translateY(-.12rem) rotate(45deg);
+}
+
+.tutorial-complete__signal::after {
+  content: "";
+  position: absolute;
+  inset: -.55rem;
+  border: 1px solid var(--completion-glow);
+  border-radius: 50%;
+  animation: tutorial-complete-sonar 1.5s ease-out both;
+}
+
+.tutorial-complete h1 {
+  margin: 0;
+  font: 400 clamp(2.2rem, 7vw, 4.1rem) / 1.05 var(--font-display);
+}
+
+.tutorial-complete h1 span {
+  color: var(--completion-glow);
+}
+
+.tutorial-complete p {
+  margin: 0;
+  color: #bfe3ee;
+  font-size: clamp(1rem, 2.5vw, 1.15rem);
+}
+
+.tutorial-complete__continue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .85rem;
+  min-height: 3rem;
+  max-width: 100%;
+  margin-top: .55rem;
+  padding: .55rem 1.2rem;
+  border-radius: .65rem;
+  background: var(--completion-glow);
+  color: #08252d;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.tutorial-complete__continue:hover {
+  background: #c3fff0;
+}
+
+.tutorial-complete__continue:focus-visible {
+  outline: 2px solid #eafaff;
+  outline-offset: .22rem;
+}
+
+@keyframes tutorial-complete-rise {
+  from { opacity: 0; transform: translateY(1rem) scale(.97); }
+}
+
+@keyframes tutorial-complete-sonar {
+  from { opacity: .85; transform: scale(.84); }
+  to { opacity: 0; transform: scale(2.3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-complete[open] { animation: none; }
+  .tutorial-complete__signal::after { animation: none; opacity: 0; }
+}

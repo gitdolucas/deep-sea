@@ -6,7 +6,6 @@ import {
 } from "./combat-balance.js";
 import { damageAfterArmorEffective } from "./combat-damage.js";
 import type { EnemyController } from "./enemy-controller.js";
-import { KILL_SHELL_REWARD } from "./damage-resolver.js";
 import type { EconomyController } from "./economy-controller.js";
 import type { KillShellPop } from "./kill-shell-pop.js";
 import { distanceSqPointToSegment, tileDistanceSq } from "./spatial.js";
@@ -33,6 +32,8 @@ function spreadAnglesForLevel(level: DefenseLevel): number[] {
 export type BubbleProjectileState = {
   /** Matches the muzzle event's seed for render-only attachment to the firing nozzle. */
   volleyId?: number;
+  /** Shared by the pellets of one volley, including pellets that arrive on later ticks. */
+  readonly guardedRazoreels: WeakSet<EnemyController>;
   readonly origin: GridPos;
   gx: number;
   gz: number;
@@ -73,6 +74,7 @@ export function spawnBubbleVolley(
   const dmg = DIRECT_DAMAGE.bubble_shotgun[level];
   const splash = level === 3 ? BUBBLE_SPLASH_L3 : 0;
   const maxTravel = attackRangeTiles("bubble_shotgun", level);
+  const guardedRazoreels = new WeakSet<EnemyController>();
   return spreads.map((s) => {
     const cos = Math.cos(s);
     const sin = Math.sin(s);
@@ -80,6 +82,7 @@ export function spawnBubbleVolley(
     const rz = ux * sin + uz * cos;
     return {
       volleyId,
+      guardedRazoreels,
       origin: towerPos,
       gx: towerPos[0],
       gz: towerPos[1],
@@ -101,8 +104,8 @@ function collectKills(
   for (const e of [...enemies.values()]) {
     if (!e.isAlive()) {
       const pos = e.getGridPosition();
-      economy.earn(KILL_SHELL_REWARD);
-      onKillShell?.({ gx: pos[0], gz: pos[1], shells: KILL_SHELL_REWARD }, e);
+      const shells = economy.earnKillReward();
+      onKillShell?.({ gx: pos[0], gz: pos[1], shells }, e);
       enemies.delete(e.id);
     }
   }
@@ -154,8 +157,12 @@ export function tickBubbleProjectiles(
           axis: "segment",
           splash: p.splash > 0,
         });
-        const dealt = damageAfterArmorEffective(e, p.directDamage);
-        e.applyDamage(dealt);
+        if (!p.guardedRazoreels.has(e)) {
+          // A Razoreel's plates absorb the rest of a burst that struck intact armor,
+          // even if the leading bubble broke through.
+          if (e.enemyType === "razoreel" && e.armorHp > 0) p.guardedRazoreels.add(e);
+          e.applyDamage(damageAfterArmorEffective(e, p.directDamage));
+        }
         if (p.splash > 0) {
           for (const o of enemies.values()) {
             if (!o.isAlive() || o.id === e.id) continue;

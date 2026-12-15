@@ -1,4 +1,6 @@
 import type { DefenseSnapshot, DefenseTypeKey, EnemyTypeKey, GridPos } from "./types.js";
+import type { EnemyVariantKey } from "./enemy-variants.js";
+import type { TutorialObjective } from "./tutorial-objectives.js";
 
 export type MapDifficulty = "normal" | "hard" | "nightmare";
 
@@ -21,6 +23,7 @@ export interface PathDefinition {
 
 export interface WaveGroupDefinition {
   enemyType: EnemyTypeKey;
+  variant?: EnemyVariantKey;
   armored?: boolean;
   count: number;
   spawnId: string;
@@ -35,6 +38,8 @@ export interface WaveDefinition {
   wave: number;
   prepTime: number;
   isBoss: boolean;
+  /** Total kill rewards for a full clear. Defaults to the flat reward per kill. */
+  shellBudget?: number;
   groups: readonly WaveGroupDefinition[];
 }
 
@@ -68,6 +73,8 @@ export interface MapDocument {
   startingShells?: number;
   /** Purchasable defenses in hotbar order. Omit for the standard armory. */
   availableDefenses?: readonly DefenseTypeKey[];
+  /** Guided actions in checklist order, with the wave each action is due. */
+  tutorialObjectives?: readonly TutorialObjective[];
   gridSize: readonly [number, number];
   castle: CastleDefinition;
   spawnPoints: readonly SpawnPointDefinition[];

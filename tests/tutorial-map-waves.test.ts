@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { GameSession } from "../src/game/game-session.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
 import type { MapDocument } from "../src/game/map-types.js";
+import type { DefenseTypeKey, GridPos } from "../src/game/types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -64,7 +65,7 @@ describe("Split Current", () => {
     { opening: "at the left bend", buildSites: [[2, 4], [12, 4], [4, 7], [10, 7]], takesEarlyDamage: false },
     { opening: "near the left entrance", buildSites: [[1, 1], [12, 4], [2, 4], [10, 7]], takesEarlyDamage: true },
   ] as const)("earns a second tower and is winnable after starting $opening", ({ buildSites, takesEarlyDamage }) => {
-    const session = new GameSession(doc);
+    const session = new GameSession({ ...doc, tutorialObjectives: undefined });
 
     for (const [index] of doc.waves.entries()) {
       expect(session.waveDirector.getWaveIndex()).toBe(index);
@@ -98,42 +99,272 @@ describe("Bubble Narrows", () => {
     expect(doc.availableDefenses).toEqual(["arc_spine", "bubble_shotgun"]);
     expect(doc.defenses).toEqual([]);
     expect(doc.waves.map((wave) => wave.groups.map((group) => group.enemyType))).toEqual([
-      ["stoneclaw"], ["razoreel"], ["stoneclaw", "razoreel"],
+      ["stoneclaw"], ["razoreel"], ["stoneclaw", "stoneclaw", "razoreel"],
     ]);
+    expect(doc.waves[2]!.groups[0]).toMatchObject({ armored: true, count: 2, delay: 0 });
   });
 
   it.each([
-    { opening: "at the shared bend", bubble: [10, 8], needsReinforcement: false },
-    { opening: "near the reef entrance", bubble: [2, 2], needsReinforcement: true },
-  ] as const)("is winnable with a shotgun $opening", ({ bubble, needsReinforcement }) => {
-    const session = new GameSession(doc);
+    { opening: "at the shared bend", bubble: [10, 8], startsAtBend: true },
+    { opening: "near the reef entrance", bubble: [2, 2], startsAtBend: false },
+  ] as const)("is winnable by reinforcing a shotgun $opening", ({ bubble, startsAtBend }) => {
+    const session = new GameSession({ ...doc, tutorialObjectives: undefined });
     expect(session.tryPurchaseDefenseL1("bubble_shotgun", "first_bubble", bubble)).toBe(true);
     expect(session.tryPurchaseArcSpineL1("arc", [8, 7])).toBe(true);
 
     for (const [index] of doc.waves.entries()) {
       expect(session.waveDirector.getWaveIndex()).toBe(index);
-      if (index === 2 && needsReinforcement) {
-        expect(session.castle.getCurrentHp()).toBeLessThan(session.castle.maxHp);
-        expect(session.tryPurchaseDefenseL1("bubble_shotgun", "choke_bubble", [10, 8])).toBe(true);
+      if (index === 1) {
+        expect(session.tryPurchaseArcSpineL1("trench_arc", [10, 5])).toBe(true);
+        if (!startsAtBend) {
+          expect(session.tryPurchaseDefenseL1("bubble_shotgun", "choke_bubble", [10, 8])).toBe(true);
+        }
       }
-
-      session.startWaveEarly();
-      let bubbleHits = 0;
-      let eelKills = 0;
-      for (let tick = 0; tick < 900 && session.waveDirector.getWaveIndex() === index; tick++) {
-        if (session.getOutcome() !== "playing") break;
-        session.tick(0.05);
-        bubbleHits += session.consumeBubblePopFx().length;
-        eelKills += session.consumeKillShellPops().filter((kill) => kill.enemyType === "razoreel").length;
+      if (index === 2) {
+        if (startsAtBend) expect(session.tryUpgradeDefense("first_bubble")).toBe(true);
+        expect(session.tryPurchaseDefenseL1("bubble_shotgun", "backup_bubble", [10, 7])).toBe(true);
       }
-      if (index !== 1 || !needsReinforcement) expect(bubbleHits).toBeGreaterThan(0);
-      if (index === 2) expect(eelKills).toBe(4);
+      const { bubbleHits, eelKills, armoredKills } = playTutorialWave(session);
+      expect(bubbleHits).toBeGreaterThan(0);
+      if (index === 1) expect(eelKills).toBe(5);
+      if (index === 2) {
+        expect(eelKills).toBeGreaterThanOrEqual(7);
+        expect(armoredKills).toBe(2);
+      }
     }
 
     expect(session.getOutcome()).toBe("win");
-    if (!needsReinforcement) expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
+  });
+
+  it("overruns the opening without reinforcements", () => {
+    const session = new GameSession({ ...doc, tutorialObjectives: undefined });
+    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "bubble", [10, 8])).toBe(true);
+    expect(session.tryPurchaseArcSpineL1("arc", [8, 7])).toBe(true);
+    for (const _wave of doc.waves) playTutorialWave(session);
+    expect(session.getOutcome()).toBe("lose");
   });
 });
+
+describe("Resonant Bend", () => {
+  const doc = JSON.parse(
+    readFileSync(join(__dirname, "../tutorial/04-resonant-bend.json"), "utf8"),
+  ) as MapDocument;
+
+  it("unlocks Vibration Zone for the swarm before introducing armored Razoreels", () => {
+    expect(validateMapDocument(doc)).toEqual([]);
+    expect(doc.availableDefenses).toEqual(["arc_spine", "bubble_shotgun", "vibration_zone"]);
+    const [swarm, armored, mix] = doc.waves;
+    expect(swarm!.groups).toMatchObject([{ enemyType: "stoneclaw", count: 12, armored: false }]);
+    expect(armored!.groups).toMatchObject([{ enemyType: "razoreel", count: 4, armored: true }]);
+    expect(mix!.groups).toMatchObject([
+      { enemyType: "stoneclaw", armored: false, count: 15 },
+      { enemyType: "razoreel", armored: false, count: 4 },
+      { enemyType: "razoreel", armored: true, count: 3 },
+    ]);
+  });
+
+  it("keeps a Razoreel alive after two direct L2 shotgun volleys", () => {
+    const eelWave = doc.waves[1]!;
+    const session = new GameSession({
+      ...doc,
+      tutorialObjectives: undefined,
+      defenses: [{ id: "shotgun", type: "bubble_shotgun", position: [12, 4], level: 2, targetMode: "closest" }],
+      waves: [{ ...eelWave, wave: 1, groups: [{ ...eelWave.groups[0]!, count: 1 }] }],
+    });
+    session.startWaveEarly();
+    const eel = [...session.getEnemies().values()][0]!;
+    const healthAtShot: [armor: number, hp: number][] = [];
+    for (let frame = 0; frame < 900 && session.getOutcome() === "playing"; frame++) {
+      session.tick(1 / 60);
+      for (const event of session.consumeBubbleColumnFxEvents()) {
+        if (event.defenseId === "shotgun") healthAtShot.push([eel.armorHp, eel.hp]);
+      }
+    }
+
+    expect(healthAtShot).toEqual([[50, 50], [20, 50], [0, 40]]);
+    expect(eel.isAlive()).toBe(false);
+    expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
+  });
+
+  it.each([
+    { opening: "inside the hairpin", zone: [6, 4], bubble: [5, 6], reinforceMerge: true },
+    { opening: "near the entrance", zone: [1, 2], bubble: [5, 6], reinforceMerge: false },
+  ] as const)("can beat the swarm starting $opening and reinforce for armored Razoreels", ({ zone, bubble, reinforceMerge }) => {
+    const session = new GameSession({ ...doc, tutorialObjectives: undefined });
+    expect(session.tryPurchaseDefenseL1("vibration_zone", "slow", zone)).toBe(true);
+    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "hairpin_bubble", bubble)).toBe(true);
+
+    for (const [index] of doc.waves.entries()) {
+      expect(session.waveDirector.getWaveIndex()).toBe(index);
+      if (index === 1) {
+        expect(session.tryPurchaseArcSpineL1("trench_arc", [11, 5])).toBe(true);
+        expect(session.tryPurchaseDefenseL1("bubble_shotgun", "trench_bubble", [10, 7])).toBe(true);
+      }
+      if (index === 2) {
+        if (reinforceMerge) {
+          expect(session.tryPurchaseDefenseL1("vibration_zone", "merge_zone", [8, 9])).toBe(true);
+          expect(session.tryPurchaseDefenseL1("bubble_shotgun", "merge_bubble", [10, 9])).toBe(true);
+        } else {
+          expect(session.tryUpgradeDefense("trench_bubble")).toBe(true);
+          expect(session.map.trySetDefenseTargetMode("trench_bubble", "strongest")).toBe(true);
+        }
+      }
+      const { peakSlowed, armoredKills } = playTutorialWave(session);
+      if (index === 0) expect(peakSlowed).toBeGreaterThanOrEqual(5);
+      if (index === 1) expect(armoredKills).toBe(4);
+      if (index === 2) expect(armoredKills).toBe(3);
+    }
+
+    expect(session.getOutcome()).toBe("win");
+  });
+
+  it("overruns the original defense when it stays static for the last wave", () => {
+    const session = new GameSession({ ...doc, tutorialObjectives: undefined });
+    expect(session.tryPurchaseDefenseL1("vibration_zone", "slow", [6, 4])).toBe(true);
+    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "hairpin_bubble", [5, 4])).toBe(true);
+    playTutorialWave(session);
+    expect(session.tryPurchaseArcSpineL1("trench_arc", [11, 5])).toBe(true);
+    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "trench_bubble", [10, 7])).toBe(true);
+    playTutorialWave(session);
+    playTutorialWave(session);
+    expect(session.getOutcome()).toBe("lose");
+  });
+});
+
+describe("Tideheart Reach", () => {
+  const doc = JSON.parse(
+    readFileSync(join(__dirname, "../tutorial/05-tideheart-reach.json"), "utf8"),
+  ) as MapDocument;
+
+  it("lets a laser defeat a base Colossus before teaching the armored fight", () => {
+    expect(validateMapDocument(doc)).toEqual([]);
+    expect(doc.availableDefenses).toEqual(["arc_spine", "bubble_shotgun", "vibration_zone", "tideheart_laser"]);
+    const session = new GameSession({ ...doc, tutorialObjectives: undefined });
+    expect(session.tryPurchaseDefenseL1("tideheart_laser", "laser", [7, 6])).toBe(true);
+
+    expect(playTutorialWave(session).eelKills).toBe(8);
+    playTutorialWave(session);
+    expect(session.getDefensePops("laser")).toBe(9);
+    expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
+
+    expect(session.tryUpgradeDefense("laser")).toBe(true);
+    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "flank", [12, 7])).toBe(true);
+    session.startWaveEarly();
+    let sawArmorAbsorbDamage = false;
+    let sawArmorBreak = false;
+    let defeatedArmoredColossus = false;
+    for (let frame = 0; frame < 2400 && session.waveDirector.getWaveIndex() === 2; frame++) {
+      if (session.getOutcome() !== "playing") break;
+      session.tick(1 / 60);
+      defeatedArmoredColossus ||= session.consumeKillShellPops().some(
+        (kill) => kill.enemyType === "abyssal_colossus" && kill.armored,
+      );
+      const colossus = [...session.getEnemies().values()].find(
+        (enemy) => enemy.enemyType === "abyssal_colossus",
+      );
+      if (colossus && colossus.maxArmorHp > 0) {
+        sawArmorAbsorbDamage ||= colossus.armorHp < colossus.maxArmorHp && colossus.hp === colossus.maxHp;
+        sawArmorBreak ||= colossus.isEnraged();
+      }
+    }
+    expect(sawArmorAbsorbDamage).toBe(true);
+    expect(sawArmorBreak).toBe(true);
+    expect(defeatedArmoredColossus).toBe(true);
+    expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
+    expect(session.waveDirector.getWaveIndex()).toBe(3);
+  });
+
+  it.each(["laser upgrade", "flank shotgun"])("overwhelms the opening without the %s", (omitted) => {
+    const session = new GameSession({ ...doc, tutorialObjectives: undefined });
+    expect(session.tryPurchaseDefenseL1("tideheart_laser", "laser", [7, 6])).toBe(true);
+    playTutorialWave(session);
+    playTutorialWave(session);
+
+    if (omitted !== "laser upgrade") expect(session.tryUpgradeDefense("laser")).toBe(true);
+    if (omitted !== "flank shotgun") {
+      expect(session.tryPurchaseDefenseL1("bubble_shotgun", "flank", [12, 7])).toBe(true);
+    }
+    playTutorialWave(session);
+    expect(session.getOutcome()).toBe("lose");
+  });
+
+  it.each([
+    { opening: "inside the long bend", position: [7, 6], late: false },
+    { opening: "near the merge", position: [9, 8], late: true },
+  ] as const)("can clear all six waves after starting $opening", ({ position, late }) => {
+    const session = new GameSession({ ...doc, tutorialObjectives: undefined });
+    const build = (type: DefenseTypeKey, id: string, tile: GridPos) => {
+      expect(session.tryPurchaseDefenseL1(type, id, tile)).toBe(true);
+    };
+    const upgrade = (id: string) => expect(session.tryUpgradeDefense(id)).toBe(true);
+    build("tideheart_laser", late ? "merge_laser" : "laser", position);
+    playTutorialWave(session);
+    if (late) build("tideheart_laser", "laser", [7, 6]);
+    playTutorialWave(session);
+    if (!late) upgrade("laser");
+    build("bubble_shotgun", "flank", [12, 7]);
+    playTutorialWave(session);
+
+    build("tideheart_laser", "trench_laser", [12, 4]);
+    build("arc_spine", "reach_arc", [6, 5]);
+    build("bubble_shotgun", "reach_bubble", [7, 5]);
+    expect(playTutorialWave(session).armoredKills).toBe(9);
+
+    upgrade("trench_laser");
+    upgrade("reach_bubble");
+    build("vibration_zone", "trench_zone", [12, 5]);
+    upgrade(late ? "laser" : "trench_zone");
+    playTutorialWave(session);
+
+    upgrade("laser");
+    upgrade("flank");
+    if (late) upgrade("trench_zone");
+    const finale = playTutorialWave(session);
+    expect(finale.peakLiving).toBeGreaterThanOrEqual(25);
+    expect(finale.eelKills).toBe(18);
+    expect(finale.armoredKills).toBe(17);
+    expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
+    expect(session.getOutcome()).toBe("win");
+  });
+
+  it("overruns the armor-wave defenses when mixed swarms hit both routes", () => {
+    const session = new GameSession(doc);
+    expect(session.tryPurchaseDefenseL1("tideheart_laser", "laser", [7, 6])).toBe(true);
+    playTutorialWave(session);
+    playTutorialWave(session);
+    expect(session.tryUpgradeDefense("laser")).toBe(true);
+    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "flank", [12, 7])).toBe(true);
+    playTutorialWave(session);
+    expect(session.getOutcome()).toBe("playing");
+    expect(session.waveDirector.getWaveIndex()).toBe(3);
+    playTutorialWave(session);
+    expect(session.getOutcome()).toBe("lose");
+  });
+});
+
+function playTutorialWave(session: GameSession) {
+  const index = session.waveDirector.getWaveIndex();
+  session.startWaveEarly();
+  let bubbleHits = 0;
+  let eelKills = 0;
+  let armoredKills = 0;
+  let peakSlowed = 0;
+  let peakLiving = 0;
+  for (let tick = 0; tick < 900 && session.waveDirector.getWaveIndex() === index; tick++) {
+    if (session.getOutcome() !== "playing") break;
+    session.tick(0.05);
+    bubbleHits += session.consumeBubblePopFx().length;
+    for (const kill of session.consumeKillShellPops()) {
+      if (kill.enemyType === "razoreel") eelKills++;
+      if (kill.armored) armoredKills++;
+    }
+    const slowed = [...session.getEnemies().values()].filter((enemy) => enemy.isVibrationSlowed()).length;
+    peakSlowed = Math.max(peakSlowed, slowed);
+    peakLiving = Math.max(peakLiving, session.getEnemies().size);
+    session.consumeCombatEvents();
+  }
+  return { bubbleHits, eelKills, armoredKills, peakSlowed, peakLiving };
+}
 
 describe("First Spark", () => {
   const doc = JSON.parse(
@@ -158,7 +389,7 @@ describe("First Spark", () => {
     { opening: "inside the bend", first: [6, 3], second: [8, 6], takesEarlyDamage: false },
     { opening: "near the spawn", first: [2, 1], second: [6, 3], takesEarlyDamage: true },
   ] as const)("is winnable after starting $opening", ({ first, second, takesEarlyDamage }) => {
-    const session = new GameSession(doc);
+    const session = new GameSession({ ...doc, tutorialObjectives: undefined });
     expect(session.tryPurchaseArcSpineL1("first", first)).toBe(true);
 
     for (let index = 0; index < doc.waves.length; index++) {

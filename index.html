@@ -4359,6 +4359,14 @@
         gap: 22px;
       }
 
+      @media (min-width: 901px) {
+        .descent__brief-visual {
+          position: sticky;
+          top: 0;
+          align-self: start;
+        }
+      }
+
       .descent__lens-slot {
         width: min(560px, 62vh, 40vw);
         aspect-ratio: 1;
@@ -4507,26 +4515,35 @@
         list-style: none;
         margin: 0;
         padding: 0;
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 222px), 1fr));
         gap: 10px;
       }
 
       .descent__threat {
-        width: 152px;
         padding: 10px;
         border: 1px solid #1c3352;
         border-radius: 12px;
         background: var(--d-panel);
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
+        display: grid;
+        grid-template-columns: 60px minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+        gap: 5px 10px;
+        min-width: 0;
       }
 
       .descent__threat img {
+        grid-row: 1 / span 2;
+        align-self: center;
         width: 100%;
-        height: 60px;
+        height: 64px;
         object-fit: contain;
+      }
+
+      .descent__threat-heading {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
       }
 
       .descent__threat-name {
@@ -4534,9 +4551,56 @@
         font-weight: 600;
       }
 
+      .descent__threat-details {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        min-height: 20px;
+      }
+
       .descent__threat-count {
         font: 500 12px var(--d-mono);
         color: var(--d-mist);
+      }
+
+      .descent__threat--armored {
+        border-color: #315c7d;
+      }
+
+      .descent__threat-armor {
+        padding: 3px 6px;
+        border-radius: 4px;
+        background: #142d47;
+        color: #a5e4ff;
+        font: 600 10px/1.2 var(--d-mono);
+      }
+
+      .descent__threat-stats {
+        display: grid;
+        align-content: end;
+        gap: 4px;
+        margin: 0;
+        padding-top: 6px;
+        border-top: 1px solid #25435d;
+        font: 500 11px/1.25 var(--d-mono);
+      }
+
+      .descent__threat-stat {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 2px 5px;
+      }
+
+      .descent__threat-stat dt {
+        color: var(--d-mist);
+      }
+
+      .descent__threat-stat dd {
+        margin: 0;
+        color: #edf7ff;
+        white-space: nowrap;
       }
 
       .descent__actions {
@@ -4721,9 +4785,6 @@
         }
         .descent__zone-name {
           font-size: 22px;
-        }
-        .descent__threat {
-          width: calc(50% - 5px);
         }
       }
 
@@ -5273,8 +5334,8 @@
             <ul class="descent__chips" id="descentBriefChips" aria-label="Conditions"></ul>
             <dl class="descent__stats" id="descentBriefStats"></dl>
             <div class="descent__threats-block">
-              <p class="descent__eyebrow">Threats in the dark</p>
-              <ul class="descent__threats" id="descentBriefThreats"></ul>
+              <p class="descent__eyebrow" id="descentThreatsLabel">Enemy variants</p>
+              <ul class="descent__threats" id="descentBriefThreats" role="list" aria-labelledby="descentThreatsLabel"></ul>
             </div>
             <p class="descent__brief-error" id="descentBriefError" role="alert"></p>
           </div>
@@ -5726,6 +5787,17 @@
         </button>
       </div>
     </div>
+    <dialog id="tutorialComplete" class="tutorial-complete"
+      aria-labelledby="tutorialCompleteTitle" aria-describedby="tutorialCompleteSummary">
+      <div class="tutorial-complete__content">
+        <span class="tutorial-complete__signal" aria-hidden="true"></span>
+        <h1 id="tutorialCompleteTitle">Tutorial <span>complete</span></h1>
+        <p id="tutorialCompleteSummary">All campaign missions are unlocked.</p>
+        <a class="tutorial-complete__continue" href="/" autofocus>
+          Enter the campaign <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </dialog>
     <script type="module" src="/src/render/main.ts"></script>
   </body>
 </html>

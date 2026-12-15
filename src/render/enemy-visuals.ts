@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ENEMY_VARIANTS, type EnemyVariantKey } from "../game/enemy-variants.js";
 import type { EnemyTypeKey } from "../game/types.js";
 import { COLORS } from "./constants.js";
 import {
@@ -6,6 +7,7 @@ import {
   type EnemyModelMotion,
   type EnemyModels,
 } from "./enemy-models.js";
+import { applyEnemyVariantSkin } from "./enemy-variant-skins.js";
 import type { EntitySpriteAtlas } from "./entity-sprite-atlas.js";
 import {
   configurePixelArtTexture,
@@ -34,12 +36,13 @@ export interface EnemyVisualBuild {
   /** Model instance uses geometry and materials shared with the loaded asset. */
   model?: THREE.Group;
   motion?: EnemyModelMotion;
+  armor?: THREE.SkinnedMesh;
   /** Fallback billboard faces the camera automatically. */
   spriteBillboard?: THREE.Sprite;
 }
 
 function stdMat(
-  color: number,
+  color: THREE.ColorRepresentation,
   opts?: { emissive?: number; emissiveIntensity?: number },
 ): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
@@ -151,13 +154,25 @@ export function createEnemyVisual(
   abyssalColossusTextures?: AbyssalColossusSpriteTextures | null,
   enemyModels?: EnemyModels,
   armored = false,
+  variant: EnemyVariantKey = "standard",
 ): EnemyVisualBuild {
   const root = new THREE.Group();
+  const { color, visualScale = 1 } = ENEMY_VARIANTS[enemyType][variant];
+  root.scale.setScalar(visualScale);
   const asset = enemyModels?.[enemyType];
   if (asset) {
     const instance = createEnemyModel(asset, armored);
+    if (color) applyEnemyVariantSkin(instance.model, color);
     root.add(instance.model);
-    return { root, ...instance };
+    let armor: THREE.SkinnedMesh | undefined;
+    if (armored) {
+      instance.model.traverse((object) => {
+        if (object instanceof THREE.SkinnedMesh && object.userData.kind === "enemy_armor") {
+          armor = object;
+        }
+      });
+    }
+    return { root, ...instance, armor };
   }
 
   switch (enemyType) {
@@ -165,6 +180,7 @@ export function createEnemyVisual(
       const tex = getEntitySpriteTextureForEnemy(spriteAtlas, enemyType);
       if (tex) {
         const { sprite, hpBarY } = makeStoneclawSprite(tex);
+        if (color) sprite.material.color.set(color);
         root.add(sprite);
         return { root, hpBarY, spriteBillboard: sprite };
       }
@@ -176,7 +192,7 @@ export function createEnemyVisual(
       root.add(body);
       const shell = new THREE.Mesh(
         new THREE.BoxGeometry(0.3, 0.12, 0.34),
-        stdMat(COLORS.stoneclawShell),
+        stdMat(color ?? COLORS.stoneclawShell),
       );
       shell.position.set(0, 0.35 + 0.06, -0.04);
       root.add(shell);
@@ -185,12 +201,13 @@ export function createEnemyVisual(
     case "razoreel": {
       if (razoreelTextures) {
         const { sprite, hpBarY } = makeRazoreelWalkSprite(razoreelTextures.walk);
+        if (color) sprite.material.color.set(color);
         root.add(sprite);
         return { root, hpBarY, spriteBillboard: sprite };
       }
       const body = new THREE.Mesh(
         new THREE.BoxGeometry(0.22, 0.16, 0.78),
-        stdMat(COLORS.razoreelBody, {
+        stdMat(color ?? COLORS.razoreelBody, {
           emissive: COLORS.razoreelAccent,
           emissiveIntensity: 0.45,
         }),
@@ -213,12 +230,13 @@ export function createEnemyVisual(
         const { sprite, hpBarY } = makeAbyssalColossusWalkSprite(
           abyssalColossusTextures,
         );
+        if (color) sprite.material.color.set(color);
         root.add(sprite);
         return { root, hpBarY, spriteBillboard: sprite };
       }
       const core = new THREE.Mesh(
         new THREE.BoxGeometry(0.88, 0.68, 0.88),
-        stdMat(COLORS.abyssalColossusBody, {
+        stdMat(color ?? COLORS.abyssalColossusBody, {
           emissive: COLORS.abyssalColossusVein,
           emissiveIntensity: 0.22,
         }),

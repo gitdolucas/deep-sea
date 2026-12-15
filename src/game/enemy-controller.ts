@@ -1,4 +1,5 @@
 import type { EnemyInstanceInput, EnemyTypeKey, GridPos } from "./types.js";
+import type { EnemyVariantKey } from "./enemy-variants.js";
 import {
   ARC_BURN_DAMAGE_PER_TICK,
   ARC_BURN_DURATION,
@@ -10,15 +11,9 @@ import {
   VIBRATION_DOT_LINGER_SEC,
 } from "./combat-balance.js";
 import { getCannonLiftFxTuning } from "./cannon-hit-fx-tuning.js";
-import { ENEMY_ARMOR } from "./enemy-stats.js";
+import { ENEMY_ARMOR, ENEMY_BASE_SPEED_TILES_PER_SEC, ENRAGED_ENEMY_SPEED_MULT } from "./enemy-stats.js";
 
 const ARC_BURN_TICK_COUNT = Math.round(ARC_BURN_DURATION / ARC_BURN_TICK_INTERVAL);
-
-const BASE_SPEED_TILES_PER_SEC: Record<EnemyTypeKey, number> = {
-  stoneclaw: 1.5,
-  razoreel: 2.2,
-  abyssal_colossus: 0.35,
-};
 
 /** Cubic ease-in-out on [0, 1]. */
 function easeInOutCubic(u: number): number {
@@ -32,10 +27,12 @@ function easeInOutCubic(u: number): number {
 export class EnemyController {
   readonly id: string;
   readonly enemyType: EnemyTypeKey;
+  readonly variant: EnemyVariantKey;
   readonly pathId: string;
 
   private readonly waypoints: readonly GridPos[];
   private pathProgress: number;
+  private previousPathProgress: number;
   hp: number;
   readonly maxHp: number;
   armorHp: number;
@@ -67,9 +64,11 @@ export class EnemyController {
   constructor(input: EnemyInstanceInput) {
     this.id = input.id;
     this.enemyType = input.enemyType;
+    this.variant = input.variant ?? "standard";
     this.pathId = input.pathId;
     this.waypoints = input.waypoints;
     this.pathProgress = input.pathProgress;
+    this.previousPathProgress = input.pathProgress;
     this.hp = input.hp;
     this.maxHp = input.maxHp;
     this.maxArmorHp = input.maxArmorHp ?? 0;
@@ -81,21 +80,31 @@ export class EnemyController {
     return this.pathProgress;
   }
 
+  /** Sample the path between movement ticks without changing combat state. */
+  getInterpolatedPathProgress(alpha: number): number {
+    return this.previousPathProgress +
+      (this.pathProgress - this.previousPathProgress) * this.clamp(alpha, 0, 1);
+  }
+
   isAlive(): boolean {
     return this.hp > 0;
   }
 
-  getGridPosition(): GridPos {
-    return this.positionFromProgress(this.pathProgress);
+  isEnraged(): boolean {
+    return this.maxArmorHp > 0 && this.armorHp === 0;
+  }
+
+  getGridPosition(progress = this.pathProgress): GridPos {
+    return this.positionFromProgress(progress);
   }
 
   /**
    * Normalized movement direction on the current path segment (grid XZ).
    * For render-facing (8-way / diagonal art). Defaults to (1,0) if degenerate.
    */
-  getPathTangentGrid(): { dx: number; dz: number } {
+  getPathTangentGrid(progress = this.pathProgress): { dx: number; dz: number } {
     if (this.waypoints.length < 2) return { dx: 1, dz: 0 };
-    const p = this.clamp(this.pathProgress, 0, 1);
+    const p = this.clamp(progress, 0, 1);
     const total = this.totalPathLength();
     if (total <= 0) return { dx: 1, dz: 0 };
 
@@ -269,6 +278,7 @@ export class EnemyController {
   }
 
   tickMovement(deltaSeconds: number): void {
+    this.previousPathProgress = this.pathProgress;
     if (!this.isAlive() || this.waypoints.length < 2) return;
     if (this.stunRemaining > 0) {
       this.stunRemaining -= deltaSeconds;
@@ -299,9 +309,11 @@ export class EnemyController {
 
   private effectiveSpeedTilesPerSec(): number {
     const slow = this.clamp(1 - this.auraSlowFrac, 0, 1);
+    const enrageMult = this.isEnraged() ? ENRAGED_ENEMY_SPEED_MULT : 1;
     return (
-      BASE_SPEED_TILES_PER_SEC[this.enemyType] *
+      ENEMY_BASE_SPEED_TILES_PER_SEC[this.enemyType] *
       this.speedMultiplier *
+      enrageMult *
       slow
     );
   }

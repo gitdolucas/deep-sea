@@ -104,6 +104,47 @@ describe("WaveDirector", () => {
     expect(wd.getWaveSpawnReleaseFraction()).toBe(1);
   });
 
+  it("tracks the earliest group at each spawn until its first enemy enters play", () => {
+    const doc = sessionMap();
+    const wave = doc.waves[0]!;
+    const nextWave = doc.waves[1]!;
+    const group = wave.groups[0]!;
+    doc.spawnPoints = [...doc.spawnPoints, { id: "s2", position: [1, 0], pathIds: ["p2"] }];
+    doc.paths = [...doc.paths, { id: "p2", waypoints: [[1, 0], [3, 5]] }];
+    doc.waves = [{
+      ...wave,
+      groups: [
+        group,
+        { ...group, count: 1, delay: 0.25 },
+        { ...group, spawnId: "s2", pathId: "p2", count: 1, delay: 1 },
+      ],
+    }, nextWave];
+    const spawned: EnemyController[] = [];
+    const wd = new WaveDirector(new MapController(doc), {
+      spawnEnemy: (e) => spawned.push(e),
+      assignEnemyId: () => String(spawned.length),
+    });
+
+    wd.skipPrep();
+    wd.tick(0.125);
+    expect(wd.getFirstSpawnDelayRemaining("s1")).toBe(0.125);
+    expect(wd.getFirstSpawnDelayRemaining("s2")).toBe(0.875);
+
+    wd.tick(0.125);
+    expect(spawned).toHaveLength(1);
+    expect(wd.getFirstSpawnDelayRemaining("s1")).toBeUndefined();
+    expect(wd.getFirstSpawnDelayRemaining("s2")).toBe(0.75);
+
+    wd.tick(0.75);
+    expect(spawned).toHaveLength(3);
+    expect(wd.getFirstSpawnDelayRemaining("s2")).toBeUndefined();
+
+    wd.tick(1);
+    wd.tryAdvanceWaveIfCleared(0);
+    wd.tick(1);
+    expect(wd.getFirstSpawnDelayRemaining("s1")).toBe(0);
+  });
+
   it("advances to next prep when wave is clear", () => {
     const map = new MapController(sessionMap());
     const wd = new WaveDirector(map, {

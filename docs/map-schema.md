@@ -6,8 +6,11 @@ JSON format for saving and loading complete map states. Used for level design (p
 
 ```
 data/maps/{map_id}.json
+data/campaign/map-NN-name.json
 tutorial/NN-name.json
 ```
+
+The home campaign loads the numbered maps in `data/campaign/`. Guided missions live in `tutorial/`.
 
 ---
 
@@ -20,6 +23,7 @@ tutorial/NN-name.json
   "description": "string",  // optional mission briefing (non-empty when present)
   "difficulty": "string",   // "normal" | "hard" | "nightmare"
   "availableDefenses": ["arc_spine"], // optional armory and hotkey order
+  "tutorialObjectives": [ ... ], // optional guided defense actions, ordered by wave
   "gridSize": [x, z],       // map dimensions in tiles
   "castle": { ... },        // citadel placement & state
   "spawnPoints": [ ... ],   // where enemies enter (Null Trench exits)
@@ -57,6 +61,17 @@ Every other land tile is a valid build location (open sand). There is no separat
 ---
 
 ## Section Details
+
+### `tutorialObjectives`
+
+```json
+[
+  { "wave": 1, "action": "build", "defense": "arc_spine", "position": [6, 3] },
+  { "wave": 3, "action": "upgrade", "defense": "arc_spine", "position": [6, 3], "level": 2 }
+]
+```
+
+Build objectives point to an empty, buildable tile. Upgrade objectives point to a matching defense from the map or an earlier build objective. Tutorial placements are limited to the marked tile as each objective comes due. While any objectives are pending, upgrades are limited to the marked defense when its upgrade objective comes due. The tutorial covers shell shortfalls on the marked action. Salvage and downgrade refunds count only the shells the player paid. An active wave with an overdue objective runs at 0.15× or slower. All objectives are required for victory.
 
 ### `castle`
 
@@ -153,6 +168,7 @@ Array of wave definitions. Each wave contains groups of enemies that spawn with 
     "wave": 1,                // wave number
     "prepTime": 10,           // seconds before wave starts (build phase)
     "isBoss": false,
+    "shellBudget": 48,         // optional total shells for defeating all enemies
     "groups": [
       {
         "enemyType": "string",  // enemy type key (see Enemy Types below)
@@ -163,16 +179,19 @@ Array of wave definitions. Each wave contains groups of enemies that spawn with 
         "delay": 0,             // seconds after wave start before this group begins
         "hpMultiplier": 1.0,    // scales base HP (for difficulty progression)
         "speedMultiplier": 1.0, // scales base speed
-        "armored": true         // optional, defaults to false
+        "variant": "guard",     // optional: standard, swift, guard, or heavy
+        "armored": true         // optional override of the variant's shield
       }
     ]
   }
 ]
 ```
 
-Set `armored` per group in the Map Builder’s **Waves** section. To mix armored and unarmored enemies of the same type, add separate groups to the wave.
+Omit `variant` for the standard enemy. Each species has Swift, Guard and Heavy variants with their own skin, health multiplier, shield fraction and speed multiplier. The wave multipliers apply on top of the variant's stats. Separate groups can mix different variants of the same species.
 
-Armored enemies spawn with armor equal to their scaled max HP, doubling the damage needed to defeat them. Damage depletes the blue armor bar first. Excess damage carries over to HP. Armored variants deal 50% more damage to the citadel before rounding, even after their armor breaks.
+Set `shellBudget` to a non-negative integer to set the wave's total kill income. Each kill credits its share immediately, rounded so a full clear pays the exact budget. Enemies that reach the Citadel forfeit their share. Omit `shellBudget` for the standard 8 shells per kill.
+
+Set `armored: true` to give a group armor equal to its scaled max HP, or `armored: false` to disable its shield. Omit the field to use the variant's shield fraction, which is zero for the standard enemy. Damage depletes the blue armor bar first. Excess damage carries over to HP. Enemies spawned with a shield deal 50% more damage to the citadel before rounding, even after their armor breaks.
 
 #### Enemy Type Keys
 

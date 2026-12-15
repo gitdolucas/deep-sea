@@ -6,10 +6,10 @@ import type { MapDocument } from "../src/game/map-types.js";
 
 describe("vibration zone aura vs map placements", () => {
   it.each([
-    [1, 2],
-    [2, 4],
-    [3, 6],
-  ] as const)("L%i slows enemies up to exactly %i tiles", (level, radius) => {
+    [1, 2, 0.7],
+    [2, 3, 0.6],
+    [3, 4, 0.5],
+  ] as const)("L%i aura reaches %i tiles and leaves a speed multiplier of %f", (level, radius, speedMultiplier) => {
     const makeEnemy = (id: string, distance: number) => new EnemyController({
       id,
       enemyType: "stoneclaw",
@@ -40,10 +40,17 @@ describe("vibration zone aura vs map placements", () => {
     );
     expect(atEdge.isVibrationSlowed()).toBe(true);
     expect(outside.isVibrationSlowed()).toBe(false);
+
+    const applyDamage = (enemy: EnemyController, amount: number) => enemy.applyDamage(amount);
+    atEdge.tickDamageOverTime(0.375, applyDamage);
+    expect(atEdge.hp).toBe(50);
+    atEdge.tickDamageOverTime(0.125, applyDamage);
+    expect(atEdge.hp).toBe(level === 3 ? 48 : 50);
+
     atEdge.tickMovement(0.5);
     outside.tickMovement(0.5);
     baseline.tickMovement(0.5);
-    expect(atEdge.getPathProgress()).toBeLessThan(baseline.getPathProgress());
+    expect(atEdge.getPathProgress()).toBeCloseTo(baseline.getPathProgress() * speedMultiplier);
     expect(outside.getPathProgress()).toBe(baseline.getPathProgress());
     applyAurasFromDefenses(new Map([[atEdge.id, atEdge]]), [], 0.016);
     expect(atEdge.isVibrationSlowed()).toBe(false);

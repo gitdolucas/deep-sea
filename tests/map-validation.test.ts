@@ -61,6 +61,21 @@ describe("validateMapDocument", () => {
     expect(isValidMapDocument(doc)).toBe(true);
   });
 
+  it("accepts a zero shell budget and rejects fractional or negative budgets", () => {
+    const doc = minimalValidMap();
+    const wave = doc.waves[0]!;
+    wave.shellBudget = 0;
+    expect(validateMapDocument(doc)).toEqual([]);
+
+    for (const shellBudget of [-1, 1.5]) {
+      wave.shellBudget = shellBudget;
+      expect(validateMapDocument(doc)).toContainEqual(expect.objectContaining({
+        code: "wave.shellBudget",
+        path: "waves[0].shellBudget",
+      }));
+    }
+  });
+
   it.each([true, false, "true", null])("validates optional group armor %s", (armored) => {
     const doc = minimalValidMap();
     Object.assign(doc.waves[0]!.groups[0]!, { armored });
@@ -73,6 +88,15 @@ describe("validateMapDocument", () => {
         path: "waves[0].groups[0].armored",
       }));
     }
+  });
+
+  it("rejects an unknown enemy variant before it can reach the spawner", () => {
+    const doc = minimalValidMap();
+    Object.assign(doc.waves[0]!.groups[0]!, { variant: "unknown" });
+    expect(validateMapDocument(doc)).toContainEqual(expect.objectContaining({
+      code: "group.variant",
+      path: "waves[0].groups[0].variant",
+    }));
   });
 
   it("accepts castle-only draft (empty paths, spawns, waves)", () => {

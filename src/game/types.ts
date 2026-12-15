@@ -1,3 +1,5 @@
+import type { EnemyVariantKey } from "./enemy-variants.js";
+
 /** Grid cell on the ocean floor (see docs/map-schema.md). */
 export type GridPos = readonly [x: number, z: number];
 
@@ -34,6 +36,7 @@ export interface DefenseSnapshot {
 export interface EnemyInstanceInput {
   id: string;
   enemyType: EnemyTypeKey;
+  variant?: EnemyVariantKey;
   pathId: string;
   waypoints: readonly GridPos[];
   pathProgress: number;

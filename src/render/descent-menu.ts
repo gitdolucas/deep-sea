@@ -1,7 +1,8 @@
 import type { MapDocument } from "../game/map-types.js";
-import type { EnemyTypeKey } from "../game/types.js";
+import type { EnemyStatRange } from "../game/enemy-variant-counts.js";
 import type { LevelEntry } from "./levels.js";
 import { loadClearedMissions } from "./campaign-progress.js";
+import { setEnemyPortrait } from "./enemy-portraits.js";
 import {
   DESCENT_ZONES,
   depthAtMissionIndex,
@@ -33,6 +34,8 @@ export interface DescentMenuOptions {
   levels: readonly LevelEntry[];
   /** Shallow training trail with missions unlocked by victory in order. */
   tutorial?: boolean;
+  /** Tutorial destination while the campaign is locked. */
+  tutorialToUnlock?: string;
   /** Prepare the mission behind the cloud. Resolve `true` once it can be revealed. */
   onDive: (doc: MapDocument) => Promise<boolean>;
   /** Start the board intro on the first visible frame of the reveal. */
@@ -55,14 +58,13 @@ const DIFFICULTY_LABEL: Record<MapDocument["difficulty"], string> = {
   nightmare: "Nightmare",
 };
 
-const THREATS: Record<EnemyTypeKey, { name: string; portrait: string }> = {
-  stoneclaw: { name: "Stoneclaw", portrait: "/assets/enemies/stoneclaw.png" },
-  razoreel: { name: "Razoreel", portrait: "/assets/enemies/razoreel.png" },
-  abyssal_colossus: {
-    name: "Abyssal Colossus",
-    portrait: "/assets/enemies/abyssal-colossus.png",
-  },
-};
+const enemyStatFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+function formatEnemyStat([min, max]: EnemyStatRange): string {
+  const low = enemyStatFormat.format(min);
+  const high = enemyStatFormat.format(max);
+  return low === high ? low : `${low}–${high}`;
+}
 
 const PUFF_COLORS = ["0,212,255", "136,83,255"];
 const PUFF_SIZES = [520, 420, 600, 380, 480, 560];
@@ -197,6 +199,7 @@ export class DescentMenu {
   private readonly root: HTMLElement;
   private readonly levels: readonly LevelEntry[];
   private readonly tutorial: boolean;
+  private readonly tutorialToUnlock?: string;
   private readonly onDive: DescentMenuOptions["onDive"];
   private readonly onReveal?: () => void;
   private readonly onHidden?: () => void;
@@ -249,6 +252,7 @@ export class DescentMenu {
     this.root = opts.root;
     this.levels = opts.levels;
     this.tutorial = opts.tutorial ?? false;
+    this.tutorialToUnlock = opts.tutorialToUnlock;
     this.onDive = opts.onDive;
     this.onReveal = opts.onReveal;
     this.onHidden = opts.onHidden;
@@ -427,6 +431,10 @@ export class DescentMenu {
     });
     this.btnQuick.addEventListener("click", () => {
       if (this.phase !== "trail") return;
+      if (this.tutorialToUnlock) {
+        window.location.assign(this.tutorialToUnlock);
+        return;
+      }
       const index = this.quickIndex();
       this.scrollToMission(index);
       void this.open(index, this.btnQuick);
@@ -481,14 +489,16 @@ export class DescentMenu {
     }
     this.nextIndex = this.levels.findIndex((l) => !this.cleared.has(l.id));
     const clearedCount = this.cleared.size;
+    const campaignLocked = this.tutorialToUnlock !== undefined;
 
     this.levels.forEach((level, i) => {
       const item = this.nodeItems[i]!;
       const button = this.nodeButtons[i]!;
       const isCleared = this.cleared.has(level.id);
-      const isNext = i === this.nextIndex && !isCleared;
-      const locked = this.tutorial && !isCleared && !isNext;
-      const lockMessage = locked ? `Clear ${this.levels[i - 1]!.name} to unlock.` : "";
+      const isNext = !campaignLocked && i === this.nextIndex && !isCleared;
+      const locked = campaignLocked || (this.tutorial && !isCleared && !isNext);
+      const lockMessage = campaignLocked ? "Complete the tutorial to unlock."
+        : locked ? `Clear ${this.levels[i - 1]!.name} to unlock.` : "";
       item.classList.toggle("is-cleared", isCleared);
       item.classList.toggle("is-next", isNext);
       item.classList.toggle("is-locked", locked);
@@ -510,14 +520,16 @@ export class DescentMenu {
     const next = this.levels[target];
     const verb = clearedCount === 0 ? "Begin" : clearedCount === this.levels.length ? "Replay" : "Continue";
     this.btnQuick.replaceChildren(
-      el("span", "descent__quick-verb", verb),
+      el("span", "descent__quick-verb", campaignLocked ? "Begin" : verb),
       el(
         "span",
         "descent__quick-target",
-        next ? `${String(target + 1).padStart(2, "0")} · ${next.name}` : "",
+        campaignLocked ? "Tutorial" : next ? `${String(target + 1).padStart(2, "0")} · ${next.name}` : "",
       ),
     );
-    this.btnQuick.hidden = !next;
+    this.btnQuick.hidden = !campaignLocked && !next;
+    if (campaignLocked) this.btnQuick.removeAttribute("aria-haspopup");
+    else this.btnQuick.setAttribute("aria-haspopup", "dialog");
     this.layoutTrail();
   }
 
@@ -770,7 +782,7 @@ export class DescentMenu {
     };
     set("#descentBriefKicker", `Mission ${num} · ${zone.name} · ${formatDepth(depth.depth)}`);
     set("#descentBriefTitle", level.name);
-    set("#descentBriefDesc", doc.description ?? "");
+    set("#descentBriefDesc", this.tutorial ? doc.description ?? "" : "");
     set("#descentBriefError", "");
     this.brief.dataset.difficulty = doc.difficulty;
 
@@ -797,13 +809,31 @@ export class DescentMenu {
     const threats = this.brief.querySelector("#descentBriefThreats");
     threats?.replaceChildren(
       ...info.threats.map((t) => {
-        const meta = THREATS[t.type];
         const li = el("li", "descent__threat");
         const img = el("img");
-        img.src = meta.portrait;
+        const name = setEnemyPortrait(img, t.type, t.armored, t.variant);
         img.alt = "";
         img.decoding = "async";
-        li.append(img, el("span", "descent__threat-name", meta.name), el("span", "descent__threat-count", `×${t.count}`));
+        const heading = el("div", "descent__threat-heading");
+        heading.append(el("span", "descent__threat-name", name));
+        const details = el("div", "descent__threat-details");
+        details.append(el("span", "descent__threat-count", `×${t.count}`));
+        if (t.armored) {
+          li.classList.add("descent__threat--armored");
+          details.append(el("span", "descent__threat-armor", "Armored"));
+        }
+        heading.append(details);
+        const stats = el("dl", "descent__threat-stats");
+        for (const [label, value] of [
+          ["HP", formatEnemyStat(t.hp)],
+          ["Shield", formatEnemyStat(t.shield)],
+          ["Speed", `${formatEnemyStat(t.speed)} tiles/s`],
+        ] as const) {
+          const pair = el("div", "descent__threat-stat");
+          pair.append(el("dt", "", label), el("dd", "", value));
+          stats.append(pair);
+        }
+        li.append(img, heading, stats);
         return li;
       }),
     );

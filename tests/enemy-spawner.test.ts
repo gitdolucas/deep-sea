@@ -68,9 +68,13 @@ describe("spawnEnemyFromWaveGroup", () => {
     expect(e!.getPathProgress()).toBe(0);
   });
 
-  it.each(["stoneclaw", "razoreel", "abyssal_colossus"] as const)(
-    "spawns armored %s with a second pool equal to its scaled max HP",
-    (enemyType) => {
+  it.each([
+    ["stoneclaw", 42],
+    ["razoreel", 98],
+    ["abyssal_colossus", 2106],
+  ] as const)(
+    "spawns armored %s with %i HP in each pool at 1.17× wave strength",
+    (enemyType, expectedHp) => {
       const enemy = spawnEnemyFromWaveGroup(
         {
           enemyType,
@@ -86,8 +90,34 @@ describe("spawnEnemyFromWaveGroup", () => {
         new MapController(tinyMap()),
         "e1",
       )!;
-      expect(enemy.maxArmorHp).toBe(enemy.maxHp);
+      expect(enemy.maxHp).toBe(expectedHp);
+      expect(enemy.maxArmorHp).toBe(expectedHp);
       expect(enemy.armorHp).toBe(enemy.maxArmorHp);
     },
   );
+
+  it.each([
+    ["stoneclaw", "swift", 56, 11, 1.86],
+    ["razoreel", "guard", 159, 109, 1.29],
+    ["abyssal_colossus", "heavy", 4500, 1935, 1.38],
+  ] as const)("scales %s %s independently for life, shield and speed", (
+    enemyType, variant, hp, shield, speed,
+  ) => {
+    const enemy = spawnEnemyFromWaveGroup({
+      enemyType,
+      variant,
+      count: 1,
+      spawnId: "s1",
+      pathId: "p1",
+      interval: 0,
+      delay: 0,
+      hpMultiplier: 2,
+      speedMultiplier: 1.5,
+    }, new MapController(tinyMap()), "e1")!;
+
+    expect(enemy.variant).toBe(variant);
+    expect(enemy.maxHp).toBe(hp);
+    expect(enemy.maxArmorHp).toBe(shield);
+    expect(enemy.speedMultiplier).toBeCloseTo(speed);
+  });
 });

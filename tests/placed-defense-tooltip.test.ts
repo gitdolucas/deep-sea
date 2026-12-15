@@ -49,10 +49,10 @@ describe("buildDefenseUpgradeCompare", () => {
     })!;
     const range = rows.find((r) => r.label === "Range");
     expect(range?.before).toBe("2 tiles");
-    expect(range?.after).toBe("4 tiles");
+    expect(range?.after).toBe("3 tiles");
     const slow = rows.find((r) => r.label === "Slow in aura");
     expect(slow?.before).toBe("30%");
-    expect(slow?.after).toBe("50%");
+    expect(slow?.after).toBe("40%");
     expect(slow?.changed).toBe(true);
   });
 });
@@ -87,14 +87,14 @@ describe("linesForPlacedDefense", () => {
       level: 2,
       targetMode: "first",
     });
-    expect(lines.some((l) => l.includes("50%"))).toBe(true);
+    expect(lines.some((l) => l.includes("40%"))).toBe(true);
   });
 });
 
 describe("formatTideheartDamageBonus", () => {
-  it("shows signed percentages with one decimal place, including zero and whole bonuses", () => {
-    expect([0, 0.01, 0.02, 12.34].map(formatTideheartDamageBonus)).toEqual([
-      "+0.0%", "+1.0%", "+2.0%", "+1234.0%",
+  it("shows signed percentages with one decimal place, including half-percent bonuses", () => {
+    expect([0, 0.005, 0.01, 0.015, 12.34].map(formatTideheartDamageBonus)).toEqual([
+      "+0.0%", "+0.5%", "+1.0%", "+1.5%", "+1234.0%",
     ]);
   });
 });

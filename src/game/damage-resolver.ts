@@ -23,7 +23,7 @@ import type {
 /** Per-hop multiplier after primary (docs/prd-mvp.md + combat.md §4). */
 export const CHAIN_DAMAGE_FALLOFF = 0.8;
 
-export const KILL_SHELL_REWARD = 8;
+export { KILL_SHELL_REWARD } from "./economy-controller.js";
 
 export { attackRangeTiles, auraRadiusTiles } from "./combat-balance.js";
 
@@ -74,7 +74,7 @@ export type CombatResolveContext = {
   targeting: TargetingContext;
   /** When enemies die during this collect pass, attribute kill credit to this defense (HUD pops). */
   onDefensePop?: (defenseId: string, count: number) => void;
-  /** One callback per enemy removed with {@link KILL_SHELL_REWARD} this tick. */
+  /** One callback per enemy killed, with the shells credited for that kill. */
   onKillShell?: (pop: KillShellPop, enemy: EnemyController) => void;
 };
 
@@ -92,9 +92,9 @@ function collectKills(
     if (!e.isAlive()) {
       n++;
       const pos = e.getGridPosition();
-      ctx.economy.earn(KILL_SHELL_REWARD);
+      const shells = ctx.economy.earnKillReward();
       ctx.onKillShell?.(
-        { gx: pos[0], gz: pos[1], shells: KILL_SHELL_REWARD },
+        { gx: pos[0], gz: pos[1], shells },
         e,
       );
       ctx.enemies.delete(e.id);

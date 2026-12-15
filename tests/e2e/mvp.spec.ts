@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import tutorialMap from "../../data/maps/map-01-tutorial.json" with { type: "json" };
+import campaignOpener from "../../data/campaign/map-01-tutorial.json" with { type: "json" };
+import { seedTutorialProgress } from "./tutorial-progress.js";
 
 // Scene assets (GLB models) load behind the Descent cloud; headless loads can be slow.
 test.describe.configure({ timeout: 90_000 });
+test.beforeEach(async ({ page }) => seedTutorialProgress(page));
 
 /** Descent menu: open the next mission briefing, Dive, and wait for the cloud to clear. */
 async function diveIntoNextMission(page: Page): Promise<void> {
@@ -35,9 +37,12 @@ test("in-game HUD shows shells, speed, send wave, wave progress", async ({
   await expect(page.locator("#defenseInventoryGrid")).toBeVisible();
   await expect(page.locator("#waveProgressTrack")).toBeVisible();
   await expect(page.locator("#waveProgressFraction")).toHaveText(/\d+\s*\/\s*\d+/);
+  await expect(page.locator("#tutorialObjectives")).toHaveCount(0);
+  await expect(page.locator("#gameplayTips")).toBeHidden();
+  await expect(page.locator(".spawn-wave-preview")).toHaveCount(0);
 });
 
-test("all campaign missions are playable before clearing the first", async ({
+test("all campaign missions are playable after the tutorial before any campaign win", async ({
   page,
 }) => {
   await page.goto("/");
@@ -48,6 +53,17 @@ test("all campaign missions are playable before clearing the first", async ({
   await expect(briefing).toBeVisible();
   await expect(briefing.locator("#descentBriefKicker")).toContainText("The Abyss");
   await expect(briefing.locator("#btnPlay")).toBeEnabled();
+  await expect(briefing.locator("#descentBriefDesc")).toBeEmpty();
+  await expect(briefing.getByText("Wave roster", { exact: true })).toHaveCount(0);
+  const roster = briefing.getByRole("list", { name: "Enemy variants" });
+  await expect(roster.getByRole("listitem")).toHaveCount(12);
+  const needlefin = roster.getByRole("listitem").filter({ hasText: "Needlefin" });
+  const portrait = needlefin.locator("img");
+  await expect(portrait).toHaveAttribute("src", "/assets/enemies/razoreel-swift-armored.webp");
+  await expect.poll(() => portrait.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(needlefin.locator(".descent__threat-stats")).toContainText("HP60–97");
+  await expect(needlefin.locator(".descent__threat-stats")).toContainText("Shield8–12");
+  await expect(needlefin.locator(".descent__threat-stats")).toContainText("Speed2.85–4.13 tiles/s");
   await page.keyboard.press("Escape");
   await expect(briefing).toBeHidden();
   await expect(missions.last()).toBeFocused();
@@ -69,13 +85,13 @@ test("mobile briefing keeps Dive in view and traps keyboard focus", async ({ pag
 });
 
 test("victory returns to the campaign and persists the next mission", async ({ page }) => {
-  const wave = tutorialMap.waves[0]!;
+  const wave = campaignOpener.waves[0]!;
   const group = wave.groups[0]!;
-  await page.route(/\/data\/maps\/map-01-tutorial\.json(?:\?.*)?$/, (route) =>
+  await page.route(/\/data\/campaign\/map-01-tutorial\.json(?:\?.*)?$/, (route) =>
     route.fulfill({
       contentType: "text/javascript",
       body: `export default ${JSON.stringify({
-        ...tutorialMap,
+        ...campaignOpener,
         waves: [{ ...wave, groups: [{ ...group, count: 1, speedMultiplier: 8 }] }],
       })}`,
     }),

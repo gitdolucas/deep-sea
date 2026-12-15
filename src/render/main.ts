@@ -6,12 +6,13 @@ import type { MapDocument } from "../game/map-types.js";
 import { GameApp, type MissionEndNavigation } from "./GameApp.js";
 import { loadSceneAssets } from "./scene-assets.js";
 import { LEVELS, type LevelEntry } from "./levels.js";
-import { TUTORIAL_LEVELS } from "./tutorial-levels.js";
+import { hasCompletedTutorial, TUTORIAL_LEVELS } from "./tutorial-levels.js";
 import { DescentMenu } from "./descent-menu.js";
 import { markMissionCleared } from "./campaign-progress.js";
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
 import { shouldMountCannonDnaHelixLeva } from "./cannon-dna-helix-tuning.js";
 import { shouldMountInkVeilLeva } from "./ink-veil-tuning.js";
+import "./tutorial-complete.css";
 
 if (shouldMountInkVeilLeva()) {
   void import("./mount-ink-veil-leva.js").then((m) => m.mountInkVeilLeva());
@@ -30,7 +31,9 @@ if (shouldMountCannonDnaHelixLeva()) {
 }
 
 const PLAYTEST_SESSION_KEY = "deepSeaPlaytestMap";
+const TUTORIAL_COMPLETE_DISPLAY_MS = 6500;
 const tutorial = ["/tutorial", "/tutorial/", "/tutorial/index.html"].includes(location.pathname);
+const campaignLocked = !tutorial && !hasCompletedTutorial();
 
 /** Captured on first load so playtest return survives any later `history` tweaks. */
 const MAP_BUILDER_PLAYTEST_RETURN =
@@ -59,6 +62,7 @@ const quitDialog = document.getElementById("quitDialog");
 const quitConfirmYes = document.getElementById("quitConfirmYes");
 const quitConfirmNo = document.getElementById("quitConfirmNo");
 const cracaDemoControls = document.getElementById("cracaDemoControls");
+const tutorialComplete = document.querySelector<HTMLDialogElement>("#tutorialComplete");
 const skipToContent = document.getElementById(
   "skipToContent",
 ) as HTMLAnchorElement | null;
@@ -80,6 +84,9 @@ if (tutorial) {
     trailLink.href = "/";
     trailLink.textContent = "Back to campaign";
   }
+} else if (campaignLocked) {
+  const tagline = document.getElementById("mainMenuTagline");
+  if (tagline) tagline.textContent = "Complete the tutorial to unlock the campaign.";
 }
 
 function syncSkipLinkTarget(): void {
@@ -131,8 +138,9 @@ const descent = mainMenu
       root: mainMenu,
       levels: trailLevels,
       tutorial,
+      tutorialToUnlock: campaignLocked ? "/tutorial/" : undefined,
       onDive: (doc) => startMission(doc, { campaign: true, keepMenu: true }),
-      onReveal: () => app?.start(),
+      onReveal: () => app?.start({ showMissionTip: tutorial }),
       onHidden: () => {
         if (gameScreen) gameScreen.inert = false;
         syncSkipLinkTarget();
@@ -142,6 +150,22 @@ const descent = mainMenu
   : null;
 
 syncSkipLinkTarget();
+
+function returnToCampaign(): void {
+  window.clearTimeout(victoryReturnTimer);
+  window.location.replace("/");
+}
+
+tutorialComplete?.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  returnToCampaign();
+});
+
+tutorialComplete?.querySelector("a")?.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  returnToCampaign();
+});
 
 function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
   const doc = activeMissionDoc;
@@ -164,17 +188,25 @@ function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
       if (!gameMount || idx < 0) return;
       const next = levels[idx + 1];
       if (!next) return;
-      void startMission(next.document);
+      void startMission(next.document, { campaign });
     },
     menu: () => showMainMenu(),
     hasNextMap: hasNext,
     onVictory: campaign ? () => {
       markMissionCleared(doc.id);
+      if (tutorial && idx === TUTORIAL_LEVELS.length - 1 && hasCompletedTutorial() && tutorialComplete) {
+        hideQuitDialog();
+        tutorialComplete.showModal();
+        victoryReturnTimer = window.setTimeout(returnToCampaign, TUTORIAL_COMPLETE_DISPLAY_MS);
+        return true;
+      }
       winningMissionId = doc.id;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       victoryReturnTimer = window.setTimeout(showMainMenu, reduceMotion ? 450 : 1300);
     } : undefined,
     returnAfterVictory: campaign,
+    fixedCombatStep: campaign,
+    hideSpawnWavePreview: campaign && !tutorial,
     returnToMapBuilder: MAP_BUILDER_PLAYTEST_RETURN
       ? () => {
           window.location.assign("/map-builder.html?restore=1");
@@ -186,6 +218,7 @@ function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
 function showMainMenu(): void {
   missionRequest++;
   window.clearTimeout(victoryReturnTimer);
+  tutorialComplete?.close();
   const completedMission = winningMissionId;
   winningMissionId = undefined;
   hideQuitDialog();
@@ -222,7 +255,11 @@ async function startMission(
   doc: MapDocument,
   opts: { keepMenu?: boolean; campaign?: boolean } = {},
 ): Promise<boolean> {
-  if (!gameMount) return false;
+  if (!gameMount || (opts.campaign && campaignLocked)) return false;
+  const campaignMission = opts.campaign && !tutorial;
+  const playableDoc = campaignMission && doc.tutorialObjectives
+    ? { ...doc, tutorialObjectives: undefined }
+    : doc;
   const request = ++missionRequest;
   window.clearTimeout(victoryReturnTimer);
   winningMissionId = undefined;
@@ -241,10 +278,10 @@ async function startMission(
   try {
     const assets = await loadSceneAssets(doc.waves);
     if (request !== missionRequest) return false;
-    const mission = new GameApp(doc, gameMount, buildMissionEndNav(Boolean(opts.campaign)), ...assets);
+    const mission = new GameApp(playableDoc, gameMount, buildMissionEndNav(Boolean(opts.campaign)), ...assets);
     app = mission;
     if (opts.keepMenu) await mission.prepareReveal();
-    else mission.start();
+    else mission.start({ showMissionTip: !campaignMission });
     return request === missionRequest;
   } catch (error) {
     if (request !== missionRequest) return false;

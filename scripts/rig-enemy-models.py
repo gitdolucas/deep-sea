@@ -32,6 +32,11 @@ SPECS = {
     "razoreel": ("RAZOREEL", 700, "Swim", 30, 2.08, "forward"),
     "abyssal-colossus": ("ABYSSAL COLOSSUS", 1552, "Walk", 36, .92, "forward"),
 }
+ENRAGED_GAITS = {
+    "stoneclaw": (18, .52),
+    "razoreel": (20, 1.27),
+    "abyssal-colossus": (24, .68),
+}
 
 
 def pivot(obj):
@@ -118,7 +123,7 @@ class EnemyRig:
             obj["rig_source_parent"] = self.parents[obj.name]
         for old in existing:
             bpy.data.objects.remove(old, do_unlink=True)
-        for name in ("Walk", "Swim", "Idle", "Death"):
+        for name in ("Walk", "Swim", "Enraged", "Idle", "Death"):
             action = bpy.data.actions.get(name)
             if action:
                 bpy.data.actions.remove(action, do_unlink=True)
@@ -280,7 +285,7 @@ class EnemyRig:
         return action, slot
 
 
-def stoneclaw(rig, stride):
+def stoneclaw(rig, stride, enraged_stride):
     rig.bone("Shell", (0, 0, .33), (0, 0, .69))
     legs, pincers = [], []
     for side_index, side in enumerate(("L", "R")):
@@ -310,22 +315,33 @@ def stoneclaw(rig, stride):
 
     rig.finish_binding("Shell")
 
-    def motion(phase, moving):
+    def motion(phase, moving, enraged=False):
         beat = math.tau * phase
-        pelvis = rig.rest["Shell"].translation + Z * (-.057 + (.014 if moving else .006) * math.cos(2*beat))
-        rig.rotate("Shell", Y, (.035 if moving else .014)*math.sin(beat), pelvis)
+        if enraged:
+            bob = -.074 + .022 * math.cos(2*beat)
+            sway = .084
+        else:
+            bob = -.057 + (.014 if moving else .006) * math.cos(2*beat)
+            sway = .035 if moving else .014
+        pelvis = rig.rest["Shell"].translation + Z * bob
+        rig.rotate("Shell", Y, sway * math.sin(beat), pelvis)
         for bones, center, offset in legs:
             u = (phase + offset) % 1
-            target = foot_target(center, X, stride, u, .64, .112) if moving else center
+            if enraged:
+                target = foot_target(center, X, enraged_stride, u, .47, .176)
+            else:
+                target = foot_target(center, X, stride, u, .64, .112) if moving else center
             rig.plant(bones, target)
         for claw, thumb, side in pincers:
-            rig.rotate(claw, X, side * (.14 if moving else .047) * math.sin(beat))
-            rig.rotate(thumb, Z, side * (.065 + .065 * math.cos(beat + side)))
+            swing = .18 + .23 * math.sin(beat) if enraged else (.14 if moving else .047) * math.sin(beat)
+            spread = .16 if enraged else .065
+            rig.rotate(claw, X, side * swing)
+            rig.rotate(thumb, Z, side * (spread + .065 * math.cos(beat + side)))
 
     return motion
 
 
-def razoreel(rig, _stride):
+def razoreel(rig, _stride, _enraged_stride):
     skin = rig.meshes["Body | continuous shell"]
     path = rings(skin, 10)
     if not skin.get("straightSwimBind"):
@@ -382,21 +398,23 @@ def razoreel(rig, _stride):
     centers = [path[i] for i in joints]
     wave_end = centers[-1].y
 
-    def motion(phase, moving):
+    def motion(phase, moving, enraged=False):
         beat = math.tau * phase
-        bob = Z * (.012 * math.sin(beat))
+        bob = Z * ((.034 if enraged else .012) * math.sin(beat))
         root = rig.rest["Swim root"].translation + bob
         rig.rotate("Swim root", Y, 0, root)
-        amplitude = .34 if moving else .11
+        amplitude = .53 if enraged else (.34 if moving else .11)
+        wave_cycles = .98 if enraged else .88
         offsets = [0, 0]
         for center in centers[2:]:
             u = (center.y - wave_start) / (wave_end - wave_start)
             envelope = u*u*(3-2*u)
-            offsets.append(amplitude * envelope * math.sin(beat - .88*math.tau*u))
+            offsets.append(amplitude * envelope * math.sin(beat - wave_cycles*math.tau*u))
         start = centers[1] + bob
         # Nod around the neck so the snout rises and falls without steering
         # the head off-axis or moving the first flexible spine joint.
-        nod = math.radians(4.4 if moving else 2) * math.sin(beat + .65)
+        nod = math.radians(5.5 + 7 * math.sin(beat + .65) if enraged
+                           else (4.4 if moving else 2) * math.sin(beat + .65))
         nose = start + Quaternion(X, nod) @ (centers[0] - centers[1])
         rig.aim(spine[0], nose, start)
         for index, name in enumerate(spine[1:], 1):
@@ -471,20 +489,23 @@ def split_boss_leg(rig, side, hip_center_y):
     return hip_name, knee_name, hip, knee, ankle
 
 
-def boss_foot_pose(ankle, heel, toe, stride, phase, moving):
+def boss_foot_pose(ankle, heel, toe, stride, phase, moving, enraged):
     if not moving:
         return ankle, 0.0
-    stance_end = .63
-    target = foot_target(ankle, -Y, stride, phase, stance_end, .162)
-    if phase < .10:
-        pitch = -.15 * (1 - phase/.10)**2
-    elif phase < .49:
+    stance_end = .43 if enraged else .63
+    heel_down = .08 if enraged else .10
+    toe_up = .29 if enraged else .49
+    toe_pitch = .35 if enraged else .20
+    target = foot_target(ankle, -Y, stride, phase, stance_end, .29 if enraged else .162)
+    if phase < heel_down:
+        pitch = -.15 * (1 - phase/heel_down)**2
+    elif phase < toe_up:
         pitch = 0
     elif phase < stance_end:
-        pitch = .20 * ((phase-.49)/(stance_end-.49))**2
+        pitch = toe_pitch * ((phase-toe_up)/(stance_end-toe_up))**2
     else:
         swing = (phase-stance_end)/(1-stance_end)
-        pitch = .20 - .35 * swing
+        pitch = toe_pitch - (toe_pitch + .15) * swing
 
     # Rock around the contact edge, keeping the heel or toe on the board.
     return target + rock_foot(heel, toe, pitch), pitch
@@ -524,7 +545,7 @@ def plant_boss_leg(rig, bones, goal, foot_pitch, bend_forward=-Y):
     rig.set_pose(foot, pose_at(reached, rotation))
 
 
-def colossus(rig, stride):
+def colossus(rig, stride, enraged_stride):
     core = rig.meshes["Torso | armored core"]
     rig.bone("Pelvis", (0, .06, 1.18), (0, .06, 1.57))
     rig.bone("Chest", (0, .06, 1.57), (0, .06, 2.20), "Pelvis")
@@ -572,30 +593,42 @@ def colossus(rig, stride):
 
     rig.finish_binding("Chest")
 
-    def motion(phase, moving):
+    def motion(phase, moving, enraged=False):
         beat = math.tau * phase
-        z = -.060 + .020 * (1 - math.cos(2*beat)) if moving else -.027 + .006 * math.sin(beat)
+        if enraged:
+            z = -.065 + .036 * math.cos(2*beat + .65)
+        elif moving:
+            z = -.060 + .020 * (1 - math.cos(2*beat))
+        else:
+            z = -.027 + .006 * math.sin(beat)
         root = rig.rest["Pelvis"].translation + z * Z
         rig.rotate("Pelvis", X, 0, root)
         # Load the torso over the planted foot shortly after heel contact.
         # The pelvis and the single-plane leg hinges retain their V1 solve.
         support_lean = -.061 * math.cos(beat - math.tau * .17) if moving else 0
-        forward_lean = .058 + .008 * math.sin(2 * beat) if moving else .042
-        chest_turn = (.047 if moving else .015) * math.sin(beat + .4)
+        if enraged:
+            forward_lean = .21 + .032 * math.sin(2*beat)
+            turn = .10
+        else:
+            forward_lean = .058 + .008 * math.sin(2*beat) if moving else .042
+            turn = .047 if moving else .015
+        chest_turn = turn * math.sin(beat + .4)
         chest = rig.base("Chest")
         lean = Quaternion(Y, support_lean) @ Quaternion(X, forward_lean) @ Quaternion(Z, chest_turn)
         rig.set_pose("Chest", pose_at(chest.translation, lean @ chest.to_quaternion()))
         rig.rotate("Mantle", X, .029 * math.sin(beat - .6))
+        gait_stride = enraged_stride if enraged else stride
         for bones, center, heel, toe, offset in legs:
             u = (phase + offset) % 1
-            target, pitch = boss_foot_pose(center, heel, toe, stride, u, moving)
+            target, pitch = boss_foot_pose(center, heel, toe, gait_stride, u, moving, enraged)
             plant_boss_leg(rig, bones, target, pitch)
         for shoulder, elbow, side in arms:
-            rig.rotate(shoulder, X, side * (.24 if moving else .054) * math.cos(beat + .45))
-            rig.rotate(elbow, X, .055 + .075 * math.sin(beat * 2 + side))
+            swing = .52 if enraged else (.24 if moving else .054)
+            rig.rotate(shoulder, X, side * swing * math.cos(beat + .45))
+            rig.rotate(elbow, X, (.25 if enraged else .055) + .075 * math.sin(beat * 2 + side))
         for i, chain in enumerate(tentacles):
             for j, name in enumerate(chain):
-                strength = (.030 + .052*j) * (1 if moving else .75)
+                strength = (.030 + .052*j) * (1.4 if enraged else (1 if moving else .75))
                 angle = strength * math.sin(beat - .62*j + .81*i)
                 axis = Z if j == 0 else X
                 if j == 0 and name.startswith("Lower curl"):
@@ -721,15 +754,19 @@ def death_pose(rig, slug, idle, phase):
 
 def build(source, target, slug):
     title, expected, move, frames, stride, axis = SPECS[slug]
+    enraged_frames, enraged_stride = ENRAGED_GAITS[slug]
     bpy.ops.wm.open_mainfile(filepath=str(source))
     scene = bpy.context.scene
     collection = bpy.data.collections[f"{title} | Model"]
     rig = EnemyRig(collection, title.title(), stride, axis)
-    animate = {"stoneclaw": stoneclaw, "razoreel": razoreel, "abyssal-colossus": colossus}[slug](rig, stride)
+    make_motion = {"stoneclaw": stoneclaw, "razoreel": razoreel, "abyssal-colossus": colossus}[slug]
+    animate = make_motion(rig, stride, enraged_stride)
     armature = rig.armature
+    armature["enragedStrideMeters"] = enraged_stride
     if slug == "razoreel":
         armature["hoverMeters"] = EEL_HOVER_METERS
     walk, walk_slot = rig.bake(move, frames, lambda u: animate(u, True))
+    rig.bake("Enraged", enraged_frames, lambda u: animate(u, True, enraged=True))
     rig.bake("Idle", 60, lambda u: animate(u, False))
     rig.bake("Death", DEATH_FRAMES[slug],
              lambda u: death_pose(rig, slug, animate, u),
@@ -778,7 +815,7 @@ def build(source, target, slug):
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(target / f"{slug}.blend"), compress=True)
     print(json.dumps({"enemy": slug, "triangles": expected, "bones": len(rig.bones),
-                      "clips": [move, "Idle", "Death"], "max_foot_error_m": round(rig.foot_error, 5)}))
+                      "clips": [move, "Enraged", "Idle", "Death"], "max_foot_error_m": round(rig.foot_error, 5)}))
 
 
 def main():

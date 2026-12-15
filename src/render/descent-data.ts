@@ -1,5 +1,5 @@
 import type { MapDocument } from "../game/map-types.js";
-import type { EnemyTypeKey } from "../game/types.js";
+import { countEnemyVariants, type EnemyVariantCount } from "../game/enemy-variant-counts.js";
 import { MVP_STARTING_SHELLS } from "../game/mvp-constants.js";
 import { pathCellKeySetUnion } from "../game/path-cells.js";
 import { MAP_CAMERA_OFFSET } from "./constants.js";
@@ -74,11 +74,6 @@ export function formatDepth(depth: number): string {
   return `${depth.toLocaleString("en-US")} m`;
 }
 
-export interface MissionThreat {
-  type: EnemyTypeKey;
-  count: number;
-}
-
 export interface MissionBriefing {
   waves: number;
   bossWaves: number;
@@ -86,27 +81,19 @@ export interface MissionBriefing {
   citadelHp: number;
   spawnCount: number;
   pathCount: number;
-  /** Total spawns per enemy type, in order of first appearance. */
-  threats: MissionThreat[];
+  /** Total spawns per enemy variant, in order of first appearance. */
+  threats: EnemyVariantCount[];
 }
 
 export function summarizeMission(doc: MapDocument): MissionBriefing {
-  const totals = new Map<EnemyTypeKey, number>();
-  let bossWaves = 0;
-  for (const wave of doc.waves) {
-    if (wave.isBoss) bossWaves++;
-    for (const g of wave.groups) {
-      totals.set(g.enemyType, (totals.get(g.enemyType) ?? 0) + g.count);
-    }
-  }
   return {
     waves: doc.waves.length,
-    bossWaves,
+    bossWaves: doc.waves.filter((wave) => wave.isBoss).length,
     startingShells: doc.startingShells ?? MVP_STARTING_SHELLS,
     citadelHp: doc.castle.hp,
     spawnCount: doc.spawnPoints.length,
     pathCount: doc.paths.length,
-    threats: [...totals].map(([type, count]) => ({ type, count })),
+    threats: countEnemyVariants(doc.waves.flatMap((wave) => wave.groups)),
   };
 }
 

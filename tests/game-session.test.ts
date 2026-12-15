@@ -134,6 +134,43 @@ describe("GameSession", () => {
     expect(session.consumeKillShellPops()).toEqual([]);
   });
 
+  it("pays the wave budget by kill, skips leaks, and resets rewards each wave", () => {
+    const doc = combatMap();
+    doc.defenses = [];
+    const wave = doc.waves[0]!;
+    const group = { ...wave.groups[0]!, count: 3, speedMultiplier: 1 };
+    doc.waves = [
+      { ...wave, shellBudget: 10, groups: [group] },
+      { ...wave, wave: 2, shellBudget: 10, groups: [group] },
+      { ...wave, wave: 3 },
+    ];
+    const session = new GameSession(doc);
+
+    session.startWaveEarly();
+    [...session.getEnemies().values()][0]!.applyDamage(Infinity);
+    session.tick(0.05);
+    expect(session.consumeKillShellPops().map((kill) => kill.shells)).toEqual([3]);
+    expect(session.economy.getTotalShellsEarned()).toBe(3);
+
+    for (let frame = 0; frame < 600 && session.waveDirector.getWaveIndex() === 0; frame++) {
+      session.tick(0.05);
+    }
+    expect(session.castle.getCurrentHp()).toBe(14);
+    expect(session.economy.getTotalShellsEarned()).toBe(3);
+
+    session.startWaveEarly();
+    for (const enemy of session.getEnemies().values()) enemy.applyDamage(Infinity);
+    session.tick(0.05);
+    expect(session.consumeKillShellPops().map((kill) => kill.shells)).toEqual([3, 3, 4]);
+
+    session.startWaveEarly();
+    for (const enemy of session.getEnemies().values()) enemy.applyDamage(Infinity);
+    session.tick(0.05);
+    expect(session.consumeKillShellPops().map((kill) => kill.shells)).toEqual([8]);
+    expect(session.economy.getTotalShellsEarned()).toBe(21);
+    expect(session.getOutcome()).toBe("win");
+  });
+
   it("starts with MVP shells and can place Arc Spine L1", () => {
     const doc = combatMap();
     doc.defenses = [];
@@ -349,12 +386,12 @@ describe("GameSession", () => {
     const [attack] = session.consumeCombatEvents();
     const [enemy] = session.getEnemies().values();
     expect(attack?.hits.map((hit) => hit.damage)).toEqual([
-      1, 1, 1, 1, 1, 1.01, 1.01, 1.01, 1.01, 1.01, 1.02,
+      1, 1, 1, 1, 1, 1.005, 1.005, 1.005, 1.005, 1.005, 1.01,
     ]);
-    expect(enemy?.hp).toBeCloseTo(enemy!.maxHp - 11.07, 5);
+    expect(enemy?.hp).toBeCloseTo(enemy!.maxHp - 11.035, 5);
 
     session.tick(99.55);
-    expect(session.consumeCombatEvents()[0]?.hits.at(-1)?.damage).toBeCloseTo(3.01, 5);
+    expect(session.consumeCombatEvents()[0]?.hits.at(-1)?.damage).toBeCloseTo(2.005, 5);
   });
 
   it("tracks Tideheart hits independently per target and resumes them after retargeting", () => {
@@ -369,27 +406,27 @@ describe("GameSession", () => {
     session.consumeCombatEvents();
     const [first, second] = session.getEnemies().keys();
     expect(session.getTideheartTargetBonuses("d1")).toEqual([
-      { enemyId: first, enemyType: "stoneclaw", damageBonus: 0.01 },
-      { enemyId: second, enemyType: "stoneclaw", damageBonus: 0.01 },
+      { enemyId: first, enemyType: "stoneclaw", damageBonus: 0.005 },
+      { enemyId: second, enemyType: "stoneclaw", damageBonus: 0.005 },
     ]);
     expect(session.cycleDefenseTargetMode("d1")).toBe(true); // last
     session.tick(0.1);
     const third = [...session.getEnemies().keys()].at(-1);
     expect(session.consumeCombatEvents()[0]?.hits).toEqual([
       expect.objectContaining({ enemyId: third, damage: 1 }),
-      expect.objectContaining({ enemyId: first, damage: 1.01 }),
+      expect.objectContaining({ enemyId: first, damage: 1.005 }),
     ]);
     expect(session.getTideheartTargetBonuses("d1")).toEqual([
-      { enemyId: first, enemyType: "stoneclaw", damageBonus: 0.01 },
-      { enemyId: second, enemyType: "stoneclaw", damageBonus: 0.01 },
+      { enemyId: first, enemyType: "stoneclaw", damageBonus: 0.005 },
+      { enemyId: second, enemyType: "stoneclaw", damageBonus: 0.005 },
       { enemyId: third, enemyType: "stoneclaw", damageBonus: 0 },
     ]);
 
     for (let i = 0; i < 4; i++) session.cycleDefenseTargetMode("d1"); // first
     session.tick(0.1);
     expect(session.consumeCombatEvents()[0]?.hits).toEqual([
-      expect.objectContaining({ enemyId: first, damage: 1.01 }),
-      expect.objectContaining({ enemyId: second, damage: 1.01 }),
+      expect.objectContaining({ enemyId: first, damage: 1.005 }),
+      expect.objectContaining({ enemyId: second, damage: 1.005 }),
     ]);
 
     const defeated = session.getEnemies().get(first!)!;

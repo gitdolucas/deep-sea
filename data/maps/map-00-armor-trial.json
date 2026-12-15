@@ -15,8 +15,8 @@
     { "id": "east-lane", "waypoints": [[9, 11], [9, 3], [6, 3], [6, 1]] }
   ],
   "defenses": [
-    { "id": "west-laser", "type": "tideheart_laser", "position": [2, 5], "level": 1, "targetMode": "closest" },
-    { "id": "east-laser", "type": "tideheart_laser", "position": [10, 5], "level": 1, "targetMode": "closest" }
+    { "id": "west-laser", "type": "tideheart_laser", "position": [2, 6], "level": 1, "targetMode": "closest" },
+    { "id": "east-laser", "type": "tideheart_laser", "position": [10, 6], "level": 1, "targetMode": "closest" }
   ],
   "waves": [
     {

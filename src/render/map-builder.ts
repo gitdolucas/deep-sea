@@ -1,4 +1,10 @@
 import { ARMOR_TRIAL_MAP } from "../game/armor-trial-map.js";
+import {
+  ENEMY_VARIANTS,
+  ENEMY_VARIANT_KEYS,
+  enemyShieldRatio,
+  type EnemyVariantKey,
+} from "../game/enemy-variants.js";
 import { MINIMAL_MAP_DOCUMENT } from "../game/minimal-map-document.js";
 import { gridCellKey, pathCellKeySetUnion } from "../game/path-cells.js";
 import type {
@@ -19,12 +25,6 @@ import { TUTORIAL_LEVELS } from "./tutorial-levels.js";
 const PLAYTEST_SESSION_KEY = "deepSeaPlaytestMap";
 const MAP_BUILDER_DRAFT_KEY = "deepSeaMapBuilderDraft";
 const DEFAULT_WAVE_PREP_SECONDS = 10;
-const WAVE_ENEMY_NAMES: Record<EnemyTypeKey, string> = {
-  stoneclaw: "Stoneclaw",
-  razoreel: "Razoreel",
-  abyssal_colossus: "Abyssal Colossus",
-};
-
 const DECORATION_OPTIONS: DecorationTypeKey[] = [
   "coral_branch",
   "coral_fan",
@@ -437,9 +437,19 @@ waveGroups.className = "map-builder__wave-groups";
 
 const selectWaveEnemy = document.createElement("select");
 selectWaveEnemy.id = "wave-enemy";
-for (const [key, name] of Object.entries(WAVE_ENEMY_NAMES)) {
-  selectWaveEnemy.add(new Option(name, key));
+for (const [key, variants] of Object.entries(ENEMY_VARIANTS)) {
+  selectWaveEnemy.add(new Option(variants.standard.name, key));
 }
+
+const selectWaveVariant = document.createElement("select");
+selectWaveVariant.id = "wave-variant";
+function syncWaveVariants(): void {
+  const enemyType = selectWaveEnemy.value as EnemyTypeKey;
+  selectWaveVariant.replaceChildren(...ENEMY_VARIANT_KEYS.map(key =>
+    new Option(ENEMY_VARIANTS[enemyType][key].name, key)));
+}
+selectWaveEnemy.addEventListener("change", syncWaveVariants);
+syncWaveVariants();
 
 const inputWaveCount = document.createElement("input");
 inputWaveCount.id = "wave-enemy-count";
@@ -458,7 +468,7 @@ function armorCheckbox(labelText: string, checked = false): HTMLLabelElement {
   return label;
 }
 
-const newGroupArmor = armorCheckbox("Armor for new group");
+const newGroupArmor = armorCheckbox("Full shield override");
 const inputWaveArmor = newGroupArmor.querySelector("input")!;
 const btnAddWaveGroup = document.createElement("button");
 btnAddWaveGroup.type = "button";
@@ -482,6 +492,7 @@ sidebarBody.append(
     elField("Wave", selectWave),
     waveGroups,
     elField("Enemy", selectWaveEnemy),
+    elField("Variant", selectWaveVariant),
     elField("Count", inputWaveCount),
     addGroupActions,
     wavesNote,
@@ -621,10 +632,10 @@ function renderWaveGroups(): void {
   wave.groups.forEach((group, groupIndex) => {
     const row = document.createElement("li");
     const name = document.createElement("span");
-    const enemyName = WAVE_ENEMY_NAMES[group.enemyType];
+    const enemyName = ENEMY_VARIANTS[group.enemyType][group.variant ?? "standard"].name;
     name.textContent = `${group.count} × ${enemyName}`;
     name.title = `${group.spawnId} → ${group.pathId}`;
-    const armor = armorCheckbox("Armor", group.armored === true);
+    const armor = armorCheckbox("Armor", enemyShieldRatio(group) > 0);
     const checkbox = armor.querySelector("input")!;
     checkbox.setAttribute("aria-label", `Armor for ${enemyName}, group ${groupIndex + 1}`);
     checkbox.addEventListener("change", () => {
@@ -1068,10 +1079,12 @@ btnAddWaveGroup.addEventListener("click", () => {
   const lane = activeWaveLane();
   if (!lane || btnAddWaveGroup.disabled) return;
   const enemyType = selectWaveEnemy.value as EnemyTypeKey;
+  const variant = selectWaveVariant.value as EnemyVariantKey;
   const group: WaveGroupDefinition = {
     ...lane,
     enemyType,
-    armored: inputWaveArmor.checked,
+    ...(variant !== "standard" && { variant }),
+    ...(inputWaveArmor.checked && { armored: true }),
     count: inputWaveCount.valueAsNumber,
     interval: 1,
     delay: 0,
