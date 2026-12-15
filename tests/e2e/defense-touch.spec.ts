@@ -21,6 +21,8 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
       await page.touchscreen.tap(x, y);
       await expect(page.locator("#statShells")).toHaveText("20");
       await expect(page.locator("#placementDock")).toBeVisible();
+      const marker = page.getByRole("button", { name: "Arc Spine · Quick actions" });
+      await expect(marker).toBeVisible();
       await page.touchscreen.tap(x, y);
 
       const actions = page.getByRole("group", { name: "Defense quick actions" });
@@ -28,6 +30,10 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
       await expect(actions.getByRole("button", { name: /Upgrade to level 2/ })).toBeDisabled();
       await actions.getByRole("button", { name: /Targeting: First/ }).tap();
       await expect(actions.getByRole("button", { name: /Targeting: Last/ })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(actions).toBeHidden();
+      await marker.tap();
+      await expect(actions).toBeVisible();
       if (portrait) await expect(armory).toHaveAttribute("aria-expanded", "false");
     });
   });

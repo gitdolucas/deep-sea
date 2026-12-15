@@ -170,7 +170,7 @@
         display: none;
       }
 
-      .defense-upgrade-marker {
+      .defense-cell-marker {
         position: absolute;
         left: var(--cell-x);
         top: var(--cell-y);
@@ -188,33 +188,38 @@
         cursor: pointer;
       }
 
-      .defense-upgrade-marker:focus-visible {
+      .defense-cell-marker:focus-visible {
         outline: none;
         box-shadow: var(--focus-ring);
       }
 
-      @media (pointer: coarse) {
-        .defense-upgrade-marker {
+      @media (any-pointer: coarse), (max-width: 720px) {
+        .defense-cell-marker {
           width: 44px;
           height: 44px;
         }
       }
 
-      .defense-upgrade-marker__glyph {
+      .defense-cell-marker__glyph {
         display: grid;
         place-items: center;
         width: 24px;
         height: 24px;
         border: 1px solid currentColor;
         border-radius: 50%;
+        background: #0a1b2d;
+        color: #bde7f7;
+        pointer-events: none;
+      }
+
+      .defense-upgrade-marker .defense-cell-marker__glyph {
         background: #08241c;
         color: var(--defense-upgrade-green);
         box-shadow: 0 0 10px #39ff6e60;
-        pointer-events: none;
         animation: defense-upgrade-bounce 1.1s ease-in-out infinite;
       }
 
-      .defense-upgrade-marker svg {
+      .defense-cell-marker svg {
         width: 16px;
         height: 16px;
       }
@@ -224,7 +229,7 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .defense-upgrade-marker__glyph { animation: none; }
+        .defense-upgrade-marker .defense-cell-marker__glyph { animation: none; }
       }
 
       .defense-cell-actions {
