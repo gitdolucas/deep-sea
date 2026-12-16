@@ -4,7 +4,7 @@ import { regionHeightAt } from "../game/map-terrain.js";
 import type { MapDocument, TerrainRegion } from "../game/map-types.js";
 import type { MapTileModels, MapTilePart } from "./map-tile-models.js";
 import type { GridPos } from "../game/types.js";
-import { tileRampTread } from "./ramp-tread-geometry.js";
+import { createRampTreadMaterial, tileRampTread } from "./ramp-tread.js";
 
 const CLIFF_COLOR = new THREE.Color(0x345970);
 const ROCK_COLOR = new THREE.Color(0x304251);
@@ -226,8 +226,7 @@ export function makeTerrainKit(
     if (!part) continue;
     let material = rampMaterials.get(part.material);
     if (!material) {
-      material = part.material.clone();
-      material.vertexColors = true;
+      material = createRampTreadMaterial(part.material);
       rampMaterials.set(part.material, material);
     }
     const ramp = fitRamp(region, part, material, doc.gridSize, baseY);

@@ -2,7 +2,7 @@ import { BoxGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, PlaneG
 import { describe, expect, it } from "vitest";
 import type { TerrainRegion } from "../src/game/map-types.js";
 import type { MapTileModels } from "../src/render/map-tile-models.js";
-import { tileRampTread } from "../src/render/ramp-tread-geometry.js";
+import { tileRampTread } from "../src/render/ramp-tread.js";
 import { makeTerrainKit } from "../src/render/terrain-visuals.js";
 
 describe("terrain kit wall cap", () => {

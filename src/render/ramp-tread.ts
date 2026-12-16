@@ -5,6 +5,31 @@ const SAND_UV_INSET = 0.0166;
 const SAND_UV_BOTTOM = 0.648;
 const PALETTE_UV_START = 0.7;
 const TILE_EDGE_EPSILON = 0.00001;
+const BORDER_WIDTH = 0.009;
+const BORDER_SHADE = 0.52;
+
+export function createRampTreadMaterial(source: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const material = source.clone();
+  material.vertexColors = true;
+  material.customProgramCacheKey = () => "ramp-tread-border";
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>", /* glsl */ `
+      #include <color_fragment>
+      #ifdef USE_MAP
+        // Recover the cell coordinates from the sand patch in the ramp atlas.
+        vec2 cell = (vMapUv - ${SAND_UV_INSET}) /
+          vec2(1.0 - 2.0 * ${SAND_UV_INSET}, ${SAND_UV_BOTTOM} - ${SAND_UV_INSET});
+        vec2 edge = min(cell, 1.0 - cell);
+        float distanceToEdge = min(edge.x, edge.y);
+        float feather = max(fwidth(distanceToEdge) * 0.5, 0.001);
+        float border = 1.0 - smoothstep(${BORDER_WIDTH} - feather, ${BORDER_WIDTH} + feather, distanceToEdge);
+        float sand = 1.0 - step(${PALETTE_UV_START}, vMapUv.y);
+        diffuseColor.rgb *= mix(1.0, ${BORDER_SHADE}, border * sand);
+      #endif
+    `);
+  };
+  return material;
+}
 
 type RampVertex = {
   point: THREE.Vector3;
