@@ -116,7 +116,7 @@ test("all combat cues play over the music in a live wave with headroom", async (
     };
   }, match);
 
-  await page.goto("/?playtest=1");
+  await page.goto("/play?playtest=1");
   await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", match.id);
   await expect(page.locator("#gameMount canvas")).toBeVisible({ timeout: 25_000 });
   const sendWave = page.locator("#sendWave");

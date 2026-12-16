@@ -66,7 +66,7 @@ test("shop fits a narrow tutorial menu and restores focus on close", async ({ pa
 
 test("each shop card has a playable preview with a reduced-motion poster", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/play");
   const trigger = page.locator("#btnCampaignShop");
   await trigger.click();
   const shop = page.getByRole("dialog", { name: "Shell Shop" });
@@ -97,7 +97,7 @@ test("a URL bankroll funds test purchases without touching the campaign wallet",
   await page.addInitScript((key) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ balance: 123, cards: { freeze: 2 } }));
   }, CAMPAIGN_SUPPLIES_KEY);
-  await page.goto("/?shopShells=1200");
+  await page.goto("/play?shopShells=1200");
   const shop = page.getByRole("dialog", { name: "Shell Shop" });
   const balance = shop.locator("#campaignShopBalance");
   const owned = shop.locator('[data-card-id="freeze"] [data-card-owned]');
@@ -115,7 +115,7 @@ test("a URL bankroll funds test purchases without touching the campaign wallet",
   await expect(balance).toHaveText("750");
   await expect(owned).toHaveText("1 owned");
 
-  await page.goto("/?shopShells=-1");
+  await page.goto("/play?shopShells=-1");
   await page.locator("#btnCampaignShop").click();
   await expect(balance).toHaveText("123");
   await expect(owned).toHaveText("2 owned");
@@ -147,7 +147,7 @@ test("winning shells buy cards, one selected card is spent, and equal replays ea
     }),
   );
 
-  await page.goto("/");
+  await page.goto("/play");
   await page.locator("#btnQuickDive").click();
   await page.locator("#btnPlay").click();
   await expect(page.locator("#mainMenu")).toBeHidden({ timeout: 60_000 });
@@ -235,7 +235,7 @@ test("upgrade previews eligibility, preserves stock on a miss, and clears on rep
     }),
   );
 
-  await page.goto("/");
+  await page.goto("/play");
   await watchMission(page);
   await page.locator("#btnQuickDive").click();
   await page.getByLabel("Supply card").selectOption("defenseBoost");
@@ -308,7 +308,7 @@ async function prepareAreaTest(page: Page, card: "armorBreak" | "freeze"): Promi
     })) }],
   };
   await page.route(openerUrl, (route) => route.fulfill({ contentType: "text/javascript", body: `export default ${JSON.stringify(map)}` }));
-  await page.goto("/");
+  await page.goto("/play");
   await watchMission(page);
   await page.locator("#btnQuickDive").click();
   await page.getByLabel("Supply card").selectOption(card);

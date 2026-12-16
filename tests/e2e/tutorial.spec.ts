@@ -225,7 +225,7 @@ test("the first armor break slows Bubble Narrows before pausing for Continue", a
 
 test("clearing First Spark unlocks Bubble Narrows and Bubble Shotgun after reload", async ({ page }) => {
   await shortenPhase(page, "01-first-spark.json", firstSpark, 20);
-  await page.goto("/");
+  await page.goto("/play");
   const nav = page.getByRole("navigation", { name: "Campaign navigation" });
   await expect(nav.getByRole("link")).toHaveText(["Tutorial", "Normal", "Hard", "Nightmare"]);
   await expect(nav.getByRole("link", { name: "Tutorial" })).toHaveAttribute("aria-current", "page");
@@ -264,7 +264,7 @@ test("clearing First Spark unlocks Bubble Narrows and Bubble Shotgun after reloa
   await page.locator("#quitConfirmYes").click();
   await expect(page.locator("#descentProgress")).toHaveText("1 / 4 cleared");
 
-  await page.goto("/?difficulty=normal");
+  await page.goto("/play?difficulty=normal");
   await expect(page.getByRole("heading", { name: "Deep Abyss" })).toBeVisible();
   await expect(phases).toHaveCount(15);
   await expect(page.locator(".descent-node:disabled")).toHaveCount(15);
@@ -385,7 +385,7 @@ test("winning the tutorial finale opens its completion screen and unlocks Normal
   await shortenPhase(page, "06-citadel-crossroads.json", citadelCrossroads, 20, {
     objectives: [{ wave: 1, action: "build", defense: "arc_spine", position: [8, 5] }],
   });
-  await page.goto("/?difficulty=normal");
+  await page.goto("/play?difficulty=normal");
   const missions = page.locator(".descent-node");
   await expect(page.locator(".descent-node:disabled")).toHaveCount(15);
   await page.locator("#btnQuickDive").click();
@@ -404,7 +404,7 @@ test("winning the tutorial finale opens its completion screen and unlocks Normal
   const enterCampaign = completion.getByRole("link", { name: "Enter the campaign" });
   await expect(enterCampaign).toBeFocused();
   await enterCampaign.click();
-  await expect(page).toHaveURL(new URL("/", page.url()).href, { timeout: 15_000 });
+  await expect(page).toHaveURL(new URL("/play", page.url()).href, { timeout: 15_000 });
   await expect(page.locator(".descent-node:enabled")).toHaveCount(1);
   await expect(page.locator("#descentProgress")).toHaveText("0 / 15 cleared");
   await page.reload();

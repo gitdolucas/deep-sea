@@ -3,8 +3,8 @@ import { LORE_INTRO_SEEN_KEY } from "../../src/render/lore-intro-progress.js";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("plays on the first home visit, remembers skipping, and replays from the menu", async ({ page }) => {
-  await page.goto("/");
+test("plays on the first visit to the game, remembers skipping, and replays from the menu", async ({ page }) => {
+  await page.goto("/play");
   const intro = page.getByRole("dialog", { name: "Abertura de Deep Abyss" });
   await expect(intro).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), LORE_INTRO_SEEN_KEY)).toBeNull();
@@ -25,7 +25,7 @@ test("plays on the first home visit, remembers skipping, and replays from the me
 
 test("remembers reading the reduced-motion opening", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/play");
   const intro = page.getByRole("dialog", { name: "Abertura de Deep Abyss" });
   await expect(intro.getByText("A poluição chegou à cidadela.", { exact: false })).toBeVisible();
   await expect(intro.locator("canvas")).toHaveCount(0);
@@ -35,7 +35,7 @@ test("remembers reading the reduced-motion opening", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Rever lore" })).toBeVisible();
 });
 
-test("opens a direct tutorial link without consuming the home opening", async ({ page }) => {
+test("opens a direct tutorial link without consuming the game opening", async ({ page }) => {
   await page.goto("/tutorial/");
   await expect(page.getByRole("dialog", { name: "Abertura de Deep Abyss" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Rever lore" })).toHaveCount(0);

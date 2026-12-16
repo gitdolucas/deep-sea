@@ -15,7 +15,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
           body: `export default ${JSON.stringify(touchMap)}`,
         }),
       );
-      await page.goto("/?difficulty=nightmare");
+      await page.goto("/play?difficulty=nightmare");
       await page.locator("#btnQuickDive").tap();
       await page.locator("#btnPlay").tap();
       await expect(page.locator(".defense-cell-ui")).toBeVisible({ timeout: 20_000 });

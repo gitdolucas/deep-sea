@@ -18,7 +18,7 @@ async function diveIntoNextMission(page: Page): Promise<void> {
   await expect(page.locator("#mainMenu")).toBeHidden({ timeout: 75_000 });
 }
 
-async function beginMission(page: Page, url = "/"): Promise<void> {
+async function beginMission(page: Page, url = "/play"): Promise<void> {
   await page.goto(url);
   await diveIntoNextMission(page);
 }
@@ -34,7 +34,7 @@ test("in-game HUD shows mission controls and upcoming enemies by spawn", async (
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await seedHardProgress(page);
-  await beginMission(page, "/?difficulty=nightmare");
+  await beginMission(page, "/play?difficulty=nightmare");
   await expect(page.locator("#gameHud")).toBeVisible();
   await expect(page.locator("#statShells")).toHaveText(/\d+/);
   await expect(page.locator("#sendWave")).toBeVisible();
@@ -70,7 +70,7 @@ test("all Nightmare missions are playable after Hard is complete", async ({
   page,
 }) => {
   await seedHardProgress(page);
-  await page.goto("/");
+  await page.goto("/play");
   await expect(page.getByRole("link", { name: "Normal" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".descent-node")).toHaveCount(15);
   await expect(page.locator(".descent__zone-name")).toHaveText(["Twilight Reef", "Midnight Trench"]);
@@ -103,7 +103,7 @@ test("all Nightmare missions are playable after Hard is complete", async ({
 test("mobile briefing keeps Dive in view and traps keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/play");
   await page.locator("#btnQuickDive").click();
   const dive = page.getByRole("button", { name: "Dive", exact: true });
   await expect(dive).toBeFocused();
@@ -128,7 +128,7 @@ test("Normal victory unlocks the next mission and preserves Nightmare saves", as
     }),
   );
 
-  await page.goto("/");
+  await page.goto("/play");
   await page.evaluate(({ key, id }) => {
     const cleared = JSON.parse(localStorage.getItem(key) ?? "[]") as string[];
     localStorage.setItem(key, JSON.stringify([...cleared, id]));
@@ -162,7 +162,7 @@ test("Normal victory unlocks the next mission and preserves Nightmare saves", as
   await expect(missions.nth(2).locator("button")).toBeDisabled();
   await expect(page.getByRole("link", { name: "Hard" })).toBeDisabled();
   await expect(page.getByRole("link", { name: "Nightmare" })).toBeDisabled();
-  await page.goto("/?difficulty=nightmare");
+  await page.goto("/play?difficulty=nightmare");
   await expect(page.locator("#descentProgress")).toHaveText("1 / 17 cleared");
   await expect(missions.first()).toHaveClass(/is-cleared/);
   await expect(page.locator(".descent-node:disabled")).toHaveCount(17);
@@ -197,11 +197,11 @@ async function recordClears(page: Page, ids: readonly string[]): Promise<void> {
 test("the final Normal victory unlocks the first Hard mission", async ({ page }) => {
   await shortenFinale(page, /\/data\/campaign\/normal\/map-15-trench-threshold\.json(?:\?.*)?$/, normalFinale);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/?difficulty=hard");
+  await page.goto("/play?difficulty=hard");
   await expect(page.locator(".descent-node:disabled")).toHaveCount(15);
   await expect(page.locator("#mainMenuTagline")).toHaveText("Complete Normal to unlock.");
   await page.locator("#btnQuickDive").click();
-  await expect(page).toHaveURL(new URL("/", page.url()).href);
+  await expect(page).toHaveURL(new URL("/play", page.url()).href);
   await recordClears(page, normalMissionIds.filter((id) => id !== normalFinale.id));
   await page.reload();
   const hard = page.getByRole("link", { name: "Hard" });
@@ -226,9 +226,9 @@ test("the final Normal victory unlocks the first Hard mission", async ({ page })
 test("the final Hard victory unlocks Nightmare and persists after reload", async ({ page }) => {
   await shortenFinale(page, /\/data\/campaign\/hard\/map-15-abyssal-lock\.json(?:\?.*)?$/, hardFinale);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/play");
   await recordClears(page, [...normalMissionIds, ...hardMissionIds.filter((id) => id !== hardFinale.id)]);
-  await page.goto("/?difficulty=nightmare");
+  await page.goto("/play?difficulty=nightmare");
   await expect(page.locator(".descent-node:disabled")).toHaveCount(17);
   await expect(page.locator("#mainMenuTagline")).toHaveText("Complete Hard to unlock.");
   await page.locator("#btnQuickDive").click();
@@ -251,7 +251,7 @@ test("the final Hard victory unlocks Nightmare and persists after reload", async
 });
 
 test("main menu and quit confirmation return to home", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/play");
   await expect(page.locator("#mainMenu")).toBeVisible();
   await expect(page.locator("#gameScreen")).toBeHidden();
   await diveIntoNextMission(page);
