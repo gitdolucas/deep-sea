@@ -80,6 +80,7 @@ import {
 import { placementCinematicPivotForCellWorld } from "./placement-camera-math.js";
 import { TutorialBlockedBeam } from "./tutorial-blocked-beam.js";
 import { TutorialCombatLesson } from "./tutorial-combat-lesson.js";
+import { TUTORIAL_TIDEHEART_MISSION_ID } from "./tutorial-levels.js";
 import { TutorialObjectivesUi } from "./tutorial-objectives-ui.js";
 import { buildDecorationsGroup } from "./decorations.js";
 import { CartoonOutline } from "./cartoon-outline.js";
@@ -401,7 +402,6 @@ export type MissionEndNavigation = {
   /** When supplied, teach the first armor break and record the player's acknowledgment. */
   onTutorialArmorLessonContinue?: () => void;
   onTutorialRangeLessonContinue?: () => void;
-  onTutorialCameraRotated?: () => void;
 };
 
 type TutorialCombatCue =
@@ -409,13 +409,6 @@ type TutorialCombatCue =
   | { kind: "range"; enemyId: string; tower: DefenseSnapshot; enemyPosition: GridPos };
 
 const RANGE_PREVIEW_Y = 0.14;
-
-function isTutorialRotationTarget(objective: TutorialObjective | undefined): boolean {
-  if (objective?.wave !== 4 || objective.action !== "build") return false;
-  const [x, z] = objective.position;
-  // Tideheart Reach's two build tiles behind the first laser's pillar.
-  return z === 5 && (x === 6 || x === 7);
-}
 
 function makeRangeRingMesh(
   innerR: number,
@@ -474,7 +467,7 @@ export class GameApp {
     towerPosition: GridPos;
   };
   private readonly tutorialUi?: TutorialObjectivesUi;
-  private finishTutorialRotationLesson?: () => void;
+  private tutorialRotationCompleted = false;
   private tutorialCameraFocus?: { position: GridPos; zoom: boolean };
   private readonly tutorialMarkerWorld = new THREE.Vector3();
   private readonly tutorialRangeGroup = new THREE.Group();
@@ -622,7 +615,7 @@ export class GameApp {
   private readonly pivotToCameraOffset = new THREE.Vector3(...MAP_CAMERA_OFFSET);
   private readonly mapCameraBaseOffset = this.pivotToCameraOffset.clone();
   private mapYaw = 0;
-  private mapTurn?: { from: number; elapsed: number; wasZoomedOut: boolean };
+  private mapTurn?: { from: number; elapsed: number; wasZoomedOut: boolean; completesTutorial: boolean };
   private mapRotateButton?: HTMLButtonElement;
   private mapRotateObserver?: ResizeObserver;
   private readonly levelMarkerView = new THREE.Vector3();
@@ -729,7 +722,6 @@ export class GameApp {
     // Older promo rails are timed to immediate spawns. Gameplay captures use the authored lead-in.
     this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined);
     if (this.session.tutorial && !captureSize) {
-      this.finishTutorialRotationLesson = missionEndNav?.onTutorialCameraRotated;
       this.tutorialUi = new TutorialObjectivesUi(
         this.session.tutorial,
         () => this.selectTutorialTarget(),
@@ -919,7 +911,6 @@ export class GameApp {
       "pointerleave",
       (ev) => {
         this.terrainMouseInCanvas = false;
-        this.terrainDither?.clear();
         this.hideTowerHoverTip();
         if (ev.pointerType === "mouse" && this.supplyCardsUi?.areaCard) this.setSupplyAimCell(null);
         if (this.placementType !== null) {
@@ -1522,18 +1513,21 @@ export class GameApp {
       this.activeCanvasPointers.size === 0 && this.session.getOutcome() === "playing";
   }
 
+  private get tutorialRotationRequired(): boolean {
+    if (!this.tutorialUi || this.tutorialRotationCompleted || this.placementType !== "arc_spine" ||
+        this.doc.id !== TUTORIAL_TIDEHEART_MISSION_ID) return false;
+    const target = this.session.getTutorialBuildTarget();
+    return target?.wave === 4 && target.position[0] === 6 && target.position[1] === 5;
+  }
+
   private rotateMapCamera(): void {
     if (!this.canRotateMapCamera()) return;
     this.mapTurn = {
       from: this.mapYaw,
       elapsed: 0,
       wasZoomedOut: this.camera.zoom <= this.mapFullFrameZoom + 1e-5,
+      completesTutorial: this.tutorialRotationRequired,
     };
-    if (this.finishTutorialRotationLesson && isTutorialRotationTarget(this.session.getTutorialBuildTarget())) {
-      this.finishTutorialRotationLesson();
-      this.finishTutorialRotationLesson = undefined;
-      this.tutorialUi?.setRotateHint(false);
-    }
     this.terrainDither?.clear();
     this.setPlacementHoverCell(null);
     if (this.reduceMotion) this.stepMapCameraTurn(MAP_CAMERA_TURN_SEC);
@@ -1549,6 +1543,7 @@ export class GameApp {
     if (turn.elapsed !== MAP_CAMERA_TURN_SEC) return;
 
     this.mapTurn = undefined;
+    if (turn.completesTutorial) this.tutorialRotationCompleted = true;
     const zoom = this.camera.zoom;
     this.syncCameraForMapFitProbe(this.orbitRestTarget);
     this.mapFullFrameZoom = this.zoomToFitMap(ORTHO_MAP_FIT_GRID_PAD + MAP_BOARD_BORDER_WIDTH);
@@ -1968,7 +1963,7 @@ export class GameApp {
    * otherwise the grid cell under the pointer.
    */
   private placementDisplayCellForPreview(): { gx: number; gz: number } | null {
-    if (this.placementType === null) return null;
+    if (this.placementType === null || this.tutorialRotationRequired) return null;
     const hover = this.placementHoverCell;
     const locked = this.placementArmed ? this.placementLockedCell : null;
     let cell = locked ?? hover;
@@ -3009,7 +3004,8 @@ export class GameApp {
   }
 
   private canPlaceTower(gx: number, gz: number): boolean {
-    return this.placementType !== null && this.session.canPlaceDefense(this.placementType, [gx, gz]);
+    return this.placementType !== null && !this.tutorialRotationRequired &&
+      this.session.canPlaceDefense(this.placementType, [gx, gz]);
   }
 
   /** Successful L1 purchase at `cell` while {@link placementType} is set; SFX + HUD refresh. */
@@ -3189,7 +3185,7 @@ export class GameApp {
 
   private onSlotPointerDown(e: PointerEvent): void {
     if (e.pointerType !== "touch" && e.button !== 0) return;
-    if (this.session.getOutcome() !== "playing" || this.mapTurn) return;
+    if (this.session.getOutcome() !== "playing" || this.mapTurn || this.tutorialRotationRequired) return;
     const el = this.renderer.domElement;
     const r = el.getBoundingClientRect();
     if (
@@ -3428,10 +3424,9 @@ export class GameApp {
     const tower = this.tutorialUpgradeTarget(due);
     const buildTarget = visible ? this.session.getTutorialBuildTarget() : undefined;
     const placing = buildTarget !== undefined && buildTarget.defense === this.placementType;
+    const rotationRequired = this.tutorialRotationRequired;
     this.tutorialUi.highlightArmory(!placing ? buildTarget?.defense : undefined);
-    this.tutorialUi.setRotateHint(
-      this.finishTutorialRotationLesson !== undefined && !this.defenseDrawerOpen && isTutorialRotationTarget(buildTarget),
-    );
+    this.tutorialUi.setRotateHint(visible && rotationRequired);
     if (due && (tower || placing)) {
       const zoom = tower !== undefined;
       if (zoom && !this.tutorialCameraFocus?.zoom && !this.defenseDrawerOpen) {
@@ -3453,6 +3448,7 @@ export class GameApp {
       slow: this.tutorialSlowActive(),
       hasTower: tower !== undefined,
       placing,
+      rotationRequired,
       placingOther: this.placementType !== null && !placing,
       armoryExpanded: this.armoryExpanded,
       selected,
@@ -3623,7 +3619,9 @@ export class GameApp {
       }
       this.syncPlacementShellTrack(shellWhole, cost - selectedTutorialCredit, cannotAfford);
       if (hint) {
-        if (this.hasTerrain && !this.session.tutorial) {
+        if (this.tutorialRotationRequired) {
+          hint.textContent = "Rotate 90° to place Arc Spine.";
+        } else if (this.hasTerrain && !this.session.tutorial) {
           hint.textContent = selectedType === "arc_spine"
             ? "Hold to preview. Cyan marks first-target reach. Amber marks blocked shots and jumps."
             : selectedType === "current_cannon"
@@ -3864,7 +3862,7 @@ export class GameApp {
     this.syncTutorialMarker();
     this.syncSpawnWavePreview();
     this.updateSceneAtmosphere();
-    this.syncTerrainDither();
+    this.syncTerrainDither(dt);
     if (!this.mapBoardIntroActive && this.armoryExpanded && this.placementType === null && !this.defenseDrawerOpen &&
         this.session.getOutcome() === "playing") {
       this.armoryThumbnails.render(this.clock.elapsedTime);
@@ -3873,29 +3871,31 @@ export class GameApp {
     this.stats.end();
   }
 
-  private syncTerrainDither(): void {
+  private syncTerrainDither(dt: number): void {
     const dither = this.terrainDither;
     if (!dither) return;
-    if (!this.terrainMouseInCanvas || this.mapPanActive || this.mapTurn || this.activeTutorialLesson || this.defenseDrawerOpen ||
+    if (this.mapPanActive || this.mapTurn || this.activeTutorialLesson || this.defenseDrawerOpen ||
         this.supplyCardsUi?.areaCard || this.session.getOutcome() !== "playing") {
       dither.clear();
       return;
     }
-    dither.beginFrame(this.renderer, this.camera, this.terrainMouse);
-    if (this.placementType !== null) {
+    const mouse = this.terrainMouseInCanvas ? this.terrainMouse : null;
+    dither.beginFrame(this.renderer, this.camera, mouse);
+    if (mouse && this.placementType !== null) {
       const cell = this.placementDisplayCellForPreview();
       if (cell && this.placementHoverCell && this.placementGhostGroup.visible) {
         dither.consider(this.camera, this.placementGhostGroup.position, [this.placementGhostGroup], true);
       }
-      return;
+    } else if (mouse) {
+      for (const visual of this.defenseObjects.values()) {
+        dither.consider(this.camera, visual.root.position, [visual.tower, visual.levelMarker, visual.bar.group]);
+      }
+      for (const visual of this.enemyObjects.values()) {
+        if (visual.entrance) continue;
+        dither.consider(this.camera, visual.root.position, [visual.body, visual.bar.group]);
+      }
     }
-    for (const visual of this.defenseObjects.values()) {
-      dither.consider(this.camera, visual.root.position, [visual.tower, visual.levelMarker, visual.bar.group]);
-    }
-    for (const visual of this.enemyObjects.values()) {
-      if (visual.entrance) continue;
-      dither.consider(this.camera, visual.root.position, [visual.body, visual.bar.group]);
-    }
+    dither.endFrame(dt);
   }
 
   private syncSpawnWavePreview(): void {
@@ -4570,7 +4570,7 @@ export class GameApp {
           vis.root.add(tower);
         } else {
           const root = new THREE.Group();
-          const levelMarker = new DefenseLevelMarker(d.level, tower, !this.captureSize);
+          const levelMarker = new DefenseLevelMarker(d.level, tower);
           const bar = makeBarBillboard(
             0.44,
             0.062,

@@ -7,13 +7,11 @@ import { DEFENSE_TOWER_ANCHOR_Y } from "./defense-tower-visuals.js";
 type LevelTextures = {
   map: THREE.CanvasTexture;
   emissiveMap: THREE.CanvasTexture;
-  occludedMap: THREE.CanvasTexture;
 };
 const textures = new Map<DefenseLevel, LevelTextures>();
 const lastStencilRef = new WeakMap<THREE.WebGLRenderer, number>();
 const markerRenderOrder = 1;
 const actorRenderOrder = 2;
-const occludedPlateRenderOrder = 15;
 type TowerDraw = {
   part: THREE.Object3D;
   geometry: THREE.BufferGeometry;
@@ -69,17 +67,15 @@ function texturesForLevel(level: DefenseLevel): LevelTextures {
   const plateWidth = canvasWidth * STYLE.panel.width / STYLE.stone.width;
   const plateHeight = canvasHeight * STYLE.panel.height * Math.cos(STYLE.pitch) / STYLE.stone.depth;
 
-  function paintPlate(emissive: boolean, transparent = false): THREE.CanvasTexture {
+  function paintPlate(emissive: boolean): THREE.CanvasTexture {
     const canvas = document.createElement("canvas");
-    canvas.width = transparent ? 144 : canvasWidth;
-    canvas.height = transparent ? 64 : canvasHeight;
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
     const ctx = canvas.getContext("2d")!;
-    if (!transparent) {
-      ctx.fillStyle = emissive ? "#000" : "#fff";
-      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-      ctx.translate((canvasWidth - plateWidth) / 2, (canvasHeight - plateHeight) / 2);
-      ctx.scale(plateWidth / 144, plateHeight / 64);
-    }
+    ctx.fillStyle = emissive ? "#000" : "#fff";
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+    ctx.translate((canvasWidth - plateWidth) / 2, (canvasHeight - plateHeight) / 2);
+    ctx.scale(plateWidth / 144, plateHeight / 64);
     ctx.beginPath();
     ctx.roundRect(2, 2, 140, 60, 13);
     ctx.fillStyle = emissive ? STYLE.plate : "#000";
@@ -102,7 +98,7 @@ function texturesForLevel(level: DefenseLevel): LevelTextures {
     return texture;
   }
 
-  const levelTextures = { map: paintPlate(false), emissiveMap: paintPlate(true), occludedMap: paintPlate(true, true) };
+  const levelTextures = { map: paintPlate(false), emissiveMap: paintPlate(true) };
   textures.set(level, levelTextures);
   return levelTextures;
 }
@@ -160,19 +156,18 @@ function createStoneGeometry(): THREE.ExtrudeGeometry {
 /** Cell-mounted stone totem with its level display painted on the crown. */
 export class DefenseLevelMarker extends THREE.Group {
   private readonly stone: THREE.Mesh<THREE.ExtrudeGeometry, THREE.MeshStandardMaterial>;
-  private readonly occludedPlate?: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly panelAnchor = new THREE.Object3D();
   private readonly towerDraws: TowerDraw[] = [];
   private towerRenderFrame = -1;
   private viewYaw = 0;
 
-  constructor(private level: DefenseLevel, tower: THREE.Object3D, showOccludedPlate = false) {
+  constructor(private level: DefenseLevel, tower: THREE.Object3D) {
     super();
     this.name = "Defense level totem";
     this.position.set(STYLE.offsetX, MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y, STYLE.offsetZ);
     this.setTower(tower);
 
-    const { map, emissiveMap, occludedMap } = texturesForLevel(level);
+    const { map, emissiveMap } = texturesForLevel(level);
     this.stone = new THREE.Mesh(
       createStoneGeometry(),
       new THREE.MeshStandardMaterial({
@@ -189,20 +184,6 @@ export class DefenseLevelMarker extends THREE.Group {
     this.panelAnchor.position.y = STYLE.stone.crownY + STYLE.panel.surfaceOffset;
     this.stone.renderOrder = markerRenderOrder;
     this.add(this.stone, this.panelAnchor);
-    if (showOccludedPlate) {
-      // Reveal the pips through blockers, with the stone still at its normal depth.
-      this.occludedPlate = new THREE.Mesh(
-        new THREE.PlaneGeometry(STYLE.panel.width, STYLE.panel.height),
-        new THREE.MeshBasicMaterial({
-          map: occludedMap, transparent: true, alphaTest: 0.05, depthFunc: THREE.GreaterDepth,
-          depthWrite: false, toneMapped: false, fog: false,
-        }),
-      );
-      this.occludedPlate.renderOrder = occludedPlateRenderOrder;
-      this.occludedPlate.raycast = () => {};
-      this.panelAnchor.add(this.occludedPlate);
-    }
-
     // Run the owner-only redraw after opaque actors and before transparent bars and attacks.
     this.stone.geometry.computeBoundingSphere();
     const passGeometry = new THREE.BufferGeometry();
@@ -262,9 +243,8 @@ export class DefenseLevelMarker extends THREE.Group {
   setLevel(level: DefenseLevel): void {
     if (this.level === level) return;
     this.level = level;
-    const { map, emissiveMap, occludedMap } = texturesForLevel(level);
+    const { map, emissiveMap } = texturesForLevel(level);
     Object.assign(this.stone.material, { map, emissiveMap });
-    if (this.occludedPlate) this.occludedPlate.material.map = occludedMap;
   }
 
   setViewYaw(yaw: number): void {

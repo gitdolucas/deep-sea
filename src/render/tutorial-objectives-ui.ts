@@ -17,6 +17,7 @@ type GuideState = {
   slow: boolean;
   hasTower: boolean;
   placing: boolean;
+  rotationRequired: boolean;
   placingOther: boolean;
   armoryExpanded: boolean;
   selected: boolean;
@@ -113,6 +114,7 @@ export class TutorialObjectivesUi {
     if (objective && state) {
       const action = !state.due ? `Prepare for wave ${objective.wave}`
         : state.hasTower ? state.selected ? "Use the highlighted upgrade button" : "Select the marked defense"
+        : state.rotationRequired ? "Rotate 90° to reveal the marked tile"
         : state.placing ? "Build on the marked tile"
         : state.placingOther ? "Cancel placement to select the highlighted tower"
         : state.armoryExpanded ? "Select the highlighted tower in the armory"
@@ -120,7 +122,7 @@ export class TutorialObjectivesUi {
       const credit = state.coveredShells > 0 ? ` · Tutorial covers ${state.coveredShells} shells` : "";
       const status = state.slow ? " · Slow motion" : "";
       hint = action + credit + status;
-      this.marker.disabled = !state.hasTower && !state.placing;
+      this.marker.disabled = state.rotationRequired || (!state.hasTower && !state.placing);
       const markerLabel = state.hasTower ? `Select marked ${ARMORY_DISPLAY_NAME[objective.defense]}`
         : `Build ${ARMORY_DISPLAY_NAME[objective.defense]} on marked tile`;
       if (this.marker.getAttribute("aria-label") !== markerLabel) this.marker.setAttribute("aria-label", markerLabel);

@@ -5,7 +5,7 @@ import { MAP_TILE_SURFACE_Y, type MapBoard } from "../src/render/board.js";
 import { TerrainDither } from "../src/render/terrain-dither.js";
 
 describe("terrain dither", () => {
-  it("opens a circular mask for a lower target and clears it on the upper level", () => {
+  it("eases a circular mask in, tracks proximity, and closes on the upper level", () => {
     const doc: MapDocument = {
       id: "dither-test", name: "Dither", difficulty: "normal", gridSize: [5, 5],
       terrain: [{ position: [1, 3], size: [3, 1], height: 1 }],
@@ -38,19 +38,46 @@ describe("terrain dither", () => {
     const pointer = new THREE.Vector2(200, 200);
     const state = shader.uniforms.terrainDitherParams!.value as THREE.Vector4;
     const circle = shader.uniforms.terrainDitherCircle!.value as THREE.Vector3;
+    const reveal = shader.uniforms.terrainDitherReveal! as { value: number };
+    const frame = (followPlacement = false, mouse = pointer) => {
+      dither.beginFrame(renderer, camera, mouse);
+      dither.consider(camera, target.position, [target, marker], followPlacement);
+      dither.endFrame(1 / 60);
+    };
 
-    dither.beginFrame(renderer, camera, pointer);
-    dither.consider(camera, target.position, [target, marker], true);
+    frame();
     expect(state.x).toBeGreaterThan(0);
+    expect(reveal.value).toBeGreaterThan(0);
+    expect(reveal.value).toBeLessThan(0.5);
+    for (let i = 0; i < 30; i++) frame();
+    expect(reveal.value).toBeGreaterThan(0.99);
     expect(circle.z).toBeLessThan(40);
     const markerPixel = marker.position.clone().project(camera).addScalar(1).multiplyScalar(200);
     expect(Math.hypot(markerPixel.x - circle.x, markerPixel.y - circle.y)).toBeLessThan(circle.z);
     expect(shader.fragmentShader).toContain("length(gl_FragCoord.xy - terrainDitherCircle.xy)");
 
+    const rightmost = Math.max(...[target, marker].flatMap((mesh) => {
+      const box = new THREE.Box3().setFromObject(mesh);
+      return [box.min.x, box.max.x].flatMap((x) => [box.min.y, box.max.y].flatMap((y) =>
+        [box.min.z, box.max.z].map((z) => new THREE.Vector3(x, y, z).project(camera).x),
+      ));
+    }));
+    const edgePointer = new THREE.Vector2((1 + rightmost) * 200 + 16, 400 - circle.y);
+    for (let i = 0; i < 30; i++) frame(false, edgePointer);
+    expect(reveal.value).toBeCloseTo(0.5, 2);
+
     target.position.set(0, MAP_TILE_SURFACE_Y + 1.23, 1);
-    dither.beginFrame(renderer, camera, pointer);
-    dither.consider(camera, target.position, [target], true);
+    const upperFrame = () => {
+      dither.beginFrame(renderer, camera, pointer);
+      dither.consider(camera, target.position, [target], true);
+      dither.endFrame(1 / 60);
+    };
+    upperFrame();
+    expect(reveal.value).toBeGreaterThan(0);
+    expect(reveal.value).toBeLessThan(0.5);
+    for (let i = 0; i < 30; i++) upperFrame();
     expect(state.x).toBe(-1);
+    expect(reveal.value).toBe(0);
 
     dither.dispose();
     expect(floor.material).toBe(original);

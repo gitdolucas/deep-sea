@@ -163,7 +163,7 @@
 
 .tutorial-rotate-hint {
   position: absolute;
-  bottom: calc(100% + 10px);
+  bottom: calc(100% + 24px);
   left: 0;
   width: max-content;
   max-width: min(14rem, calc(100vw - 32px));
@@ -182,11 +182,11 @@
   content: "";
   position: absolute;
   top: 100%;
-  left: 21px;
-  width: 12px;
-  height: 7px;
+  left: 16px;
+  width: 22px;
+  height: 19px;
   background: currentColor;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  clip-path: polygon(32% 0, 68% 0, 68% 47%, 100% 47%, 50% 100%, 0 47%, 32% 47%);
 }
 
 #gameHud:has(.tutorial-objectives) :is(.defense-cell-action--upgrade, #defenseDetailUpgrade) {

@@ -369,7 +369,7 @@ test("the pillar laser teaches the first blind spot during real combat", async (
   await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaTutorialBlindSpotSeen"))).toBe("1");
 });
 
-test("Tideheart Reach teaches camera rotation when the wave four build tile is behind the pillar", async ({ page }) => {
+test("Tideheart Reach requires a quarter turn before placing the wave four Arc Spine", async ({ page }) => {
   await seedTutorialProgress(page, [firstSpark.id, bubbleNarrows.id]);
   await page.addInitScript(() => {
     localStorage.setItem("deepSeaTutorialArmorLessonSeen", "1");
@@ -404,22 +404,28 @@ test("Tideheart Reach teaches camera rotation when the wave four build tile is b
   await expect(tower("tideheart_laser")).toBeVisible({ timeout: 30_000 });
   await expect(hint).toBeHidden();
   await build("tideheart_laser", "Tideheart Laser");
-  await expect(hint).toBeVisible();
-  await expect(rotate).toHaveAccessibleDescription("Rotate the map to see behind the Tideheart Laser.");
+  await expect(hint).toBeHidden();
 
   await tower("arc_spine").click();
   const marker = page.getByRole("button", { name: "Build Arc Spine on marked tile" });
   await expect(marker).toBeVisible();
+  await expect(marker).toBeDisabled();
   await expect(hint).toBeVisible();
+  await expect(rotate).toHaveAccessibleDescription("Rotate 90° to place Arc Spine behind the Tideheart Laser.");
+  await expect(rotate).toHaveCSS("border-top-color", "rgb(255, 228, 150)");
+  await marker.dispatchEvent("click");
+  const before = (await marker.boundingBox())!;
+  await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2);
+  await expect(objectives).toContainText("4 / 12");
+
   await rotate.click();
   await expect(hint).toBeHidden();
-  await expect(marker).toBeVisible();
+  await expect(marker).toBeEnabled();
   const { x, y, width, height } = (await marker.boundingBox())!;
   await page.mouse.click(x + width / 2, y + height / 2);
   await expect(objectives).toContainText("5 / 12");
   await expect(tower("bubble_shotgun")).toBeVisible();
   await expect(hint).toBeHidden();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaTutorialMapRotationSeen"))).toBe("1");
 });
 
 test("clearing Tideheart Reach unlocks the ten-wave Citadel Crossroads", async ({ page }) => {

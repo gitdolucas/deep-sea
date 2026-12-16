@@ -14,7 +14,7 @@ import {
   hasSeenTutorialLesson,
   markTutorialLessonSeen,
   TUTORIAL_LEVELS,
-  TUTORIAL_RANGE_MISSION_ID,
+  TUTORIAL_TIDEHEART_MISSION_ID,
 } from "./tutorial-levels.js";
 import { DescentMenu, type DescentMenuOptions } from "./descent-menu.js";
 import { hasClearedTrail, loadClearedMissions, markMissionCleared } from "./campaign-progress.js";
@@ -285,11 +285,8 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: 
     onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialLesson("armor")
       ? () => markTutorialLessonSeen("armor")
       : undefined,
-    onTutorialRangeLessonContinue: tutorial && campaign && doc.id === TUTORIAL_RANGE_MISSION_ID && !hasSeenTutorialLesson("range")
+    onTutorialRangeLessonContinue: tutorial && campaign && doc.id === TUTORIAL_TIDEHEART_MISSION_ID && !hasSeenTutorialLesson("range")
       ? () => markTutorialLessonSeen("range")
-      : undefined,
-    onTutorialCameraRotated: tutorial && campaign && doc.id === TUTORIAL_RANGE_MISSION_ID && !hasSeenTutorialLesson("rotation")
-      ? () => markTutorialLessonSeen("rotation")
       : undefined,
     returnToMapBuilder: builder || MAP_BUILDER_PLAYTEST_RETURN
       ? () => returnToBuilder(playtestId ? "volta" : undefined)

@@ -3,18 +3,22 @@ import { terrainBlocksSegment, terrainHeightAt, terrainHeightBounds } from "../g
 import type { MapDocument } from "../game/map-types.js";
 import { MAP_TILE_SURFACE_Y, mapGridOrigin, type MapBoard } from "./board.js";
 
-const HOVER_PADDING_PX = 18;
+const HOVER_PADDING_PX = 26;
+const FULL_REVEAL_PADDING_PX = 6;
 const CLEAR_PADDING_PX = 3;
 const DITHER_EDGE_PX = 9;
 const DITHER_PIXEL_PX = 2.5;
 const GROUND_CLEARANCE = 0.008;
 const OCCLUSION_SAMPLE_INSET = 0.18;
 const HOVER_SEARCH_TILES = 3;
+const REVEAL_DAMPING = 20;
+const REVEAL_EPSILON = 0.005;
 
 const ditherShader = /* glsl */ `
   varying float terrainDitherHeight;
   uniform vec3 terrainDitherCircle;
   uniform vec4 terrainDitherParams;
+  uniform float terrainDitherReveal;
 
   float terrainBayer2(vec2 pixel) {
     return 2.0 * pixel.x + 3.0 * pixel.y - 4.0 * pixel.x * pixel.y;
@@ -22,8 +26,9 @@ const ditherShader = /* glsl */ `
 
   void maskTerrainDither() {
     if (gl_FragCoord.z >= terrainDitherParams.x || terrainDitherHeight <= terrainDitherParams.y) return;
-    float distanceToEdge = length(gl_FragCoord.xy - terrainDitherCircle.xy) - terrainDitherCircle.z;
-    float coverage = 1.0 - smoothstep(0.0, terrainDitherParams.z, max(distanceToEdge, 0.0));
+    float radius = terrainDitherCircle.z * mix(0.55, 1.0, terrainDitherReveal);
+    float distanceToEdge = length(gl_FragCoord.xy - terrainDitherCircle.xy) - radius;
+    float coverage = terrainDitherReveal * (1.0 - smoothstep(0.0, terrainDitherParams.z, distanceToEdge));
     vec2 pixel = floor(gl_FragCoord.xy / terrainDitherParams.w);
     float threshold = (4.0 * terrainBayer2(mod(pixel, 2.0)) +
       terrainBayer2(mod(floor(pixel / 2.0), 2.0)) + 0.5) / 16.0;
@@ -35,6 +40,12 @@ const ditherShader = /* glsl */ `
 export class TerrainDither {
   private readonly circle = { value: new THREE.Vector3() };
   private readonly params = { value: new THREE.Vector4(-1, 0, 1, 1) };
+  private readonly reveal = { value: 0 };
+  private readonly candidateCircle = new THREE.Vector3();
+  private readonly candidateDepthFloor = new THREE.Vector2();
+  private candidateTarget?: THREE.Object3D;
+  private activeTarget?: THREE.Object3D;
+  private candidateReveal = 0;
   private readonly materials = new Map<THREE.Material, THREE.Material>();
   private readonly meshes = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
   private readonly terrain: NonNullable<MapDocument["terrain"]>;
@@ -86,6 +97,7 @@ export class TerrainDither {
       source.onBeforeCompile.call(material, shader, renderer);
       shader.uniforms.terrainDitherCircle = this.circle;
       shader.uniforms.terrainDitherParams = this.params;
+      shader.uniforms.terrainDitherReveal = this.reveal;
       shader.vertexShader = "varying float terrainDitherHeight;\n" + shader.vertexShader.replace(
         "#include <project_vertex>",
         `#include <project_vertex>
@@ -102,9 +114,15 @@ export class TerrainDither {
 
   clear(): void {
     this.params.value.x = -1;
+    this.reveal.value = 0;
+    this.activeTarget = undefined;
   }
 
-  beginFrame(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, mouse: THREE.Vector2): void {
+  beginFrame(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, mouse: THREE.Vector2 | null): void {
+    this.nearestDistance = Infinity;
+    this.candidateTarget = undefined;
+    if (!mouse) return;
+
     const rect = renderer.domElement.getBoundingClientRect();
     renderer.getDrawingBufferSize(this.buffer);
     this.pixelRatio = this.buffer.y / Math.max(1, rect.height);
@@ -117,8 +135,6 @@ export class TerrainDither {
     this.towardsCamera.setFromMatrixColumn(camera.matrixWorld, 2);
     this.cameraRight.setFromMatrixColumn(camera.matrixWorld, 0);
     this.cameraUp.setFromMatrixColumn(camera.matrixWorld, 1);
-    this.nearestDistance = Infinity;
-    this.clear();
   }
 
   consider(
@@ -153,7 +169,8 @@ export class TerrainDither {
     const halfHeight = this.pixelMax.y - centerY;
     const horizontalGap = Math.max(0, Math.abs(centerX - this.pointer.x) - halfWidth);
     const verticalGap = Math.max(0, Math.abs(centerY - this.pointer.y) - halfHeight);
-    if (!followPlacement && Math.hypot(horizontalGap, verticalGap) > HOVER_PADDING_PX * this.pixelRatio) return;
+    const gap = Math.hypot(horizontalGap, verticalGap) / this.pixelRatio;
+    if (!followPlacement && gap >= HOVER_PADDING_PX) return;
     const distance = Math.hypot(centerX - this.pointer.x, centerY - this.pointer.y);
     if (distance >= this.nearestDistance || this.towardsCamera.y <= 0) return;
 
@@ -165,9 +182,25 @@ export class TerrainDither {
       const { x, y } = this.projectedCorners[i]!;
       radiusSquared = Math.max(radiusSquared, (x - centerX) ** 2 + (y - centerY) ** 2);
     }
-    this.circle.value.set(centerX, centerY, Math.sqrt(radiusSquared) + CLEAR_PADDING_PX * this.pixelRatio);
-    this.params.value.set(this.pixelMax.z, ground + GROUND_CLEARANCE,
-      DITHER_EDGE_PX * this.pixelRatio, DITHER_PIXEL_PX * this.pixelRatio);
+    this.candidateTarget = parts[0];
+    this.candidateReveal = followPlacement ? 1 : 1 - THREE.MathUtils.smoothstep(gap, FULL_REVEAL_PADDING_PX, HOVER_PADDING_PX);
+    this.candidateCircle.set(centerX, centerY, Math.sqrt(radiusSquared) + CLEAR_PADDING_PX * this.pixelRatio);
+    this.candidateDepthFloor.set(this.pixelMax.z, ground + GROUND_CLEARANCE);
+  }
+
+  endFrame(dt: number): void {
+    // Let the old circle close before moving to another target.
+    this.activeTarget ??= this.candidateTarget;
+    const followsTarget = this.candidateTarget !== undefined && this.activeTarget === this.candidateTarget;
+    const targetReveal = followsTarget ? this.candidateReveal : 0;
+    this.reveal.value = THREE.MathUtils.damp(this.reveal.value, targetReveal, REVEAL_DAMPING, Math.min(dt, 0.05));
+    if (targetReveal === 0 && this.reveal.value < REVEAL_EPSILON) {
+      this.clear();
+    } else if (followsTarget) {
+      this.circle.value.copy(this.candidateCircle);
+      this.params.value.set(this.candidateDepthFloor.x, this.candidateDepthFloor.y,
+        DITHER_EDGE_PX * this.pixelRatio, DITHER_PIXEL_PX * this.pixelRatio);
+    }
   }
 
   private projectMeshCorners(mesh: THREE.Mesh, camera: THREE.Camera): void {

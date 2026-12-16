@@ -5,13 +5,12 @@ import type { LevelEntry } from "./levels.js";
 const LESSON_STORAGE_KEYS = {
   armor: "deepSeaTutorialArmorLessonSeen",
   range: "deepSeaTutorialBlindSpotSeen",
-  rotation: "deepSeaTutorialMapRotationSeen",
 } as const;
 
 type TutorialLesson = keyof typeof LESSON_STORAGE_KEYS;
 const seenLessons = new Set<TutorialLesson>();
 
-export const TUTORIAL_RANGE_MISSION_ID = "tutorial_05_tideheart_reach";
+export const TUTORIAL_TIDEHEART_MISSION_ID = "tutorial_05_tideheart_reach";
 
 const maps = import.meta.glob<MapDocument>([
   "../../tutorial/01-first-spark.json",
