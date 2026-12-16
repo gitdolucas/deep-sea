@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
+import type { EnemyController } from "../src/game/enemy-controller.js";
 import { GameSession } from "../src/game/game-session.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
 import type { MapDocument } from "../src/game/map-types.js";
@@ -172,18 +173,19 @@ describe("Resonant Bend", () => {
       waves: [{ ...eelWave, wave: 1, groups: [{ ...eelWave.groups[0]!, count: 1 }] }],
     });
     session.startWaveEarly();
-    for (let frame = 0; frame < 180 && session.getEnemies().size === 0; frame++) {
-      session.tick(1 / 60);
-    }
-    const eel = [...session.getEnemies().values()][0]!;
+    let eel: EnemyController | undefined;
     const healthAtShot: [armor: number, hp: number][] = [];
-    for (let frame = 0; frame < 900 && session.getOutcome() === "playing"; frame++) {
+    for (let frame = 0; frame < 1200 && session.getOutcome() === "playing"; frame++) {
       session.tick(1 / 60);
-      for (const event of session.consumeBubbleColumnFxEvents()) {
-        if (event.defenseId === "shotgun") healthAtShot.push([eel.armorHp, eel.hp]);
+      eel ??= session.getEnemies().values().next().value;
+      for (const { defenseId } of session.consumeBubbleColumnFxEvents()) {
+        if (defenseId !== "shotgun") continue;
+        assert(eel, "The Razoreel must enter combat before the shotgun fires");
+        healthAtShot.push([eel.armorHp, eel.hp]);
       }
     }
 
+    assert(eel, "The Razoreel never entered combat");
     expect(healthAtShot).toEqual([[50, 50], [20, 50], [0, 40]]);
     expect(eel.isAlive()).toBe(false);
     expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
