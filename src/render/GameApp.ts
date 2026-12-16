@@ -5,6 +5,7 @@ import { ENEMY_VARIANTS, type EnemyVariantKey } from "../game/enemy-variants.js"
 import type { MapDocument } from "../game/map-types.js";
 import { defenseCoverageAt, defenseEngagementRadius, SIGHT_HEIGHT, usesTerrainLineOfSight } from "../game/defense-coverage.js";
 import { terrainHeightAt, terrainHeightBounds, terrainImpactFraction, terrainSlopeAt } from "../game/map-terrain.js";
+import { TerrainDither } from "./terrain-dither.js";
 import { addRouteCoverage, ArcBlockedHopsPreview } from "./route-coverage-preview.js";
 import type { TutorialObjective } from "../game/tutorial-objectives.js";
 import type { EnemyKill, KillShellPop } from "../game/kill-shell-pop.js";
@@ -471,6 +472,9 @@ export class GameApp {
   private cellPickEntries: { mesh: THREE.Mesh; gx: number; gz: number }[] =
     [];
   private readonly board: MapBoard;
+  private readonly terrainDither?: TerrainDither;
+  private readonly terrainMouse = new THREE.Vector2();
+  private terrainMouseInCanvas = false;
   private readonly decorationsGroup: THREE.Group;
   private decorationMotion?: DecorationMotion;
   private mapBoardIntroPieces: MapBoardIntroPiece[] = [];
@@ -782,6 +786,7 @@ export class GameApp {
       citadelModels,
       animateTiles: !this.reduceMotion && !captureSize && !this.hasTerrain,
     });
+    if (this.hasTerrain && !captureSize) this.terrainDither = new TerrainDither(this.board, doc);
     this.cartoonOutline.apply(this.board.citadel.root);
     this.scene.add(this.board.root);
     this.decorationsGroup = buildDecorationsGroup(doc, mapTileModels);
@@ -893,6 +898,8 @@ export class GameApp {
     this.renderer.domElement.addEventListener(
       "pointerleave",
       (ev) => {
+        this.terrainMouseInCanvas = false;
+        this.terrainDither?.clear();
         this.hideTowerHoverTip();
         if (ev.pointerType === "mouse" && this.supplyCardsUi?.areaCard) this.setSupplyAimCell(null);
         if (this.placementType !== null) {
@@ -1176,6 +1183,7 @@ export class GameApp {
     this.enemyDeaths.length = 0;
     this.enemyArmorBreakFx.dispose();
     this.arcBlockedHopsPreview?.dispose();
+    this.terrainDither?.dispose();
     this.board.disposeTileVisuals();
     this.board.citadel.dispose();
     this.vibrationRipples.dispose();
@@ -1658,6 +1666,7 @@ export class GameApp {
 
   private beginPlacementPointerGesture(e: PointerEvent, el: HTMLElement): void {
     this.resetPlacementPointerGesture();
+    if (this.terrainDither && e.pointerType === "mouse") this.placementHoverCell = this.pickGridCell(e);
     this.placementGesturePointerId = e.pointerId;
     this.placementGestureHoldSec = 0;
     this.placementArmed = false;
@@ -1871,9 +1880,13 @@ export class GameApp {
    */
   private placementDisplayCellForPreview(): { gx: number; gz: number } | null {
     if (this.placementType === null) return null;
-    const cell = this.placementArmed && this.placementLockedCell !== null
-      ? this.placementLockedCell
-      : this.placementHoverCell;
+    const hover = this.placementHoverCell;
+    const locked = this.placementArmed ? this.placementLockedCell : null;
+    let cell = locked ?? hover;
+    if (locked && hover && this.terrainDither && this.terrainMouseInCanvas && !this.placementGestureSlowCamera &&
+        terrainHeightAt(this.doc.terrain, [hover.gx, hover.gz]) !== terrainHeightAt(this.doc.terrain, [locked.gx, locked.gz])) {
+      cell = hover;
+    }
     if (cell && this.session.tutorial && !this.canPlaceTower(cell.gx, cell.gz)) return null;
     return cell;
   }
@@ -3058,6 +3071,8 @@ export class GameApp {
       e.clientX <= r.right &&
       e.clientY >= r.top &&
       e.clientY <= r.bottom;
+    this.terrainMouseInCanvas = insideCanvas && e.pointerType === "mouse";
+    if (this.terrainMouseInCanvas) this.terrainMouse.set(e.clientX, e.clientY);
 
     this.hideTowerHoverTip();
 
@@ -3168,7 +3183,9 @@ export class GameApp {
       this.placementType !== null &&
       this.placementGesturePointerId === e.pointerId;
     const placementCommitArmed = placementGestureEnded && this.placementArmed;
-    const savedLockedForCommit = this.placementLockedCell;
+    const savedLockedForCommit = placementCommitArmed && this.placementLockedCell
+      ? this.placementDisplayCellForPreview()
+      : null;
 
     let verifyMapPanAfterRelease = false;
     if (wasTrackedOnCanvas) {
@@ -3772,12 +3789,38 @@ export class GameApp {
     this.syncTutorialMarker();
     this.syncSpawnWavePreview();
     this.updateSceneAtmosphere();
+    this.syncTerrainDither();
     if (!this.mapBoardIntroActive && this.armoryExpanded && this.placementType === null && !this.defenseDrawerOpen &&
         this.session.getOutcome() === "playing") {
       this.armoryThumbnails.render(this.clock.elapsedTime);
     }
     this.cartoonOutline.render(this.renderer, this.scene, this.camera);
     this.stats.end();
+  }
+
+  private syncTerrainDither(): void {
+    const dither = this.terrainDither;
+    if (!dither) return;
+    if (!this.terrainMouseInCanvas || this.mapPanActive || this.activeTutorialLesson || this.defenseDrawerOpen ||
+        this.supplyCardsUi?.areaCard || this.session.getOutcome() !== "playing") {
+      dither.clear();
+      return;
+    }
+    dither.beginFrame(this.renderer, this.camera, this.terrainMouse);
+    if (this.placementType !== null) {
+      const cell = this.placementDisplayCellForPreview();
+      if (cell && this.placementHoverCell && this.placementGhostGroup.visible) {
+        dither.consider(this.camera, this.placementGhostGroup.position, [this.placementGhostGroup, this.placementFootprintGroup], true);
+      }
+      return;
+    }
+    for (const visual of this.defenseObjects.values()) {
+      dither.consider(this.camera, visual.root.position, [visual.tower, visual.levelMarker, visual.bar.group]);
+    }
+    for (const visual of this.enemyObjects.values()) {
+      if (visual.entrance) continue;
+      dither.consider(this.camera, visual.root.position, [visual.body, visual.bar.group]);
+    }
   }
 
   private syncSpawnWavePreview(): void {
