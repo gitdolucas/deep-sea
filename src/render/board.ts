@@ -19,6 +19,7 @@ import { createMapSandBorder } from "./map-sand-border.js";
 import { createMapStoneBorder } from "./map-stone-border.js";
 import { selectMapTileModel, type MapTileModels, type MapTilePart } from "./map-tile-models.js";
 import { SPAWN_SHAFT_DEPTH, SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
+import { applyTerrainHeightTint } from "./terrain-height-tint.js";
 
 export type SlotPick = { mesh: THREE.Mesh; gx: number; gz: number };
 
@@ -435,6 +436,7 @@ export function buildMapBoard(
   }
 
   function disposeTileVisuals(): void {
+    disposeHeightTint?.();
     sandBorder.removeFromParent();
     sandBorder.geometry.dispose();
     sandBorder.material.dispose();
@@ -463,6 +465,10 @@ export function buildMapBoard(
   }
 
   if (!options?.animateTiles) finishTileIntro();
+  const disposeHeightTint = doc.terrain?.length ? applyTerrainHeightTint(
+    root.children.filter((child) => child !== sandBorder && child !== stoneBorder && child !== citadel.root),
+    MAP_TILE_SURFACE_Y,
+  ) : undefined;
   return { root, cells, citadel, terrainWalls, settleTileIntro, finishTileIntro, disposeTileVisuals };
 }
 
