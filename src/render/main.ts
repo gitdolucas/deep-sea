@@ -288,6 +288,9 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: 
     onTutorialRangeLessonContinue: tutorial && campaign && doc.id === TUTORIAL_RANGE_MISSION_ID && !hasSeenTutorialLesson("range")
       ? () => markTutorialLessonSeen("range")
       : undefined,
+    onTutorialCameraRotated: tutorial && campaign && doc.id === TUTORIAL_RANGE_MISSION_ID && !hasSeenTutorialLesson("rotation")
+      ? () => markTutorialLessonSeen("rotation")
+      : undefined,
     returnToMapBuilder: builder || MAP_BUILDER_PLAYTEST_RETURN
       ? () => returnToBuilder(playtestId ? "volta" : undefined)
       : undefined,

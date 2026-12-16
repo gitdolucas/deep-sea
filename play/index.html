@@ -147,11 +147,14 @@
         font-family: var(--font-ui);
       }
 
-      .map-camera-rotate {
+      .map-camera-controls {
         position: fixed;
         z-index: 12;
         left: max(12px, env(safe-area-inset-left, 0px));
         bottom: max(12px, env(safe-area-inset-bottom, 0px), var(--ogp-safe-bottom-inset, 0px), var(--rotate-hud-clearance, 0px));
+      }
+
+      .map-camera-rotate {
         min-width: 56px;
         min-height: 44px;
         display: flex;
@@ -5894,10 +5897,13 @@
         </div>
       </aside>
 
-      <button type="button" id="rotateMapCamera" class="map-camera-rotate" aria-label="Rotate camera 90°" title="Rotate camera 90°">
-        <span class="map-camera-rotate__icon" aria-hidden="true">↻</span>
-        <span aria-hidden="true">90°</span>
-      </button>
+      <div class="map-camera-controls">
+        <p id="tutorialRotateHint" class="tutorial-rotate-hint" role="status" hidden>Rotate the map to see behind the Tideheart Laser.</p>
+        <button type="button" id="rotateMapCamera" class="map-camera-rotate" aria-label="Rotate camera 90°" title="Rotate camera 90°">
+          <span class="map-camera-rotate__icon" aria-hidden="true">↻</span>
+          <span aria-hidden="true">90°</span>
+        </button>
+      </div>
 
       <div id="placementDock" class="placement-dock" hidden>
         <div

@@ -369,6 +369,59 @@ test("the pillar laser teaches the first blind spot during real combat", async (
   await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaTutorialBlindSpotSeen"))).toBe("1");
 });
 
+test("Tideheart Reach teaches camera rotation when the wave four build tile is behind the pillar", async ({ page }) => {
+  await seedTutorialProgress(page, [firstSpark.id, bubbleNarrows.id]);
+  await page.addInitScript(() => {
+    localStorage.setItem("deepSeaTutorialArmorLessonSeen", "1");
+    localStorage.setItem("deepSeaTutorialBlindSpotSeen", "1");
+  });
+  await page.goto("/tutorial/");
+  await page.locator("#btnQuickDive").click();
+  await dive(page, tideheartReach.name, tideheartReach.id);
+
+  const hint = page.locator("#tutorialRotateHint");
+  const rotate = page.getByRole("button", { name: "Rotate camera 90°" });
+  const objectives = page.getByRole("region", { name: "Tutorial objectives" });
+  const send = page.locator("#sendWave");
+  const tower = (type: string) => page.locator(`#defenseInventoryGrid [data-defense="${type}"].tutorial-armory-target`);
+  const build = async (type: string, name: string) => {
+    await tower(type).click({ timeout: 30_000 });
+    await page.getByRole("button", { name: `Build ${name} on marked tile` }).press("Enter");
+  };
+
+  await build("tideheart_laser", "Tideheart Laser");
+  await expect(hint).toBeHidden();
+  await page.locator("#hudSpeed").selectOption("5");
+  await send.click();
+  await expect(page.locator("#waveProgressFraction")).toHaveText(/2\s*\/\s*6/, { timeout: 30_000 });
+  await send.click();
+  await page.getByRole("button", { name: "Select marked Tideheart Laser" }).click({ timeout: 30_000 });
+  await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
+  await build("bubble_shotgun", "Bubble Shotgun");
+  await expect(hint).toBeHidden();
+  await send.click();
+
+  await expect(tower("tideheart_laser")).toBeVisible({ timeout: 30_000 });
+  await expect(hint).toBeHidden();
+  await build("tideheart_laser", "Tideheart Laser");
+  await expect(hint).toBeVisible();
+  await expect(rotate).toHaveAccessibleDescription("Rotate the map to see behind the Tideheart Laser.");
+
+  await tower("arc_spine").click();
+  const marker = page.getByRole("button", { name: "Build Arc Spine on marked tile" });
+  await expect(marker).toBeVisible();
+  await expect(hint).toBeVisible();
+  await rotate.click();
+  await expect(hint).toBeHidden();
+  await expect(marker).toBeVisible();
+  const { x, y, width, height } = (await marker.boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(objectives).toContainText("5 / 12");
+  await expect(tower("bubble_shotgun")).toBeVisible();
+  await expect(hint).toBeHidden();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaTutorialMapRotationSeen"))).toBe("1");
+});
+
 test("clearing Tideheart Reach unlocks the ten-wave Citadel Crossroads", async ({ page }) => {
   await seedTutorialProgress(page, [firstSpark.id, bubbleNarrows.id]);
   await shortenPhase(page, "05-tideheart-reach.json", tideheartReach, 20);

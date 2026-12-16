@@ -33,6 +33,8 @@ export class TutorialObjectivesUi {
   private readonly title = document.createElement("strong");
   private readonly hint = document.createElement("p");
   private readonly rangeHint = document.createElement("p");
+  private readonly rotateHint = document.getElementById("tutorialRotateHint");
+  private readonly rotateButton = document.getElementById("rotateMapCamera");
   private readonly armory = document.getElementById("hudRightRail");
   private armoryTarget: HTMLButtonElement | null = null;
   private readonly marker = document.createElement("button");
@@ -133,6 +135,14 @@ export class TutorialObjectivesUi {
     this.rangeHint.hidden = !hint;
   }
 
+  setRotateHint(visible: boolean): void {
+    if (!this.rotateHint || this.rotateHint.hidden === !visible) return;
+    this.rotateHint.hidden = !visible;
+    this.rotateButton?.classList.toggle("tutorial-rotate-target", visible);
+    if (visible) this.rotateButton?.setAttribute("aria-describedby", this.rotateHint.id);
+    else this.rotateButton?.removeAttribute("aria-describedby");
+  }
+
   highlightArmory(type: DefenseTypeKey | undefined): void {
     if (this.armoryTarget?.dataset.defense === type) return;
     this.armoryTarget?.classList.remove("tutorial-armory-target");
@@ -165,6 +175,7 @@ export class TutorialObjectivesUi {
 
   dispose(): void {
     this.highlightArmory(undefined);
+    this.setRotateHint(false);
     this.panel.remove();
     this.marker.remove();
   }
