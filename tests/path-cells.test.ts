@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cellsAlongSegment,
   gridCellKey,
+  pathCellExitOffsets,
   pathCellKeySet,
   pathCellKeySetUnion,
   pathCellNeighborOffsets,
@@ -49,6 +50,17 @@ describe("cellsAlongSegment", () => {
       [3, 4],
       [3, 5],
     ]);
+  });
+});
+
+describe("pathCellExitOffsets", () => {
+  it("follows waypoint order through a cross and stops at the end of a route", () => {
+    const paths = [
+      { waypoints: [[4, 2], [0, 2]] },
+      { waypoints: [[2, 0], [2, 2], [2, 4]] },
+    ] as const;
+    expect(pathCellExitOffsets(paths, [2, 2])).toEqual([[-1, 0], [0, 1]]);
+    expect(pathCellExitOffsets(paths, [2, 4])).toEqual([]);
   });
 });
 

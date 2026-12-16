@@ -5,10 +5,12 @@ import type {
   MapDocument,
   PathDefinition,
   SpawnPointDefinition,
+  TerrainRegion,
   WaveDefinition,
 } from "./map-types.js";
 import { gridCellKey, pathCellKeySetUnion } from "./path-cells.js";
 import { decorationCellKeys } from "./map-decorations.js";
+import { terrainRegionAt } from "./map-terrain.js";
 import type {
   DefenseLevel,
   DefenseSnapshot,
@@ -46,6 +48,7 @@ export class MapController {
   readonly difficulty: MapDifficulty;
   readonly gridSize: readonly [number, number];
   readonly castle: CastleDefinition;
+  readonly terrain: readonly TerrainRegion[] | undefined;
 
   private readonly spawnPoints: readonly SpawnPointDefinition[];
   private readonly pathsById: ReadonlyMap<string, PathDefinition>;
@@ -65,6 +68,7 @@ export class MapController {
     this.difficulty = doc.difficulty;
     this.gridSize = doc.gridSize;
     this.castle = doc.castle;
+    this.terrain = doc.terrain;
     this.spawnPoints = doc.spawnPoints;
     this.pathsById = new Map(doc.paths.map((p) => [p.id, p]));
     this.pathOccupiedCellKeys = pathCellKeySetUnion(doc.paths);
@@ -115,8 +119,7 @@ export class MapController {
   }
 
   /**
-   * True for any in-bounds tile that is not path, decoration, or citadel
-   * (`docs/map-schema.md` — tower placement).
+   * Checks the map's static placement rules (`docs/map-schema.md` — tower placement).
    */
   isLegalTowerTile(pos: GridPos): boolean {
     if (!this.positionInBounds(pos)) return false;
@@ -124,7 +127,7 @@ export class MapController {
     if (this.pathOccupiedCellKeys.has(key)) return false;
     if (this.decorationOccupiedCellKeys.has(key)) return false;
     if (this.castleOccupiedCellKeys.has(key)) return false;
-    return true;
+    return !terrainRegionAt(this.terrain, pos)?.slope;
   }
 
   getDefenseAt(pos: GridPos): DefenseSnapshot | undefined {

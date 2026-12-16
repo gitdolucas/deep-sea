@@ -5,6 +5,9 @@ import {
   attackRangeTiles,
 } from "./combat-balance.js";
 import { damageAfterArmorEffective } from "./combat-damage.js";
+import { sightHeightAt } from "./defense-coverage.js";
+import { terrainBlocksSegment, terrainImpactFraction } from "./map-terrain.js";
+import type { TerrainRegion } from "./map-types.js";
 import type { EnemyController } from "./enemy-controller.js";
 import type { EconomyController } from "./economy-controller.js";
 import type { KillShellPop } from "./kill-shell-pop.js";
@@ -29,12 +32,20 @@ function spreadAnglesForLevel(level: DefenseLevel): number[] {
   return Array.from({ length: n }, (_, i) => -half + (2 * half * i) / (n - 1));
 }
 
+type BubbleTerrainFlight = {
+  terrain: readonly TerrainRegion[];
+  originHeight: number;
+  risePerTile: number;
+  impactTravel?: number;
+};
+
 export type BubbleProjectileState = {
   /** Matches the muzzle event's seed for render-only attachment to the firing nozzle. */
   volleyId?: number;
   /** Shared by the pellets of one volley, including pellets that arrive on later ticks. */
   readonly guardedRazoreels: WeakSet<EnemyController>;
   readonly origin: GridPos;
+  readonly flight?: BubbleTerrainFlight;
   gx: number;
   gz: number;
   vgx: number;
@@ -45,10 +56,12 @@ export type BubbleProjectileState = {
   maxTravel: number;
 };
 
-/** One frame of impact feedback for render (bubble burst on enemy). */
+/** One frame of impact feedback for render. */
 export type BubblePopFx = {
   gx: number;
   gz: number;
+  /** Exact impact height above the map datum for a terrain hit. */
+  height?: number;
   /** True when the projectile carried L3 splash. */
   splash: boolean;
 };
@@ -58,12 +71,14 @@ const HIT_RAD_SQ = 0.55 * 0.55;
 const SPLASH_RAD_SQ = 1.01;
 /** Grid-space extent for impact column axis along projectile velocity. */
 const IMPACT_COLUMN_VEL_TILES = 0.4;
+const TERRAIN_CONTACT_OFFSET = 0.0001;
 
 export function spawnBubbleVolley(
   towerPos: GridPos,
   aim: GridPos,
   level: DefenseLevel,
   volleyId?: number,
+  terrain?: readonly TerrainRegion[],
 ): BubbleProjectileState[] {
   const dx = aim[0] - towerPos[0];
   const dz = aim[1] - towerPos[1];
@@ -75,15 +90,27 @@ export function spawnBubbleVolley(
   const splash = level === 3 ? BUBBLE_SPLASH_L3 : 0;
   const maxTravel = attackRangeTiles("bubble_shotgun", level);
   const guardedRazoreels = new WeakSet<EnemyController>();
+  const originHeight = terrain?.length ? sightHeightAt(terrain, towerPos) : 0;
+  const risePerTile = terrain?.length ? (sightHeightAt(terrain, aim) - originHeight) / len : 0;
   return spreads.map((s) => {
     const cos = Math.cos(s);
     const sin = Math.sin(s);
     const rx = ux * cos - uz * sin;
     const rz = ux * sin + uz * cos;
+    let flight: BubbleTerrainFlight | undefined;
+    if (terrain?.length) {
+      // Only the direction in XZ fans out. All pellets share the aim's vertical pitch.
+      const impact = terrainImpactFraction(
+        terrain, towerPos, originHeight, [towerPos[0] + rx * maxTravel, towerPos[1] + rz * maxTravel],
+        originHeight + risePerTile * maxTravel,
+      );
+      flight = { terrain, originHeight, risePerTile, impactTravel: impact === undefined ? undefined : impact * maxTravel };
+    }
     return {
       volleyId,
       guardedRazoreels,
       origin: towerPos,
+      flight,
       gx: towerPos[0],
       gz: towerPos[1],
       vgx: rx,
@@ -111,6 +138,104 @@ function collectKills(
   }
 }
 
+/** Distance along the current step to first contact with a target's hit sphere. */
+function targetContactDistance(
+  p: BubbleProjectileState, flight: BubbleTerrainFlight, from: GridPos, height: number,
+  target: GridPos, targetHeight: number,
+): number | undefined {
+  const dx = from[0] - target[0];
+  const dz = from[1] - target[1];
+  const dy = height - targetHeight;
+  const c = dx * dx + dz * dz + dy * dy - HIT_RAD_SQ;
+  if (c <= 0) return 0;
+  const a = p.vgx * p.vgx + p.vgz * p.vgz + flight.risePerTile ** 2;
+  const b = dx * p.vgx + dz * p.vgz + dy * flight.risePerTile;
+  const discriminant = b * b - a * c;
+  if (b >= 0 || discriminant < 0) return;
+  return (-b - Math.sqrt(discriminant)) / a;
+}
+
+function findBubbleTarget(
+  p: BubbleProjectileState,
+  from: GridPos,
+  traveledBefore: number,
+  enemies: ReadonlyMap<string, EnemyController>,
+): EnemyController | undefined {
+  const rangeSq = p.maxTravel * p.maxTravel;
+  const flight = p.flight;
+  const stepLength = p.traveled - traveledBefore;
+  let closestDistance = Infinity;
+  let closest: EnemyController | undefined;
+  for (const enemy of enemies.values()) {
+    if (!enemy.isAlive()) continue;
+    const target = enemy.getGridPosition();
+    if (tileDistanceSq(p.origin, target) > rangeSq) continue;
+    if (!flight) {
+      if (distanceSqPointToSegment(...target, ...from, p.gx, p.gz) <= HIT_RAD_SQ) return enemy;
+      continue;
+    }
+    const originHeight = flight.originHeight + flight.risePerTile * traveledBefore;
+    const targetHeight = sightHeightAt(flight.terrain, target);
+    const distance = targetContactDistance(p, flight, from, originHeight, target, targetHeight);
+    if (distance === undefined || distance > stepLength || distance >= closestDistance) continue;
+    if (p.traveled === flight.impactTravel && distance >= stepLength) continue;
+    const contact: GridPos = [from[0] + p.vgx * distance, from[1] + p.vgz * distance];
+    if (terrainBlocksSegment(
+      flight.terrain, contact, originHeight + flight.risePerTile * distance, target, targetHeight,
+    )) continue;
+    closestDistance = distance;
+    closest = enemy;
+  }
+  return closest;
+}
+
+function emitBubbleImpact(
+  p: BubbleProjectileState, from: GridPos, height: number | undefined,
+  pops?: BubblePopFx[], columns?: BubbleColumnFxEvent[],
+): void {
+  const [gx, gz] = from;
+  const elevated = height === undefined ? {} : { height };
+  const splash = p.splash > 0;
+  const direction = (height === undefined ? 1 : -1) * IMPACT_COLUMN_VEL_TILES / (Math.hypot(p.vgx, p.vgz) || 1);
+  pops?.push({ gx, gz, splash, ...elevated });
+  columns?.push({
+    preset: "bubble_shotgun_impact",
+    seed: (Math.imul(gx | 0, 73856093) ^ Math.imul(gz | 0, 19349663) ^
+      Math.imul(Math.floor(p.traveled * 1000) | 0, 50331653)) >>> 0,
+    from,
+    to: [gx + p.vgx * direction, gz + p.vgz * direction],
+    axis: "segment",
+    splash,
+    ...elevated,
+  });
+}
+
+function applyBubbleSplash(
+  p: BubbleProjectileState, position: GridPos, directHit: EnemyController | undefined,
+  enemies: ReadonlyMap<string, EnemyController>,
+): void {
+  if (p.splash <= 0) return;
+  const flight = p.flight;
+  // For terrain impact, start the splash test just outside the solid face.
+  const travel = Math.max(0, p.traveled - TERRAIN_CONTACT_OFFSET);
+  const start: GridPos = directHit ? position : [p.origin[0] + p.vgx * travel, p.origin[1] + p.vgz * travel];
+  const height = flight
+    ? (directHit ? sightHeightAt(flight.terrain, position) : flight.originHeight + flight.risePerTile * travel)
+    : 0;
+  for (const enemy of enemies.values()) {
+    if (!enemy.isAlive() || enemy === directHit) continue;
+    const target = enemy.getGridPosition();
+    const horizontalSq = tileDistanceSq(position, target);
+    if (horizontalSq > SPLASH_RAD_SQ) continue;
+    if (flight) {
+      const targetHeight = sightHeightAt(flight.terrain, target);
+      if (horizontalSq + (targetHeight - height) ** 2 > SPLASH_RAD_SQ ||
+          terrainBlocksSegment(flight.terrain, start, height, target, targetHeight)) continue;
+    }
+    enemy.applyDamage(damageAfterArmorEffective(enemy, p.splash));
+  }
+}
+
 export function tickBubbleProjectiles(
   projectiles: BubbleProjectileState[],
   dt: number,
@@ -121,62 +246,30 @@ export function tickBubbleProjectiles(
   onKillShell?: (pop: KillShellPop, enemy: EnemyController) => void,
 ): void {
   const step = BUBBLE_PROJECTILE_SPEED * dt;
-  outer: for (let i = projectiles.length - 1; i >= 0; i--) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i]!;
-    const ox = p.gx;
-    const oz = p.gz;
-    p.traveled = Math.min(p.traveled + step, p.maxTravel);
+    const from: GridPos = [p.gx, p.gz];
+    const traveledBefore = p.traveled;
+    const flight = p.flight;
+    p.traveled = Math.min(p.traveled + step, p.maxTravel, flight?.impactTravel ?? Infinity);
     p.gx = p.origin[0] + p.vgx * p.traveled;
     p.gz = p.origin[1] + p.vgz * p.traveled;
-    const rangeSq = p.maxTravel * p.maxTravel;
-    for (const e of enemies.values()) {
-      if (!e.isAlive()) continue;
-      const pos = e.getGridPosition();
-      if (tileDistanceSq(p.origin, pos) > rangeSq) continue;
-      const ep = pos[0];
-      const ez = pos[1];
-      const dSeg = distanceSqPointToSegment(ep, ez, ox, oz, p.gx, p.gz);
-      if (dSeg <= HIT_RAD_SQ) {
-        popFxOut?.push({
-          gx: ep,
-          gz: ez,
-          splash: p.splash > 0,
-        });
-        const vlen = Math.hypot(p.vgx, p.vgz) || 1;
-        const ux = p.vgx / vlen;
-        const uz = p.vgz / vlen;
-        columnFxOut?.push({
-          preset: "bubble_shotgun_impact",
-          seed:
-            (Math.imul(ep | 0, 73856093) ^
-              Math.imul(ez | 0, 19349663) ^
-              Math.imul(Math.floor(p.traveled * 1000) | 0, 50331653)) >>>
-            0,
-          from: [ep, ez],
-          to: [ep + ux * IMPACT_COLUMN_VEL_TILES, ez + uz * IMPACT_COLUMN_VEL_TILES],
-          axis: "segment",
-          splash: p.splash > 0,
-        });
-        if (!p.guardedRazoreels.has(e)) {
-          // A Razoreel's plates absorb the rest of a burst that struck intact armor,
-          // even if the leading bubble broke through.
-          if (e.enemyType === "razoreel" && e.armorHp > 0) p.guardedRazoreels.add(e);
-          e.applyDamage(damageAfterArmorEffective(e, p.directDamage));
-        }
-        if (p.splash > 0) {
-          for (const o of enemies.values()) {
-            if (!o.isAlive() || o.id === e.id) continue;
-            if (tileDistanceSq(pos, o.getGridPosition()) <= SPLASH_RAD_SQ) {
-              const sd = damageAfterArmorEffective(o, p.splash);
-              o.applyDamage(sd);
-            }
-          }
-        }
-        collectKills(enemies, economy, onKillShell);
-        projectiles.splice(i, 1);
-        continue outer;
+    const target = findBubbleTarget(p, from, traveledBefore, enemies);
+    const hitTerrain = flight !== undefined && p.traveled === flight.impactTravel;
+    if (target || hitTerrain) {
+      const position: GridPos = target?.getGridPosition() ?? [p.gx, p.gz];
+      const height = !target && flight ? flight.originHeight + flight.risePerTile * p.traveled : undefined;
+      emitBubbleImpact(p, position, height, popFxOut, columnFxOut);
+      if (target && !p.guardedRazoreels.has(target)) {
+        // A Razoreel's plates absorb the rest of the volley that struck intact armor.
+        if (target.enemyType === "razoreel" && target.armorHp > 0) p.guardedRazoreels.add(target);
+        target.applyDamage(damageAfterArmorEffective(target, p.directDamage));
       }
+      applyBubbleSplash(p, position, target, enemies);
+      collectKills(enemies, economy, onKillShell);
+      projectiles.splice(i, 1);
+    } else if (p.traveled >= p.maxTravel) {
+      projectiles.splice(i, 1);
     }
-    if (p.traveled >= p.maxTravel) projectiles.splice(i, 1);
   }
 }

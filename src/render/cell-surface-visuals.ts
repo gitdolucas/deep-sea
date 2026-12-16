@@ -1,11 +1,31 @@
 import * as THREE from "three";
 import type { MapCellSurface } from "../game/map-cell-surface.js";
-import type { PathCellVisualKind } from "../game/path-cells.js";
+import { PATH_CONNECTION_ORDER } from "../game/path-cells.js";
 import type { GridPos } from "../game/types.js";
 import { COLORS } from "./constants.js";
 import { SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
+import rampPathAtlasUrl from "../../assets/map-tiles/terrain-kit/ramp-paths.png?url";
 
 const CAP_SIZE = 128;
+const RAMP_ATLAS_COLUMNS = 4;
+
+let rampPathAtlas: HTMLImageElement | undefined;
+let rampPathAtlasLoad: Promise<void> | undefined;
+
+export function loadRampPathAtlas(): Promise<void> {
+  return rampPathAtlasLoad ??= new THREE.ImageLoader().loadAsync(rampPathAtlasUrl)
+    .then((image) => {
+      const expectedSize = CAP_SIZE * RAMP_ATLAS_COLUMNS;
+      if (image.width !== expectedSize || image.height !== expectedSize) {
+        throw new Error("Unexpected ramp path atlas dimensions");
+      }
+      rampPathAtlas = image;
+    })
+    .catch((error: unknown) => {
+      rampPathAtlasLoad = undefined;
+      console.warn("[deep-sea] Could not load ramp path atlas. Using painted routes.", error);
+    });
+}
 
 function hexCss(n: number): string {
   return `#${n.toString(16).padStart(6, "0")}`;
@@ -120,15 +140,75 @@ function drawDecorationSquareMotif(c: CanvasRenderingContext2D): void {
   }
 }
 
-export function createCellTopCapTexture(surface: MapCellSurface): THREE.CanvasTexture {
+function drawRampRoute(c: CanvasRenderingContext2D, offsets: readonly GridPos[]): void {
+  if (rampPathAtlas) {
+    // Atlas slots are arranged in row-major order by the four-bit path connection mask.
+    let mask = 0;
+    for (const [i, [dx, dz]] of PATH_CONNECTION_ORDER.entries()) {
+      if (offsets.some(([x, z]) => x === dx && z === dz)) mask |= 1 << i;
+    }
+    const x = (mask % RAMP_ATLAS_COLUMNS) * CAP_SIZE;
+    const y = Math.floor(mask / RAMP_ATLAS_COLUMNS) * CAP_SIZE;
+    c.drawImage(rampPathAtlas, x, y, CAP_SIZE, CAP_SIZE, 0, 0, CAP_SIZE, CAP_SIZE);
+    return;
+  }
+
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  for (const [width, color] of [[37, "#d5a887"], [32, "#397a75"]] as const) {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    for (const [dx, dz] of offsets) {
+      const [px, py] = offsetToEdge(CAP_SIZE / 2, CAP_SIZE / 2, CAP_SIZE, -2, dx, dz);
+      c.moveTo(CAP_SIZE / 2, CAP_SIZE / 2);
+      c.lineTo(px, py);
+    }
+    c.stroke();
+  }
+}
+
+function drawRouteExitArrows(c: CanvasRenderingContext2D, exits: readonly GridPos[]): void {
+  for (const [dx, dz] of exits) {
+    c.save();
+    c.translate(CAP_SIZE / 2, CAP_SIZE / 2);
+    c.rotate(Math.atan2(-dz, dx));
+    c.beginPath();
+    c.moveTo(22, -4);
+    c.lineTo(39, -4);
+    c.lineTo(39, -11);
+    c.lineTo(57, 0);
+    c.lineTo(39, 11);
+    c.lineTo(39, 4);
+    c.lineTo(22, 4);
+    c.closePath();
+    c.lineJoin = "round";
+    c.lineWidth = 2.5;
+    c.strokeStyle = "#173638";
+    c.fillStyle = "#fff3bf";
+    c.stroke();
+    c.fill();
+    c.restore();
+  }
+}
+
+export function createCellTopCapTexture(
+  surface: MapCellSurface,
+  rampRouteOnly = false,
+  routeExits: readonly GridPos[] = [],
+): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = CAP_SIZE;
   canvas.height = CAP_SIZE;
   const c = canvas.getContext("2d")!;
-  const base = baseColorForSurface(surface);
-  c.fillStyle = hexCss(base);
-  c.fillRect(0, 0, CAP_SIZE, CAP_SIZE);
-  if (surface.surfaceKind === "path" && surface.pathNeighborOffsets?.length) {
+  if (!rampRouteOnly) {
+    c.fillStyle = hexCss(baseColorForSurface(surface));
+    c.fillRect(0, 0, CAP_SIZE, CAP_SIZE);
+  }
+
+  if (rampRouteOnly) {
+    if (surface.pathNeighborOffsets?.length) drawRampRoute(c, surface.pathNeighborOffsets);
+  } else if (surface.surfaceKind === "path" && surface.pathNeighborOffsets?.length) {
     drawPathArms(c, surface.pathNeighborOffsets);
   } else if (surface.surfaceKind === "sand") {
     drawSandSquareMotif(c);
@@ -145,6 +225,8 @@ export function createCellTopCapTexture(surface: MapCellSurface): THREE.CanvasTe
     c.arc(CAP_SIZE / 2, CAP_SIZE / 2, CAP_SIZE * SPAWN_SHAFT_RADIUS, 0, Math.PI * 2);
     c.stroke();
   }
+
+  drawRouteExitArrows(c, routeExits);
 
   const tex = new THREE.CanvasTexture(canvas);
   configureTopCapCanvasTexture(tex);

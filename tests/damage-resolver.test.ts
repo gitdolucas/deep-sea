@@ -8,6 +8,8 @@ import {
   primaryDamageFor,
 } from "../src/game/damage-resolver.js";
 import type { KillShellPop } from "../src/game/kill-shell-pop.js";
+import type { TerrainRegion } from "../src/game/map-types.js";
+import type { DefenseSnapshot, GridPos } from "../src/game/types.js";
 import { EconomyController } from "../src/game/economy-controller.js";
 import { EnemyController } from "../src/game/enemy-controller.js";
 import {
@@ -68,6 +70,37 @@ describe("DamageResolver", () => {
     }
     expect(maxHp).toBe(36);
     expect(hits).toBe(4);
+  });
+
+  it("filters both the initial Arc Spine lock and each hop against terrain", () => {
+    const tower: DefenseSnapshot = { id: "arc", type: "arc_spine", position: [0, -1], level: 2, targetMode: "closest" };
+    const wall: TerrainRegion = { position: [1, -1], size: [1, 3], height: 1, rock: true };
+    function station(id: string, position: GridPos): EnemyController {
+      return new EnemyController({
+        id, enemyType: "stoneclaw", pathId: id, waypoints: [position], pathProgress: 0,
+        hp: 40, maxHp: 40, speedMultiplier: 1,
+      });
+    }
+
+    const primary = station("primary", [0, 0]);
+    const behindWall = station("behind-wall", [2, 0]);
+    const leftCorner = station("left-corner", [0, 2.3]);
+    const rightCorner = station("right-corner", [2, 2.3]);
+    const targeting = { castlePosition: [4, 0] as GridPos, terrain: [wall] };
+    const economy = new EconomyController({ shells: 0 });
+
+    const blocked = DamageResolver.resolveTowerAttack(tower, {
+      targeting, economy, enemies: new Map([[behindWall.id, behindWall]]),
+    });
+    expect(blocked).toBeNull();
+    expect(behindWall.hp).toBe(40);
+
+    const result = DamageResolver.resolveTowerAttack(tower, {
+      targeting, economy,
+      enemies: new Map([behindWall, primary, leftCorner, rightCorner].map((enemy) => [enemy.id, enemy])),
+    });
+    // The chain skips the enemy behind the wall, then reaches it via the two visible corners.
+    expect(result?.hits.map((hit) => hit.enemyId)).toEqual(["primary", "left-corner", "right-corner", "behind-wall"]);
   });
 
   it("kills grant shells and remove enemy", () => {

@@ -1,3 +1,5 @@
+import { terrainBlocksSight } from "./defense-coverage.js";
+import type { TerrainRegion } from "./map-types.js";
 import type {
   DefenseLevel,
   DefenseSnapshot,
@@ -61,12 +63,14 @@ export class DefenseController {
   }
 
   /**
-   * Greedy chain: from the primary hit, repeatedly jump to the nearest unused enemy
-   * within search radius until chain count for this level is exhausted.
+   * Jump from the last hit to the nearest eligible unused enemy within radius.
+   * The preview may observe the closest rejected hop when terrain changes the choice.
    */
   computeArcChainHits(
     primaryTargetId: string,
     enemies: ReadonlyArray<ChainEnemyRef>,
+    terrain?: readonly TerrainRegion[],
+    onBlockedHop?: (from: GridPos, to: GridPos) => void,
   ): string[] {
     if (this.type !== "arc_spine") return [];
 
@@ -91,6 +95,8 @@ export class DefenseController {
         enemies,
         used,
         radiusSq,
+        terrain,
+        onBlockedHop,
       );
       if (nextId === null) break;
       chain.push(nextId);
@@ -126,20 +132,32 @@ export class DefenseController {
     enemies: ReadonlyArray<ChainEnemyRef>,
     used: ReadonlySet<string>,
     radiusSq: number,
+    terrain?: readonly TerrainRegion[],
+    onBlockedHop?: (from: GridPos, to: GridPos) => void,
   ): string | null {
     let bestId: string | null = null;
     let bestD = Infinity;
+    let blocked: ChainEnemyRef | undefined;
+    let blockedD = Infinity;
 
     for (const e of enemies) {
       if (!e.alive || used.has(e.id)) continue;
       const d = this.distanceSquared(origin, e.position);
-      if (d > radiusSq) continue;
-      if (d < bestD || (d === bestD && (bestId === null || e.id < bestId))) {
-        bestD = d;
-        bestId = e.id;
+      if (d > radiusSq || d > bestD || (d === bestD && bestId !== null && e.id >= bestId)) continue;
+      if (terrainBlocksSight(terrain, origin, e.position)) {
+        if (onBlockedHop && (d < blockedD || (d === blockedD && blocked && e.id < blocked.id))) {
+          blockedD = d;
+          blocked = e;
+        }
+        continue;
       }
+      bestD = d;
+      bestId = e.id;
     }
 
+    if (blocked && (blockedD < bestD || (blockedD === bestD && bestId !== null && blocked.id < bestId))) {
+      onBlockedHop?.(origin, blocked.position);
+    }
     return bestId;
   }
 

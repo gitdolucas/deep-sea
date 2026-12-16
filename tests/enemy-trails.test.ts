@@ -4,7 +4,7 @@ import { ENEMY_TRAIL_FX } from "../src/render/constants.js";
 import { EnemyTrails } from "../src/render/enemy-trails.js";
 
 describe("enemy status trails", () => {
-  it("keeps earlier marks on the traversed path after the enemy turns", () => {
+  it("keeps each mark at its recorded height and heading through a ramp and turn", () => {
     const scene = new THREE.Scene();
     const trails = new EnemyTrails(scene);
     const mesh = scene.getObjectByName("enemy_status_trails") as THREE.Mesh<THREE.InstancedBufferGeometry>;
@@ -12,19 +12,22 @@ describe("enemy status trails", () => {
     const straight = { dx: 1, dz: 0 };
     const turn = { dx: 0, dz: 1 };
 
-    trails.record("enemy", center.set(0, 0, 0), straight, "stoneclaw", 0, "slow");
+    trails.record("enemy", center.set(0, -1, 0), straight, "stoneclaw", 0, "slow");
     trails.update(0);
-    trails.record("enemy", center.set(0.25, 0, 0), straight, "stoneclaw", 0.25, "slow");
+    trails.record("enemy", center.set(0.25, -0.875, 0), straight, "stoneclaw", 0.25, "slow", [0.5, 0]);
     trails.update(0.2);
-    trails.record("enemy", center.set(0.25, 0, 0.25), turn, "stoneclaw", 0.5, "slow");
+    trails.record("enemy", center.set(0.25, -0.75, 0.25), turn, "stoneclaw", 0.5, "slow", [0, 0.5]);
     trails.update(0.4);
 
-    const marks = mesh.geometry.getAttribute("aOriginHeading");
+    const marks = mesh.geometry.getAttribute("aOrigin");
     const centers = () => Array.from({ length: mesh.geometry.instanceCount }, (_, i) => [
-      marks.getX(i), marks.getY(i),
+      marks.getX(i), marks.getY(i), marks.getZ(i),
     ]);
-    const visited = [[0.25, 0.25], [0.25, 0], [0, 0]];
+    const visited = [[0.25, -0.75, 0.25], [0.25, -0.875, 0], [0, -1, 0]];
     expect(centers()).toEqual(visited);
+    const headings = mesh.geometry.getAttribute("aHeadingSlope");
+    expect([0, 1, 2].map((i) => [headings.getX(i), headings.getY(i), headings.getZ(i), headings.getW(i)]))
+      .toEqual([[0, 1, 0, 0.5], [1, 0, 0.5, 0], [1, 0, 0, 0]]);
     const fadeSizeTint = mesh.geometry.getAttribute("aFadeSizeTint");
     expect([0, 1, 2].map((index) => fadeSizeTint.getZ(index))).toEqual([0, 0, 0]);
 

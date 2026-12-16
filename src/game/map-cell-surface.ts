@@ -2,9 +2,9 @@ import type { MapDocument } from "./map-types.js";
 import { decorationCellKeys } from "./map-decorations.js";
 import {
   gridCellKey,
-  pathCellKeySetUnion,
-  pathCellNeighborOffsets,
-  pathCellVisualKind,
+  pathCellConnectionMasks,
+  pathNeighborOffsetsFromMask,
+  pathVisualKindFromOffsets,
   type PathCellVisualKind,
 } from "./path-cells.js";
 import type { GridPos } from "./types.js";
@@ -18,7 +18,7 @@ export type MapCellSurfaceKind =
   | "spawn";
 
 export interface MapCellSurfaceContext {
-  readonly pathKeys: ReadonlySet<string>;
+  readonly pathConnections: ReadonlyMap<string, number>;
   readonly decorationKeys: ReadonlySet<string>;
   readonly spawnKeys: ReadonlySet<string>;
   readonly castleRect: (gx: number, gz: number) => boolean;
@@ -26,10 +26,10 @@ export interface MapCellSurfaceContext {
 
 export interface MapCellSurface {
   readonly surfaceKind: MapCellSurfaceKind;
-  /** Neighbor-derived path shape; non-null only when `surfaceKind === "path"`. */
+  /** Shape of the route through this tile, present on path surfaces. */
   readonly pathShape: PathCellVisualKind | null;
   /**
-   * Cardinal steps to adjacent path cells; empty or null when not on the path graph.
+   * Cardinal steps used by routes through this tile.
    * Used to orient straight / corner / tee / cross cap art to the grid (+x / +z).
    */
   readonly pathNeighborOffsets: readonly GridPos[] | null;
@@ -41,8 +41,7 @@ export interface MapCellSurface {
 export function createMapCellSurfaceContext(
   doc: MapDocument,
 ): MapCellSurfaceContext {
-  const pathKeys =
-    doc.paths.length > 0 ? pathCellKeySetUnion(doc.paths) : new Set<string>();
+  const pathConnections = pathCellConnectionMasks(doc.paths);
   const decorationKeys = decorationCellKeys(doc.decorations);
   const spawnKeys = new Set(
     doc.spawnPoints.map((sp) =>
@@ -55,7 +54,7 @@ export function createMapCellSurfaceContext(
     gx >= cx && gx < cx + cw && gz >= cz && gz < cz + ch;
 
   return {
-    pathKeys,
+    pathConnections,
     decorationKeys,
     spawnKeys,
     castleRect,
@@ -95,17 +94,10 @@ export function classifyMapCellSurface(
       label: "spawn",
     };
   }
-  if (ctx.pathKeys.has(key)) {
-    const pathNeighborOffsets = pathCellNeighborOffsets(gx, gz, ctx.pathKeys);
-    const pathShape = pathCellVisualKind(gx, gz, ctx.pathKeys);
-    if (!pathShape) {
-      return {
-        surfaceKind: "sand",
-        pathShape: null,
-        pathNeighborOffsets: null,
-        label: "sand",
-      };
-    }
+  const pathMask = ctx.pathConnections.get(key);
+  if (pathMask !== undefined) {
+    const pathNeighborOffsets = pathNeighborOffsetsFromMask(pathMask);
+    const pathShape = pathVisualKindFromOffsets(pathNeighborOffsets);
     return {
       surfaceKind: "path",
       pathShape,

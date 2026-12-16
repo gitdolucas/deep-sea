@@ -13,6 +13,7 @@ export const BUBBLE_FLIGHT_VERTEX = /* glsl */ `
 ${SPRITE_VERTEX}
 attribute vec4 aCenterRadius;
 attribute vec4 aFlight;
+attribute vec4 aTrajectory;
 uniform float uTailLength;
 
 void main() {
@@ -32,6 +33,7 @@ void main() {
     }
     vec2 crosswise = vec2(-direction.y, direction.x);
     center.xz -= direction * tailDistance;
+    center.y -= aTrajectory.x * tailDistance;
     center.xz += crosswise * (0.04 + 0.075 * trail) * sin(phase + aPart * 3.0);
     center.y += trail * (0.10 + 0.05 * sin(uTime * 6.0 + phase + aPart));
     radius *= mix(0.39, 0.19, trail);

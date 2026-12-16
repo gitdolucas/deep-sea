@@ -1,7 +1,9 @@
+import terracedTrench from "../../data/maps/terraced-trench.json" with { type: "json" };
+import trenchTraverse from "../../data/maps/trench-traverse.json" with { type: "json" };
 import { logLevelResult } from "../analytics.js";
 import { ARMOR_TRIAL_MAP } from "../game/armor-trial-map.js";
 import { CRACA_DEMO_MAP } from "../game/craca-demo-map.js";
-import { validateMapDocument } from "../game/map-validation.js";
+import { isValidMapDocument, validateMapDocument } from "../game/map-validation.js";
 import type { MapDocument } from "../game/map-types.js";
 import { SUPPLY_CARD_IDS, type SupplyCardId } from "../game/supply-cards.js";
 import { GameApp, type MissionEndNavigation } from "./GameApp.js";
@@ -54,7 +56,9 @@ const clearedAtLoad = loadClearedMissions();
 const tutorialComplete = hasCompletedTutorial(clearedAtLoad);
 const mapPlaytestId = params.get("mapPlaytest");
 const localMapId = params.get("customMap");
-const standalone = mapPlaytestId !== null || localMapId !== null ||
+const multilevel = params.get("multilevel");
+const pilotMap = multilevel === "1" ? terracedTrench : multilevel === "trench" ? trenchTraverse : undefined;
+const standalone = mapPlaytestId !== null || localMapId !== null || Boolean(pilotMap) ||
   ["playtest", "armor", "craca"].some((key) => params.get(key) === "1");
 const tutorial = ["/tutorial", "/tutorial/", "/tutorial/index.html"].includes(location.pathname) ||
   (!params.has("difficulty") && !tutorialComplete && !standalone);
@@ -134,7 +138,7 @@ const skipToContent = document.getElementById(
 
 mainMenu?.setAttribute("data-trail", activeTrail);
 const trailTitle = tutorial ? "Tutorial" : selectedCampaign.label;
-document.title = `${trailTitle} · Deep Abyss`;
+document.title = `${pilotMap?.name ?? trailTitle} · Deep Abyss`;
 for (const [id, copy] of Object.entries({
   mainMenuTitle: trailTitle,
   mainMenuTagline: TRAIL_DESCRIPTIONS[activeTrail],
@@ -276,7 +280,7 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: 
     openShop: campaign && shop ? () => showMainMenu(true) : undefined,
     supplyCard: campaign && !tutorial && card ? { id: card, supplies } : undefined,
     returnToDescent: campaign,
-    fixedCombatStep: campaign || Boolean(builder),
+    fixedCombatStep: campaign || Boolean(builder) || doc.id === pilotMap?.id,
     onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialArmorLesson()
       ? markTutorialArmorLessonSeen
       : undefined,
@@ -359,7 +363,8 @@ async function startMission(
   app?.dispose();
   app = null;
   try {
-    const assets = await loadSceneAssets(doc.waves, [], playableDoc.decorations);
+    const useTerrainKit = doc.id === trenchTraverse.id || doc.id === terracedTrench.id;
+    const assets = await loadSceneAssets(doc.waves, [], playableDoc.decorations, useTerrainKit);
     if (request !== missionRequest) return false;
     const mission = new GameApp(playableDoc, gameMount,
       buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.card), ...assets);
@@ -430,6 +435,8 @@ if (!tutorial) {
     }
   } else if (playtestDocument) {
     void startMission(playtestDocument);
+  } else if (isValidMapDocument(pilotMap)) {
+    void startMission(pilotMap);
   } else if (params.get("armor") === "1") {
     void startMission(ARMOR_TRIAL_MAP);
   } else if (params.get("craca") === "1") {
@@ -437,4 +444,4 @@ if (!tutorial) {
   }
 }
 
-if (mainMenu && !mountLoreIntro(mainMenu, () => descent?.present())) descent?.present();
+if (mainMenu && !pilotMap && !mountLoreIntro(mainMenu, () => descent?.present())) descent?.present();

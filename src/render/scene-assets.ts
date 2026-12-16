@@ -5,6 +5,7 @@ import { loadAbyssalColossusSpriteTextures } from "./abyssal-colossus-sprite-tex
 import { loadArcSpineModels } from "./arc-spine-models.js";
 import { loadBubbleShotgunModels } from "./bubble-shotgun-models.js";
 import { loadCitadelModels } from "./citadel-models.js";
+import { loadRampPathAtlas } from "./cell-surface-visuals.js";
 import { loadCurrentCannonModels } from "./current-cannon-models.js";
 import { loadEnemyModels } from "./enemy-models.js";
 import { loadEntitySpriteAtlas } from "./entity-sprite-atlas.js";
@@ -31,6 +32,7 @@ export async function loadSceneAssets(
   waves: readonly WaveDefinition[] = [],
   previewTypes: readonly EnemyTypeKey[] = [],
   decorations: readonly DecorationDefinition[] = [],
+  includeTerrain = false,
 ) {
   const enemyTypes = new Set<EnemyTypeKey>(["stoneclaw", "razoreel", "abyssal_colossus", ...previewTypes]);
   const armoredTypes = new Set<EnemyTypeKey>();
@@ -44,12 +46,13 @@ export async function loadSceneAssets(
     loadSpriteFallback(loadEntitySpriteAtlas, "the tower and Stoneclaw atlas"),
     loadEnemyModels(armoredTypes, [...enemyTypes]),
     loadArcSpineModels(),
-    loadMapTileModels(decorations),
+    loadMapTileModels(decorations, undefined, includeTerrain),
     loadBubbleShotgunModels(),
     loadCitadelModels(),
     loadTideheartLaserModels(),
     loadVibrationZoneModels(),
     loadCurrentCannonModels(),
+    includeTerrain ? loadRampPathAtlas() : undefined,
   ]);
   const [razoreel, colossus] = await Promise.all([
     enemyModels.razoreel

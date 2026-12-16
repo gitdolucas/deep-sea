@@ -2,9 +2,10 @@ import * as THREE from "three";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import { CANNON_ARC_GRAVITY, CANNON_FIELD, CANNON_FIELD_FADE_SEC, CANNON_MUZZLE } from "../game/combat-balance.js";
+import { CANNON_ARC_GRAVITY, CANNON_FIELD, CANNON_FIELD_FADE_SEC } from "../game/combat-balance.js";
 import type { CannonFieldState } from "../game/cannon-field.js";
 import type { CannonProjectileState } from "../game/cannon-projectiles.js";
+import { terrainHeightAt } from "../game/map-terrain.js";
 import type { MapDocument } from "../game/map-types.js";
 import { MAP_TILE_SURFACE_Y, mapGridOrigin } from "./board.js";
 import { cannonDnaHelixTuning as tuning } from "./cannon-dna-helix-tuning.js";
@@ -103,9 +104,9 @@ function shotPoint(
   const coilHeight = Math.cos(angle) * radius;
   const vy = projectile.launchSpeedY - CANNON_ARC_GRAVITY * time;
   const tangentLength = Math.hypot(horizontalSpeed, vy) || 1;
-  const baseY = (projectile.visualLaunchHeight ?? CANNON_MUZZLE[projectile.level].height)
+  const baseY = (projectile.visualLaunchHeight ?? projectile.launchHeight)
     + time * (projectile.launchSpeedY - 0.5 * CANNON_ARC_GRAVITY * time);
-  const floorY = Math.min(0.013, projectile.visualLaunchHeight ?? 0.013);
+  const floorY = Math.min(projectile.landingHeight + 0.013, projectile.visualLaunchHeight ?? projectile.launchHeight);
   target.set(
     projectile.vgx * time + sideX * across - sideZ * vy / tangentLength * coilHeight,
     Math.max(floorY, baseY + horizontalSpeed / tangentLength * coilHeight),
@@ -126,6 +127,7 @@ class CannonHelix extends THREE.Group {
   }
 
   sample(shot: CannonVisualProjectile, origin: THREE.Vector3): void {
+    const endSec = shot.terrainImpact?.timeSec ?? shot.flightSec;
     this.position.set(shot.launch[0] - origin.x, MAP_TILE_SURFACE_Y, shot.launch[1] - origin.z);
     const speed = Math.hypot(shot.vgx, shot.vgz);
     const sideX = speed > 0 ? -shot.vgz / speed : 1;
@@ -157,7 +159,7 @@ class CannonHelix extends THREE.Group {
     if (tuning.showTrajectory) {
       shotPoint(shot, 0, sideX, sideZ, speed, pitch, 0, from);
       for (let i = 1; i <= 30; i++) {
-        shotPoint(shot, i / 30 * shot.flightSec, sideX, sideZ, speed, pitch, 0, to);
+        shotPoint(shot, i / 30 * endSec, sideX, sideZ, speed, pitch, 0, to);
         this.guide.segment(from, to);
         from.copy(to);
       }
@@ -275,10 +277,10 @@ class CannonSplash extends THREE.Group {
     this.sizes.setX(this.pointCount++, size);
   }
 
-  sample(field: CannonFieldState, origin: THREE.Vector3, age: number): void {
+  sample(field: CannonFieldState, origin: THREE.Vector3, age: number, elevation: number): void {
     const params = CANNON_FIELD[field.level];
     const radius = params.radiusTiles;
-    this.position.set(field.center[0] - origin.x, MAP_TILE_SURFACE_Y, field.center[1] - origin.z);
+    this.position.set(field.center[0] - origin.x, MAP_TILE_SURFACE_Y + elevation, field.center[1] - origin.z);
     this.floor.scale.setScalar(radius);
     const fade = 1 - smooth((age - params.durationSec + 0.12) / (0.12 + CANNON_FIELD_FADE_SEC));
     this.floor.material.uniforms.uAge.value = age;
@@ -361,7 +363,7 @@ export class CannonAttackFx {
   private readonly helixes: CannonHelix[] = [];
   private readonly splashes: CannonSplash[] = [];
 
-  constructor(scene: THREE.Object3D, doc: MapDocument) {
+  constructor(scene: THREE.Object3D, private readonly doc: MapDocument) {
     this.origin = mapGridOrigin(doc);
     scene.add(this.root);
   }
@@ -386,7 +388,9 @@ export class CannonAttackFx {
       const field = fields[index];
       const age = field ? field.ageSec + aftermathSec : Infinity;
       instance.visible = !!field && age < CANNON_FIELD[field.level].durationSec + CANNON_FIELD_FADE_SEC;
-      if (field && instance.visible) instance.sample(field, this.origin, age);
+      if (field && instance.visible) {
+        instance.sample(field, this.origin, age, field.height ?? terrainHeightAt(this.doc.terrain, field.center));
+      }
     });
   }
 

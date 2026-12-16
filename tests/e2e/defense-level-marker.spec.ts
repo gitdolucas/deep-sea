@@ -92,9 +92,25 @@ test("level marker only takes priority over its own defense model", async ({ pag
       scene.remove(spriteTower);
 
       marker.setLevel(1);
+      const levelOne = pixel();
+      const aboveMarker = new DefenseLevelMarker(3, makeActor(0xff0000));
+      aboveMarker.position.add(new THREE.Vector3(-0.32, 0.22, 0.12));
+      scene.add(aboveMarker);
+      renderer.render(scene, camera);
+      const context = renderer.getContext();
+      const paired = [marker, aboveMarker].map((badge) => {
+        const point = badge.children[1]!.getWorldPosition(new THREE.Vector3()).project(camera);
+        const color = new Uint8Array(4);
+        context.readPixels(
+          Math.round((point.x + 1) * 80), Math.round((point.y + 1) * 80),
+          1, 1, context.RGBA, context.UNSIGNED_BYTE, color,
+        );
+        return [...color];
+      });
+
       return {
         alone, ownTower, ownSprite, nearbyTowerInFront, nearbyTowerBehind,
-        foregroundMob, neighborBar, ownShot, levelOne: pixel(),
+        foregroundMob, neighborBar, ownShot, levelOne, paired,
       };
     } finally {
       renderer.dispose();
@@ -109,4 +125,5 @@ test("level marker only takes priority over its own defense model", async ({ pag
   expect(pixels.neighborBar).toEqual([255, 0, 255, 255]);
   expect(pixels.ownShot).toEqual([255, 255, 0, 255]);
   expect(pixels.levelOne).not.toEqual(pixels.alone);
+  expect(pixels.paired).toEqual([pixels.levelOne, pixels.alone]);
 });

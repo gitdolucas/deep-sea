@@ -3,9 +3,19 @@ import type { BubbleColumnFxEvent } from "../src/game/bubble-column-fx-events.js
 import {
   spawnBubbleVolley,
   tickBubbleProjectiles,
+  type BubblePopFx,
 } from "../src/game/bubble-projectiles.js";
 import { EnemyController } from "../src/game/enemy-controller.js";
 import { EconomyController } from "../src/game/economy-controller.js";
+import type { TerrainRegion } from "../src/game/map-types.js";
+import type { GridPos } from "../src/game/types.js";
+
+function stationaryStoneclaw(id: string, position: GridPos): EnemyController {
+  return new EnemyController({
+    id, enemyType: "stoneclaw", pathId: "p", waypoints: [position],
+    pathProgress: 0, hp: 40, maxHp: 40, speedMultiplier: 1,
+  });
+}
 
 describe("bubble projectiles", () => {
   it("spawns 3 / 5 / 7 bubbles per docs tier spread", () => {
@@ -35,6 +45,50 @@ describe("bubble projectiles", () => {
       }
     },
   );
+
+  it("bursts a spread pellet on the cliff while a clear pellet reaches the target", () => {
+    const terrain: TerrainRegion[] = [{ position: [2, 1], size: [1, 1], height: 1 }];
+    const stoneclaw = stationaryStoneclaw("on-route", [3, 0]);
+    const enemies = new Map([[stoneclaw.id, stoneclaw]]);
+    const shells = new EconomyController({ shells: 0 });
+    const bubbles = spawnBubbleVolley([0, 0], [3, 0], 1, 0, terrain);
+    const pops: BubblePopFx[] = [];
+    const columns: BubbleColumnFxEvent[] = [];
+
+    tickBubbleProjectiles(bubbles, 1, enemies, shells, pops, columns);
+    const cliffPop = pops.find((pop) => pop.height !== undefined)!;
+    expect(cliffPop.gx).toBeCloseTo(1.5);
+    expect(cliffPop.gz).toBeGreaterThan(0.5);
+    expect(cliffPop.height).toBeCloseTo(0.6);
+    expect(columns.find((column) => column.height === cliffPop.height)?.to?.[0]).toBeLessThan(cliffPop.gx);
+    expect(stoneclaw.hp).toBe(17);
+    expect(bubbles).toHaveLength(0);
+  });
+
+  it("bursts at the intersection with a ramp surface", () => {
+    const terrain: TerrainRegion[] = [
+      { position: [1, 0], size: [1, 1], height: 0, slope: { axis: "x", endHeight: 1 } },
+    ];
+    const [center] = spawnBubbleVolley([0, 0], [3, 0], 1, 0, terrain).slice(1, 2);
+    const pops: BubblePopFx[] = [];
+    tickBubbleProjectiles([center!], 1, new Map(), new EconomyController({ shells: 0 }), pops);
+    expect(pops).toHaveLength(1);
+    expect(pops[0]?.gx).toBeCloseTo(1.1);
+    expect(pops[0]?.height).toBeCloseTo(0.6);
+  });
+
+  it("keeps a level-three cliff burst on the exposed side of the wall", () => {
+    const terrain: TerrainRegion[] = [{ position: [1, 0], size: [1, 1], height: 1 }];
+    const exposed = stationaryStoneclaw("before-wall", [0.05, 0.7]);
+    const sheltered = stationaryStoneclaw("behind-wall", [1.502, 0]);
+    const enemies = new Map([[exposed.id, exposed], [sheltered.id, sheltered]]);
+    const center = spawnBubbleVolley([0, 0], [3, 0], 3, 0, terrain)[3]!;
+    const pops: BubblePopFx[] = [];
+    tickBubbleProjectiles([center], 1, enemies, new EconomyController({ shells: 0 }), pops);
+    expect(pops[0]).toMatchObject({ gx: 0.5, height: 0.6, splash: true });
+    expect(exposed.hp).toBeLessThan(40);
+    expect(sheltered.hp).toBe(40);
+  });
 
   it("emits pop FX when a bubble connects", () => {
     const stoneclaw = new EnemyController({

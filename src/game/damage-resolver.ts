@@ -10,6 +10,8 @@ import {
   attackRangeTiles,
 } from "./combat-balance.js";
 import { isInCannonField, type CannonBlast } from "./cannon-field.js";
+import { planCannonTrajectory, type CannonTerrainImpact } from "./cannon-trajectory.js";
+import { terrainHeightAt } from "./map-terrain.js";
 import { damageAfterArmorEffective } from "./combat-damage.js";
 import type { KillShellPop } from "./kill-shell-pop.js";
 import type {
@@ -121,7 +123,7 @@ export function resolveArcSpineAttack(
     position: e.getGridPosition(),
     alive: true as boolean,
   }));
-  const ids = defense.computeArcChainHits(target.id, refs);
+  const ids = defense.computeArcChainHits(target.id, refs, ctx.targeting.terrain);
 
   ids.forEach((id, index) => {
     const e = ctx.enemies.get(id);
@@ -161,7 +163,13 @@ export function applyCurrentCannonImpactAt(
   snap: DefenseSnapshot,
   impact: GridPos,
   primary?: EnemyController,
+  terrainImpact?: CannonTerrainImpact,
 ): TowerAttackResult {
+  const terrain = ctx.targeting.terrain;
+  const cover = terrain?.length ? {
+    terrain, from: terrainImpact?.approach ?? impact,
+    height: terrainImpact?.approachHeight ?? terrainHeightAt(terrain, impact) + 0.02,
+  } : undefined;
   const gx = Math.round(impact[0]);
   const gz = Math.round(impact[1]);
   const raw = DIRECT_DAMAGE.current_cannon[snap.level];
@@ -181,7 +189,7 @@ export function applyCurrentCannonImpactAt(
   for (const enemy of ctx.enemies.values()) {
     if (!enemy.isAlive() || enemy === primary) continue;
     const position = enemy.getGridPosition();
-    if (!isInCannonField(position, impact, snap.level)) continue;
+    if (!isInCannonField(position, impact, snap.level, cover)) continue;
     const isCenterTile = Math.round(position[0]) === gx && Math.round(position[1]) === gz;
     hit(enemy, position, isCenterTile ? raw : splashRaw);
   }
@@ -191,7 +199,11 @@ export function applyCurrentCannonImpactAt(
     defenseId: snap.id,
     hits,
     chainLightningVfx: false,
-    cannonBlast: { gx: impact[0], gz: impact[1], level: snap.level },
+    cannonBlast: {
+      gx: impact[0], gz: impact[1], level: snap.level,
+      ...(terrainImpact && { height: terrainImpact.height }),
+      ...(cover && { cover }),
+    },
   };
 }
 
@@ -213,7 +225,10 @@ export function resolveCurrentCannonAttack(
     ctx.targeting,
   );
   if (!target) return null;
-  return applyCurrentCannonImpact(ctx, snap, target.id);
+  const contact = planCannonTrajectory(snap.position, target.getGridPosition(), snap.level, ctx.targeting.terrain).terrainImpact;
+  return contact
+    ? applyCurrentCannonImpactAt(ctx, snap, contact.center, undefined, contact)
+    : applyCurrentCannonImpact(ctx, snap, target.id);
 }
 
 /** Legacy entry for tests / tools — delegates by type. */
