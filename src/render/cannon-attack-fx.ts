@@ -9,6 +9,8 @@ import type { MapDocument } from "../game/map-types.js";
 import { MAP_TILE_SURFACE_Y, mapGridOrigin } from "./board.js";
 import { cannonDnaHelixTuning as tuning } from "./cannon-dna-helix-tuning.js";
 
+export type CannonVisualProjectile = CannonProjectileState & { visualLaunchHeight?: number };
+
 const TAU = Math.PI * 2;
 const HELIX_SECTIONS = 3;
 const HELIX_STEPS = 26;
@@ -87,7 +89,7 @@ const from = new THREE.Vector3();
 const to = new THREE.Vector3();
 
 function shotPoint(
-  projectile: CannonProjectileState,
+  projectile: CannonVisualProjectile,
   time: number,
   sideX: number,
   sideZ: number,
@@ -101,11 +103,12 @@ function shotPoint(
   const coilHeight = Math.cos(angle) * radius;
   const vy = projectile.launchSpeedY - CANNON_ARC_GRAVITY * time;
   const tangentLength = Math.hypot(horizontalSpeed, vy) || 1;
-  const baseY = CANNON_MUZZLE[projectile.level].height
+  const baseY = (projectile.visualLaunchHeight ?? CANNON_MUZZLE[projectile.level].height)
     + time * (projectile.launchSpeedY - 0.5 * CANNON_ARC_GRAVITY * time);
+  const floorY = Math.min(0.013, projectile.visualLaunchHeight ?? 0.013);
   target.set(
     projectile.vgx * time + sideX * across - sideZ * vy / tangentLength * coilHeight,
-    Math.max(0.013, baseY + horizontalSpeed / tangentLength * coilHeight),
+    Math.max(floorY, baseY + horizontalSpeed / tangentLength * coilHeight),
     projectile.vgz * time + sideZ * across + sideX * vy / tangentLength * coilHeight,
   );
 }
@@ -122,7 +125,7 @@ class CannonHelix extends THREE.Group {
     this.add(...this.sections, this.guide);
   }
 
-  sample(shot: CannonProjectileState, origin: THREE.Vector3): void {
+  sample(shot: CannonVisualProjectile, origin: THREE.Vector3): void {
     this.position.set(shot.launch[0] - origin.x, MAP_TILE_SURFACE_Y, shot.launch[1] - origin.z);
     const speed = Math.hypot(shot.vgx, shot.vgz);
     const sideX = speed > 0 ? -shot.vgz / speed : 1;
@@ -358,12 +361,12 @@ export class CannonAttackFx {
   private readonly helixes: CannonHelix[] = [];
   private readonly splashes: CannonSplash[] = [];
 
-  constructor(scene: THREE.Scene, doc: MapDocument) {
+  constructor(scene: THREE.Object3D, doc: MapDocument) {
     this.origin = mapGridOrigin(doc);
     scene.add(this.root);
   }
 
-  sync(projectiles: readonly CannonProjectileState[], fields: readonly CannonFieldState[], aftermathSec = 0): void {
+  sync(projectiles: readonly CannonVisualProjectile[], fields: readonly CannonFieldState[], aftermathSec = 0): void {
     while (this.helixes.length < projectiles.length) {
       const instance = new CannonHelix();
       this.helixes.push(instance);

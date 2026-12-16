@@ -41,7 +41,7 @@ Durations are exported clip lengths. The wave entrance uses 2.50 s and samples `
 
 ### Animation previews
 
-GIFs show isolated clips from the body GLB. `Spawn` and `Death` hold the final pose before replaying.
+The `Spawn` GIF shows the Captain's full 2.50 s entrance from the game's spawn shaft with a fixed camera. The other GIFs show isolated clips from the body GLB. `Spawn` and `Death` hold the final pose before replaying.
 
 | Spawn | Idle |
 | --- | --- |

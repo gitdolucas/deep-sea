@@ -6,7 +6,7 @@ import path from "node:path";
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 const serveGamePage: Connect.NextHandleFunction = (req, _res, next) => {
-  if (req.url) {
+  if ("url" in req && typeof req.url === "string") {
     req.url = req.url.replace(
       /^\/(?:play\/?|tutorial(?:\/(?:index\.html)?)?)(?=\?|$)/,
       "/play/index.html",

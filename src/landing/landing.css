@@ -289,7 +289,7 @@ button:focus-visible {
 }
 
 .catalog-tile:hover,
-.catalog-tile:focus-visible {
+.catalog-tile:focus-within {
   border-color: var(--accent);
   background: #132334;
 }
@@ -321,6 +321,37 @@ button:focus-visible {
 }
 
 .catalog-tile:hover img { transform: scale(1.07); }
+
+[data-category="defesas"] .catalog-tile__art { aspect-ratio: 1.55; }
+
+.defense-card__attack,
+.defense-card__details,
+#defense-preview {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.defense-card__attack {
+  border-bottom: 1px solid var(--line);
+  cursor: crosshair;
+}
+
+.defense-card__details {
+  position: relative;
+  flex: 1;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.defense-card__attack:focus-visible,
+.defense-card__details:focus-visible,
+#defense-preview:focus-visible { outline-offset: -3px; }
+
+.catalog-tile__art:has(.defense-preview--ready) img,
+.detail__art:has(.defense-preview--ready) #detail-image { visibility: hidden; }
 
 .catalog-tile__art .pixel-art,
 .detail__art .pixel-art {
@@ -437,6 +468,7 @@ html:has(.detail[open]) { overflow: hidden; }
 }
 
 .detail__art {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: 22rem;
@@ -454,14 +486,125 @@ html:has(.detail[open]) { overflow: hidden; }
   filter: drop-shadow(0 1.1rem 1.5rem #0009);
 }
 
+.detail__art .detail__image--fallback { visibility: hidden; }
+
+.enemy-preview,
+.defense-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.defense-preview--ready { visibility: visible; }
+
+#defense-preview {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.defense-card__attack[data-preview-action="stomp"],
+#defense-preview[data-preview-action="stomp"] { cursor: pointer; }
+
+.enemy-preview--ready {
+  visibility: visible;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.enemy-preview:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -3px;
+}
+
+.enemy-preview canvas,
+.defense-preview canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.enemy-preview__hint,
+.defense-preview__hint {
+  position: absolute;
+  z-index: 1;
+  left: 0.85rem;
+  bottom: 0.85rem;
+  margin: 0;
+  padding: 0.42rem 0.65rem;
+  border: 1px solid #62829260;
+  border-radius: 2px;
+  background: #0b1726ed;
+  color: var(--text);
+  font: 400 0.72rem/1.3 var(--mono);
+  pointer-events: none;
+}
+
+.enemy-preview__touch { display: none; }
+
+.enemy-preview__armor {
+  display: block;
+  margin-top: 0.2rem;
+  color: #a3e9ff;
+}
+
+@media (pointer: coarse) {
+  .enemy-preview__touch { display: inline; }
+  .enemy-preview__mouse { display: none; }
+}
+
 .detail__art .pixel-art {
   width: auto;
   height: min(28vh, 12rem);
 }
 
+[data-category="cartas"] .detail__art {
+  align-content: center;
+  gap: 0.7rem;
+  padding-block: 1.25rem;
+}
+
 [data-category="cartas"] .detail__art img {
-  width: min(84%, 32rem);
+  width: min(86%, 36rem);
   border: 1px solid var(--line);
+}
+
+.detail__card-media:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: min(86%, 36rem);
+  color: var(--muted);
+  font: 500 0.72rem/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.detail__card-media button {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  background: #102031;
+  color: var(--text);
+  font: 500 0.76rem/1.4 var(--mono);
+  cursor: pointer;
+}
+
+.detail__card-media button:hover { border-color: var(--accent); }
+
+.detail__card-usage { margin-top: 1.4rem; }
+
+.detail__card-usage p {
+  max-width: 51ch;
+  margin: 0 0 0.65rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-wrap: pretty;
 }
 
 .detail__content {
@@ -506,6 +649,7 @@ html:has(.detail[open]) { overflow: hidden; }
 }
 
 .detail__facts div:only-child { grid-column: 1 / -1; }
+[data-category="cartas"] .detail__facts div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 .detail__facts dt {
   color: var(--muted);
@@ -541,6 +685,96 @@ html:has(.detail[open]) { overflow: hidden; }
 
 .detail__tiers thead { background: #122338; }
 
+.enemy-dossier__base,
+.enemy-dossier__section p {
+  margin: 0 0 0.7rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.enemy-dossier__section { margin-top: 1.75rem; }
+.enemy-dossier__variants { margin-top: 0; }
+
+.enemy-dossier__swatch {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+}
+
+.enemy-dossier__armor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.enemy-dossier__section figure {
+  margin: 0;
+  border: 1px solid var(--line);
+  background: #0c1827;
+}
+
+.enemy-dossier__section img {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  aspect-ratio: 4 / 3;
+}
+
+.enemy-dossier__section figcaption {
+  border-top: 1px solid var(--line);
+  padding: 0.45rem 0.65rem;
+  color: var(--muted);
+  font: 400 0.72rem/1.4 var(--mono);
+}
+
+.enemy-dossier__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.enemy-dossier__controls button,
+.enemy-dossier__controls select {
+  min-height: 2.6rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--text);
+  background: #122338;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.enemy-dossier__controls button:hover,
+.enemy-dossier__controls select:hover { border-color: var(--accent); }
+
+.enemy-dossier__clip img { max-height: 19rem; }
+
+@media (min-width: 821px) {
+  .detail[data-category="inimigos"][open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+  [data-category="inimigos"] .detail__body { min-height: 0; }
+  [data-category="inimigos"] .detail__content {
+    min-height: 0;
+    align-self: stretch;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (max-width: 420px) {
+  .enemy-dossier__variants { font-size: 0.68rem; }
+  .enemy-dossier__variants th,
+  .enemy-dossier__variants td { overflow-wrap: anywhere; }
+}
+
 @media (min-width: 600px) {
   .catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   [data-category="cartas"] .catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -560,6 +794,8 @@ html:has(.detail[open]) { overflow: hidden; }
     border-bottom: 1px solid var(--line);
   }
   .detail__art img { max-height: 86%; }
+  [data-category="cartas"] .detail__art { height: auto; }
+  [data-category="cartas"] .detail__art img { max-height: none; }
   .detail__content { align-self: start; }
 }
 

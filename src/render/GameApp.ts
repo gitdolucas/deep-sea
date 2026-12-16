@@ -3850,20 +3850,22 @@ export class GameApp {
       const entrance = entrances.get(id);
       const e = entrance?.enemy ?? enemies.get(id)!;
       const onIce = frozenGround !== undefined && isInSupplyArea(frozenGround.center, e.getGridPosition());
-      const cannonElapsed = playing ? e.getCannonLiftElapsedSec() : undefined;
+      const cannonElapsed = e.getCannonLiftElapsedSec();
       const stunElapsed = playing ? e.getStunElapsedSec() : undefined;
       const enraged = e.isEnraged();
       const animation = enemyAnimationState({
         spawning: entrance !== undefined,
         dying: !e.isAlive(),
         frost: playing && e.isFrozen(),
-        dizzy: onIce || cannonElapsed !== undefined || stunElapsed !== undefined,
+        air: cannonElapsed !== undefined,
+        slip: onIce,
+        stunned: stunElapsed !== undefined,
         enraged,
       });
       if (animation === "dying") continue;
       const frozen = animation === "frost";
-      const cannonDaze = animation === "dizzy" ? cannonElapsed : undefined;
-      const combatProgress = frozen || cannonDaze !== undefined || stunElapsed !== undefined || aimingAtEnemies
+      const cannonDaze = animation === "air" ? cannonElapsed : undefined;
+      const combatProgress = frozen || stunElapsed !== undefined || aimingAtEnemies
         ? e.getPathProgress() : e.getInterpolatedPathProgress(movementAlpha);
       let vis = this.enemyObjects.get(id);
       if (!vis && e.entranceId) {
@@ -3950,10 +3952,10 @@ export class GameApp {
       const pathYaw = Math.atan2(heading.dx, heading.dz);
       const hadIceTurn = vis.iceSlip !== undefined || vis.iceRecoveryYaw !== undefined;
       let slipDt = 0;
-      if (frozen || cannonDaze !== undefined) {
+      if (frozen || animation === "air") {
         vis.iceSlip = undefined;
         vis.iceRecoveryYaw = undefined;
-      } else if (onIce) {
+      } else if (animation === "slip" && frozenGround) {
         const timeLeft = frozenGround.remainingSec;
         const slip = vis.iceSlip ??= {
           startedAt: timeLeft, timeLeft, angle: 0, pathYaw,
@@ -3982,8 +3984,8 @@ export class GameApp {
         MAP_TILE_SURFACE_Y,
       );
       const slowed = e.isVibrationSlowed();
-      const showEnrage = animation === "enraged";
-      if (!this.mapBoardIntroActive && !frozen && (slowed || showEnrage)) {
+      const showEnrage = animation === "run";
+      if (!this.mapBoardIntroActive && !frozen && animation !== "air" && (slowed || showEnrage)) {
         const effect = slowed && showEnrage ? "both" : (showEnrage ? "enrage" : "slow");
         this.enemyTrails.record(id, w, heading, e.enemyType, progress * vis.pathLength, effect);
       }
@@ -4002,7 +4004,7 @@ export class GameApp {
         vis.body.rotation.set(0, 0, 0);
         if (vis.spriteBillboard) vis.spriteBillboard.material.rotation = 0;
       }
-      const groundedDaze = animation === "dizzy" && cannonDaze === undefined ? slipElapsed ?? stunElapsed : undefined;
+      const groundedDaze = animation === "slip" ? slipElapsed : animation === "stun" ? stunElapsed : undefined;
       let dazeWeight = 0;
       if (cannonDaze !== undefined) {
         poseEnemyCannonDaze(vis, cannonDaze, e.getCannonLiftWeight());
@@ -4035,18 +4037,17 @@ export class GameApp {
           this.clearEnemySupplyTint(vis);
           this.enemyArmorBreakFx.shatter(vis.root, vis.armor, e.enemyType, MAP_TILE_SURFACE_Y, cardArmorIds?.has(id));
         }
-        if (!frozen) {
+        if (animation !== "frost" && animation !== "spawning") {
           faceEnemyModel(vis.model, heading);
           vis.model.rotation.y += slipAngle;
           if (vis.motion) {
-            const distance = cannonDaze !== undefined ? 0 : Math.max(0, progress - vis.pathProgress) * vis.pathLength;
-            const dizzy = cannonDaze !== undefined ? "cannon" : groundedDaze !== undefined ? "ground" : undefined;
-            stepEnemyModelMotion(vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, showEnrage, Boolean(slip), dizzy);
+            const distance = Math.max(0, progress - vis.pathProgress) * vis.pathLength;
+            stepEnemyModelMotion(vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, animation);
           }
         }
       } else if (!frozen) {
         if (slip) vis.spriteTime -= slipDt;
-        else if (animation !== "dizzy") vis.spriteTime += spriteDt;
+        else if (animation === "walk" || animation === "run") vis.spriteTime += spriteDt;
         const c = Math.cos(slipAngle);
         const s = Math.sin(slipAngle);
         const facing = { dx: heading.dx * c + heading.dz * s, dz: heading.dz * c - heading.dx * s };
@@ -4057,7 +4058,7 @@ export class GameApp {
         }
       }
       const dazeElapsed = cannonDaze ?? groundedDaze;
-      if (dazeElapsed !== undefined && !this.mapBoardIntroActive) {
+      if (playing && dazeElapsed !== undefined && !this.mapBoardIntroActive) {
         this.enemyDaze.record(vis, e.enemyType, dazeElapsed, dazeWeight);
       }
       if (frozen) {

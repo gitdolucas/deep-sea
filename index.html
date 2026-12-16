@@ -40,7 +40,7 @@
       <a class="site-header__play" href="/play">Jogar <span aria-hidden="true">↗</span></a>
     </header>
 
-    <main id="conteudo">
+    <main id="conteudo" tabindex="-1">
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero__art" aria-hidden="true"></div>
         <div class="hero__content">
@@ -76,6 +76,22 @@
       <div class="detail__body">
         <div class="detail__art">
           <img id="detail-image" alt="" />
+          <div class="detail__card-media" id="detail-card-media" hidden>
+            <span>Efeito em jogo</span>
+            <button id="detail-card-motion" type="button">Reproduzir GIF</button>
+          </div>
+          <button type="button" id="defense-preview" class="defense-preview"
+            aria-label="Disparar com os níveis 1, 2 e 3 da defesa">
+            <span class="defense-preview__hint" aria-hidden="true">Dispare no ponto escolhido</span>
+          </button>
+          <div id="enemy-preview" class="enemy-preview" role="group"
+            aria-label="Prévia 3D do inimigo. Use as setas para guiar o grupo e Enter para ativar a fúria." inert>
+            <p class="enemy-preview__hint">
+              <span class="enemy-preview__mouse">Mova para guiar · clique para ativar fúria</span>
+              <span class="enemy-preview__touch">Toque para guiar e ativar fúria</span>
+              <span class="enemy-preview__armor">Escudo azul · armadura por 5 s</span>
+            </p>
+          </div>
         </div>
         <div class="detail__content">
           <p class="eyebrow" id="detail-role"></p>

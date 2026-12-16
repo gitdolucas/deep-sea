@@ -28,7 +28,7 @@ export async function playLoreScene(
     height: 1,
     gameplayEffects: true,
   });
-  const camera = new THREE.PerspectiveCamera(50, 1, .045, 145);
+  const camera = new THREE.PerspectiveCamera(50, 1, .045, 1300);
   const origin = mapGridOrigin(LORE_MAP);
   const [, , , , , tileModels] = assets;
   const staging = createLoreStaging(tileModels);
@@ -64,7 +64,7 @@ export async function playLoreScene(
 
   function stage(scene: THREE.Scene, defenses: ReadonlyMap<string, { root: THREE.Group }>): void {
     if (!installed) {
-      scene.add(staging.root, ocean.mesh);
+      scene.add(staging.root, ocean.root);
       scene.background = skyColor;
       scene.fog = fog;
       installed = true;

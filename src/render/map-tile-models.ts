@@ -103,10 +103,14 @@ async function loadMapTileModel(url: string): Promise<MapTileModel> {
   return readModel(scene);
 }
 
-export async function loadMapTileModels(decorations?: readonly DecorationDefinition[]): Promise<MapTileModels> {
+export async function loadMapTileModels(
+  decorations?: readonly DecorationDefinition[],
+  tileNames?: ReadonlySet<string>,
+): Promise<MapTileModels> {
   const needed = decorations && new Set(decorations.map(largePropModelName));
   const entries = await Promise.all(Object.entries(urls).map(async ([path, url]) => {
     const name = path.slice(path.lastIndexOf("/") + 1, -4);
+    if (tileNames && !tileNames.has(name)) return [name, undefined] as const;
     if (needed && /-(2x2|3x3)$/.test(name) && !needed.has(name)) return [name, undefined] as const;
     let load = loads.get(name);
     if (!load) {

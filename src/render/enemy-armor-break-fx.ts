@@ -85,7 +85,7 @@ function getArmorParts(geometry: THREE.BufferGeometry): number[][] {
 }
 
 function makeFragment(
-  armor: THREE.SkinnedMesh,
+  armor: THREE.Mesh,
   vertices: readonly number[],
   center: THREE.Vector3,
   floorY: number,
@@ -165,13 +165,20 @@ export class EnemyArmorBreakFx {
 
   constructor(private readonly scene: THREE.Scene) {}
 
-  shatter(root: THREE.Group, armor: THREE.SkinnedMesh, type: EnemyTypeKey, floorY: number, fromCard = false): void {
+  shatter(
+    root: THREE.Group,
+    armor: THREE.Mesh,
+    type: EnemyTypeKey,
+    floorY: number,
+    fromCard = false,
+    bindGeometry = armor.geometry,
+  ): void {
     if (!armor.visible) return;
     root.updateMatrixWorld(true);
     armor.visible = false;
     const center = root.getWorldPosition(new THREE.Vector3());
     const profile = PROFILES[type];
-    for (const vertices of getArmorParts(armor.geometry).slice(0, profile.pieces)) {
+    for (const vertices of getArmorParts(bindGeometry).slice(0, profile.pieces)) {
       if (this.fragments.length >= MAX_FRAGMENTS) this.remove(0);
       const fragment = makeFragment(armor, vertices, center, floorY, profile);
       fragment.fromCard = fromCard;

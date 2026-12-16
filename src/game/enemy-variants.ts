@@ -63,7 +63,9 @@ export function enemyShieldRatio(group: {
 }
 
 /** Actual spawn values after applying both wave and variant modifiers. */
-export function enemySpawnStats(group: WaveGroupDefinition) {
+export function enemySpawnStats(group: Pick<WaveGroupDefinition,
+  "enemyType" | "variant" | "armored" | "hpMultiplier" | "speedMultiplier"
+>) {
   const baseHp = ENEMY_BASE_MAX_HP[group.enemyType];
   const variant = ENEMY_VARIANTS[group.enemyType][group.variant ?? "standard"];
   const maxHp = Math.max(

@@ -48,7 +48,7 @@ Studio renders use the materials from the exported GLBs.
 
 | GLB clip | Duration | Motion |
 |----------|----------|--------|
-| `Spawn` | 1.75 s | Rises nose first from the shaft, loops, then levels out. |
+| `Spawn` | 3.25 s | Rises nose first from the shaft. The spine follows the head through the loop and settles into the idle pose. |
 | `Idle` | 2.50 s | Hovers with a small head nod and tail wave. |
 | `Swim` | 1.25 s | Sends a lateral wave down the spine while the head stays on the travel axis. |
 | `Float` | 2.00 s | Corkscrews around the forward axis with a wave through the full spine. |
@@ -59,7 +59,7 @@ Durations are exported clip lengths. `Float` is the usual travel pose. Path dist
 
 ### Animation previews
 
-GIFs show isolated clips from the body GLB. `Spawn` and `Death` hold the final pose before replaying.
+The `Spawn` GIF shows the current clip in the game's spawn shaft. The other GIFs show isolated clips from the body GLB. `Spawn` and `Death` hold the final pose before replaying.
 
 | Spawn | Idle |
 | --- | --- |

@@ -119,7 +119,7 @@ export class VibrationZoneRipples {
   private dirty = false;
   private lastVisiblePulse = -1;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Object3D) {
     const material = new THREE.ShaderMaterial({
       uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uPulseAge: this.age },
       vertexShader: VERTEX,

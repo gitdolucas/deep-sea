@@ -4,6 +4,7 @@ import type { EnemyTypeKey } from "../game/types.js";
 import { COLORS, ENEMY_DAZE_FX, ENEMY_FLOAT } from "./constants.js";
 import {
   createEnemyModel,
+  type EnemyLocomotion,
   type EnemyModelMotion,
   type EnemyModels,
 } from "./enemy-models.js";
@@ -45,20 +46,24 @@ export interface EnemyVisualBuild {
   iceStun?: { elapsedSec: number; recoverySec?: number };
 }
 
-type EnemyAnimationState = "spawning" | "dying" | "frost" | "dizzy" | "enraged" | "walking";
+type EnemyAnimationState = "spawning" | "dying" | "frost" | EnemyLocomotion;
 
 export function enemyAnimationState(flags: {
   spawning: boolean;
   dying: boolean;
   frost: boolean;
-  dizzy: boolean;
+  air: boolean;
+  slip: boolean;
+  stunned: boolean;
   enraged: boolean;
 }): EnemyAnimationState {
   if (flags.spawning) return "spawning";
   if (flags.dying) return "dying";
   if (flags.frost) return "frost";
-  if (flags.dizzy) return "dizzy";
-  return flags.enraged ? "enraged" : "walking";
+  if (flags.air) return "air";
+  if (flags.slip) return "slip";
+  if (flags.stunned) return "stun";
+  return flags.enraged ? "run" : "walk";
 }
 
 const ICE_STUN_BLEND_IN_SEC = 0.12;

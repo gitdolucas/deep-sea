@@ -124,10 +124,13 @@ describe("status effects (docs/combat.md §5)", () => {
     expect(e.getCannonLiftYOffset()).toBeGreaterThan(0);
     e.tickMovement(CANNON_FIELD[2].durationSec - 0.5 + CANNON_LIFT_FALL_SEC * 0.5);
     expect(e.getPathProgress()).toBe(p);
+    expect(e.getCannonLiftElapsedSec()).toBeDefined();
+    expect(e.getInterpolatedPathProgress(0.5)).toBe(p);
     expect(e.getCannonLiftYOffset()).toBeGreaterThan(0);
     e.tickMovement(CANNON_LIFT_FALL_SEC * 0.5 + 0.02);
     expect(e.getPathProgress()).toBeGreaterThan(p);
     expect(e.getCannonLiftYOffset()).toBe(0);
+    expect(e.getCannonLiftElapsedSec()).toBeUndefined();
   });
 
   it("catches a fast enemy between ticks and respects expiry at a later crossing", () => {
@@ -140,6 +143,7 @@ describe("status effects (docs/combat.md §5)", () => {
     const missed = stoneclaw(input);
     caught.tickMovement(1.30, [{ center: [5, 0], level: 1, ageSec: 0 }]);
     expect(caught.getGridPosition()).toEqual([3.5, 0]);
+    expect(caught.getGridPosition(caught.getInterpolatedPathProgress(0.25))).toEqual([3.5, 0]);
     expect(caught.getCannonLiftYOffset()).toBeGreaterThan(0);
     missed.tickMovement(1.30, [{ center: [5, 0], level: 1, ageSec: 0.55 }]);
     expect(missed.getGridPosition()[0]).toBeCloseTo(6.75);

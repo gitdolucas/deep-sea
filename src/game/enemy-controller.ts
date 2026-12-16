@@ -91,6 +91,7 @@ export class EnemyController {
 
   /** Sample the path between movement ticks without changing combat state. */
   getInterpolatedPathProgress(alpha: number): number {
+    if (this.getCannonMovementPauseSec() > 1e-8) return this.pathProgress;
     return this.previousPathProgress +
       (this.pathProgress - this.previousPathProgress) * this.clamp(alpha, 0, 1);
   }
@@ -231,7 +232,7 @@ export class EnemyController {
   }
 
   getCannonLiftElapsedSec(): number | undefined {
-    return this.cannonHoldRemainingSec > 1e-8 || this.cannonLift > 1e-8 ? this.cannonLiftElapsedSec : undefined;
+    return this.getCannonMovementPauseSec() > 1e-8 ? this.cannonLiftElapsedSec : undefined;
   }
 
   getCannonLiftWeight(): number {
@@ -355,9 +356,12 @@ export class EnemyController {
   }
 
   private getMovementPauseSec(): number {
+    return Math.max(this.stunRemaining, this.freezeRemaining, this.getCannonMovementPauseSec());
+  }
+
+  private getCannonMovementPauseSec(): number {
     const liftAtRelease = Math.min(1, this.cannonLift + this.cannonHoldRemainingSec / CANNON_LIFT_RISE_SEC);
-    return Math.max(this.stunRemaining, this.freezeRemaining,
-      this.cannonHoldRemainingSec + liftAtRelease * CANNON_LIFT_FALL_SEC);
+    return this.cannonHoldRemainingSec + liftAtRelease * CANNON_LIFT_FALL_SEC;
   }
 
   private advanceMovementTimers(dt: number): void {

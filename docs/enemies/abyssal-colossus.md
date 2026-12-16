@@ -71,7 +71,7 @@ Durations are exported clip lengths. `Float` is the usual travel pose. Path dist
 
 ### Animation previews
 
-GIFs show isolated clips from the body GLB. `Spawn` and `Death` hold the final pose before replaying.
+The `Spawn` GIF shows the Abyssal Colossus emerging from the game's spawn shaft with a fixed camera. The other GIFs show isolated clips from the body GLB. `Spawn` and `Death` hold the final pose before replaying.
 
 | Spawn | Idle |
 | --- | --- |

@@ -25,12 +25,15 @@ const ALL_ENEMY_TYPES: EnemyTypeKey[] = [
 ];
 
 it("keeps the highest-priority enemy animation active when states overlap", () => {
-  const flags = { spawning: true, dying: true, frost: true, dizzy: true, enraged: true };
-  for (const state of ["spawning", "dying", "frost", "dizzy", "enraged"] as const) {
+  const flags = { spawning: true, dying: true, frost: true, air: true, slip: true, stunned: true, enraged: true };
+  for (const [state, flag] of [
+    ["spawning", "spawning"], ["dying", "dying"], ["frost", "frost"], ["air", "air"],
+    ["slip", "slip"], ["stun", "stunned"], ["run", "enraged"],
+  ] as const) {
     expect(enemyAnimationState(flags)).toBe(state);
-    flags[state] = false;
+    flags[flag] = false;
   }
-  expect(enemyAnimationState(flags)).toBe("walking");
+  expect(enemyAnimationState(flags)).toBe("walk");
 });
 
 describe("EnemyArmorBreakFx", () => {
@@ -281,23 +284,27 @@ describe("createEnemyVisual", () => {
     expect(bone.position.y).toBeCloseTo(-0.6);
     finishEnemyModelEntrance(motion!, spawn);
     expect(bone.position.y).toBe(0);
-    stepEnemyModelMotion(motion!, 0.125, 0.125, false);
+    stepEnemyModelMotion(motion!, 0.125, 0.125, "walk");
     expect(bone.position.y).toBeCloseTo(0.2);
     expect(motion!.float!.action.getEffectiveWeight()).toBe(0);
 
-    stepEnemyModelMotion(motion!, 0.125, 0.125, false, true);
+    stepEnemyModelMotion(motion!, 0.125, 0.125, "slip");
     expect(bone.position.y).toBeCloseTo(0.1);
-    stepEnemyModelMotion(motion!, 0, 0.125, false);
+    stepEnemyModelMotion(motion!, 0, 0.125, "walk");
     expect(bone.position.y).toBeCloseTo(0);
-    stepEnemyModelMotion(motion!, 0, 0.125, false, false, "cannon");
+    stepEnemyModelMotion(motion!, 0, 0.125, "air");
     expect(motion!.float!.action.getEffectiveWeight()).toBe(1);
     expect(motion!.move.getEffectiveWeight()).toBe(0);
     expect(motion!.idle.getEffectiveWeight()).toBe(0);
     const floatingHeight = bone.position.y;
-    stepEnemyModelMotion(motion!, 0, 0.125, false, false, "cannon");
+    const airborneStride = motion!.move.time;
+    stepEnemyModelMotion(motion!, 0.25, 0.125, "air");
     expect(bone.position.y - floatingHeight).toBeCloseTo(0.125);
-    stepEnemyModelMotion(motion!, 0, 0.25, false);
+    expect(motion!.move.time).toBe(airborneStride);
+    stepEnemyModelMotion(motion!, 0.01, 0.016, "slip");
     expect(motion!.float!.action.getEffectiveWeight()).toBe(0);
+    expect(motion!.move.time).toBeCloseTo(THREE.MathUtils.euclideanModulo(airborneStride - .02, 1));
+    stepEnemyModelMotion(motion!, 0, 0.25, "walk");
 
     const death = startEnemyModelDeath(motion!)!;
     stepEnemyModelDeath(motion!, death, 0.05);
@@ -369,30 +376,30 @@ describe("createEnemyVisual", () => {
       return firstArmor.getVertexPosition(0, new THREE.Vector3()).y;
     };
 
-    stepEnemyModelMotion(first.motion!, 0.25, 0.2, false);
+    stepEnemyModelMotion(first.motion!, 0.25, 0.2, "walk");
     expect(first.motion!.move.time).toBe(0.5);
     expect(firstFoot.position.y).toBeCloseTo(0.2);
     expect(armorHeight()).toBeCloseTo(0.2);
     expect(secondSkin.skeleton.bones[0]!.position.y).toBe(0);
     expect(foot.position.y).toBe(0);
 
-    stepEnemyModelMotion(plain.motion!, 0.25, 0.2, false);
+    stepEnemyModelMotion(plain.motion!, 0.25, 0.2, "walk");
     const plainFoot = (plain.model!.children[0] as THREE.SkinnedMesh).skeleton.bones[0]!;
     expect(plainFoot.position.y).toBeCloseTo(0.2);
     expect(plain.motion!.enraged!.action.getEffectiveWeight()).toBe(0);
-    stepEnemyModelMotion(plain.motion!, 0.125, 0.2, false, true);
+    stepEnemyModelMotion(plain.motion!, 0.125, 0.2, "slip");
     expect(plain.motion!.move.time).toBeCloseTo(0.25);
-    stepEnemyModelMotion(plain.motion!, 0.25, 0.2, false, true);
+    stepEnemyModelMotion(plain.motion!, 0.25, 0.2, "slip");
     expect(plain.motion!.move.time).toBeCloseTo(0.75);
 
-    stepEnemyModelMotion(first.motion!, 0, 0.2, false);
+    stepEnemyModelMotion(first.motion!, 0, 0.2, "walk");
     expect(first.motion!.move.time).toBe(0.5);
     expect(firstFoot.position.y).toBeCloseTo(0);
 
-    stepEnemyModelMotion(first.motion!, 0.125, 0.0625, true);
+    stepEnemyModelMotion(first.motion!, 0.125, 0.0625, "run");
     expect(first.motion!.enraged!.action.getEffectiveWeight()).toBeCloseTo(0.25);
     expect(first.motion!.enraged!.action.time).toBeCloseTo(0.5 + 0.125 / 0.375);
-    stepEnemyModelMotion(first.motion!, 0.25 * (1 - first.motion!.move.time + 0.5), 0.2, true);
+    stepEnemyModelMotion(first.motion!, 0.25 * (1 - first.motion!.move.time + 0.5), 0.2, "run");
     expect(firstFoot.position.y).toBeCloseTo(0.6);
 
     const death = startEnemyModelDeath(first.motion!)!;

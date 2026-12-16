@@ -59,6 +59,8 @@ export interface EnemyModelMotion {
   weight: number;
 }
 
+export type EnemyLocomotion = "air" | "slip" | "stun" | "run" | "walk";
+
 const loads = new Map<EnemyTypeKey, Promise<EnemyModelAsset | null>>();
 const armorLoads = new WeakMap<EnemyModelAsset, Promise<EnemyModelVariant | null>>();
 
@@ -270,33 +272,34 @@ export function stepEnemyModelMotion(
   motion: EnemyModelMotion,
   distance: number,
   dt: number,
-  isEnraged: boolean,
-  backwards = false,
-  dizzy?: "ground" | "cannon",
+  locomotion: EnemyLocomotion,
 ): void {
   const blendDelta = MOTION_BLEND_PER_SEC * dt;
   const { enraged, float } = motion;
+  const airborne = locomotion === "air";
+  const gaitStopped = airborne || locomotion === "stun";
+  const sliding = locomotion === "slip";
   let stride = motion.stride;
   if (enraged) {
-    enraged.blend = dizzy ? 0 : THREE.MathUtils.clamp(enraged.blend + (isEnraged ? blendDelta : -blendDelta), 0, 1);
+    enraged.blend = gaitStopped || sliding ? 0 : THREE.MathUtils.clamp(
+      enraged.blend + (locomotion === "run" ? blendDelta : -blendDelta), 0, 1,
+    );
     stride = THREE.MathUtils.lerp(stride, enraged.stride, enraged.blend);
   }
-  if (float && (float.blend > 0 || dizzy === "cannon")) {
-    const rate = motion.stride / stride;
-    float.action.time = (float.action.time + dt * rate) % float.action.getClip().duration;
-    float.blend = dizzy === "cannon" ? 1 : Math.max(0, float.blend - blendDelta);
+  if (float) {
+    if (airborne) float.action.time = (float.action.time + dt) % float.action.getClip().duration;
+    float.blend = airborne ? 1 : 0;
   }
 
   // Keep both gaits on the same stride phase during the crossfade.
   const moveDuration = motion.move.getClip().duration;
-  const stridePhase = distance / stride * (backwards ? -1 : 1);
+  const stridePhase = gaitStopped ? 0 : distance / stride * (sliding ? -1 : 1);
   const phase = THREE.MathUtils.euclideanModulo(motion.move.time / moveDuration + stridePhase, 1);
   motion.move.time = phase * moveDuration;
   if (enraged) enraged.action.time = phase * enraged.action.getClip().duration;
   motion.idle.time = (motion.idle.time + dt) % motion.idle.getClip().duration;
   const blend = distance > 1e-6 ? blendDelta : -blendDelta;
-  motion.weight = THREE.MathUtils.clamp(motion.weight + blend, 0, 1);
-  if (float && dizzy === "ground") float.blend = 0;
+  motion.weight = gaitStopped ? 0 : THREE.MathUtils.clamp(motion.weight + blend, 0, 1);
   setLocomotionWeights(motion, 1);
   motion.mixer.update(0);
 }
