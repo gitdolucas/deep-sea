@@ -147,6 +147,48 @@
         font-family: var(--font-ui);
       }
 
+      .map-camera-rotate {
+        position: fixed;
+        z-index: 12;
+        left: max(12px, env(safe-area-inset-left, 0px));
+        bottom: max(12px, env(safe-area-inset-bottom, 0px), var(--ogp-safe-bottom-inset, 0px), var(--rotate-hud-clearance, 0px));
+        min-width: 56px;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 0 8px;
+        border: 1px solid rgba(62, 232, 255, 0.35);
+        border-radius: var(--radius);
+        background: var(--panel);
+        color: var(--biolume);
+        font: 700 0.75rem var(--font-ui);
+        pointer-events: auto;
+        touch-action: manipulation;
+        cursor: pointer;
+      }
+
+      .map-camera-rotate__icon {
+        font-size: 1.35rem;
+        line-height: 1;
+      }
+
+      .map-camera-rotate:hover:not(:disabled) {
+        border-color: var(--biolume);
+        color: var(--pulse);
+      }
+
+      .map-camera-rotate:focus-visible {
+        outline: none;
+        box-shadow: var(--focus-ring);
+      }
+
+      .map-camera-rotate:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+
       /* Maximize map chrome while placing: rails + tips hidden; #placementDock stays visible */
       #gameHud.hud--placement-minimal .hud-mission-rail__panel,
       #gameHud.hud--placement-minimal .hud-right-rail__panel {
@@ -5851,6 +5893,11 @@
           </section>
         </div>
       </aside>
+
+      <button type="button" id="rotateMapCamera" class="map-camera-rotate" aria-label="Rotate camera 90°" title="Rotate camera 90°">
+        <span class="map-camera-rotate__icon" aria-hidden="true">↻</span>
+        <span aria-hidden="true">90°</span>
+      </button>
 
       <div id="placementDock" class="placement-dock" hidden>
         <div

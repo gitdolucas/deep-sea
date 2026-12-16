@@ -62,6 +62,7 @@ export const COLORS = {
 
 /** Rest camera offset from the map center, also used by the campaign lens. */
 export const MAP_CAMERA_OFFSET = [6, 14, 12] as const;
+export const MAP_CAMERA_TURN_SEC = 0.26;
 
 /** Dimensions in tile units, at the camera-facing corner of a defense cell. */
 export const DEFENSE_LEVEL_MARKER = {
