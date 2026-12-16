@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { auraRadiusTiles, CANNON_ARC_GRAVITY, CANNON_FIELD, CANNON_FIELD_FADE_SEC, CANNON_LAUNCH_ANGLE_RAD } from "../game/combat-balance.js";
 import { spawnCannonProjectile } from "../game/cannon-projectiles.js";
 import { MINIMAL_MAP_DOCUMENT } from "../game/minimal-map-document.js";
-import type { DefenseLevel, DefenseTypeKey, GridPos } from "../game/types.js";
+import type { DefenseLevel, GridPos } from "../game/types.js";
 import { createArcSpineLightningLine } from "../render/arc-spine-chain-fx.js";
 import { MAP_TILE_SURFACE_Y } from "../render/board.js";
 import { CannonAttackFx, type CannonVisualProjectile } from "../render/cannon-attack-fx.js";
@@ -10,6 +10,7 @@ import { COLORS } from "../render/constants.js";
 import { TideheartLaserBeam } from "../render/tideheart-laser-beam-fx.js";
 import { VIBRATION_GONG_STOMP_SEC } from "../render/vibration-gong-timing.js";
 import { VibrationZoneRipples } from "../render/vibration-zone-ripples.js";
+import type { PreviewDefenseType } from "./catalog.js";
 
 export type PreviewShot = { level: DefenseLevel; center: THREE.Vector3; origins: THREE.Vector3[] };
 export type PreviewAttack = {
@@ -110,38 +111,14 @@ function makeVibrationAttack(scene: THREE.Scene, shots: readonly PreviewShot[]):
   };
 }
 
-function makeInkAttack(scene: THREE.Scene, shots: readonly PreviewShot[]): PreviewAttack {
-  const group = new THREE.Group();
-  const rings = shots.map(({ center, level }) => {
-    const ring = makeEffectMesh(ringGeometry, 0xa673ff);
-    ring.position.copy(center);
-    ring.position.y = 0.018;
-    group.add(ring);
-    return { ring, level };
-  });
-  scene.add(group);
-  return {
-    duration: 0.79, stillFrame: 0.16,
-    update(age) {
-      for (const { ring, level } of rings) {
-        const fade = 1 - THREE.MathUtils.smoothstep(age, 0.04, 0.7);
-        ring.scale.setScalar(0.15 + THREE.MathUtils.smoothstep(age, 0, 0.65) * (0.34 + level * 0.047));
-        ring.material.opacity = fade * 0.86;
-      }
-    },
-    dispose: () => disposeEffects(group),
-  };
-}
-
 export function makePreviewAttack(
   scene: THREE.Scene,
   camera: THREE.Camera,
-  type: DefenseTypeKey,
+  type: PreviewDefenseType,
   shots: readonly PreviewShot[],
   target: THREE.Vector3 | null,
 ): PreviewAttack {
   if (type === "vibration_zone") return makeVibrationAttack(scene, shots);
-  if (type === "ink_veil") return makeInkAttack(scene, shots);
   if (!target) throw new Error("A directed preview attack needs a target");
   if (type === "current_cannon") return makeCannonAttack(scene, shots, target);
 

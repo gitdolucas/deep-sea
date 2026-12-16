@@ -265,7 +265,7 @@ test("clearing First Spark unlocks Bubble Narrows and Bubble Shotgun after reloa
   await expect(page.locator("#descentProgress")).toHaveText("1 / 4 cleared");
 
   await page.goto("/play?difficulty=normal");
-  await expect(page.getByRole("heading", { name: "Deep Abyss" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Normal", exact: true })).toBeVisible();
   await expect(phases).toHaveCount(15);
   await expect(page.locator(".descent-node:disabled")).toHaveCount(15);
   await expect(page.locator("#descentProgress")).toHaveText("0 / 15 cleared");

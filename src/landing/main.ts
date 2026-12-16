@@ -35,13 +35,13 @@ function showSupplyGif(entry: CatalogEntry, id: NonNullable<CatalogEntry["supply
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   previewRequest = request;
   cardMedia.hidden = false;
-  detailImage.alt = `Demonstração de ${entry.name}`;
+  detailImage.alt = `${entry.name} demonstration`;
   let playing = false;
 
   function setPlaying(active: boolean): void {
     playing = active;
     detailImage.src = active ? `${supplyCardMedia}${id}.gif` : entry.image;
-    cardMotion.textContent = active ? "Pausar GIF" : "Reproduzir GIF";
+    cardMotion.textContent = active ? "Pause GIF" : "Play GIF";
   }
 
   cardMotion.addEventListener("click", () => setPlaying(!playing), { signal });
@@ -66,7 +66,7 @@ async function showSupplyCard(entry: CatalogEntry, { id }: NonNullable<CatalogEn
     detailImage.classList.add("detail__image--fallback");
     await mountSupplyPreview(supplyPreview, id, request.signal, fallback);
   } catch (error) {
-    if (!request.signal.aborted) console.warn("Não foi possível carregar a prévia 3D da carta.", error);
+    if (!request.signal.aborted) console.warn("Could not load the 3D supply card preview.", error);
     fallback();
   }
 }
@@ -76,9 +76,9 @@ function supplyCardInstructions(instructions: string): HTMLElement {
   section.className = "detail__card-usage";
   const heading = document.createElement("h3");
   heading.className = "detail__stats-title";
-  heading.textContent = "Como usar";
+  heading.textContent = "How to use";
   const loadout = document.createElement("p");
-  loadout.textContent = "Escolha uma carta do estoque no briefing da missão. Cada ativação bem-sucedida gasta a carta equipada.";
+  loadout.textContent = "Choose a card from your inventory during the mission briefing. Each successful use consumes the equipped card.";
   const use = document.createElement("p");
   use.textContent = instructions;
   section.append(heading, loadout, use);
@@ -107,7 +107,7 @@ async function showEnemyPreview(enemyType: NonNullable<CatalogEntry["enemyType"]
   } catch (error) {
     if (!request.signal.aborted) {
       stopPreview();
-      console.warn("Não foi possível carregar a prévia 3D.", error);
+      console.warn("Could not load the 3D preview.", error);
     }
   }
 }
@@ -124,7 +124,7 @@ async function showDefensePreview(
     const { mountDefensePreview } = await import("./defense-preview.js");
     await mountDefensePreview(host, type, pointerArea, signal);
   } catch (error) {
-    if (!signal?.aborted) console.warn("Não foi possível carregar a prévia da defesa.", error);
+    if (!signal?.aborted) console.warn("Could not load the defense preview.", error);
   }
 }
 
@@ -157,7 +157,7 @@ function statList(stats: CatalogEntry["stats"]): HTMLDListElement {
 function tierTable({ headers, rows }: NonNullable<CatalogEntry["tiers"]>): HTMLTableElement {
   const table = document.createElement("table");
   table.className = "detail__tiers";
-  table.createCaption().textContent = "Atributos por nível";
+  table.createCaption().textContent = "Stats by level";
   const headerRow = table.createTHead().insertRow();
   for (const label of headers) {
     const cell = document.createElement("th");
@@ -184,21 +184,20 @@ function openDetail(entry: CatalogEntry, category: string, trigger: HTMLButtonEl
   detail.dataset.category = category;
   detailImage.src = entry.image;
   detailImage.alt = "";
-  detailImage.classList.toggle("pixel-art", entry.pixelArt === true);
   detailRole.textContent = entry.role;
   detailTitle.textContent = entry.name;
   detailDescription.textContent = entry.description;
 
   const title = document.createElement("h3");
   title.className = "detail__stats-title";
-  title.textContent = "Ficha técnica";
+  title.textContent = "Stats";
   detailStats.replaceChildren(title, statList(entry.stats));
   if (entry.tiers) detailStats.append(tierTable(entry.tiers));
   if (entry.supplyCard) detailStats.append(supplyCardInstructions(entry.supplyCard.instructions));
   if (entry.enemyType) {
     const base = document.createElement("p");
     base.className = "enemy-dossier__base";
-    base.textContent = "Variante padrão com multiplicadores de onda de 1×.";
+    base.textContent = "Standard variant with 1× wave multipliers.";
     title.after(base);
     detailStats.append(...enemyDossier(entry.enemyType, entry.image));
     detailContent.tabIndex = 0;
@@ -234,7 +233,6 @@ for (const { id, title, entries } of catalog) {
     const button = tile.querySelector("button")!;
     const image = tile.querySelector("img")!;
     image.src = entry.image;
-    image.classList.toggle("pixel-art", entry.pixelArt === true);
     const name = tile.querySelector<HTMLElement>(".catalog-tile__name")!;
     name.textContent = entry.name;
     if (entry.defenseType) {
@@ -244,8 +242,8 @@ for (const { id, title, entries } of catalog) {
       const attack = document.createElement("button");
       attack.className = `${art.className} defense-card__attack`;
       attack.type = "button";
-      attack.title = "Testar ataque";
-      attack.setAttribute("aria-label", "Testar ataque");
+      attack.title = "Test attack";
+      attack.setAttribute("aria-label", "Test attack");
       name.id = `defense-name-${entry.defenseType}`;
       attack.setAttribute("aria-describedby", name.id);
       const host = document.createElement("span");

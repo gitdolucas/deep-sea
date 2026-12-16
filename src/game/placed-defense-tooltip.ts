@@ -31,7 +31,7 @@ const DEFENSE_DISPLAY: Record<DefenseTypeKey, string> = {
   ink_veil: "Ink Veil",
 };
 
-const TIDEHEART_BONUS_FORMAT = new Intl.NumberFormat("en", {
+const TIDEHEART_BONUS_FORMAT = new Intl.NumberFormat("en-US", {
   style: "percent",
   signDisplay: "always",
   minimumFractionDigits: 1,

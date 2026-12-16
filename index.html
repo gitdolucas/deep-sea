@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en-US">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#060c17" />
-    <title>Deep Abyss TD | Defenda a Cidadela de Poseidon</title>
-    <meta name="description" content="Defenda a Cidadela de Poseidon em Deep Abyss TD, um tower defense no fundo do oceano. Explore os inimigos, as defesas e as cartas do jogo." />
+    <title>Deep Abyss TD | Defend the Poseidon Citadel</title>
+    <meta name="description" content="Defend the Poseidon Citadel in Deep Abyss TD, an underwater tower defense game. Explore its enemies, defenses, and supply cards." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Deep Abyss TD" />
-    <meta property="og:description" content="Defenda a Cidadela de Poseidon em um tower defense no fundo do oceano." />
+    <meta property="og:description" content="Defend the Poseidon Citadel in an underwater tower defense game." />
     <meta property="og:image" content="%BASE_URL%assets/splash/deep-abyss-og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -28,34 +28,34 @@
     </script>
   </head>
   <body>
-    <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+    <a class="skip" href="#conteudo">Skip to content</a>
     <header class="site-header">
       <a class="wordmark" href="/">
         <span class="wordmark__mark" aria-hidden="true">♦</span>
         Deep Abyss <span class="wordmark__td">TD</span>
       </a>
-      <nav aria-label="Navegação principal">
-        <a href="#guia">Guia do abismo</a>
+      <nav aria-label="Main navigation">
+        <a href="#guia">Guide to the Abyss</a>
       </nav>
-      <a class="site-header__play" href="/play">Jogar <span aria-hidden="true">↗</span></a>
+      <a class="site-header__play" href="/play">Play <span aria-hidden="true">↗</span></a>
     </header>
 
     <main id="conteudo" tabindex="-1">
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero__art" aria-hidden="true"></div>
         <div class="hero__content">
-          <p class="eyebrow hero__eyebrow">Tower defense submarino</p>
+          <p class="eyebrow hero__eyebrow">Underwater tower defense</p>
           <h1 id="hero-title">Deep<br /><span>Abyss TD</span></h1>
-          <p class="hero__description">A corrupção sobe da trincheira. Erga suas defesas e proteja a Cidadela de Poseidon.</p>
-          <a class="play-button" href="/play">Jogar agora <span aria-hidden="true">↗</span></a>
+          <p class="hero__description">Corruption rises from the trench. Build your defenses and protect the Poseidon Citadel.</p>
+          <a class="play-button" href="/play">Play now <span aria-hidden="true">↗</span></a>
         </div>
-        <a class="hero__scroll" href="#guia"><span aria-hidden="true">↓</span> Guia do abismo</a>
+        <a class="hero__scroll" href="#guia"><span aria-hidden="true">↓</span> Guide to the Abyss</a>
       </section>
 
       <section class="guide" id="guia" aria-labelledby="guide-title">
         <div class="guide__intro">
-          <h2 id="guide-title">Guia do abismo</h2>
-          <p>Conheça as criaturas da trincheira, escolha suas defesas e descubra quais cartas podem virar a batalha.</p>
+          <h2 id="guide-title">Guide to the Abyss</h2>
+          <p>Meet the creatures of the trench, choose your defenses, and see which supply cards can turn the tide.</p>
         </div>
         <div id="catalog"></div>
       </section>
@@ -63,45 +63,45 @@
 
     <footer class="site-footer">
       <span>Deep Abyss TD</span>
-      <a href="/play">Jogar <span aria-hidden="true">↗</span></a>
+      <a href="/play">Play <span aria-hidden="true">↗</span></a>
     </footer>
 
     <dialog class="detail" id="detail" aria-labelledby="detail-title">
       <header class="detail__bar">
-        <span>Guia do abismo</span>
+        <span>Guide to the Abyss</span>
         <form method="dialog">
-          <button class="detail__close" autofocus>Fechar <span aria-hidden="true">×</span></button>
+          <button class="detail__close" autofocus>Close <span aria-hidden="true">×</span></button>
         </form>
       </header>
       <div class="detail__body">
         <div class="detail__art">
           <img id="detail-image" alt="" />
           <div class="detail__card-media" id="detail-card-media" hidden>
-            <span>Efeito em jogo</span>
-            <button id="detail-card-motion" type="button">Reproduzir GIF</button>
+            <span>In-game effect</span>
+            <button id="detail-card-motion" type="button">Play GIF</button>
           </div>
           <section class="supply-preview" id="supply-preview" hidden>
             <div class="supply-preview__board" id="supply-preview-board" tabindex="0" role="group"
-              aria-label="Mapa 3D para testar a carta. Use as setas para mirar e Enter para aplicar."
+              aria-label="3D supply card preview. Use the arrow keys to aim and Enter to use the card."
               aria-describedby="supply-preview-hint" inert></div>
             <div class="supply-preview__controls">
               <div>
                 <p id="supply-preview-hint"></p>
                 <output id="supply-preview-status" aria-live="polite"></output>
               </div>
-              <button id="supply-preview-reset" type="button" hidden>Reiniciar</button>
+              <button id="supply-preview-reset" type="button" hidden>Reset</button>
             </div>
           </section>
           <button type="button" id="defense-preview" class="defense-preview"
-            aria-label="Disparar com os níveis 1, 2 e 3 da defesa">
-            <span class="defense-preview__hint" aria-hidden="true">Dispare no ponto escolhido</span>
+            aria-label="Fire the defense at levels 1, 2, and 3">
+            <span class="defense-preview__hint" aria-hidden="true">Choose where to fire</span>
           </button>
           <div id="enemy-preview" class="enemy-preview" role="group"
-            aria-label="Prévia 3D do inimigo. Use as setas para guiar o grupo e Enter para ativar a fúria." inert>
+            aria-label="3D enemy preview. Use the arrow keys to guide the group and Enter to enrage it." inert>
             <p class="enemy-preview__hint">
-              <span class="enemy-preview__mouse">Mova para guiar · clique para ativar fúria</span>
-              <span class="enemy-preview__touch">Toque para guiar e ativar fúria</span>
-              <span class="enemy-preview__armor">Escudo azul · armadura por 5 s</span>
+              <span class="enemy-preview__mouse">Move to guide · Click to enrage</span>
+              <span class="enemy-preview__touch">Tap to guide and enrage</span>
+              <span class="enemy-preview__armor">Blue shield · Armor lasts 5 s</span>
             </p>
           </div>
         </div>

@@ -1,30 +1,23 @@
 import * as THREE from "three";
-import { auraRadiusTiles } from "../game/combat-balance.js";
-import type { DefenseLevel, DefenseTypeKey } from "../game/types.js";
+import type { DefenseLevel } from "../game/types.js";
 import { loadArcSpineModels } from "../render/arc-spine-models.js";
 import { ArcSpineTower } from "../render/arc-spine-tower.js";
 import { loadBubbleShotgunModels } from "../render/bubble-shotgun-models.js";
 import { BubbleShotgunTower } from "../render/bubble-shotgun-tower.js";
 import { loadCurrentCannonModels } from "../render/current-cannon-models.js";
-import { configurePixelArtTexture } from "../render/entity-sprite-atlas.js";
-import { createInkVeilAuraGroup, updateInkVeilAuraUniforms } from "../render/ink-veil-aura.js";
 import { loadTideheartLaserModels, TIDEHEART_EMITTERS, TIDEHEART_PIVOT } from "../render/tideheart-laser-models.js";
 import { TideheartLaserTower } from "../render/tideheart-laser-tower.js";
 import { VIBRATION_GONG_STOMP_SEC } from "../render/vibration-gong-timing.js";
 import { loadVibrationZoneModels, VibrationZoneTower } from "../render/vibration-zone-models.js";
-import { defenseLevels } from "./catalog.js";
-import inkVeil from "./ink-veil.png";
+import { defenseLevels, type PreviewDefenseType } from "./catalog.js";
 
-export const previewWindup: Record<DefenseTypeKey, number> = {
+export const previewWindup: Record<PreviewDefenseType, number> = {
   arc_spine: 0.19,
   bubble_shotgun: 0.19,
   current_cannon: 0.22,
-  ink_veil: 0.33,
   tideheart_laser: 0.18,
   vibration_zone: 0.48,
 };
-
-export const stompsInPlace = (type: DefenseTypeKey) => type === "vibration_zone" || type === "ink_veil";
 
 type PreviewDefense = {
   level: DefenseLevel;
@@ -35,8 +28,6 @@ type PreviewDefense = {
   release?: (time: number) => THREE.Vector3[];
 };
 
-let inkTexture: Promise<THREE.Texture> | undefined;
-
 function ready(hitAge: number, windup: number): number {
   if (hitAge < 0) return THREE.MathUtils.lerp(0.72, 1, 1 + hitAge / windup);
   return THREE.MathUtils.smoothstep(hitAge, 0, 0.38);
@@ -44,57 +35,6 @@ function ready(hitAge: number, windup: number): number {
 
 function lift(time: number, level: DefenseLevel): number {
   return 0.5 + 0.5 * Math.sin(time * 2.7 + level * 0.78);
-}
-
-async function inkVeilPreviews(): Promise<PreviewDefense[]> {
-  inkTexture ??= new THREE.TextureLoader().loadAsync(inkVeil).then((texture) => {
-    configurePixelArtTexture(texture);
-    return texture;
-  }).catch((error: unknown) => {
-    inkTexture = undefined;
-    throw error;
-  });
-  const texture = await inkTexture;
-  return defenseLevels.map((level) => {
-    const model = new THREE.Group();
-    const height = 0.84;
-    const { width, height: imageHeight } = texture.image as HTMLImageElement;
-    const figure = new THREE.Mesh(
-      new THREE.PlaneGeometry(height * width / imageHeight, height).translate(0, height / 2, 0),
-      new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false }),
-    );
-    const radius = 0.46 * auraRadiusTiles("ink_veil", level) / auraRadiusTiles("ink_veil", 3);
-    const aura = createInkVeilAuraGroup(level, radius);
-    aura.position.y = 0.012;
-    updateInkVeilAuraUniforms(aura, 0);
-    const shaders = aura.children.flatMap((part) => {
-      if (!(part instanceof THREE.Mesh || part instanceof THREE.Points) ||
-          !(part.material instanceof THREE.ShaderMaterial)) return [];
-      if (part instanceof THREE.Points) {
-        part.material.uniforms.uPointSizeMul!.value *= 0.08;
-        part.material.blending = THREE.NormalBlending;
-      }
-      return [part.material.uniforms];
-    });
-    model.add(aura, figure);
-    return {
-      level, model,
-      pose(time, hitAge) {
-        const idle = lift(time, level);
-        const recoil = hitAge >= 0 ? 1 - THREE.MathUtils.smoothstep(hitAge, 0, 0.29) : 0;
-        const windup = hitAge < 0 ? Math.sin(Math.PI * (1 + hitAge / previewWindup.ink_veil)) : 0;
-        figure.position.y = idle * 0.033 * (1 - recoil) + windup * (0.13 + level * 0.019);
-        figure.scale.set(1 + recoil * 0.21, 1 + windup * 0.1 - recoil * 0.25, 1);
-        const pulse = hitAge < 0 ? 0 : 1 - THREE.MathUtils.smoothstep(hitAge, 0.05, 0.63);
-        aura.scale.set(1 + pulse * 0.58, 1 + pulse * 0.44, 1 + pulse * 0.58);
-        for (const uniforms of shaders) {
-          uniforms.uTime!.value = time + level * 0.31;
-          if (uniforms.uWobbleTime) uniforms.uWobbleTime.value = time * 1.05;
-          if (uniforms.uAlphaGlobal) uniforms.uAlphaGlobal.value = 0.7 + idle * 0.13 + pulse * 0.65;
-        }
-      },
-    };
-  });
 }
 
 const loaders = {
@@ -160,7 +100,6 @@ const loaders = {
       }];
     });
   },
-  ink_veil: inkVeilPreviews,
   tideheart_laser: async () => {
     const models = await loadTideheartLaserModels();
     return defenseLevels.flatMap((level): PreviewDefense[] => {
@@ -201,11 +140,11 @@ const loaders = {
   },
 };
 
-export function loadPreviewDefenses(type: DefenseTypeKey): Promise<PreviewDefense[]> {
+export function loadPreviewDefenses(type: PreviewDefenseType): Promise<PreviewDefense[]> {
   return loaders[type]();
 }
 
-export function disposePreviewDefense(type: DefenseTypeKey, model: THREE.Object3D): void {
+export function disposePreviewDefense(type: PreviewDefenseType, model: THREE.Object3D): void {
   if (type === "current_cannon") return; // The clone borrows its GLB materials and geometry.
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();

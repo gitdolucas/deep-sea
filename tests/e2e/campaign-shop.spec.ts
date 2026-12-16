@@ -6,14 +6,16 @@ import { SUPPLY_CARDS } from "../../src/game/supply-cards.js";
 import type { GridPos } from "../../src/game/types.js";
 import { CAMPAIGN_SUPPLIES_KEY } from "../../src/render/campaign-supplies.js";
 import { seedTutorialProgress } from "./tutorial-progress.js";
-import type { Camera, InstancedBufferGeometry, Mesh, Scene } from "three";
+import type { Camera, InstancedBufferGeometry, Mesh, Object3D, Scene } from "three";
 
 type CardTestGame = {
   session: GameSession;
   camera: Camera;
   scene: Scene;
   doc: MapDocument;
+  defenseObjects: Map<string, { root: Object3D }>;
   enemyObjects: Map<string, {
+    body: Object3D;
     frozen: boolean;
     iceSlip?: { angle: number; startedAt: number; timeLeft: number };
     iceRecoveryYaw?: number;
@@ -48,6 +50,22 @@ async function tileAt(page: Page, position: GridPos): Promise<{ x: number; y: nu
     const p = worldFromGrid(tile[0], tile[1], game.doc, 0).project(game.camera);
     return { x: canvas.left + (p.x + 1) * canvas.width / 2, y: canvas.top + (1 - p.y) * canvas.height / 2 };
   }, { path: "/src/render/board.ts", tile: position });
+}
+
+async function targetEffectOffsets(page: Page, card: "defenseBoost" | "armorBreak"): Promise<number[] | null> {
+  return page.evaluate((card) => {
+    const { scene, session, defenseObjects, enemyObjects } = window.cardTestGame;
+    const group = scene.getObjectByName(`supply-target-fx-${card}`);
+    if (!group?.visible) return [];
+    const firstEnemyId = session.getEnemies().keys().next().value;
+    const anchor = card === "defenseBoost"
+      ? defenseObjects.get("center-tower")?.root
+      : firstEnemyId && enemyObjects.get(firstEnemyId)?.body;
+    if (!anchor) return null;
+    const origin = anchor.getWorldPosition(anchor.position.clone());
+    return group.children.filter(({ visible }) => visible).map(({ position }) =>
+      Number(Math.hypot(position.x - origin.x, position.z - origin.z).toFixed(4)));
+  }, card);
 }
 
 test("shop fits a narrow tutorial menu and restores focus on close", async ({ page }) => {
@@ -253,11 +271,14 @@ test("upgrade previews eligibility, preserves stock on a miss, and clears on rep
   const status = page.locator("#supplyCardStatus");
   await expect(status).toHaveText("No upgradable defenses in range.");
   await expect(status).toHaveAttribute("data-aim", "empty");
+  await expect.poll(() => targetEffectOffsets(page, "defenseBoost")).toEqual([]);
   const hit = await tileAt(page, [6, 5]);
   await page.mouse.move(hit.x, hit.y);
   await expect(status).toHaveAttribute("data-aim", "valid");
+  await expect.poll(() => targetEffectOffsets(page, "defenseBoost")).toEqual([0]);
   await page.mouse.click(hit.x, hit.y);
   await expect(page.locator("#supplyCardStatus")).toHaveText("Upgraded 1 defense.");
+  await expect.poll(() => targetEffectOffsets(page, "defenseBoost")).toEqual([]);
   const upgradePop = page.locator(".supply-card-pop--upgrade");
   await expect(upgradePop).toHaveText("+1");
   await expect(upgradePop).toBeVisible();
@@ -335,8 +356,10 @@ test("armor-break targets an armored enemy on the exact ring boundary", async ({
   const target = await tileAt(page, [6, 5]);
   await page.mouse.move(target.x, target.y);
   await expect(page.locator("#supplyCardStatus")).toHaveText("1 target in range · Click to cast.");
+  await expect.poll(() => targetEffectOffsets(page, "armorBreak")).toEqual([0]);
   await page.mouse.click(target.x, target.y);
   await expect(page.locator("#supplyCardStatus")).toHaveText("Armor removed from 1 enemy.");
+  await expect.poll(() => targetEffectOffsets(page, "armorBreak")).toEqual([]);
   expect(await page.evaluate(() => [...window.cardTestGame.session.getEnemies().values()]
     .map((enemy) => [enemy.armorHp === 0, enemy.hp === enemy.maxHp]))).toEqual([[true, true], [false, true]]);
 });

@@ -29,9 +29,9 @@ function pirateVariants(name: string): Record<EnemyVariantKey, EnemyVariantProfi
   };
   return {
     standard: profile("standard", name),
-    swift: profile("swift", `${name} Veloz`),
-    guard: profile("guard", `${name} Guardião`),
-    heavy: profile("heavy", `${name} Pesado`),
+    swift: profile("swift", `Swift ${name}`),
+    guard: profile("guard", `${name} Guardian`),
+    heavy: profile("heavy", `Heavy ${name}`),
   };
 }
 
@@ -49,8 +49,8 @@ export const ENEMY_VARIANTS: Record<EnemyTypeKey, Record<EnemyVariantKey, EnemyV
     heavy: { name: "Riptide Eel", hp: 1.23, shield: 0.34, speed: 1.04, skin: { color: "#f6339c", accent: "#56e4be", glow: "#ffb2dc" }, visualScale: 1.09 },
   },
   abyssal_colossus: COLOSSUS_VARIANTS,
-  skeleton_corsair: pirateVariants("Corsário"),
-  abyssal_captain: pirateVariants("Capitão Abissal"),
+  skeleton_corsair: pirateVariants("Skeleton Corsair"),
+  abyssal_captain: pirateVariants("Abyssal Captain"),
 };
 
 export function enemyShieldRatio(group: {

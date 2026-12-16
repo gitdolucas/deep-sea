@@ -62,6 +62,29 @@ export const COLORS = {
 /** Rest camera offset from the map center, also used by the campaign lens. */
 export const MAP_CAMERA_OFFSET = [6, 14, 12] as const;
 
+/** Dimensions in tile units, at the camera-facing corner of a defense cell. */
+export const DEFENSE_LEVEL_MARKER = {
+  offsetX: 0.303,
+  offsetZ: 0.38,
+  pitch: -Math.PI / 4,
+  renderOrder: Infinity,
+  stone: {
+    width: 0.38,
+    depth: 0.228,
+    crownY: 0.141,
+    cornerCut: 0.029,
+    bevelWidth: 0.014,
+    bevelHeightRatio: 0.19,
+    footColor: 0x293639,
+    crownColor: 0x4f5d59,
+  },
+  panel: { width: 0.324, height: 0.175, surfaceOffset: 0.002 },
+  edge: "#497477",
+  plate: "#091d24",
+  lit: "#b5fff0",
+  unlit: "#2d4d54",
+} as const;
+
 export const TUTORIAL_ARMOR_LESSON = {
   approachSec: 1.2,
   returnSec: 0.55,

@@ -4,8 +4,8 @@ import type { MapDocument } from "./map-types.js";
 export const PIRATE_TRIAL_MAP: MapDocument = {
   ...ARMOR_TRIAL_MAP,
   id: "pirate-trial",
-  name: "Piratas do Abismo",
-  description: "Corsário e Capitão Abissal avançam por duas rotas até a citadela.",
+  name: "Pirates of the Abyss",
+  description: "Skeleton Corsairs and Abyssal Captains advance toward the Citadel along two routes.",
   waves: [{
     wave: 1,
     prepTime: 8,

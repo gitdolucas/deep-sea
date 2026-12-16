@@ -1,7 +1,7 @@
 {
   "id": "map_00_sandbox_all",
-  "name": "Sandbox — todas as defesas",
-  "description": "Mapa de teste: uma torre de cada tipo já colocada e ondas com Stoneclaw, Razoreel e Colosso. Econômica generosa para QA.",
+  "name": "Sandbox — All Defenses",
+  "description": "Test map with one tower of each type already placed, waves of Stoneclaws, Razoreels, and Abyssal Colossi, and plenty of starting shells.",
   "difficulty": "normal",
   "startingShells": 9999,
   "gridSize": [

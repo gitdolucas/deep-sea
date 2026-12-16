@@ -82,7 +82,12 @@ const CLOUD_TO_BRIEF_MS = 480;
 const LENS_FLIGHT_MS = 420;
 const DIVE_COVER_MS = 425;
 const REVEAL_MS = 660;
-const VICTORY_CELEBRATION_MS = 1050;
+const TRAIL_TITLE_MS = 1800;
+const TRAIL_FIRST_MAP_MS = 220;
+const TRAIL_MAP_STAGGER_MS = 85;
+const TRAIL_DIVE_BASE_MS = 680;
+const TRAIL_DIVE_MAX_MS = 1650;
+const VICTORY_CELEBRATION_MS = 1000;
 
 type PuffLayout = "origin" | "bloom" | "edge" | "out";
 
@@ -215,6 +220,7 @@ export class DescentMenu {
   private readonly geos: MapPreviewGeometry[];
 
   private readonly scrollEl: HTMLElement;
+  private readonly toolbar: HTMLElement;
   private readonly chrome: HTMLElement;
   private readonly track: HTMLElement;
   private readonly nodesList: HTMLElement;
@@ -238,7 +244,7 @@ export class DescentMenu {
   private readonly btnQuick: HTMLButtonElement;
   private readonly supplyCard: HTMLSelectElement;
 
-  private readonly nodeItems: HTMLLIElement[] = [];
+  private readonly nodeItems: HTMLDivElement[] = [];
   private readonly nodeButtons: HTMLButtonElement[] = [];
   private readonly zoneBands: { el: HTMLElement; index: number }[] = [];
   private readonly puffs: HTMLElement[] = [];
@@ -253,6 +259,8 @@ export class DescentMenu {
   private timers: number[] = [];
   private transitionId = 0;
   private scrollRaf = 0;
+  private arrivalRaf = 0;
+  private revealedMaps = 0;
   private displayedDepth = -1;
   private readonly resizeObserver: ResizeObserver | null;
 
@@ -275,6 +283,7 @@ export class DescentMenu {
       return found;
     };
     this.scrollEl = q("#descentScroll");
+    this.toolbar = q(".descent__toolbar");
     this.chrome = q(".descent__chrome");
     this.track = q("#descentTrack");
     this.nodesList = q("#descentNodes");
@@ -307,16 +316,11 @@ export class DescentMenu {
     this.resizeObserver?.observe(this.track);
     this.refreshProgress();
     this.setPhase("trail");
-    window.requestAnimationFrame(() => {
-      this.layoutTrail();
-      if (this.isVisible() && this.cleared.size > 0) this.scrollToMission(this.quickIndex());
-      this.updateDepth();
-    });
   }
 
   /* ——— Public API ——— */
 
-  show(clearedMissionId?: string): void {
+  show(clearedMissionId?: string, animate = true): void {
     this.clearTimers();
     this.root.classList.add("visible");
     this.brief.close();
@@ -327,18 +331,13 @@ export class DescentMenu {
     const wonIndex = this.levels.findIndex((level) => level.id === clearedMissionId);
     if (wonIndex >= 0) this.cleared.add(this.levels[wonIndex]!.id);
     this.refreshProgress();
-    window.requestAnimationFrame(() => {
-      if (!this.isVisible() || this.phase !== "trail") return;
-      this.layoutTrail();
-      if (wonIndex >= 0) this.celebrateVictory(wonIndex);
-      else if (this.cleared.size > 0) this.scrollToMission(this.quickIndex());
-      else this.scrollEl.scrollTop = 0;
-      this.updateDepth();
-      if (wonIndex < 0) this.btnQuick.focus({ preventScroll: true });
-    });
+    this.root.focus({ preventScroll: true });
+    this.present(wonIndex, animate);
   }
 
   hide(): void {
+    cancelAnimationFrame(this.arrivalRaf);
+    this.arrivalRaf = 0;
     this.clearTimers();
     this.brief.close();
     this.setPhase("trail");
@@ -353,8 +352,66 @@ export class DescentMenu {
   openMission(id: string): void {
     const index = this.levels.findIndex((level) => level.id === id);
     if (index < 0) return;
+    this.finishPresentation();
     this.scrollToMission(index);
     void this.open(index, this.nodeButtons[index]!);
+  }
+
+  present(wonIndex = -1, animate = true): void {
+    if (!this.isVisible() || this.phase !== "trail") return;
+    cancelAnimationFrame(this.arrivalRaf);
+    this.layoutTrail();
+    const target = this.prerequisite ? 0 : this.quickIndex();
+    const settle = (): void => {
+      this.scrollToMission(target);
+      this.updateDepth();
+      this.root.dataset.arrival = "ready";
+      if (wonIndex >= 0) this.celebrateVictory(wonIndex, target);
+      else if (document.activeElement === this.root && !this.btnQuick.hidden) {
+        this.btnQuick.focus({ preventScroll: true });
+      }
+    };
+    if (!animate || this.reduceMotion() || target < 0) {
+      this.finishPresentation();
+      settle();
+      return;
+    }
+
+    this.root.dataset.arrival = "intro";
+    this.track.style.setProperty("--revealed-depth", "0px");
+    this.revealedMaps = 0;
+    for (const item of this.nodeItems) item.classList.remove("is-revealed");
+    this.scrollEl.scrollTop = 0;
+    this.updateDepth();
+
+    const duration = Math.min(TRAIL_DIVE_MAX_MS, TRAIL_DIVE_BASE_MS + target * TRAIL_MAP_STAGGER_MS);
+    const revealTime = (index: number): number => index <= target
+      ? TRAIL_FIRST_MAP_MS + index * (duration - TRAIL_FIRST_MAP_MS) / (target + 1)
+      : duration + (index - target) * TRAIL_MAP_STAGGER_MS;
+    let start: number | undefined;
+    let landed = false;
+    const frame = (now: number): void => {
+      start ??= now;
+      const elapsed = now - start - TRAIL_TITLE_MS;
+      if (elapsed >= 0) {
+        while (this.revealedMaps < this.nodeItems.length && elapsed >= revealTime(this.revealedMaps)) {
+          this.revealMap(this.revealedMaps++);
+        }
+        if (!landed) {
+          if (this.root.dataset.arrival === "intro") this.root.dataset.arrival = "diving";
+          const progress = Math.min(1, elapsed / duration);
+          const eased = progress * progress * (3 - 2 * progress);
+          this.scrollEl.scrollTop = this.missionScrollTop(target) * eased;
+          if (progress === 1) {
+            landed = true;
+            settle();
+          }
+        }
+      }
+      if (landed && this.revealedMaps === this.nodeItems.length) this.finishPresentation();
+      else this.arrivalRaf = requestAnimationFrame(frame);
+    };
+    this.arrivalRaf = requestAnimationFrame(frame);
   }
 
   /* ——— Build ——— */
@@ -382,7 +439,7 @@ export class DescentMenu {
 
       const x = TRAIL_X[i % TRAIL_X.length]!;
       const num = String(i + 1).padStart(2, "0");
-      const item = el("li", "descent-node-item");
+      const item = el("div", "descent-node-item");
       item.style.setProperty("--i", String(i));
       item.style.setProperty("--x", String(x));
       item.style.setProperty("--xn", String(narrowX(x)));
@@ -394,7 +451,6 @@ export class DescentMenu {
       btn.setAttribute("aria-haspopup", "dialog");
       btn.dataset.index = String(i);
       const port = el("span", "descent-node__port");
-      port.append(buildMapSvg(this.geos[i]!, "mini"));
       const badge = el("span", "descent-node__badge");
       const check = svgEl("svg", {
         width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
@@ -425,6 +481,23 @@ export class DescentMenu {
       this.nodeItems.push(item);
       this.nodeButtons.push(btn);
     });
+  }
+
+  private revealMap(index: number): void {
+    const item = this.nodeItems[index]!;
+    const port = item.querySelector(".descent-node__port")!;
+    if (!port.firstChild) port.append(buildMapSvg(this.geos[index]!, "mini"));
+    item.classList.add("is-revealed");
+    const center = this.centers[index];
+    if (center) this.track.style.setProperty("--revealed-depth", `${center.y + item.offsetHeight / 2}px`);
+  }
+
+  private finishPresentation(): void {
+    cancelAnimationFrame(this.arrivalRaf);
+    this.arrivalRaf = 0;
+    while (this.revealedMaps < this.nodeItems.length) this.revealMap(this.revealedMaps++);
+    this.track.style.removeProperty("--revealed-depth");
+    this.root.dataset.arrival = "ready";
   }
 
   private buildCloud(): void {
@@ -462,6 +535,9 @@ export class DescentMenu {
     this.root.querySelector("#descentBriefClose")?.addEventListener("click", () => this.closeBrief());
     this.root.querySelector("#descentBriefBack")?.addEventListener("click", () => this.closeBrief());
     this.root.addEventListener("keydown", (ev) => {
+      if (this.arrivalRaf && ["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(ev.key)) {
+        this.finishPresentation();
+      }
       if (ev.key === "Escape" && (this.phase === "brief" || this.phase === "cloud")) {
         ev.preventDefault();
         this.closeBrief();
@@ -481,6 +557,18 @@ export class DescentMenu {
     this.briefScroll.addEventListener("scroll", () => {
       if (this.phase === "brief" && this.lensSlot.classList.contains("is-pending")) this.landLens();
     }, { passive: true });
+    const interruptArrival = (): void => {
+      if (this.arrivalRaf && this.root.dataset.arrival !== "ready") this.finishPresentation();
+    };
+    this.scrollEl.addEventListener("wheel", interruptArrival, { passive: true });
+    this.scrollEl.addEventListener("touchstart", interruptArrival, { passive: true });
+    this.scrollEl.addEventListener("focusin", interruptArrival);
+    window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", ({ matches }) => {
+      if (matches && this.arrivalRaf) {
+        this.finishPresentation();
+        this.scrollToMission(this.prerequisite ? 0 : this.quickIndex());
+      }
+    });
     this.scrollEl.addEventListener(
       "scroll",
       () => {
@@ -509,6 +597,7 @@ export class DescentMenu {
     this.nextIndex = this.levels.findIndex((l) => !this.cleared.has(l.id));
     const clearedCount = this.cleared.size;
     const campaignLocked = this.prerequisite !== undefined;
+    const target = this.quickIndex();
 
     this.levels.forEach((level, i) => {
       const item = this.nodeItems[i]!;
@@ -521,6 +610,10 @@ export class DescentMenu {
       item.classList.toggle("is-cleared", isCleared);
       item.classList.toggle("is-next", isNext);
       item.classList.toggle("is-locked", locked);
+      const current = !campaignLocked && i === target;
+      item.classList.toggle("is-current", current);
+      if (current) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
       button.disabled = locked;
       const lockLabel = item.querySelector(".descent-node__lock");
       if (lockLabel) lockLabel.textContent = lockMessage;
@@ -535,15 +628,11 @@ export class DescentMenu {
     const progress = this.root.querySelector("#descentProgress");
     if (progress) progress.textContent = `${clearedCount} / ${this.levels.length} cleared`;
 
-    const target = this.quickIndex();
     const next = this.levels[target];
-    const verb = clearedCount === 0 ? "Begin" : clearedCount === this.levels.length ? "Replay" : "Continue";
+    const verb = clearedCount === this.levels.length ? "Replay" : "Continue";
     const targetLabel = this.prerequisite?.label ?? (next ? `${String(target + 1).padStart(2, "0")} · ${next.name}` : "");
-    this.btnQuick.replaceChildren(
-      el("span", "descent__quick-verb", campaignLocked ? "Go to" : verb),
-      el("span", "descent__quick-target", targetLabel),
-    );
-    this.btnQuick.title = targetLabel;
+    this.btnQuick.querySelector(".descent__quick-verb")!.textContent = campaignLocked ? "Go to" : verb;
+    this.btnQuick.querySelector(".descent__quick-target")!.textContent = targetLabel;
     this.btnQuick.hidden = !campaignLocked && !next;
     if (campaignLocked) this.btnQuick.removeAttribute("aria-haspopup");
     else this.btnQuick.setAttribute("aria-haspopup", "dialog");
@@ -608,19 +697,17 @@ export class DescentMenu {
     return this.nextIndex === -1 ? this.levels.length - 1 : this.nextIndex;
   }
 
-  private scrollToMission(index: number, behavior: ScrollBehavior = "instant"): void {
+  private missionScrollTop(index: number): number {
     const center = this.centers[index];
-    if (center) this.centerTrail(center.y, behavior);
+    if (!center) return 0;
+    return this.track.offsetTop + center.y - this.scrollEl.clientHeight / 2;
   }
 
-  private centerTrail(y: number, behavior: ScrollBehavior): void {
-    this.scrollEl.scrollTo({
-      top: this.track.offsetTop + y - this.scrollEl.clientHeight / 2,
-      behavior,
-    });
+  private scrollToMission(index: number): void {
+    this.scrollEl.scrollTop = this.missionScrollTop(index);
   }
 
-  private celebrateVictory(index: number): void {
+  private celebrateVictory(index: number, target: number): void {
     const won = this.levels[index]!;
     const next = this.levels[this.nextIndex];
     this.victory.textContent = next
@@ -628,22 +715,9 @@ export class DescentMenu {
       : `${won.name} cleared · ${this.tutorial ? "Tutorial" : "Campaign"} complete`;
     this.victory.classList.add("is-on");
     this.later(4200, () => this.victory.classList.remove("is-on"));
-    const reduce = this.reduceMotion();
-    if (reduce) {
-      const target = next ? this.nextIndex : index;
-      this.scrollToMission(target);
+    if (document.activeElement === this.root) {
       this.nodeButtons[target]?.focus({ preventScroll: true });
-      return;
     }
-
-    const wonCenter = this.centers[index];
-    const nextCenter = this.centers[this.nextIndex];
-    const bothFit = wonCenter && nextCenter &&
-      Math.abs(wonCenter.y - nextCenter.y) + this.nodeItems[index]!.offsetHeight + 146
-        < this.scrollEl.clientHeight;
-    if (bothFit) this.centerTrail((wonCenter.y + nextCenter.y) / 2, "instant");
-    else this.scrollToMission(index);
-    this.nodeButtons[index]?.focus({ preventScroll: true });
     this.nodeItems[index]!.classList.add("is-celebrating");
     if (this.nextIndex === index + 1 || (this.nextIndex < 0 && index === this.levels.length - 1)) {
       this.pathPulse.classList.add("is-celebrating");
@@ -651,11 +725,6 @@ export class DescentMenu {
     this.later(VICTORY_CELEBRATION_MS, () => {
       this.nodeItems[index]!.classList.remove("is-celebrating");
       this.pathPulse.classList.remove("is-celebrating");
-      if (!next) return;
-      if (!bothFit) this.scrollToMission(this.nextIndex, "smooth");
-      if (document.activeElement === this.nodeButtons[index]) {
-        this.nodeButtons[this.nextIndex]?.focus({ preventScroll: true });
-      }
     });
   }
 
@@ -686,7 +755,6 @@ export class DescentMenu {
     }
     const deepest = this.depths.at(-1)?.depth ?? 1;
     this.root.style.setProperty("--descent-progress", String(depth / deepest));
-    this.root.classList.toggle("is-scrolled", top > 40);
   }
 
   /* ——— Cloud, lens, briefing ——— */
@@ -700,6 +768,7 @@ export class DescentMenu {
     this.root.dataset.phase = phase;
     const busy = phase !== "trail";
     this.scrollEl.inert = busy;
+    this.toolbar.inert = busy;
     this.chrome.inert = busy;
     if (this.skipLink) this.skipLink.inert = busy;
   }
@@ -871,6 +940,7 @@ export class DescentMenu {
 
   private async open(index: number, returnFocus: HTMLElement): Promise<void> {
     if (this.phase !== "trail" || !this.levels[index] || this.nodeButtons[index]?.disabled) return;
+    this.finishPresentation();
     this.clearTimers();
     const transition = this.transitionId;
     this.victory.classList.remove("is-on");

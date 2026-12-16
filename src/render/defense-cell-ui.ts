@@ -109,11 +109,10 @@ export class DefenseCellUi {
     cost: number | null,
     shells: number,
     position: Vector3,
-    tileY: number,
     camera: Camera,
     upgradeLocked: boolean,
   ): void {
-    this.actions.hidden = !this.positionAt(this.actions, position, tileY, camera);
+    this.actions.hidden = !this.positionAt(this.actions, position, position.y, camera);
     this.actions.dataset.defenseId = snap.id;
     if (this.actions.hidden) return;
 

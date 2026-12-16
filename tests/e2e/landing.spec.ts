@@ -1,15 +1,21 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ locale: "pt-BR" });
+
 test("home links to the game and opens technical sheets with keyboard focus", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Deep\s*Abyss TD/i);
-  await expect(page.getByRole("button", { name: "Pular abertura" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Skip intro" })).toHaveCount(0);
+  const defenses = page.getByRole("region", { name: "Defenses" });
+  await expect(defenses.getByRole("listitem")).toHaveCount(5);
+  await expect(defenses.getByRole("button", { name: /Ink Veil/ })).toHaveCount(0);
 
   const enemy = page.getByRole("button", { name: /Stoneclaw/ });
   await enemy.press("Enter");
   const enemySheet = page.getByRole("dialog", { name: "Stoneclaw" });
-  await expect(enemySheet.getByRole("definition").filter({ hasText: /^36 PV$/ })).toBeVisible();
-  await expect(enemySheet.getByRole("button", { name: "Fechar" })).toBeFocused();
+  await expect(enemySheet.getByRole("definition").filter({ hasText: /^36 HP$/ })).toBeVisible();
+  await expect(enemySheet.getByRole("button", { name: "Close" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(enemySheet).toHaveCount(0);
   await expect(enemy).toBeFocused();
@@ -17,11 +23,11 @@ test("home links to the game and opens technical sheets with keyboard focus", as
   const defense = page.getByRole("button", { name: /Arc Spine/ });
   await defense.click();
   const defenseSheet = page.getByRole("dialog", { name: "Arc Spine" });
-  await expect(defenseSheet.getByRole("table", { name: "Atributos por nível" }).getByRole("row")).toHaveCount(4);
-  await defenseSheet.getByRole("button", { name: "Fechar" }).click();
+  await expect(defenseSheet.getByRole("table", { name: "Stats by level" }).getByRole("row")).toHaveCount(4);
+  await defenseSheet.getByRole("button", { name: "Close" }).click();
   await expect(defense).toBeFocused();
 
-  await page.getByRole("link", { name: "Jogar agora" }).click();
+  await page.getByRole("link", { name: "Play now" }).click();
   await expect(page).toHaveURL(/\/play$/);
   await expect(page.locator("#mainMenu")).toBeVisible();
 });
@@ -31,15 +37,15 @@ test("supply sheets fill the mobile viewport and old campaign URLs reach the gam
   await page.goto("/");
   await page.getByRole("button", { name: /Freeze/ }).click();
   const sheet = page.getByRole("dialog", { name: "Freeze" });
-  await expect(sheet.getByText("450 conchas")).toBeVisible();
+  await expect(sheet.getByText("450 shells")).toBeVisible();
   await expect(sheet.getByRole("definition").filter({ hasText: /^3 s$/ })).toBeVisible();
   await expect(sheet.getByRole("definition").filter({ hasText: /^50%$/ })).toBeVisible();
   expect(await sheet.boundingBox()).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
-  const board = sheet.getByRole("group", { name: /Mapa 3D/ });
+  const board = sheet.getByRole("group", { name: /3D supply card preview/ });
   await expect(board.locator("canvas")).toBeVisible();
   await board.click();
-  await expect(sheet.locator("output")).toHaveText(/mobs congelados/);
-  await sheet.getByRole("button", { name: "Fechar" }).click();
+  await expect(sheet.locator("output")).toHaveText(/enemies frozen/);
+  await sheet.getByRole("button", { name: "Close" }).click();
 
   await page.goto("/?difficulty=normal");
   await expect(page).toHaveURL(/\/play\?difficulty=normal$/);
@@ -51,30 +57,30 @@ test("each supply sheet applies its card on the 3D board and releases the canvas
   await page.goto("/");
 
   const cards = [
-    ["Citadel Repair", "5 PV", /\+5 PV · 15\/20 PV/],
-    ["Armor Break", "100% da atual", /5 armaduras quebradas/],
-    ["Freeze", "50%", /8 mobs congelados/],
-    ["Defense Boost", "+1 nível", /2 defesas evoluíram/],
+    ["Citadel Repair", "5 HP", /\+5 HP · 15\/20 HP/],
+    ["Armor Break", "100% of remaining armor", /5 enemies lost their armor/],
+    ["Freeze", "50%", /8 enemies frozen/],
+    ["Defense Boost", "+1 level", /2 defenses upgraded/],
   ] as const;
   for (const [name, stat, afterCast] of cards) {
     await page.getByRole("button", { name: new RegExp(name) }).click();
     const sheet = page.getByRole("dialog", { name });
-    await expect(sheet.getByRole("heading", { name: "Como usar" })).toBeVisible();
+    await expect(sheet.getByRole("heading", { name: "How to use" })).toBeVisible();
     await expect(sheet.getByText(stat, { exact: true })).toBeVisible();
-    const board = sheet.getByRole("group", { name: /Mapa 3D/ });
+    const board = sheet.getByRole("group", { name: /3D supply card preview/ });
     await expect(board.locator("canvas")).toBeVisible({ timeout: 15_000 });
     const status = sheet.locator("output");
     await board.press("Enter");
     await expect(status).toHaveText(afterCast);
     if (name === "Armor Break") {
       await board.press("Enter");
-      await expect(status).toHaveText("Sem mobs com armadura no alcance.");
-      await expect(status).toHaveText("Armadura recuperada.", { timeout: 9000 });
+      await expect(status).toHaveText("No armored enemies in range.");
+      await expect(status).toHaveText("Armor restored.", { timeout: 9000 });
       await board.press("Enter");
       await expect(status).toHaveText(afterCast);
     }
     if (name === "Defense Boost" || name === "Citadel Repair") {
-      await sheet.getByRole("button", { name: "Reiniciar" }).click();
+      await sheet.getByRole("button", { name: "Reset" }).click();
       await board.press("Enter");
       await expect(status).toHaveText(afterCast);
     }
@@ -88,22 +94,22 @@ test("the Razoreel preview responds to the pointer and releases its canvas on cl
   await page.goto("/");
   await page.getByRole("button", { name: /Razoreel/ }).click();
   const sheet = page.getByRole("dialog", { name: "Razoreel" });
-  const stage = sheet.getByRole("group", { name: /Prévia 3D/ });
+  const stage = sheet.getByRole("group", { name: /3D enemy preview/ });
   const canvas = stage.locator("canvas");
   await expect(canvas).toBeVisible();
   const before = await canvas.screenshot();
   await stage.click({ position: { x: 120, y: 240 } });
   expect(await canvas.screenshot()).not.toEqual(before);
 
-  await expect(sheet.getByRole("heading", { name: "Variantes" })).toBeVisible();
-  await expect(sheet.getByRole("img", { name: "Razoreel com armadura" })).toBeVisible();
-  const clip = sheet.getByRole("combobox", { name: "Animação do inimigo" });
+  await expect(sheet.getByRole("heading", { name: "Variants" })).toBeVisible();
+  await expect(sheet.getByRole("img", { name: "Armored Razoreel", exact: true })).toBeVisible();
+  const clip = sheet.getByRole("combobox", { name: "Enemy animation" });
   await clip.selectOption("enraged");
-  await sheet.getByRole("button", { name: "Reproduzir GIF" }).click();
-  await expect(sheet.getByRole("img", { name: "Fúria de Razoreel" })).toHaveAttribute("src", /enraged.*\.gif/);
+  await sheet.getByRole("button", { name: "Play GIF" }).click();
+  await expect(sheet.getByRole("img", { name: "Razoreel — Enraged" })).toHaveAttribute("src", /enraged.*\.gif/);
   await clip.selectOption("spawn");
-  await expect(sheet.getByRole("img", { name: "Entrada de Razoreel" })).toHaveAttribute("src", /spawn.*\.gif/);
-  await expect(sheet.getByText("Entrada · 3,25 s")).toBeVisible();
+  await expect(sheet.getByRole("img", { name: "Razoreel — Spawn" })).toHaveAttribute("src", /spawn.*\.gif/);
+  await expect(sheet.getByText("Spawn · 3.25 s")).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(page.locator("#enemy-preview canvas")).toHaveCount(0);
@@ -112,18 +118,18 @@ test("the Razoreel preview responds to the pointer and releases its canvas on cl
 test("pirate spawn GIFs report the full in-game entrance time", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  for (const [name, duration] of [["Corsário", "2 s"], ["Capitão Abissal", "2,5 s"]]) {
+  for (const [name, duration] of [["Skeleton Corsair", "2 s"], ["Abyssal Captain", "2.5 s"]]) {
     await page.getByRole("button", { name: new RegExp(name) }).click();
     const sheet = page.getByRole("dialog", { name });
-    await sheet.getByRole("combobox", { name: "Animação do inimigo" }).selectOption("spawn");
-    await sheet.getByRole("button", { name: "Reproduzir GIF" }).click();
-    const image = sheet.getByRole("img", { name: `Entrada de ${name}` });
+    await sheet.getByRole("combobox", { name: "Enemy animation" }).selectOption("spawn");
+    await sheet.getByRole("button", { name: "Play GIF" }).click();
+    const image = sheet.getByRole("img", { name: `${name} — Spawn` });
     await expect(image).toHaveAttribute("src", /spawn.*\.gif/);
     expect(await image.evaluate(async (gif: HTMLImageElement) => {
       await gif.decode();
       return [gif.naturalWidth, gif.naturalHeight];
     })).toEqual([352, 264]);
-    await expect(sheet.getByText(`Entrada · ${duration}`, { exact: true })).toBeVisible();
+    await expect(sheet.getByText(`Spawn · ${duration}`, { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
   }
@@ -132,7 +138,7 @@ test("pirate spawn GIFs report the full in-game entrance time", async ({ page })
 test("defense previews idle, then attack on the card and in the technical sheet", async ({ page }) => {
   await page.goto("/");
   const card = page.getByRole("button", { name: /Arc Spine/ });
-  const artwork = page.getByRole("listitem").filter({ has: card }).getByRole("button", { name: "Testar ataque" });
+  const artwork = page.getByRole("listitem").filter({ has: card }).getByRole("button", { name: "Test attack" });
   await artwork.scrollIntoViewIfNeeded();
   const thumbnail = artwork.locator("canvas");
   await expect(thumbnail).toBeVisible();
@@ -144,7 +150,7 @@ test("defense previews idle, then attack on the card and in the technical sheet"
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await card.click();
   const sheet = page.getByRole("dialog", { name: "Arc Spine" });
-  const preview = sheet.getByRole("button", { name: /Disparar com os níveis 1, 2 e 3/ });
+  const preview = sheet.getByRole("button", { name: /Fire the defense at levels 1, 2, and 3/ });
   const canvas = preview.locator("canvas");
   await expect(canvas).toBeVisible();
   const before = await canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL());
@@ -167,23 +173,21 @@ test("defense previews idle, then attack on the card and in the technical sheet"
   await expect(thumbnail).toBeVisible();
 });
 
-test("Vibration Zone and Ink Veil stomp in place at either side of the preview", async ({ page }) => {
+test("Vibration Zone stomps in place at either side of the preview", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  for (const name of [/Vibration Zone/, /Ink Veil/]) {
-    await page.getByRole("button", { name }).click();
-    const preview = page.getByRole("button", { name: /Ativar impacto nos níveis 1, 2 e 3/ });
-    const canvas = preview.locator("canvas");
-    await expect(canvas).toBeVisible();
-    const frame = () => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL());
-    const idle = await frame();
-    const { width } = (await preview.boundingBox())!;
-    await preview.click({ position: { x: 30, y: 110 } });
-    const left = await frame();
-    expect(left).not.toBe(idle);
-    await preview.click({ position: { x: width - 30, y: 110 } });
-    expect(await frame()).toBe(left);
-    await page.keyboard.press("Escape");
-    await expect(page.locator("#defense-preview canvas")).toHaveCount(0);
-  }
+  await page.getByRole("button", { name: /Vibration Zone/ }).click();
+  const preview = page.getByRole("button", { name: /Trigger the area attack at levels 1, 2, and 3/ });
+  const canvas = preview.locator("canvas");
+  await expect(canvas).toBeVisible();
+  const frame = () => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL());
+  const idle = await frame();
+  const { width } = (await preview.boundingBox())!;
+  await preview.click({ position: { x: 30, y: 110 } });
+  const left = await frame();
+  expect(left).not.toBe(idle);
+  await preview.click({ position: { x: width - 30, y: 110 } });
+  expect(await frame()).toBe(left);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#defense-preview canvas")).toHaveCount(0);
 });

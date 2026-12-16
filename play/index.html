@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-US">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -3383,6 +3383,7 @@
         --d-font: "Space Grotesk", var(--font-ui);
         --d-mono: "IBM Plex Mono", ui-monospace, monospace;
         --d-ease: cubic-bezier(0.16, 0.84, 0.3, 1);
+        --trail-light: #73f5ec;
         position: fixed;
         inset: 0;
         z-index: 40;
@@ -3391,6 +3392,10 @@
         color: var(--d-ink);
         font-family: var(--d-font);
       }
+
+      #mainMenu[data-trail="normal"] { --trail-light: #6fe3ff; }
+      #mainMenu[data-trail="hard"] { --trail-light: #c7adff; }
+      #mainMenu[data-trail="nightmare"] { --trail-light: #ff998f; }
 
       #mainMenu.visible {
         display: block;
@@ -3431,6 +3436,7 @@
         overflow-x: hidden;
         overflow-y: auto;
         overscroll-behavior: contain;
+        overflow-anchor: none;
         scrollbar-width: none;
       }
 
@@ -3505,38 +3511,84 @@
 
       .descent__hero {
         position: relative;
-        width: min(1100px, calc(100% - 64px));
-        margin: 0 auto;
-        padding: clamp(88px, 13vh, 128px) 0 8px;
+        box-sizing: border-box;
+        min-height: 100dvh;
+        padding: 126px 24px 64px;
         display: flex;
         flex-direction: column;
-        align-items: flex-start;
-        gap: 12px;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        text-align: center;
+        background: radial-gradient(ellipse at 50% 48%, color-mix(in srgb, var(--trail-light) 16%, transparent), transparent 64%);
+      }
+
+      .descent__hero > .descent__eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin: 0;
+        color: var(--trail-light);
+        letter-spacing: 0.32em;
+      }
+
+      .descent__hero > .descent__eyebrow::before,
+      .descent__hero > .descent__eyebrow::after {
+        content: "";
+        width: 28px;
+        height: 1px;
+        background: currentColor;
+      }
+
+      #mainMenu[data-arrival="intro"] .descent__hero > * {
+        animation: descent-title-in 0.64s var(--d-ease) both;
+      }
+
+      #mainMenu[data-arrival="waiting"] :is(.descent__hero, .descent__toolbar) {
+        visibility: hidden;
+      }
+
+      #mainMenu[data-arrival="intro"] .descent__title { animation-delay: 0.08s; }
+      #mainMenu[data-arrival="intro"] .descent__tagline { animation-delay: 0.22s; }
+
+      @keyframes descent-title-in {
+        from { opacity: 0; transform: translateY(20px) scale(0.97); }
+        to { opacity: 1; transform: none; }
       }
 
       .descent__title {
         margin: 0;
-        font-size: clamp(48px, 7vw, 80px);
-        line-height: 1;
+        font-size: clamp(3.1rem, 12vw, 8.75rem);
+        line-height: 0.95;
         font-weight: 700;
-        letter-spacing: -0.035em;
+        letter-spacing: -0.065em;
         color: #ffffff;
+        text-shadow: 0 0 56px color-mix(in srgb, var(--trail-light) 40%, transparent);
       }
 
       .descent__tagline {
         margin: 0;
-        max-width: 34ch;
-        font-size: 17px;
+        max-width: 40ch;
+        font-size: clamp(1rem, 2vw, 1.22rem);
         line-height: 1.5;
-        color: #a9bad0;
-        text-wrap: pretty;
+        color: #c0d4e7;
+        text-wrap: balance;
+      }
+
+      .descent__requirement {
+        margin: 0;
+        color: var(--trail-light);
+      }
+
+      .descent__requirement:empty {
+        display: none;
       }
 
       .descent__trail-nav {
-        width: min(100%, 550px);
+        width: min(100%, 530px);
         display: grid;
-        grid-template-columns: repeat(4, calc((100% - 24px) / 4));
-        gap: 8px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
       }
 
       .descent__trail-link {
@@ -3564,8 +3616,8 @@
       }
 
       .descent__trail-link[aria-current="page"] {
-        border-color: var(--d-glow);
-        background: var(--d-cyan);
+        border-color: var(--trail-light);
+        background: var(--trail-light);
         color: #050d1a;
       }
 
@@ -3617,23 +3669,28 @@
       }
 
       .descent__quick {
-        min-height: 46px;
-        padding: 6px 12px;
-        display: inline-flex;
+        width: min(100%, 400px);
+        min-height: 76px;
+        padding: 12px 18px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
-        gap: 6px;
-        border: 0;
-        border-radius: var(--radius);
-        background: var(--d-cyan);
-        color: #050d1a;
+        gap: 2px 16px;
+        border: 1px solid #d5fff9;
+        border-radius: 12px;
+        background: linear-gradient(120deg, #f0fffd, var(--trail-light) 78%);
+        color: #061c25;
         text-align: left;
-        white-space: nowrap;
         cursor: pointer;
         touch-action: manipulation;
-        box-shadow: 0 0 20px rgba(0, 212, 255, 0.25);
+        box-shadow: 0 0 35px color-mix(in srgb, var(--trail-light) 33%, transparent), 0 12px 36px #0009;
         transition:
           filter 0.15s ease,
           transform 0.12s ease;
+      }
+
+      .descent__quick[hidden] {
+        display: none;
       }
 
       .descent__quick:hover {
@@ -3651,27 +3708,43 @@
       }
 
       .descent__quick-verb {
-        flex-shrink: 0;
-        font-size: 15px;
-        font-weight: 700;
+        font: 700 clamp(1.3rem, 4vw, 1.7rem)/1 var(--d-font);
       }
 
       .descent__quick-target {
+        grid-column: 1;
         min-width: 0;
         font-family: var(--d-mono);
-        font-size: 12px;
+        font-size: 0.78rem;
         font-weight: 500;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        text-wrap: balance;
+      }
+
+      .descent__quick-arrow {
+        grid-area: 1 / 2 / span 2;
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: #061c25;
+        color: var(--trail-light);
+        font: 600 24px/1 var(--d-font);
       }
 
       .descent__track {
-        --gap: 190px;
+        --gap: 280px;
         --port: 132px;
         position: relative;
         width: min(1100px, calc(100% - 64px));
         height: calc(var(--count, 17) * var(--gap) + 40px);
-        margin: 48px auto 0;
+        margin: 0 auto;
+      }
+
+      #mainMenu:is([data-trail="tutorial"], [data-trail="normal"], [data-trail="hard"]) .descent__content::after {
+        content: "";
+        display: block;
+        height: 50dvh;
       }
 
       .descent__path {
@@ -3680,6 +3753,8 @@
         top: 0;
         overflow: visible;
         pointer-events: none;
+        clip-path: inset(0 0 max(0px, calc(100% - var(--revealed-depth, 100%))) 0);
+        transition: clip-path 0.36s ease;
       }
 
       .descent__path-all {
@@ -3724,12 +3799,6 @@
         animation: descent-trail-charge 0.8s 0.18s both;
       }
 
-      .descent__nodes {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-
       .descent-node-item {
         position: absolute;
         left: calc(var(--x) * 1%);
@@ -3737,6 +3806,26 @@
         width: var(--port);
         height: var(--port);
         margin: calc(var(--port) / -2) 0 0 calc(var(--port) / -2);
+      }
+
+      .descent-node-item:not(.is-revealed),
+      #mainMenu:is([data-arrival="waiting"], [data-arrival="intro"]) .descent__zone {
+        visibility: hidden;
+      }
+
+      .descent-node-item.is-revealed {
+        animation: descent-map-in 0.42s var(--d-ease) both;
+      }
+
+      @keyframes descent-map-in {
+        from { opacity: 0; transform: translateY(24px) scale(0.84); }
+        to { opacity: 1; transform: none; }
+      }
+
+      .descent-node-item.is-current {
+        --port: clamp(112px, 19dvh, 182px);
+        left: 50%;
+        z-index: 1;
       }
 
       .descent-node {
@@ -3780,10 +3869,10 @@
           0 0 24px rgba(0, 212, 255, 0.16);
       }
 
-      .is-next .descent-node__port {
+      .is-current .descent-node__port {
         box-shadow:
-          0 0 0 2px var(--d-cyan),
-          0 0 40px rgba(0, 212, 255, 0.45);
+          0 0 0 2px var(--trail-light),
+          0 0 48px color-mix(in srgb, var(--trail-light) 43%, transparent);
       }
 
       .descent-node:enabled:hover .descent-node__port,
@@ -3807,12 +3896,12 @@
         position: absolute;
         inset: -12px;
         border-radius: 50%;
-        border: 2px solid var(--d-cyan);
+        border: 2px solid var(--trail-light);
         pointer-events: none;
         animation: descent-pulse 2.2s ease-out infinite;
       }
 
-      .is-next .descent-node__pulse {
+      #mainMenu[data-arrival="ready"] .is-current .descent-node__pulse {
         display: block;
       }
 
@@ -3881,6 +3970,26 @@
         color: var(--d-mist);
       }
 
+      #mainMenu .is-current .descent-node__label {
+        top: calc(100% + 12px);
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        align-items: center;
+        max-width: calc(100vw - 40px);
+        text-align: center;
+        background: radial-gradient(ellipse, #061320 15%, transparent 75%);
+      }
+
+      .is-current .descent-node__name {
+        font-size: clamp(1.35rem, 4vw, 2rem);
+      }
+
+      .is-current .descent-node__meta,
+      .is-current .descent-node__num {
+        display: none;
+      }
+
       .descent-node__difficulty {
         color: var(--diff);
       }
@@ -3928,6 +4037,8 @@
 
       .descent__floor {
         position: relative;
+        box-sizing: border-box;
+        min-height: 50dvh;
         padding: 72px 24px 140px;
         display: flex;
         flex-direction: column;
@@ -3962,13 +4073,16 @@
       }
 
       /* Fixed chrome over the trail */
+      .descent__toolbar,
       .descent__chrome {
         position: absolute;
         inset: 0;
+        z-index: 2;
         pointer-events: none;
         transition: opacity 0.5s ease;
       }
 
+      #mainMenu:not([data-phase="trail"]) .descent__toolbar,
       #mainMenu:not([data-phase="trail"]) .descent__chrome {
         opacity: 0;
       }
@@ -3978,17 +4092,17 @@
         top: 0;
         left: 0;
         right: 0;
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(180px, 1fr) minmax(330px, 530px) minmax(290px, 1fr);
         align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: max(18px, env(safe-area-inset-top, 0px))
-          max(24px, env(safe-area-inset-right, 0px)) 32px
+        gap: 12px;
+        padding: max(16px, env(safe-area-inset-top, 0px))
+          max(24px, env(safe-area-inset-right, 0px)) 28px
           max(24px, env(safe-area-inset-left, 0px));
         background: linear-gradient(
           180deg,
-          rgba(5, 13, 26, 0.92),
+          rgba(5, 13, 26, 0.98) 0%,
+          rgba(5, 13, 26, 0.92) calc(100% - 32px),
           rgba(5, 13, 26, 0)
         );
       }
@@ -4005,23 +4119,25 @@
       }
 
       .descent__topbar-end {
-        --action-width: min(7.25rem, calc((100vw - 44px) / 3));
-        display: grid;
-        grid-template-columns: auto repeat(3, var(--action-width));
+        display: flex;
         align-items: stretch;
-        gap: 16px;
+        justify-content: flex-end;
+        gap: 8px;
         min-width: 0;
+      }
+
+      .descent__topbar-end > *,
+      .descent__trail-link {
         pointer-events: auto;
       }
 
-      @media (min-width: 1024px) {
-        .descent__topbar-end {
-          --action-width: 10rem;
-        }
+      #btnReplayLore {
+        white-space: nowrap;
       }
 
       #descentProgress {
         align-self: center;
+        text-align: right;
       }
 
       .descent__map-builder {
@@ -4050,7 +4166,7 @@
 
       .descent__victory {
         position: absolute;
-        bottom: max(32px, env(safe-area-inset-bottom));
+        top: max(124px, calc(env(safe-area-inset-top) + 104px));
         left: 50%;
         width: max-content;
         max-width: calc(100% - 36px);
@@ -4122,19 +4238,29 @@
         }
       }
 
-      .descent__hint {
+      .descent__continue {
         position: absolute;
         left: 0;
         right: 0;
-        bottom: max(24px, env(safe-area-inset-bottom, 0px));
-        margin: 0;
-        text-align: center;
-        color: #a9bad0;
-        transition: opacity 0.4s ease;
+        bottom: 0;
+        display: grid;
+        justify-items: center;
+        padding: 24px max(16px, env(safe-area-inset-right))
+          max(20px, env(safe-area-inset-bottom), var(--ogp-safe-bottom-inset, 0px))
+          max(16px, env(safe-area-inset-left));
+        background: radial-gradient(ellipse 320px 110px at 50% 100%, #020812, transparent);
       }
 
-      #mainMenu.is-scrolled .descent__hint {
-        opacity: 0;
+      .descent__continue .descent__quick {
+        pointer-events: auto;
+      }
+
+      #mainMenu:not([data-arrival="ready"]) .descent__continue {
+        visibility: hidden;
+      }
+
+      #mainMenu[data-arrival="ready"] .descent__continue {
+        animation: descent-fade-up 0.42s var(--d-ease) both;
       }
 
       /* Cloud, lens and briefing */
@@ -4724,40 +4850,40 @@
         }
       }
 
-      @media (max-width: 720px) {
-        .descent__hero {
-          width: calc(100% - 40px);
+      @media (max-width: 1100px) {
+        .descent__topbar {
+          grid-template-columns: minmax(0, 1fr) auto;
         }
         .descent__trail-nav {
-          grid-template-columns: repeat(4, max(5.5rem, calc((100% - 24px) / 4)));
-          overflow-x: auto;
-          scrollbar-width: thin;
+          grid-area: 2 / 1 / 3 / -1;
+          justify-self: center;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .descent__trail-nav {
+          grid-row: 1;
         }
         .descent__trail-link {
-          gap: 4px;
-          padding-inline: 5px 12px;
+          justify-content: center;
+          padding-inline: 4px 14px;
           font-size: 0.7rem;
         }
         .descent__trail-link:focus-visible {
           outline-offset: -2px;
         }
         .descent__trail-icons svg:not(.descent__trail-badge) {
-          width: 14px;
-          height: 14px;
-        }
-        .descent__hero > .descent__trail-link {
-          padding-inline: 12px;
+          display: none;
         }
         .descent__topbar {
-          gap: 8px;
-          padding-inline: 16px;
+          gap: 6px;
+          padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 16px max(12px, env(safe-area-inset-left));
         }
         .descent__topbar-end {
-          grid-template-columns: repeat(3, var(--action-width));
           gap: 6px;
         }
         .descent__map-builder,
-        .descent__quick {
+        #btnReplayLore {
           padding-inline: 8px;
         }
         .descent__where,
@@ -4768,7 +4894,7 @@
           display: none;
         }
         .descent__track {
-          --gap: 168px;
+          --gap: 215px;
           --port: 96px;
           width: calc(100% - 32px);
         }
@@ -4791,8 +4917,38 @@
       }
 
       @media (max-width: 540px) {
+        .descent__where {
+          grid-column: 1 / -1;
+          grid-row: 3;
+          justify-self: center;
+        }
         .descent__topbar-end {
-          flex-basis: 100%;
+          grid-column: 1 / -1;
+          justify-content: center;
+        }
+      }
+
+      @media (max-height: 470px) {
+        .descent__hero {
+          padding-block: 108px 24px;
+        }
+        .descent-node-item.is-current {
+          --port: clamp(54px, 20dvh, 94px);
+        }
+        #mainMenu .is-current .descent-node__label {
+          top: calc(100% + 6px);
+        }
+        .descent__continue {
+          padding-top: 12px;
+          padding-bottom: max(8px, env(safe-area-inset-bottom), var(--ogp-safe-bottom-inset, 0px));
+        }
+        .descent__quick {
+          min-height: 54px;
+          padding-block: 7px;
+        }
+        .descent__quick-arrow {
+          width: 34px;
+          height: 34px;
         }
       }
 
@@ -5271,54 +5427,69 @@
       tabindex="-1"
       aria-labelledby="mainMenuTitle"
       data-phase="trail"
+      data-arrival="waiting"
     >
+      <div class="descent__toolbar">
+        <div class="descent__topbar">
+          <p class="descent__where descent__eyebrow">
+            <span id="descentTrailName">The Descent</span><span aria-hidden="true">·</span
+            ><span id="descentZone">Sunlit Shallows</span
+            ><span class="descent__where-depth" data-descent-depth>0 m</span>
+          </p>
+          <nav class="descent__trail-nav" aria-label="Campaign navigation">
+            <a class="descent__trail-link" data-trail-link="tutorial" href="/tutorial/">
+              <span class="descent__trail-icons" aria-hidden="true">
+                <svg focusable="false"><use href="#trailCompass"></use></svg>
+                <svg class="descent__trail-badge" focusable="false"><use href="#trailUnlocked"></use></svg>
+              </span>
+              <span>Tutorial</span>
+            </a>
+            <a class="descent__trail-link" data-trail-link="normal" role="link" aria-disabled="true">
+              <span class="descent__trail-icons" aria-hidden="true">
+                <svg focusable="false"><use href="#trailShield"></use></svg>
+                <svg class="descent__trail-badge" focusable="false"><use href="#trailLocked"></use></svg>
+              </span>
+              <span>Normal</span>
+            </a>
+            <a class="descent__trail-link" data-trail-link="hard" role="link" aria-disabled="true">
+              <span class="descent__trail-icons" aria-hidden="true">
+                <svg focusable="false"><use href="#trailChevrons"></use></svg>
+                <svg class="descent__trail-badge" focusable="false"><use href="#trailLocked"></use></svg>
+              </span>
+              <span>Hard</span>
+            </a>
+            <a class="descent__trail-link" data-trail-link="nightmare" role="link" aria-disabled="true">
+              <span class="descent__trail-icons" aria-hidden="true">
+                <svg focusable="false"><use href="#trailSkull"></use></svg>
+                <svg class="descent__trail-badge" focusable="false"><use href="#trailLocked"></use></svg>
+              </span>
+              <span>Nightmare</span>
+            </a>
+          </nav>
+          <div class="descent__topbar-end">
+            <span class="descent__eyebrow" id="descentProgress"></span>
+            <a class="descent__map-builder" href="/map-builder.html">Create a map</a>
+            <button type="button" id="btnCampaignShop" class="campaign-shop-trigger" aria-haspopup="dialog">
+              <span class="campaign-shell-icon" aria-hidden="true"></span>
+              <span>Shop</span>
+              <span id="campaignShopMenuBalance" class="campaign-shop-trigger__balance">0</span>
+            </button>
+            <button type="button" id="btnReplayLore" class="descent__lore-replay" aria-haspopup="dialog" hidden>
+              Replay intro
+            </button>
+          </div>
+        </div>
+      </div>
       <div class="descent__scroll" id="descentScroll">
         <div class="descent__content">
           <div class="descent__shafts" aria-hidden="true">
             <span></span><span></span><span></span>
           </div>
           <header class="descent__hero">
-            <p id="mainMenuEyebrow" class="descent__eyebrow descent__eyebrow--glow">
-              The Abyssal Compact · Campaign
-            </p>
-            <h1 id="mainMenuTitle" class="descent__title">Deep Abyss</h1>
-            <p id="mainMenuTagline" class="descent__tagline">
-              Trenches between the last light and the Null Trench. Choose where
-              to make your stand.
-            </p>
-            <button type="button" id="btnReplayLore" class="descent__lore-replay" lang="pt-BR" aria-haspopup="dialog" hidden>
-              Rever lore
-            </button>
-            <nav class="descent__trail-nav" aria-label="Campaign navigation">
-              <a class="descent__trail-link" data-trail-link="tutorial" href="/tutorial/">
-                <span class="descent__trail-icons" aria-hidden="true">
-                  <svg focusable="false"><use href="#trailCompass"></use></svg>
-                  <svg class="descent__trail-badge" focusable="false"><use href="#trailUnlocked"></use></svg>
-                </span>
-                <span>Tutorial</span>
-              </a>
-              <a class="descent__trail-link" data-trail-link="normal" role="link" aria-disabled="true">
-                <span class="descent__trail-icons" aria-hidden="true">
-                  <svg focusable="false"><use href="#trailShield"></use></svg>
-                  <svg class="descent__trail-badge" focusable="false"><use href="#trailLocked"></use></svg>
-                </span>
-                <span>Normal</span>
-              </a>
-              <a class="descent__trail-link" data-trail-link="hard" role="link" aria-disabled="true">
-                <span class="descent__trail-icons" aria-hidden="true">
-                  <svg focusable="false"><use href="#trailChevrons"></use></svg>
-                  <svg class="descent__trail-badge" focusable="false"><use href="#trailLocked"></use></svg>
-                </span>
-                <span>Hard</span>
-              </a>
-              <a class="descent__trail-link" data-trail-link="nightmare" role="link" aria-disabled="true">
-                <span class="descent__trail-icons" aria-hidden="true">
-                  <svg focusable="false"><use href="#trailSkull"></use></svg>
-                  <svg class="descent__trail-badge" focusable="false"><use href="#trailLocked"></use></svg>
-                </span>
-                <span>Nightmare</span>
-              </a>
-            </nav>
+            <p class="descent__eyebrow descent__eyebrow--glow">Deep Abyss</p>
+            <h1 id="mainMenuTitle" class="descent__title">Tutorial</h1>
+            <p id="mainMenuTagline" class="descent__tagline"></p>
+            <p id="descentTrailRequirement" class="descent__requirement"></p>
           </header>
           <div class="descent__track" id="descentTrack">
             <svg class="descent__path" id="descentPath" aria-hidden="true" focusable="false">
@@ -5328,7 +5499,7 @@
               <path class="descent__path-done"></path>
               <path class="descent__path-pulse" pathLength="1"></path>
             </svg>
-            <ol class="descent__nodes" id="descentNodes" aria-label="Missions"></ol>
+            <div id="descentNodes" role="group" aria-label="Missions"></div>
           </div>
           <footer class="descent__floor">
             <span class="descent__eyebrow">Null Trench</span>
@@ -5355,25 +5526,6 @@
       </div>
 
       <div class="descent__chrome">
-        <div class="descent__topbar">
-          <p class="descent__where descent__eyebrow">
-            <span id="descentTrailName">The Descent</span><span aria-hidden="true">·</span
-            ><span id="descentZone">Sunlit Shallows</span
-            ><span class="descent__where-depth" data-descent-depth>0 m</span>
-          </p>
-          <div class="descent__topbar-end">
-            <span class="descent__eyebrow" id="descentProgress"></span>
-            <a class="descent__map-builder" href="/map-builder.html" lang="pt-BR">Criar mapa</a>
-            <button type="button" id="btnCampaignShop" class="campaign-shop-trigger" aria-haspopup="dialog">
-              <span class="campaign-shell-icon" aria-hidden="true"></span>
-              <span>Shop</span>
-              <span id="campaignShopMenuBalance" class="campaign-shop-trigger__balance">0</span>
-            </button>
-            <button type="button" id="btnQuickDive" class="descent__quick" aria-haspopup="dialog">
-              <span class="descent__quick-verb">Begin</span>
-            </button>
-          </div>
-        </div>
         <div class="descent__gauge" aria-hidden="true">
           <span class="descent__eyebrow">Depth</span>
           <span class="descent__gauge-value" data-descent-depth>0 m</span>
@@ -5381,7 +5533,13 @@
             <span class="descent__gauge-mark"></span>
           </div>
         </div>
-        <p class="descent__hint descent__eyebrow" aria-hidden="true">Scroll to descend ↓</p>
+        <div class="descent__continue">
+          <button type="button" id="btnQuickDive" class="descent__quick" aria-haspopup="dialog">
+            <span class="descent__quick-verb">Continue</span>
+            <span class="descent__quick-target"></span>
+            <span class="descent__quick-arrow" aria-hidden="true">↓</span>
+          </button>
+        </div>
         <p class="descent__victory descent__eyebrow" id="descentVictory" role="status"></p>
       </div>
 
@@ -5436,7 +5594,7 @@
           </div>
         </footer>
       </dialog>
-      <dialog id="campaignShop" class="campaign-shop" aria-labelledby="campaignShopTitle">
+      <dialog id="campaignShop" class="campaign-shop" aria-labelledby="campaignShopTitle" aria-describedby="campaignShopDescription">
         <header class="campaign-shop__header">
           <h2 id="campaignShopTitle">Shell Shop</h2>
           <form method="dialog">
@@ -5448,6 +5606,7 @@
           </dl>
         </header>
         <div class="campaign-shop__body">
+          <p id="campaignShopDescription" class="campaign-shop__intro">Use shells saved from your runs to buy single-use cards.</p>
           <div id="campaignShopCards" class="campaign-shop__catalog"></div>
           <template id="campaignShopCardTemplate">
             <article class="campaign-shop__card">
@@ -5476,15 +5635,15 @@
 
     <div id="gameScreen" hidden tabindex="-1">
     <div id="gameMount"></div>
-    <nav id="cracaDemoControls" class="craca-demo-controls" aria-label="Demonstração da Craca" hidden>
-      <button type="button" data-craca-defense="">Geral</button>
+    <nav id="cracaDemoControls" class="craca-demo-controls" aria-label="Bubble Shotgun demo" hidden>
+      <button type="button" data-craca-defense="">Overview</button>
       <button type="button" data-craca-defense="craca-l1">L1</button>
       <button type="button" data-craca-defense="craca-l2">L2</button>
       <button type="button" data-craca-defense="craca-l3">L3</button>
-      <button type="button" id="cracaDemoReplay">Repetir</button>
+      <button type="button" id="cracaDemoReplay">Replay</button>
       <a class="craca-video-link" href="/demos/craca-em-acao.mp4" target="_blank" rel="noopener">
         <img src="/demos/craca-em-acao-thumbnail.jpg" width="42" height="24" alt="" />
-        Vídeo
+        Video
       </a>
     </nav>
     <div id="gameHud" aria-label="In-game HUD">

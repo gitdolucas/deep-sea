@@ -16,7 +16,7 @@ const MAX_FRAME_SEC = .085;
 export async function playLoreScene(
   mount: HTMLElement,
   signal: AbortSignal,
-  onFrame: (time: number, beat: string) => void,
+  onFrame: (time: number, beat: string) => Promise<void> | undefined,
   onEnd: () => void,
   onFailure: () => void,
 ): Promise<(() => void) | undefined> {
@@ -96,6 +96,15 @@ export async function playLoreScene(
     onFailure();
   }
 
+  function advance(): void {
+    if (disposed || signal.aborted) return;
+    if (time < LORE_END) frame = requestAnimationFrame(tick);
+    else {
+      dispose();
+      onEnd();
+    }
+  }
+
   function tick(now: number): void {
     if (signal.aborted) return;
     const dt = lastFrame === undefined ? 0 : Math.min((now - lastFrame) / 1000, MAX_FRAME_SEC);
@@ -115,15 +124,15 @@ export async function playLoreScene(
         time = Math.min(time + dt, holdTime ?? LORE_END);
         sampleLoreCamera(camera, origin, time, cameraEel);
       }, stage);
-      onFrame(time, LORE_BEATS.find(({ end }) => time <= end)!.id);
+      const intertitle = onFrame(time, LORE_BEATS.find(({ end }) => time <= end)!.id);
+      if (intertitle) {
+        lastFrame = undefined;
+        void intertitle.then(advance, fail);
+      } else {
+        advance();
+      }
     } catch (error) {
       fail(error);
-      return;
-    }
-    if (time < LORE_END) frame = requestAnimationFrame(tick);
-    else {
-      dispose();
-      onEnd();
     }
   }
 

@@ -163,7 +163,7 @@ function drawBattle(source: HTMLCanvasElement, time: number): void {
     ctx.shadowBlur = 23;
     ctx.letterSpacing = "3px";
     ctx.font = "italic 900 66px system-ui, sans-serif";
-    ctx.fillText("SEGURE A LINHA", 540, 395, 850);
+    ctx.fillText("HOLD THE LINE", 540, 395, 850);
     ctx.restore();
   }
 

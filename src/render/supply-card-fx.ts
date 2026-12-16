@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { AREA_SUPPLY_RADIUS_TILES } from "../game/supply-cards.js";
 import { createFrozenGroundFx } from "./frozen-ground-fx.js";
+import { SupplyTargetFx, type TargetFxCard } from "./supply-target-fx.js";
 
 export const SUPPLY_FX_COLORS = {
   armorBreak: 0xffb66e,
@@ -22,6 +23,7 @@ const LABEL_SEC = 0.94;
 const REPAIR_TINT_SEC = 0.56;
 const REPAIR_HUD_SEC = 0.72;
 const AIM_TINT = 0.64;
+const AIM_DIM_BRIGHTNESS = 0.27;
 const FROZEN_TINT = 0.78;
 
 export function iceSlipAngle(elapsedSec: number, startAngle = 0): number {
@@ -35,56 +37,73 @@ export function realignIceSlipYaw(yaw: number, pathYaw: number, simDt: number): 
   return Math.abs(next) <= ICE_REALIGN_EPSILON ? pathYaw : pathYaw + next;
 }
 
-type Tintable = THREE.MeshStandardMaterial | THREE.MeshBasicMaterial | THREE.SpriteMaterial;
+type Tintable = THREE.MeshStandardMaterial | THREE.MeshPhongMaterial | THREE.MeshBasicMaterial | THREE.SpriteMaterial;
 type Renderable = THREE.Mesh | THREE.Sprite;
 type TintSlot = { source: Tintable; tinted: Tintable };
 
 /** Swaps material slots on one instance, leaving model assets and textures shared. */
 class InstanceTint {
-  private readonly meshes: { object: Renderable; original: THREE.Material | THREE.Material[] }[] = [];
+  private readonly meshes: {
+    object: Renderable;
+    original: THREE.Material | THREE.Material[];
+    replacement: THREE.Material | THREE.Material[];
+  }[] = [];
   private readonly slots = new Map<THREE.Material, TintSlot>();
-  private previousColor?: number;
-  private previousStrength?: number;
-  private previousFrostGlow?: number;
   private readonly color = new THREE.Color();
+  private active = false;
 
   constructor(root: THREE.Object3D) {
     const cloneMaterial = (source: THREE.Material): THREE.Material => {
-      if (!(source instanceof THREE.MeshStandardMaterial || source instanceof THREE.MeshBasicMaterial ||
-          source instanceof THREE.SpriteMaterial)) return source;
+      if (!(source instanceof THREE.MeshStandardMaterial || source instanceof THREE.MeshPhongMaterial ||
+          source instanceof THREE.MeshBasicMaterial || source instanceof THREE.SpriteMaterial)) return source;
       const cached = this.slots.get(source);
       if (cached) return cached.tinted;
       const tinted = source.clone();
       tinted.onBeforeCompile = source.onBeforeCompile;
       tinted.customProgramCacheKey = source.customProgramCacheKey;
+      tinted.userData = source.userData;
       this.slots.set(source, { source, tinted });
       return tinted;
     };
     root.traverse((object) => {
       if (!(object instanceof THREE.Mesh || object instanceof THREE.Sprite)) return;
       const original = object.material;
-      object.material = Array.isArray(original) ? original.map(cloneMaterial) : cloneMaterial(original);
-      this.meshes.push({ object, original });
+      const replacement = Array.isArray(original) ? original.map(cloneMaterial) : cloneMaterial(original);
+      this.meshes.push({ object, original, replacement });
     });
   }
 
-  apply(color: number, strength: number, frostGlow: number): void {
-    if (color === this.previousColor && strength === this.previousStrength && frostGlow === this.previousFrostGlow) return;
-    this.previousColor = color;
-    this.previousStrength = strength;
-    this.previousFrostGlow = frostGlow;
+  setActive(active: boolean): void {
+    if (this.active === active) return;
+    this.active = active;
+    for (const { object, original, replacement } of this.meshes) {
+      object.material = active ? replacement : original;
+    }
+  }
+
+  apply(color: number, strength: number, frostGlow: number, brightness: number): void {
     this.color.setHex(color);
     for (const { source, tinted } of this.slots.values()) {
-      tinted.color.copy(source.color).lerp(this.color, strength);
+      tinted.color.copy(source.color).lerp(this.color, strength).multiplyScalar(brightness);
+      tinted.opacity = source.opacity;
+      if (tinted instanceof THREE.SpriteMaterial && source instanceof THREE.SpriteMaterial) {
+        tinted.rotation = source.rotation;
+      }
       if (tinted instanceof THREE.MeshStandardMaterial && source instanceof THREE.MeshStandardMaterial) {
+        tinted.envMapIntensity = source.envMapIntensity * brightness;
+      }
+      if (tinted instanceof THREE.MeshPhongMaterial && source instanceof THREE.MeshPhongMaterial) {
+        tinted.specular.copy(source.specular).multiplyScalar(brightness);
+      }
+      if ("emissive" in tinted && "emissive" in source) {
         const emissiveMap = frostGlow > 0 ? null : source.emissiveMap;
         if (tinted.emissiveMap !== emissiveMap) {
           tinted.emissiveMap = emissiveMap;
           tinted.needsUpdate = true;
         }
         tinted.emissive.copy(source.emissive).lerp(this.color, strength);
-        tinted.emissiveIntensity = Math.max(source.emissiveIntensity, 0.52) * strength +
-          source.emissiveIntensity * (1 - strength);
+        tinted.emissiveIntensity = THREE.MathUtils.lerp(source.emissiveIntensity,
+          Math.max(source.emissiveIntensity, 0.52), strength) * brightness;
         if (frostGlow > 0) {
           tinted.emissive.copy(this.color);
           tinted.emissiveIntensity = frostGlow;
@@ -94,7 +113,7 @@ class InstanceTint {
   }
 
   dispose(): void {
-    for (const { object, original } of this.meshes) object.material = original;
+    this.setActive(false);
     for (const { tinted } of this.slots.values()) tinted.dispose();
   }
 }
@@ -121,7 +140,7 @@ function makeIceCrack(): THREE.BufferGeometry {
   return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
 }
 
-/** Presentation for card casts. Freeze tint is driven by the enemy simulation state. */
+/** Presentation for aiming and casting supply cards. */
 export class SupplyCardFx {
   private readonly group = new THREE.Group();
   private readonly ring = new THREE.RingGeometry(0.88, 1, 48).rotateX(-Math.PI / 2);
@@ -132,25 +151,51 @@ export class SupplyCardFx {
   private readonly projection = new THREE.Vector3();
   private readonly tints = new Map<THREE.Object3D, InstanceTint>();
   private readonly upgradeReveals = new Map<string, number>();
-  private aim = new Set<THREE.Object3D>();
+  private readonly aim = new Set<THREE.Object3D>();
+  private targetFx?: SupplyTargetFx;
   private repair?: { root: THREE.Object3D; age: number; segments: HTMLElement[] };
   private frozenGround?: ReturnType<typeof createFrozenGroundFx>;
 
-  constructor(scene: THREE.Scene, private readonly floatLayer: HTMLElement | null) {
+  constructor(scene: THREE.Scene, private readonly floatLayer: HTMLElement | null, private readonly reduceMotion = false) {
     this.group.name = "supply-card-effects";
     scene.add(this.group);
   }
 
-  showAim(roots: Set<THREE.Object3D>, color: number): void {
+  showAim(
+    highlighted: ReadonlySet<THREE.Object3D>,
+    color: number,
+    dimmed: ReadonlySet<THREE.Object3D> = new Set(),
+  ): void {
     for (const root of this.aim) {
-      if (!roots.has(root)) this.clearTint(root);
+      if (!highlighted.has(root) && !dimmed.has(root)) this.clearTint(root);
     }
-    for (const root of roots) this.tint(root, color, AIM_TINT);
-    this.aim = roots;
+    for (const root of highlighted) {
+      this.aim.add(root);
+      this.tint(root, color, AIM_TINT);
+    }
+    for (const root of dimmed) {
+      this.aim.add(root);
+      this.tint(root, color, 0, 0, AIM_DIM_BRIGHTNESS);
+    }
+  }
+
+  suspendAim(): void {
+    // Let combat and model animation update their normal materials between draws.
+    for (const root of this.aim) this.tints.get(root)?.setActive(false);
+  }
+
+  showTargetEffects(card: TargetFxCard, targets: readonly THREE.Object3D[], heightOffset: number): void {
+    if (this.targetFx && this.targetFx.card !== card) {
+      this.targetFx.dispose();
+      this.targetFx = undefined;
+    }
+    if (targets.length) this.targetFx ??= new SupplyTargetFx(this.group, card);
+    this.targetFx?.setTargets(targets, heightOffset);
   }
 
   clearAim(): void {
     for (const root of this.aim) this.clearTint(root);
+    this.targetFx?.setTargets([]);
   }
 
   tintFrozen(root: THREE.Object3D, frostGlow = 0): void {
@@ -213,13 +258,14 @@ export class SupplyCardFx {
     this.float(label, `+${after - before}`, "repair");
   }
 
-  private tint(root: THREE.Object3D, color: number, strength: number, frostGlow = 0): void {
+  private tint(root: THREE.Object3D, color: number, strength: number, frostGlow = 0, brightness = 1): void {
     let tint = this.tints.get(root);
     if (!tint) {
       tint = new InstanceTint(root);
       this.tints.set(root, tint);
     }
-    tint.apply(color, strength, frostGlow);
+    tint.apply(color, strength, frostGlow, brightness);
+    tint.setActive(true);
   }
 
   private pulseRing(origin: THREE.Vector3, color: number, radius: number, duration: number, delay: number): void {
@@ -265,6 +311,7 @@ export class SupplyCardFx {
   }
 
   update(dt: number, camera: THREE.Camera): void {
+    this.targetFx?.update(this.reduceMotion ? 0 : dt);
     for (const [id, remaining] of this.upgradeReveals) {
       if (remaining <= dt) this.upgradeReveals.delete(id);
       else this.upgradeReveals.set(id, remaining - dt);
@@ -330,6 +377,8 @@ export class SupplyCardFx {
 
   dispose(): void {
     this.clear();
+    this.targetFx?.dispose();
+    this.targetFx = undefined;
     this.group.removeFromParent();
     this.ring.dispose();
     this.beam.dispose();

@@ -7,6 +7,7 @@ import { decorationCells } from "./map-decorations.js";
 
 export const EDITOR_MAX_GRID_SIDE = 99;
 export const EDITOR_DEFAULT_WAVE_PREP = 10;
+export const DEFAULT_MAP_DRAFT_NAME = "New map";
 
 export function createMapAuthoringId(): string {
   return crypto.randomUUID?.() ??
@@ -17,7 +18,7 @@ export function newMapDraft(): MapDocument {
   return {
     ...structuredClone(MINIMAL_MAP_DOCUMENT),
     id: `custom-${createMapAuthoringId()}`,
-    name: "Novo mapa",
+    name: DEFAULT_MAP_DRAFT_NAME,
   };
 }
 
@@ -52,7 +53,7 @@ export function availableLanes(doc: MapDocument) {
     return [{
       spawnId: spawn.id,
       pathId,
-      label: `Entrada ${spawnIndex + 1} · Rota ${pathIndex + 1}`,
+      label: `Spawn ${spawnIndex + 1} · Route ${pathIndex + 1}`,
     }];
   }));
 }
@@ -72,28 +73,28 @@ export function defaultWaveGroup(lane: Pick<WaveGroupDefinition, "spawnId" | "pa
 
 export function scenarioIssues(doc: MapDocument): string[] {
   const issues: string[] = [];
-  if (!doc.name.trim()) issues.push("Dê um nome ao mapa.");
-  if (!doc.id.trim()) issues.push("Informe o ID do mapa.");
-  if (doc.spawnPoints.length === 0) issues.push("Posicione pelo menos uma entrada de inimigos.");
+  if (!doc.name.trim()) issues.push("Enter a map name.");
+  if (!doc.id.trim()) issues.push("Enter a map ID.");
+  if (doc.spawnPoints.length === 0) issues.push("Place at least one enemy spawn point.");
   if (!occupiedCitadelFits(doc, doc.castle)) {
-    issues.push("A citadela precisa caber na grade e ficar livre de entradas, decorações e defesas.");
+    issues.push("The Citadel must fit on the grid without overlapping spawn points, decorations, or defenses.");
   }
 
   const pathCells = pathCellKeySetUnion(doc.paths);
   if (doc.decorations.some((deco) => decorationCells(deco).some((cell) => pathCells.has(gridCellKey(...cell))))) {
-    issues.push("Remova as decorações sobre rotas de inimigos.");
+    issues.push("Remove decorations from enemy routes.");
   }
 
   for (const [spawnIndex, spawn] of doc.spawnPoints.entries()) {
-    const label = `Entrada ${spawnIndex + 1}`;
-    if (spawn.pathIds.length === 0) issues.push(`${label} precisa de uma rota.`);
+    const label = `Spawn ${spawnIndex + 1}`;
+    if (spawn.pathIds.length === 0) issues.push(`${label} needs a route.`);
     for (const [pathIndex, pathId] of spawn.pathIds.entries()) {
       const path = doc.paths.find((candidate) => candidate.id === pathId);
       const first = path?.waypoints[0];
       const last = path?.waypoints.at(-1);
       if (!first || !last || path.waypoints.length < 2 || !sameCell(first, spawn.position) ||
           distanceToCitadel(last, doc.castle) > 1) {
-        issues.push(`${label} · Rota ${pathIndex + 1} precisa ligar a entrada à citadela.`);
+        issues.push(`${label} · Route ${pathIndex + 1} must connect the spawn point to the Citadel.`);
       }
     }
   }
@@ -111,14 +112,14 @@ export function scenarioIssues(doc: MapDocument): string[] {
 }
 
 export function waveIssues(doc: MapDocument): string[] {
-  if (doc.waves.length === 0) return ["Adicione pelo menos uma onda."];
+  if (doc.waves.length === 0) return ["Add at least one wave."];
   const issues: string[] = [];
   const lanes = availableLanes(doc);
   for (const wave of doc.waves) {
-    if (!wave.groups.length) issues.push(`Adicione um grupo à onda ${wave.wave}.`);
+    if (!wave.groups.length) issues.push(`Add an enemy group to wave ${wave.wave}.`);
     else if (wave.groups.some((group) => !lanes.some(
       (lane) => lane.spawnId === group.spawnId && lane.pathId === group.pathId,
-    ))) issues.push(`Escolha uma rota válida para cada grupo da onda ${wave.wave}.`);
+    ))) issues.push(`Choose a valid route for each group in wave ${wave.wave}.`);
   }
   for (const issue of validateMapDocument(doc)) {
     if (issue.code === "wave.groups") continue;

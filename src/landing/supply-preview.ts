@@ -10,10 +10,10 @@ import {
 } from "./supply-preview-scenario.js";
 
 const CARD_HINT: Record<SupplyCardId, string> = {
-  citadelRepair: "Clique na cidadela para recuperar vida.",
-  armorBreak: "Clique perto dos mobs. Armadura volta em 5 s.",
-  freeze: "Guie os mobs com o cursor. Clique para congelar.",
-  defenseBoost: "Clique perto das defesas para subir o nível.",
+  citadelRepair: "Click the Citadel to restore health.",
+  armorBreak: "Click near enemies to break their armor. Armor returns after 5 s.",
+  freeze: "Guide enemies with the cursor. Click to freeze them.",
+  defenseBoost: "Click near defenses to upgrade them.",
 };
 
 const CARD_COLOR: Record<SupplyCardId, number> = {
@@ -45,7 +45,7 @@ export async function mountSupplyPreview(
   const boost = card === "defenseBoost";
   const armor = card === "armorBreak";
   hint.textContent = CARD_HINT[card];
-  status.textContent = "Carregando mapa 3D…";
+  status.textContent = "Loading 3D map…";
   reset.hidden = true;
   board.inert = true;
   panel.hidden = false;
@@ -140,24 +140,24 @@ export async function mountSupplyPreview(
       if (!tile || disposed) return;
       if (repair) {
         if (!hasCitadel(tile)) {
-          status.textContent = "Mire na cidadela.";
+          status.textContent = "Aim at the Citadel.";
           return;
         }
         const heal = session.useRepairSupplyCard();
         const hp = session.castle.getCurrentHp();
-        status.textContent = heal ? `+${heal} PV · ${hp}/${session.castle.maxHp} PV` : "Cidadela com vida cheia.";
+        status.textContent = heal ? `+${heal} HP · ${hp}/${session.castle.maxHp} HP` : "The Citadel is at full health.";
         return;
       }
       const targets = armor ? session.getAreaSupplyTargets("armorBreak", tile) : undefined;
       const count = session.useAreaSupplyCard(card, tile);
       if (targets && "enemies" in targets && count) mobs.rearm(targets.enemies, performance.now());
       if (!count) {
-        status.textContent = boost ? "Sem defesas abaixo do nível 3 no alcance."
-          : armor ? "Sem mobs com armadura no alcance." : "Sem mobs no alcance.";
+        status.textContent = boost ? "No defenses below level 3 in range."
+          : armor ? "No armored enemies in range." : "No enemies in range.";
       } else {
-        const action = boost ? (count === 1 ? "defesa evoluiu" : "defesas evoluíram")
-          : armor ? (count === 1 ? "armadura quebrada" : "armaduras quebradas")
-          : count === 1 ? "mob congelado" : "mobs congelados";
+        const action = boost ? (count === 1 ? "defense upgraded" : "defenses upgraded")
+          : armor ? (count === 1 ? "enemy lost its armor" : "enemies lost their armor")
+          : count === 1 ? "enemy frozen" : "enemies frozen";
         status.textContent = `${count} ${action}.`;
       }
     }
@@ -186,13 +186,13 @@ export async function mountSupplyPreview(
     function resetBoard(): void {
       if (repair) {
         session.castle.applyDamage(session.castle.getCurrentHp() - 10);
-        status.textContent = "Cidadela · 10/20 PV";
+        status.textContent = "Citadel · 10/20 HP";
       } else {
         for (const defense of doc.defenses) {
           const currentLevel = session.map.getDefenseAt(defense.position)?.level ?? defense.level;
           for (let level = currentLevel; level > defense.level; level--) session.map.tryDecrementDefenseLevel(defense.id);
         }
-        status.textContent = "Níveis iniciais restaurados.";
+        status.textContent = "Starting levels restored.";
       }
     }
 
@@ -215,10 +215,10 @@ export async function mountSupplyPreview(
       if (!overlay.parent) scene.add(overlay);
       if (orbitGuide && !orbitGuide.parent) scene.add(orbitGuide);
       overlay.visible = tile !== undefined && (!repair || hasCitadel(tile));
+      const active = repair ? session.canUseRepairSupplyCard() : app.previewSupplyTargets(card, tile) > 0;
       if (!tile) return;
       const aimed = repair ? doc.castle.position : tile;
       overlay.position.copy(worldFromGrid(...aimed, doc, MAP_TILE_SURFACE_Y + 0.035));
-      const active = repair ? session.canUseRepairSupplyCard() : session.canUseAreaSupplyCard(card, tile);
       range.material.opacity = active ? 0.82 : 0.28;
       areaFill.material.opacity = active ? 0.12 : 0.045;
     };
@@ -234,12 +234,12 @@ export async function mountSupplyPreview(
     resize.observe(board);
     board.inert = false;
     reset.hidden = !repair && !boost;
-    status.textContent = repair ? "Cidadela · 10/20 PV" : "";
+    status.textContent = repair ? "Citadel · 10/20 HP" : "";
     let last = performance.now();
     const render = (now: number) => {
       const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
       last = now;
-      if (mobs.step(dt, target, now)) status.textContent = "Armadura recuperada.";
+      if (mobs.step(dt, target, now)) status.textContent = "Armor restored.";
       app.captureFrame(dt, camera, updateCamera, stage);
       frame = requestAnimationFrame(render);
     };

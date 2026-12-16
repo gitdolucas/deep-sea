@@ -199,7 +199,7 @@ test("the final Normal victory unlocks the first Hard mission", async ({ page })
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/play?difficulty=hard");
   await expect(page.locator(".descent-node:disabled")).toHaveCount(15);
-  await expect(page.locator("#mainMenuTagline")).toHaveText("Complete Normal to unlock.");
+  await expect(page.locator("#descentTrailRequirement")).toHaveText("Complete Normal to unlock.");
   await page.locator("#btnQuickDive").click();
   await expect(page).toHaveURL(new URL("/play", page.url()).href);
   await recordClears(page, normalMissionIds.filter((id) => id !== normalFinale.id));
@@ -230,7 +230,7 @@ test("the final Hard victory unlocks Nightmare and persists after reload", async
   await recordClears(page, [...normalMissionIds, ...hardMissionIds.filter((id) => id !== hardFinale.id)]);
   await page.goto("/play?difficulty=nightmare");
   await expect(page.locator(".descent-node:disabled")).toHaveCount(17);
-  await expect(page.locator("#mainMenuTagline")).toHaveText("Complete Hard to unlock.");
+  await expect(page.locator("#descentTrailRequirement")).toHaveText("Complete Hard to unlock.");
   await page.locator("#btnQuickDive").click();
   await expect(page).toHaveURL(/\?difficulty=hard$/);
   const nightmare = page.getByRole("link", { name: "Nightmare" });

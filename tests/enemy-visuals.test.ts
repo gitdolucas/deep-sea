@@ -313,6 +313,45 @@ describe("createEnemyVisual", () => {
     expect(bone.position.y).toBeCloseTo(-1);
   });
 
+  it.each(["slip", "air", "stun"] as const)("samples the Razoreel's Float clip during %s", (state) => {
+    const template = new THREE.Group();
+    const head = new THREE.Bone();
+    head.name = "Head";
+    template.add(head);
+    const clip = (name: string, end: number) => new THREE.AnimationClip(name, 1, [
+      new THREE.NumberKeyframeTrack("Head.rotation[z]", [0, 1], [0, end]),
+    ]);
+    const { model, motion } = createEnemyVisual("razoreel", null, null, null, {
+      razoreel: {
+        template,
+        hpBarY: 0.5,
+        clips: {
+          move: clip("Swim", 0.2),
+          idle: clip("Idle", 0),
+          float: clip("Float", 1),
+          stride: 0.5,
+        },
+      },
+    });
+    const posedHead = model!.getObjectByName("Head")!;
+    const { move, float } = motion!;
+
+    stepEnemyModelMotion(motion!, 0.25, 0.125, state, 0.25);
+    expect(posedHead.rotation.z).toBeCloseTo(0.25);
+    expect(float!.action.getEffectiveWeight()).toBe(1);
+    expect(move.getEffectiveWeight()).toBe(0);
+    expect(move.time).toBe(0);
+
+    stepEnemyModelMotion(motion!, 0, 0.125, state, 1.5);
+    expect(posedHead.rotation.z).toBeCloseTo(0.5);
+    stepEnemyModelMotion(motion!, 0, 0.125, state, 1.5);
+    expect(posedHead.rotation.z).toBeCloseTo(0.5);
+
+    stepEnemyModelMotion(motion!, 0.125, 0.125, "walk");
+    expect(float!.action.getEffectiveWeight()).toBe(0);
+    expect(posedHead.rotation.z).toBeCloseTo(0.05);
+  });
+
   it("moves independent skeletons through armored, enraged, idle and death poses", () => {
     const template = new THREE.Group();
     const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());

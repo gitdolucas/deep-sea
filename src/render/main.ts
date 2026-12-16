@@ -41,6 +41,12 @@ if (shouldMountCannonDnaHelixLeva()) {
 
 const PLAYTEST_SESSION_KEY = "deepSeaPlaytestMap";
 const TUTORIAL_HREF = "/tutorial/";
+const TRAIL_DESCRIPTIONS = {
+  tutorial: "Learn to read enemy routes, build your defenses, and hold the Citadel.",
+  normal: "Defend the Citadel across three depth zones as new enemies and branching routes test your defenses.",
+  hard: "Hold split routes against tougher waves. Plan where to spend your shells before the pressure builds.",
+  nightmare: "Face all four enemy variants in the deepest waters, where every breach threatens the Citadel.",
+};
 const params = new URLSearchParams(location.search);
 const shopShells = parseShopShells(params.get(SHOP_SHELLS_PARAM));
 const clearedAtLoad = loadClearedMissions();
@@ -126,22 +132,16 @@ const skipToContent = document.getElementById(
 ) as HTMLAnchorElement | null;
 
 mainMenu?.setAttribute("data-trail", activeTrail);
-if (tutorial) {
-  document.title = "Tutorial · Deep Abyss";
-  for (const [id, text] of Object.entries({
-    mainMenuEyebrow: "Deep Abyss · Training",
-    mainMenuTitle: "Tutorial",
-    mainMenuTagline: "Read the routes, place your defenses, and protect the Citadel.",
-    descentTrailName: "Tutorial",
-  })) {
-    const element = document.getElementById(id);
-    if (element) element.textContent = text;
-  }
-} else {
-  const tagline = document.getElementById("mainMenuTagline");
-  if (tagline && prerequisite) tagline.textContent = prerequisite.message;
-  const trailName = document.getElementById("descentTrailName");
-  if (trailName) trailName.textContent = selectedCampaign.label;
+const trailTitle = tutorial ? "Tutorial" : selectedCampaign.label;
+document.title = `${trailTitle} · Deep Abyss`;
+for (const [id, copy] of Object.entries({
+  mainMenuTitle: trailTitle,
+  mainMenuTagline: TRAIL_DESCRIPTIONS[activeTrail],
+  descentTrailName: trailTitle,
+  descentTrailRequirement: prerequisite?.message ?? "",
+})) {
+  const element = document.getElementById(id);
+  if (element) element.textContent = copy;
 }
 
 function updateTrailLinks(cleared: ReadonlySet<string>): void {
@@ -306,7 +306,7 @@ function showMainMenu(openShop = false): void {
   gameScreen?.setAttribute("hidden", "");
   if (gameScreen) gameScreen.inert = false;
   cracaDemoControls?.setAttribute("hidden", "");
-  if (descent) descent.show(completedMission);
+  if (descent) descent.show(completedMission, !openShop);
   else mainMenu?.classList.add("visible");
   syncSkipLinkTarget();
   shop?.refresh();
@@ -319,8 +319,8 @@ function hideQuitDialog(): void {
 
 function showQuitDialog(): void {
   const title = document.getElementById("quitDialogTitle");
-  if (title) title.textContent = activeBuilderMission ? "Voltar ao criador de mapas?" : "Return to main menu?";
-  if (quitConfirmYes) quitConfirmYes.textContent = activeBuilderMission ? "Voltar ao criador" : "Return to menu";
+  if (title) title.textContent = activeBuilderMission ? "Return to Map Builder?" : "Return to main menu?";
+  if (quitConfirmYes) quitConfirmYes.textContent = activeBuilderMission ? "Back to Map Builder" : "Return to menu";
   quitDialog?.classList.add("visible");
   quitConfirmNo?.focus();
 }
@@ -433,4 +433,4 @@ if (!tutorial) {
   }
 }
 
-if (mainMenu) mountLoreIntro(mainMenu);
+if (mainMenu && !mountLoreIntro(mainMenu, () => descent?.present())) descent?.present();

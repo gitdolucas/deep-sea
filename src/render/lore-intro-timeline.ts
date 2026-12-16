@@ -26,11 +26,59 @@ export const LORE_BUILD_START = 16.55;
 export const LORE_DEFENSE_RISE_SEC = .88;
 export const LORE_DEFENSE_DIVE_START = 20.25;
 
-export const LORE_CAPTIONS = [
-  { start: 1.5, end: 8.2, text: "A poluição chegou à cidadela. Atrás dos portões, o Coração da Maré mantém vivo o último recife." },
-  { start: 9.7, end: 16.5, text: "A maré tóxica expulsou as criaturas das fendas. Agora elas seguem as correntes em busca de água limpa." },
-  { start: 16.65, end: 21.1, text: "As defesas sobem. Se os portões cederem, o veneno entra junto com o cardume." },
-  { start: LORE_WAVE_START + .6, end: LORE_WAVE_START + 4.7, text: "O Colosso vinha na frente. Atrás dele, vinha o veneno." },
+// Spoken word intervals in milliseconds from the beginning of each cropped clip.
+export const LORE_INTERTITLES = [
+  {
+    time: 0,
+    clip: "01-gates.mp3",
+    text: "The poison from the surface reached our gates. Behind them, the Tideheart keeps the last reef alive.",
+    words: [
+      [10, 210], [210, 710], [710, 890], [890, 1050], [1050, 1610], [1730, 2110],
+      [2110, 2270], [2270, 2730], [3590, 4010], [4010, 4270], [4590, 4770], [4770, 5470],
+      [5470, 5750], [5750, 5970], [5970, 6430], [6450, 6790], [6830, 7470],
+    ],
+  },
+  {
+    time: 9.7,
+    clip: "02-routes.mp3",
+    text: "The toxic tide swept through the fissures. Driven from their homes, the creatures followed the current to our clean waters.",
+    words: [
+      [90, 250], [250, 810], [810, 1330], [1410, 1850], [1850, 2030], [2030, 2170],
+      [2170, 2710], [3270, 3670], [3670, 3850], [3850, 4050], [4050, 4550], [4850, 5010],
+      [5010, 5530], [5550, 5930], [5930, 6050], [6050, 6490], [6490, 6730], [6890, 7150],
+      [7190, 7570], [7570, 8110],
+    ],
+  },
+  {
+    time: LORE_BUILD_START,
+    clip: "03-defenses.mp3",
+    text: "We raised five towers between the swarm and the citadel. If the gates give way, the poison reaches the Tideheart.",
+    words: [
+      [130, 330], [330, 790], [830, 1250], [1250, 1790], [1790, 2130], [2130, 2290],
+      [2290, 2810], [2850, 2970], [2970, 3090], [3090, 3670], [4130, 4250], [4250, 4370],
+      [4370, 4690], [4690, 4950], [4950, 5290], [5590, 5810], [5830, 6350], [6410, 6810],
+      [6810, 6930], [6930, 7590],
+    ],
+  },
+  {
+    time: LORE_WAVE_START + .6,
+    clip: "04-colossus.mp3",
+    text: "The Colossus led the charge. Behind it, the water seethed with teeth.",
+    words: [
+      [130, 270], [270, 1030], [1070, 1330], [1330, 1470], [1470, 2010], [2510, 2970],
+      [2970, 3150], [3430, 3590], [3590, 4050], [4150, 4690], [4690, 4950], [4970, 5410],
+    ],
+  },
+  {
+    time: LORE_END,
+    clip: "05-surface.mp3",
+    text: "From the surface, the sea looks untouched. Down here, the Tideheart still beats. Keep it beating.",
+    words: [
+      [150, 310], [310, 470], [470, 1030], [1370, 1550], [1550, 1870], [1870, 2230],
+      [2290, 3030], [3530, 3830], [3830, 4230], [4590, 4790], [4790, 5470], [5550, 5990],
+      [5990, 6430], [7050, 7390], [7390, 7550], [7550, 8010],
+    ],
+  },
 ] as const;
 
 // Story beats set the overlay treatment. The camera uses the same rail through every beat.

@@ -6,7 +6,7 @@ import type { MapDocument } from "../game/map-types.js";
 import type { TutorialObjective } from "../game/tutorial-objectives.js";
 import type { EnemyKill, KillShellPop } from "../game/kill-shell-pop.js";
 import { GameSession, type GameOutcome, type MatchStats } from "../game/game-session.js";
-import { AREA_SUPPLY_RADIUS_TILES, isInSupplyArea, type SupplyCardId, type SupplyCardImpact } from "../game/supply-cards.js";
+import { AREA_SUPPLY_RADIUS_TILES, isInSupplyArea, type AreaSupplyCardId, type SupplyCardId, type SupplyCardImpact } from "../game/supply-cards.js";
 import type { CampaignSupplies, MissionShellReward } from "./campaign-supplies.js";
 import { SupplyCardsUi } from "./supply-cards-ui.js";
 import { ARMOR_BAR_RETRACT_SEC, SUPPLY_FX_COLORS, SupplyCardFx, iceSlipAngle, realignIceSlipYaw } from "./supply-card-fx.js";
@@ -146,6 +146,7 @@ import { EnemyTrails } from "./enemy-trails.js";
 import { GAMEPLAY_TIPS } from "./gameplay-tips.js";
 import { ArmoryThumbnails } from "./armory-thumbnails.js";
 import { DefenseCellUi, usesTargetPriority } from "./defense-cell-ui.js";
+import { DefenseLevelMarker } from "./defense-level-marker.js";
 import { SpawnWavePreview } from "./spawn-wave-preview.js";
 import {
   mountDefenseCardIcon,
@@ -302,7 +303,7 @@ const ORTHO_MAX_ZOOM = 20;
 const CITADEL_DEFEAT_APPROACH_SEC = 0.55;
 const CITADEL_DEFEAT_FRAME_WIDTH = 2.35;
 const CITADEL_DEFEAT_FRAME_HEIGHT = 2.65;
-const MATCH_STAT_FORMAT = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+const MATCH_STAT_FORMAT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
 /** NDC margin for map-fit probe (1 = use full view width/height). */
 const ORTHO_MAP_FIT_NDC_MARGIN = 0.9;
@@ -519,11 +520,13 @@ export class GameApp {
       tower: DefenseTowerVisual;
       towerLevel: DefenseLevel;
       bar: BarBillboard;
+      levelMarker: DefenseLevelMarker;
       inkVeilAura?: THREE.Group;
       inkVeilAuraKey?: string;
       inkVeilSoundPlayed?: boolean;
     }
   >();
+  private readonly defenseActionsAnchor = new THREE.Vector3();
   private chainLines: {
     obj: THREE.Mesh;
     t: number;
@@ -804,7 +807,7 @@ export class GameApp {
     else this.beginMapBoardIntro();
 
     if (captureSize) {
-      if (captureSize.gameplayEffects) this.supplyCardFx = new SupplyCardFx(this.scene, null);
+      if (captureSize.gameplayEffects) this.supplyCardFx = new SupplyCardFx(this.scene, null, this.reduceMotion);
       return;
     }
     const ac = { signal: this.abortController.signal };
@@ -954,7 +957,7 @@ export class GameApp {
     const supplyHost = document.getElementById("supplyCards");
     if (supplyHost && missionEndNav?.supplyCard) {
       const { id, supplies } = missionEndNav.supplyCard;
-      this.supplyCardFx = new SupplyCardFx(this.scene, document.getElementById("damageLayer"));
+      this.supplyCardFx = new SupplyCardFx(this.scene, document.getElementById("damageLayer"), this.reduceMotion);
       if (id !== "citadelRepair") {
         const radius = AREA_SUPPLY_RADIUS_TILES;
         this.supplyAreaPreview = makeRangeRingMesh(radius - 0.08, radius, SUPPLY_FX_COLORS[id], 0.92);
@@ -1057,12 +1060,10 @@ export class GameApp {
     this.clock.elapsedTime += dt;
     this.stepScene(dt, camera, positionCamera);
     this.updateTideheartBeamFx(camera);
-    this.supplyCardFx?.update(Math.min(dt, MAX_COMBAT_FRAME_SEC), camera);
     this.updateSceneAtmosphere();
-    if (positionCamera) {
-      stage?.(this.scene, this.defenseObjects);
-      this.cartoonOutline.render(this.renderer, this.scene, camera);
-    }
+    if (positionCamera) stage?.(this.scene, this.defenseObjects);
+    this.supplyCardFx?.update(Math.min(dt, MAX_COMBAT_FRAME_SEC), camera);
+    if (positionCamera) this.cartoonOutline.render(this.renderer, this.scene, camera);
     return this.renderer.domElement;
   }
 
@@ -2900,34 +2901,50 @@ export class GameApp {
     if (!ui || !card || !ring || !fx) return;
     const cell = this.supplyAimCell;
     ring.visible = cell !== null;
+    const count = this.previewSupplyTargets(card, cell ?? undefined);
     if (!cell) {
-      fx.clearAim();
       ui.showAimPreview(null, this.supplyAimTouch);
       return;
     }
-
-    const targets = this.session.getAreaSupplyTargets(card, cell);
-    const roots = new Set<THREE.Object3D>();
-    let count = 0;
-    if (targets && "defenses" in targets) {
-      count = targets.defenses.length;
-      for (const { id } of targets.defenses) {
-        const tower = this.defenseObjects.get(id)?.tower;
-        if (tower) roots.add(tower);
-      }
-    } else if (targets) {
-      count = targets.enemies.length;
-      if (card === "armorBreak") {
-        for (const { id } of targets.enemies) {
-          const visual = this.enemyObjects.get(id);
-          if (visual) roots.add(visual.armor?.visible ? visual.armor : (visual.model ?? visual.spriteBillboard ?? visual.root));
-        }
-      }
-    }
-    const color = SUPPLY_FX_COLORS[card];
-    (ring.material as THREE.MeshBasicMaterial).color.setHex(count > 0 ? color : SUPPLY_FX_COLORS.empty);
-    fx.showAim(roots, color);
+    (ring.material as THREE.MeshBasicMaterial).color.setHex(count > 0 ? SUPPLY_FX_COLORS[card] : SUPPLY_FX_COLORS.empty);
     ui.showAimPreview(count, this.supplyAimTouch);
+  }
+
+  /** Preview the same targets the session will affect when the card is cast. */
+  previewSupplyTargets(card: AreaSupplyCardId, cell?: GridPos): number {
+    const targets = cell && this.session.getAreaSupplyTargets(card, cell);
+    const fx = this.supplyCardFx;
+    if (!targets) {
+      fx?.clearAim();
+      return 0;
+    }
+    const entries = "defenses" in targets ? targets.defenses : targets.enemies;
+    if (card === "freeze") {
+      fx?.clearAim();
+      return entries.length;
+    }
+    if (fx) {
+      const ids = new Set(entries.map(({ id }) => id));
+      const highlighted = new Set<THREE.Object3D>();
+      const dimmed = new Set<THREE.Object3D>();
+      const anchors: THREE.Object3D[] = [];
+      for (const [id, { root, tower }] of this.defenseObjects) {
+        if (card === "defenseBoost" && ids.has(id)) {
+          highlighted.add(tower);
+          anchors.push(root);
+        } else dimmed.add(tower);
+      }
+      for (const [id, { body }] of this.enemyObjects) {
+        if (card === "armorBreak" && ids.has(id)) {
+          highlighted.add(body);
+          anchors.push(body);
+        } else dimmed.add(body);
+      }
+      fx.showAim(highlighted, SUPPLY_FX_COLORS[card], dimmed);
+      const heightOffset = card === "defenseBoost" ? MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y : 0;
+      fx.showTargetEffects(card, anchors, heightOffset + 0.025);
+    }
+    return entries.length;
   }
 
   private onCanvasPointerMove(e: PointerEvent): void {
@@ -3399,6 +3416,7 @@ export class GameApp {
   }
 
   private stepScene(dt: number, camera: THREE.Camera, positionCamera?: () => void): void {
+    this.supplyCardFx?.suspendAim();
     if (this.mapBoardIntroActive) {
       this.mapBoardIntroElapsed += Math.min(dt, 0.1);
       if (
@@ -3765,8 +3783,8 @@ export class GameApp {
   }
 
   private clearEnemySupplyTint(visual: EnemyVisualBuild): void {
+    this.supplyCardFx?.clearTint(visual.body);
     this.supplyCardFx?.clearTint(visual.model ?? visual.spriteBillboard ?? visual.root);
-    if (visual.armor) this.supplyCardFx?.clearTint(visual.armor);
   }
 
   private startEnemyDeath(kill: EnemyKill, armorBrokenByCard = false): void {
@@ -3953,12 +3971,14 @@ export class GameApp {
         continue;
       }
       if (vis.entrance) {
+        this.supplyCardFx?.clearTint(vis.body);
         vis.entrance.finish();
         vis.entrance = undefined;
         vis.bar.group.visible = !this.captureSize;
       }
+      const isRazoreel = e.enemyType === "razoreel";
       const pathYaw = Math.atan2(heading.dx, heading.dz);
-      const hadIceTurn = vis.iceSlip !== undefined || vis.iceRecoveryYaw !== undefined;
+      const hadIceSlip = vis.iceSlip !== undefined || vis.iceRecoveryYaw !== undefined;
       let slipDt = 0;
       if (frozen || animation === "air") {
         vis.iceSlip = undefined;
@@ -3970,17 +3990,19 @@ export class GameApp {
           startAngle: THREE.MathUtils.euclideanModulo((vis.iceRecoveryYaw ?? pathYaw) - pathYaw, 2 * Math.PI),
         };
         slipDt = Math.max(0, slip.timeLeft - timeLeft);
-        slip.angle = iceSlipAngle(slip.startedAt - timeLeft, slip.startAngle);
+        if (!isRazoreel) slip.angle = iceSlipAngle(slip.startedAt - timeLeft, slip.startAngle);
         slip.timeLeft = timeLeft;
         slip.pathYaw = pathYaw;
         vis.iceRecoveryYaw = undefined;
-      } else if (hadIceTurn) {
+      } else if (hadIceSlip) {
         const slip = vis.iceSlip;
-        const yaw = slip ? slip.pathYaw + slip.angle : (vis.iceRecoveryYaw ?? pathYaw);
-        // Use the last rendered yaw on the exit frame, even if the path turned.
-        const nextYaw = realignIceSlipYaw(yaw, pathYaw, slip ? 0 : simDt);
         vis.iceSlip = undefined;
-        vis.iceRecoveryYaw = nextYaw === pathYaw ? undefined : nextYaw;
+        if (!isRazoreel) {
+          const yaw = slip ? slip.pathYaw + slip.angle : (vis.iceRecoveryYaw ?? pathYaw);
+          // Use the last rendered yaw on the exit frame, even if the path turned.
+          const nextYaw = realignIceSlipYaw(yaw, pathYaw, slip ? 0 : simDt);
+          vis.iceRecoveryYaw = nextYaw === pathYaw ? undefined : nextYaw;
+        }
       }
       const slip = vis.iceSlip;
       const slipAngle = slip?.angle ?? ((vis.iceRecoveryYaw ?? pathYaw) - pathYaw);
@@ -4006,19 +4028,25 @@ export class GameApp {
         vis.root.position.set(w.x, w.y + e.getCannonLiftYOffset(), w.z);
       }
       if (!frozen) {
-        const twist = e.getCannonLiftTwistEuler();
-        vis.root.rotation.set(twist.x, twist.y, twist.z);
+        if (isRazoreel) {
+          vis.root.rotation.set(0, 0, 0);
+        } else {
+          const twist = e.getCannonLiftTwistEuler();
+          vis.root.rotation.set(twist.x, twist.y, twist.z);
+        }
         vis.body.position.set(0, 0, 0);
         vis.body.rotation.set(0, 0, 0);
         if (vis.spriteBillboard) vis.spriteBillboard.material.rotation = 0;
       }
       const groundedDaze = animation === "slip" ? slipElapsed : animation === "stun" ? stunElapsed : undefined;
+      const dazeElapsed = cannonDaze ?? groundedDaze;
+      const floatElapsed = isRazoreel ? dazeElapsed : undefined;
       let dazeWeight = 0;
       if (cannonDaze !== undefined) {
-        poseEnemyCannonDaze(vis, cannonDaze, e.getCannonLiftWeight());
+        if (!isRazoreel) poseEnemyCannonDaze(vis, cannonDaze, e.getCannonLiftWeight());
         dazeWeight = 1;
       } else if (playing && !frozen) {
-        dazeWeight = poseEnemyIceStun(vis, groundedDaze, pathYaw + slipAngle, simDt);
+        dazeWeight = poseEnemyIceStun(vis, groundedDaze, pathYaw + slipAngle, simDt, !isRazoreel);
       }
       if (frozen || cannonDaze !== undefined || !playing) vis.iceStun = undefined;
       const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 0;
@@ -4048,19 +4076,21 @@ export class GameApp {
             const distance = scriptedTravel === undefined
               ? Math.max(0, progress - vis.pathProgress) * vis.pathLength
               : scriptedTravel - (vis.scriptedTravel ?? scriptedTravel);
-            stepEnemyModelMotion(vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, animation);
+            stepEnemyModelMotion(vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, animation, floatElapsed);
           }
         }
-        if (scriptedTravel !== undefined && e.enemyType === "razoreel") {
+        const floating = (vis.motion?.float?.blend ?? 0) > 0;
+        if (scriptedTravel !== undefined && isRazoreel) {
           const eel = vis.scriptedEel ??= createPreviewEel(vis.model, vis.root.position, vis.armor);
+          eel?.setSkeletalPose(floating);
           if (eel && (!frozen || vis.scriptedSwimTime === undefined)) {
             vis.scriptedSwimTime = (vis.scriptedSwimTime ?? 0) + dt;
             eel.track(vis.root.position);
             if (!enraged) eel.setArmored(e.armorHp > 0);
-            eel.pose(vis.scriptedSwimTime);
+            if (!floating) eel.pose(vis.scriptedSwimTime);
           }
         }
-        const armor = vis.scriptedEel?.armorMesh ?? vis.armor;
+        const armor = floating ? vis.armor : vis.scriptedEel?.armorMesh ?? vis.armor;
         if (armor) {
           if (scriptedTravel !== undefined && e.armorHp > 0) armor.visible = true;
           if (enraged && armor.visible) {
@@ -4076,13 +4106,12 @@ export class GameApp {
         const c = Math.cos(slipAngle);
         const s = Math.sin(slipAngle);
         const facing = { dx: heading.dx * c + heading.dz * s, dz: heading.dz * c - heading.dx * s };
-        if (e.enemyType === "razoreel") updateRazoreelWalkSprite(vis.spriteBillboard, facing, camera, vis.spriteTime);
+        if (isRazoreel) updateRazoreelWalkSprite(vis.spriteBillboard, facing, camera, vis.spriteTime);
         else if (e.enemyType === "abyssal_colossus") updateAbyssalColossusWalkSprite(vis.spriteBillboard, facing, camera, vis.spriteTime);
-        if (!vis.spriteBillboard && (slip || hadIceTurn)) {
+        if (!vis.spriteBillboard && (slip || hadIceSlip)) {
           for (const part of vis.body.children) part.rotation.y = slipAngle;
         }
       }
-      const dazeElapsed = cannonDaze ?? groundedDaze;
       if (playing && dazeElapsed !== undefined && !this.mapBoardIntroActive) {
         this.enemyDaze.record(vis, e.enemyType, dazeElapsed, dazeWeight);
       }
@@ -4172,6 +4201,7 @@ export class GameApp {
           vis.root.add(tower);
         } else {
           const root = new THREE.Group();
+          const levelMarker = new DefenseLevelMarker(d.level);
           const bar = makeBarBillboard(
             0.44,
             0.062,
@@ -4179,15 +4209,16 @@ export class GameApp {
             COLORS.cooldownBarFill,
           );
           bar.group.visible = !this.captureSize;
-          root.add(tower, bar.group);
+          root.add(tower, bar.group, levelMarker);
           this.scene.add(root);
-          vis = { root, tower, bar, towerLevel };
+          vis = { root, tower, bar, levelMarker, towerLevel };
           this.defenseObjects.set(d.id, vis);
         }
         vis.bar.group.position.y = tower.userData.cooldownBarLocalY ?? 0.44;
       }
       if (d.type === "tideheart_laser" && !vis.root.position.equals(w)) this.disposeTideheartVolley(d.id);
       vis.root.position.copy(w);
+      vis.levelMarker.setLevel(d.level);
       const interval = fireIntervalFor(d.type, d.level);
       const remaining = this.session.getDefenseCooldownRemaining(d.id);
       const cdRatio = interval > 0 ? remaining / interval : 0;
@@ -4266,7 +4297,8 @@ export class GameApp {
       this.defenseCellUi.syncUpgradeMarker(snap, !locked && cost !== null && shells >= cost, position, topY, this.camera);
       if (snap.id === this.selectedDefenseId) {
         selectedFound = true;
-        this.defenseCellUi.syncActions(snap, cost, shells, position, MAP_TILE_SURFACE_Y, this.camera, locked);
+        const anchor = visual.levelMarker.getBottomPosition(this.defenseActionsAnchor);
+        this.defenseCellUi.syncActions(snap, cost, shells, anchor, this.camera, locked);
       }
     }
     if (!selectedFound) this.defenseCellUi.hideActions();
@@ -4802,7 +4834,7 @@ export class GameApp {
       tutorialFailed ? "Objectives incomplete" : "Defeat";
     const subtitle = tutorialComplete ? "All campaign missions are unlocked." : tutorialFailed ?
       "Complete the remaining tutorial objectives on your next attempt." :
-      won && nav.submitPlaytestVictory ? "Submeta esta vitória para liberar o mapa no criador." : "";
+      won && nav.submitPlaytestVictory ? "Submit this victory to unlock saving and exporting in the Map Builder." : "";
     dialog.dataset.outcome = out;
     dialog.querySelector("#overlayTitle")!.textContent = heading;
     dialog.querySelector("#overlayMission")!.textContent = this.doc.name;
@@ -4853,7 +4885,7 @@ export class GameApp {
     menu.hidden = tutorialComplete;
     shop.hidden = !won || !nav.openShop;
     builder.hidden = !nav.returnToMapBuilder;
-    builder.textContent = won && nav.submitPlaytestVictory ? "Submeter vitória" : "Voltar ao criador";
+    builder.textContent = won && nav.submitPlaytestVictory ? "Submit victory" : "Back to Map Builder";
     retry.textContent = won ? "Replay mission" : "Retry mission";
     menu.textContent = nav.returnToDescent ? "Return to the descent" : "Main menu";
     const primary = tutorialComplete ? campaign : !next.hidden ? next :

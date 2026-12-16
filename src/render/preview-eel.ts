@@ -112,11 +112,19 @@ export function createPreviewEel(model: THREE.Group, groupPosition: THREE.Vector
   const armoredSections = armorSurface ? makeSections([bodySurface, armorSurface]) : bodySections;
   const collider = { kind: "eel" as const, radius: 0, sections: bodySections };
 
-  function setArmored(equipped: boolean): void {
-    if (!armorSurface) return;
-    armorSurface.mesh.visible = equipped;
+  const setArmored = (equipped: boolean): void => {
+    if (!armor || !armorSurface) return;
+    armor.visible = equipped && skin.visible;
+    armorSurface.mesh.visible = equipped && body.visible;
     collider.sections = equipped ? armoredSections : bodySections;
-  }
+  };
+
+  const setSkeletalPose = (active: boolean): void => {
+    if (skin.visible === active) return;
+    skin.visible = active;
+    body.visible = !active;
+    setArmored(armor?.visible === true || armorSurface?.mesh.visible === true);
+  };
   function track(position: THREE.Vector3): void {
     const dx = position.x - nose.x;
     const dz = position.z - nose.z;
@@ -238,7 +246,7 @@ export function createPreviewEel(model: THREE.Group, groupPosition: THREE.Vector
   }
 
   return {
-    steer, track, pose, collider, setArmored, armorMesh: armorSurface?.mesh,
+    steer, track, pose, collider, setArmored, setSkeletalPose, armorMesh: armorSurface?.mesh,
     dispose() {
       body.removeFromParent();
       body.geometry.dispose();

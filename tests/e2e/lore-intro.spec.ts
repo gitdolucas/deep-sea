@@ -1,21 +1,24 @@
 import { expect, test } from "@playwright/test";
 import { LORE_INTRO_SEEN_KEY } from "../../src/render/lore-intro-progress.js";
+import { LORE_INTERTITLES } from "../../src/render/lore-intro-timeline.js";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("plays on the first visit to the game, remembers skipping, and replays from the menu", async ({ page }) => {
+test("autoplays on the first visit, remembers skipping, and replays from the menu", async ({ page }) => {
   await page.goto("/play");
-  const intro = page.getByRole("dialog", { name: "Abertura de Deep Abyss" });
+  const intro = page.getByRole("dialog", { name: "Deep Abyss intro" });
   await expect(intro).toBeVisible();
+  await expect(intro.getByRole("button", { name: "Start intro", exact: true })).toHaveCount(0);
+  await expect(intro).toHaveAttribute("data-beat", "gates", { timeout: 20_000 });
   expect(await page.evaluate((key) => localStorage.getItem(key), LORE_INTRO_SEEN_KEY)).toBeNull();
 
-  await intro.getByRole("button", { name: "Pular abertura" }).click();
+  await intro.getByRole("button", { name: "Skip intro" }).click();
   await expect(intro).toHaveCount(0);
   expect(await page.evaluate((key) => localStorage.getItem(key), LORE_INTRO_SEEN_KEY)).toBe("1");
 
   await page.reload();
   await expect(intro).toHaveCount(0);
-  const replay = page.getByRole("button", { name: "Rever lore" });
+  const replay = page.getByRole("button", { name: "Replay intro" });
   await replay.click();
   await expect(intro).toBeVisible();
   await page.keyboard.press("Escape");
@@ -23,21 +26,65 @@ test("plays on the first visit to the game, remembers skipping, and replays from
   await expect(replay).toBeFocused();
 });
 
+test("replay highlights narrated words on a full-screen black card and resumes the scene", async ({ page }) => {
+  await page.addInitScript((key) => localStorage.setItem(key, "1"), LORE_INTRO_SEEN_KEY);
+  await page.goto("/play");
+  const intro = page.getByRole("dialog", { name: "Deep Abyss intro" });
+  const card = intro.locator(".lore-intro__intertitle");
+  const typed = card.locator(".lore-intro__typed");
+  const { text } = LORE_INTERTITLES[0];
+
+  await page.getByRole("button", { name: "Replay intro" }).click();
+  await page.evaluate(() => {
+    const mark = document.querySelector(".lore-intro__typed mark")!;
+    const words = new Set<string>();
+    new MutationObserver(() => {
+      if (mark.textContent) words.add(mark.textContent);
+      mark.setAttribute("data-observed-words", [...words].join(" "));
+    }).observe(mark, { childList: true });
+  });
+
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(card).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  expect(await card.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+  await expect(typed.locator("mark")).toHaveAttribute("data-observed-words", /\S+\s+\S+/, { timeout: 9_000 });
+  await expect(typed).toHaveText(text, { timeout: 9_000 });
+  await expect(card).toBeHidden();
+  await expect(intro.locator("canvas")).toBeVisible();
+});
+
+test("autoplays the text while the narration clip is stuck loading", async ({ page }) => {
+  const { clip, text } = LORE_INTERTITLES[0];
+  const clipUrl = `**/assets/audios/lore/${clip}`;
+  await page.route(clipUrl, () => {
+    // Leave the request pending to exercise the playback deadline.
+  });
+  const requestedClip = page.waitForRequest(clipUrl);
+  await page.goto("/play");
+  await requestedClip;
+  const intro = page.getByRole("dialog", { name: "Deep Abyss intro" });
+  const typed = intro.locator(".lore-intro__typed");
+  await expect(typed).toHaveText(text, { timeout: 20_000 });
+  await expect(typed.locator("mark")).toBeEmpty();
+});
+
 test("remembers reading the reduced-motion opening", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/play");
-  const intro = page.getByRole("dialog", { name: "Abertura de Deep Abyss" });
-  await expect(intro.getByText("A poluição chegou à cidadela.", { exact: false })).toBeVisible();
+  const intro = page.getByRole("dialog", { name: "Deep Abyss intro" });
+  const transcript = intro.locator(".lore-intro__transcript p");
+  await expect(transcript).toHaveText(LORE_INTERTITLES.map(({ text }) => text));
   await expect(intro.locator("canvas")).toHaveCount(0);
-  await intro.getByRole("button", { name: "Ir para o menu" }).click();
+  await intro.getByRole("button", { name: "Go to menu" }).click();
   await page.reload();
   await expect(intro).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Rever lore" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replay intro" })).toBeVisible();
 });
 
 test("opens a direct tutorial link without consuming the game opening", async ({ page }) => {
   await page.goto("/tutorial/");
-  await expect(page.getByRole("dialog", { name: "Abertura de Deep Abyss" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Rever lore" })).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+  await expect(page.getByRole("dialog", { name: "Deep Abyss intro" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Replay intro" })).toHaveCount(0);
   expect(await page.evaluate((key) => localStorage.getItem(key), LORE_INTRO_SEEN_KEY)).toBeNull();
 });

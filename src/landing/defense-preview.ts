@@ -1,8 +1,7 @@
 import * as THREE from "three";
-import type { DefenseTypeKey } from "../game/types.js";
-import { defenseLevels } from "./catalog.js";
+import { defenseLevels, type PreviewDefenseType } from "./catalog.js";
 import { makePreviewAttack, type PreviewAttack } from "./defense-preview-attack.js";
-import { disposePreviewDefense, loadPreviewDefenses, previewWindup, stompsInPlace } from "./defense-preview-motion.js";
+import { disposePreviewDefense, loadPreviewDefenses, previewWindup } from "./defense-preview-motion.js";
 
 const restYaw = 0.25;
 const tileSize = 1;
@@ -44,7 +43,7 @@ function visibleBounds(model: THREE.Object3D): THREE.Box3 {
 
 export async function mountDefensePreview(
   host: HTMLElement,
-  type: DefenseTypeKey,
+  type: PreviewDefenseType,
   pointerArea: HTMLElement,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -72,7 +71,7 @@ export async function mountDefensePreview(
   const radius = Math.max(...bounds.map(({ min, max }) => Math.hypot(
     Math.max(-min.x, max.x), Math.max(-min.z, max.z),
   )));
-  const scale = type === "ink_veil" ? 1 : Math.min(1, modelRadius / radius);
+  const scale = Math.min(1, modelRadius / radius);
   const height = Math.max(...bounds.map(({ min, max }) => (max.y - min.y) * scale));
   defenses.forEach(({ model, head, pose }, index) => {
     const x = (index - (defenses.length - 1) / 2) * tileSize;
@@ -90,16 +89,16 @@ export async function mountDefensePreview(
   camera.position.set(0, centerY + 2.9, 6);
   camera.lookAt(0, centerY, 0);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const stomp = stompsInPlace(type);
+  const stomp = type === "vibration_zone";
   const windup = previewWindup[type];
   const thumbnail = host !== pointerArea;
   const dialog = document.querySelector<HTMLDialogElement>("#detail");
   const hint = host.querySelector(".defense-preview__hint");
-  if (hint) hint.textContent = stomp ? "Ative o impacto em área" : "Dispare no ponto escolhido";
+  if (hint) hint.textContent = stomp ? "Trigger the area attack" : "Choose where to fire";
   if (!thumbnail) {
     host.setAttribute("aria-label", stomp
-      ? "Ativar impacto nos níveis 1, 2 e 3 da defesa"
-      : "Disparar com os níveis 1, 2 e 3 da defesa");
+      ? "Trigger the area attack at levels 1, 2, and 3"
+      : "Fire the defense at levels 1, 2, and 3");
   }
   pointerArea.dataset.previewAction = stomp ? "stomp" : "shot";
 

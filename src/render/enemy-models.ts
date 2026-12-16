@@ -273,11 +273,13 @@ export function stepEnemyModelMotion(
   distance: number,
   dt: number,
   locomotion: EnemyLocomotion,
+  floatElapsed?: number,
 ): void {
   const blendDelta = MOTION_BLEND_PER_SEC * dt;
   const { enraged, float } = motion;
   const airborne = locomotion === "air";
-  const gaitStopped = airborne || locomotion === "stun";
+  const floating = airborne || (float !== undefined && floatElapsed !== undefined);
+  const gaitStopped = floating || locomotion === "stun";
   const sliding = locomotion === "slip";
   let stride = motion.stride;
   if (enraged) {
@@ -287,8 +289,10 @@ export function stepEnemyModelMotion(
     stride = THREE.MathUtils.lerp(stride, enraged.stride, enraged.blend);
   }
   if (float) {
-    if (airborne) float.action.time = (float.action.time + dt) % float.action.getClip().duration;
-    float.blend = airborne ? 1 : 0;
+    const duration = float.action.getClip().duration;
+    if (floatElapsed !== undefined) float.action.time = floatElapsed % duration;
+    else if (airborne) float.action.time = (float.action.time + dt) % duration;
+    float.blend = floating ? 1 : 0;
   }
 
   // Keep both gaits on the same stride phase during the crossfade.

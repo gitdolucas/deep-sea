@@ -1,7 +1,6 @@
 import {
   DIRECT_DAMAGE,
   FIRE_COOLDOWN_SEC,
-  INK_CITADEL_DAMAGE_MULT,
   VIBRATION_SLOW,
   attackRangeTiles,
   auraRadiusTiles,
@@ -28,18 +27,18 @@ import bubbleShotgun from "../../assets/defenses/bubble-shotgun/craca/bubble-sho
 import currentCannon from "../../assets/defenses/current-cannon/pressure-nautilus/pressure-nautilus-inventory.png";
 import tideheartLaser from "../../assets/defenses/tideheart-laser/astrolabio/tideheart-laser-astrolabio-inventory.png";
 import vibrationZone from "../../assets/defenses/vibration-zone/bronze-gong/vibration-zone-bronze-gong-inventory.png";
-import inkVeil from "./ink-veil.png";
 
 type Stat = readonly [label: string, value: string];
+
+export type PreviewDefenseType = Exclude<DefenseTypeKey, "ink_veil">;
 
 export type CatalogEntry = {
   name: string;
   enemyType?: EnemyTypeKey;
-  defenseType?: DefenseTypeKey;
+  defenseType?: PreviewDefenseType;
   supplyCard?: { id: SupplyCardId; instructions: string };
   role: string;
   image: string;
-  pixelArt?: boolean;
   description: string;
   stats: Stat[];
   tiers?: {
@@ -48,19 +47,19 @@ export type CatalogEntry = {
   };
 };
 
-const format = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
+const format = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
 const number = (value: number) => format.format(value);
-const tiles = (value: number) => `${number(value)} ${value === 1 ? "célula" : "células"}`;
+const tiles = (value: number) => `${number(value)} ${value === 1 ? "tile" : "tiles"}`;
 const percent = (value: number) => `${number(value * 100)}%`;
-const shells = (value: number) => `${number(value)} conchas`;
+const shells = (value: number) => `${number(value)} ${value === 1 ? "shell" : "shells"}`;
 export const supplyCardMedia = `${import.meta.env.BASE_URL}assets/supply-cards/`;
 
 const enemyCopy: Record<EnemyTypeKey, [role: string, description: string]> = {
-  stoneclaw: ["Enxame", "Caranguejos de casco rochoso avançam em grupos. Acerte vários de uma vez com bolhas ou raios em cadeia."],
-  razoreel: ["Ataque veloz", "Uma enguia veloz que atravessa trechos descobertos em segundos. Combine lentidão com fogo concentrado."],
-  abyssal_colossus: ["Chefe", "Um gigante de pedra corrompida. Prepare fogo sustentado antes que ele alcance a Cidadela."],
-  skeleton_corsair: ["Pirata", "Um morto-vivo da tripulação afundada. Posicione defesas onde ele permanecer mais tempo sob fogo."],
-  abyssal_captain: ["Pirata", "O capitão ressurgiu do naufrágio. Avança devagar, mas chega com vida suficiente para atravessar defesas isoladas."],
+  stoneclaw: ["Swarm", "Rock-shelled crabs advance in groups. Hit several at once with bubbles or chain lightning."],
+  razoreel: ["Fast attacker", "This fast eel crosses undefended stretches in seconds. Slow it down and concentrate your fire."],
+  abyssal_colossus: ["Boss", "A giant made of corrupted stone. Keep up steady fire before it reaches the Citadel."],
+  skeleton_corsair: ["Pirate", "An undead member of the sunken crew. Place defenses where it will stay in range the longest."],
+  abyssal_captain: ["Pirate", "The captain rose from the wreck. It moves slowly and has enough health to withstand isolated defenses."],
 };
 
 const enemies = ENEMY_TYPE_KEYS.map((type): CatalogEntry => {
@@ -72,53 +71,49 @@ const enemies = ENEMY_TYPE_KEYS.map((type): CatalogEntry => {
     description,
     image: enemyPortraitSrc(type, false),
     stats: [
-      ["Vida", `${number(ENEMY_BASE_MAX_HP[type] * ENEMY_GLOBAL_STRENGTH_MULT)} PV`],
-      ["Velocidade", `${tiles(ENEMY_BASE_SPEED_TILES_PER_SEC[type])}/s`],
-      ["Dano à Cidadela", number(ENEMY_LEAK_DAMAGE[type] * ENEMY_GLOBAL_STRENGTH_MULT)],
-      ["Dano à Cidadela com armadura", number(Math.floor(ENEMY_LEAK_DAMAGE[type] * ENEMY_GLOBAL_STRENGTH_MULT * ARMORED_ENEMY_LEAK_DAMAGE_MULT))],
-      ["Redução de dano por acerto", number(ENEMY_ARMOR[type])],
-      ["Tempo de entrada na onda", `${number(ENEMY_ENTRANCE_SECONDS[type])} s`],
+      ["Health", `${number(ENEMY_BASE_MAX_HP[type] * ENEMY_GLOBAL_STRENGTH_MULT)} HP`],
+      ["Speed", `${tiles(ENEMY_BASE_SPEED_TILES_PER_SEC[type])}/s`],
+      ["Citadel damage", number(ENEMY_LEAK_DAMAGE[type] * ENEMY_GLOBAL_STRENGTH_MULT)],
+      ["Citadel damage with armor", number(Math.floor(ENEMY_LEAK_DAMAGE[type] * ENEMY_GLOBAL_STRENGTH_MULT * ARMORED_ENEMY_LEAK_DAMAGE_MULT))],
+      ["Damage reduction per hit", number(ENEMY_ARMOR[type])],
+      ["Spawn time", `${number(ENEMY_ENTRANCE_SECONDS[type])} s`],
     ],
   };
 });
 
-const defenseArt: Record<DefenseTypeKey, [image: string, role: string, description: string]> = {
-  arc_spine: [arcSpine, "Raios em cadeia", "Dispara um raio que salta entre inimigos próximos. Use onde as ondas se concentram."],
-  bubble_shotgun: [bubbleShotgun, "Rajada de bolhas", "Lança uma rajada de bolhas a curta distância. No nível 3, as bolhas também causam dano em área."],
-  tideheart_laser: [tideheartLaser, "Feixe contínuo", "Mantém um feixe no alvo e ganha força com acertos sucessivos. Cada melhoria libera mais um feixe."],
-  vibration_zone: [vibrationZone, "Lentidão em área", "Atrasa os inimigos na área da aura. No nível 3, as vibrações também causam dano ao longo do tempo."],
-  current_cannon: [currentCannon, "Suspensão em área", "Dispara em arco. O impacto cria um vórtice que suspende inimigos próximos."],
-  ink_veil: [inkVeil, "Suporte em área", "Espalha uma nuvem de tinta. Inimigos afetados causam menos dano à Cidadela."],
+const defenseArt: Record<PreviewDefenseType, [image: string, role: string, description: string]> = {
+  arc_spine: [arcSpine, "Chain lightning", "Fires a lightning bolt that jumps between nearby enemies. Use it where enemies bunch up."],
+  bubble_shotgun: [bubbleShotgun, "Bubble burst", "Fires a short-range burst of bubbles. At level 3, the bubbles also deal area damage."],
+  tideheart_laser: [tideheartLaser, "Continuous beam", "Keeps a beam on its target and grows stronger with consecutive hits. Each upgrade adds another beam."],
+  vibration_zone: [vibrationZone, "Area slow", "Slows enemies within its aura. At level 3, vibrations also deal damage over time."],
+  current_cannon: [currentCannon, "Area lift", "Lobs a shot that creates a vortex on impact, lifting nearby enemies."],
 };
 
 export const defenseLevels: readonly DefenseLevel[] = [1, 2, 3];
-const defenses = [...ARMORY_DEFENSE_ORDER, "ink_veil" as const].map((type): CatalogEntry => {
+const previewDefenseOrder = ARMORY_DEFENSE_ORDER.filter((type) => type !== "ink_veil");
+const defenses = previewDefenseOrder.map((type): CatalogEntry => {
   const [image, role, description] = defenseArt[type];
-  const aura = type === "vibration_zone" || type === "ink_veil";
+  const aura = type === "vibration_zone";
   const effectHeader = {
-    arc_spine: "Dano inicial",
-    bubble_shotgun: "Dano / bolha",
-    tideheart_laser: "Dano / pulso",
-    vibration_zone: "Lentidão",
-    current_cannon: "Dano / impacto",
-    ink_veil: "Redução à Cidadela",
+    arc_spine: "Initial damage",
+    bubble_shotgun: "Damage per bubble",
+    tideheart_laser: "Damage per pulse",
+    vibration_zone: "Slow",
+    current_cannon: "Damage per impact",
   }[type];
   return {
     name: ARMORY_DISPLAY_NAME[type],
     defenseType: type,
     role,
     image,
-    pixelArt: type === "ink_veil",
     description,
-    stats: [["Construção", shells(buildCostL1(type))]],
+    stats: [["Build cost", shells(buildCostL1(type))]],
     tiers: {
-      headers: ["Nível", "Alcance", effectHeader, aura ? "Investimento total" : "Intervalo"],
+      headers: ["Level", "Range", effectHeader, aura ? "Total cost" : "Cooldown"],
       rows: defenseLevels.map((level) => [
         number(level),
         tiles(aura ? auraRadiusTiles(type, level) : attackRangeTiles(type, level)),
-        type === "vibration_zone" ? percent(VIBRATION_SLOW[level])
-          : type === "ink_veil" ? percent(1 - INK_CITADEL_DAMAGE_MULT[level])
-          : number(DIRECT_DAMAGE[type][level]),
+        aura ? percent(VIBRATION_SLOW[level]) : number(DIRECT_DAMAGE[type][level]),
         aura ? shells(totalInvestedShells(type, level)) : `${number(FIRE_COOLDOWN_SEC[type][level])} s`,
       ]),
     },
@@ -136,32 +131,32 @@ const cardProfiles: Record<SupplyCardId, {
   stats: Stat[];
 }> = {
   citadelRepair: {
-    role: "Reparo",
-    target: "Cidadela danificada",
-    description: "Recupera vida da Cidadela durante a missão.",
-    instructions: "Ative o reparo pelo botão da carta quando a Cidadela perder vida. A cura vai até o máximo de PV da Cidadela.",
-    stats: [["Cura máxima", `${number(repairHp)} PV`], ["Ativação", "Instantânea"]],
+    role: "Repair",
+    target: "Damaged Citadel",
+    description: "Restores Citadel health during a mission.",
+    instructions: "Use the card when the Citadel is damaged. It can heal the Citadel up to its maximum HP.",
+    stats: [["Maximum healing", `${number(repairHp)} HP`], ["Activation", "Instant"]],
   },
   armorBreak: {
-    role: "Quebra de blindagem",
-    target: "Inimigos blindados",
-    description: "Quebra a blindagem dos inimigos na área escolhida.",
-    instructions: "Ative a carta e confirme uma célula com inimigos blindados ao redor. A quebra ativa a fúria dos inimigos atingidos.",
-    stats: [["Raio", radius], ["Blindagem removida", "100% da atual"]],
+    role: "Armor break",
+    target: "Armored enemies",
+    description: "Breaks enemy armor in the targeted area.",
+    instructions: "Use the card and confirm a tile near armored enemies. Enemies become enraged when their armor breaks.",
+    stats: [["Radius", radius], ["Armor removed", "100% of remaining armor"]],
   },
   freeze: {
-    role: "Congelamento",
-    target: "Inimigos na área",
-    description: "Imobiliza os inimigos atingidos e deixa gelo no chão.",
-    instructions: "Confirme uma célula com inimigos ao redor. Quem já estiver na área congela. Quem entrar depois anda mais devagar enquanto estiver sobre o gelo.",
-    stats: [["Raio", radius], ["Duração", `${number(freezeSeconds)} s`], ["Lentidão no gelo", percent(groundSlow)]],
+    role: "Freeze",
+    target: "Enemies in the area",
+    description: "Freezes enemies in place and leaves ice on the ground.",
+    instructions: "Confirm a tile near enemies to freeze them. Enemies that enter later move more slowly while on the ice.",
+    stats: [["Radius", radius], ["Duration", `${number(freezeSeconds)} s`], ["Slow on ice", percent(groundSlow)]],
   },
   defenseBoost: {
-    role: "Melhoria em área",
-    target: "Defesas de níveis 1 e 2",
-    description: "Sobe o nível de todas as defesas elegíveis na área.",
-    instructions: "Ative a carta e confirme uma célula perto das defesas que quer melhorar. Cada uma sobe um nível, até o nível 3, com a melhoria coberta pela carta.",
-    stats: [["Raio", radius], ["Melhoria por defesa", "+1 nível"], ["Custo da melhoria em partida", "0 conchas"]],
+    role: "Area upgrade",
+    target: "Level 1 and 2 defenses",
+    description: "Upgrades all eligible defenses in the targeted area.",
+    instructions: "Use the card and confirm a tile near the defenses you want to upgrade. Each gains one level, up to level 3, at no shell cost.",
+    stats: [["Radius", radius], ["Upgrade per defense", "+1 level"], ["Upgrade cost during the mission", "0 shells"]],
   },
 };
 
@@ -174,12 +169,12 @@ const cards = SUPPLY_CARD_IDS.map((id): CatalogEntry => {
     role,
     image: `${supplyCardMedia}${id}.jpg`,
     description,
-    stats: [["Custo na loja", shells(cost)], ["Alvo", target], ...stats],
+    stats: [["Shop price", shells(cost)], ["Target", target], ...stats],
   };
 });
 
 export const catalog = [
-  { id: "inimigos", title: "Inimigos", entries: enemies },
-  { id: "defesas", title: "Defesas", entries: defenses },
-  { id: "cartas", title: "Cartas", entries: cards },
+  { id: "inimigos", title: "Enemies", entries: enemies },
+  { id: "defesas", title: "Defenses", entries: defenses },
+  { id: "cartas", title: "Supply Cards", entries: cards },
 ];

@@ -27,7 +27,7 @@ export function supplyPreviewMap(card: SupplyCardId): MapDocument {
   })) : [];
   return {
     id: `supply-preview-${card}`,
-    name: "Teste da carta",
+    name: "Supply card preview",
     difficulty: "normal",
     gridSize: [9, 7],
     castle: { position: castle, hp: 20, size: [1, 1] },
@@ -40,7 +40,6 @@ export function supplyPreviewMap(card: SupplyCardId): MapDocument {
       { id: "cannon", type: "current_cannon", position: [7, 2], level: 3, targetMode: "first" },
       { id: "laser", type: "tideheart_laser", position: [5, 5], level: 1, targetMode: "first" },
       { id: "vibration", type: "vibration_zone", position: [2, 6], level: 2, targetMode: "first" },
-      { id: "ink", type: "ink_veil", position: [1, 1], level: 1, targetMode: "first" },
     ] : [],
     decorations: [
       { type: "coral_fan", position: [0, 0, 0], rotation: 42, scale: 0.95 },

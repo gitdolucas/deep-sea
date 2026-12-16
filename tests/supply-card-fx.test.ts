@@ -65,6 +65,77 @@ it("tints only the supplied instance and restores shared materials on cancellati
   expect(scene.children).toHaveLength(0);
 });
 
+it("dims non-targets, swaps emphasis when aim moves, and restores animated materials", () => {
+  const fx = new SupplyCardFx(new THREE.Scene(), null);
+  const geometry = new THREE.BoxGeometry();
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xff4400, emissiveIntensity: 2 });
+  const first = new THREE.Mesh(geometry, material);
+  const second = new THREE.Mesh(geometry, material);
+  const color = SUPPLY_FX_COLORS.defenseBoost;
+
+  fx.showAim(new Set([first]), color, new Set([second]));
+  expect(first.material.color.g).toBeGreaterThan(second.material.color.g);
+  expect(second.material.emissiveIntensity).toBeLessThan(material.emissiveIntensity);
+  const dimmed = second.material;
+
+  fx.suspendAim();
+  expect(first.material).toBe(material);
+  expect(second.material).toBe(material);
+  material.emissiveIntensity *= 2;
+  fx.showAim(new Set([second]), color, new Set([first]));
+  expect(second.material).toBe(dimmed);
+  expect(second.material.color.g).toBeGreaterThan(first.material.color.g);
+  expect(second.material.emissiveIntensity).toBe(material.emissiveIntensity);
+
+  fx.clearAim();
+  expect(first.material).toBe(material);
+  expect(second.material).toBe(material);
+  fx.dispose();
+  geometry.dispose();
+  material.dispose();
+});
+
+it("follows the target's world position and hides its effect when aim clears", () => {
+  const scene = new THREE.Scene();
+  const fx = new SupplyCardFx(scene, null);
+  const carrier = new THREE.Group();
+  const first = new THREE.Object3D();
+  const second = new THREE.Object3D();
+  carrier.add(first);
+  scene.add(carrier, second);
+  first.position.set(1, 0.1, 2);
+  second.position.set(2, 0.1, 2);
+  const camera = new THREE.Camera();
+
+  fx.showTargetEffects("defenseBoost", [first, second], 0);
+  fx.update(0.1, camera);
+  const orbitGroup = scene.getObjectByName("supply-target-fx-defenseBoost")!;
+  const marker = orbitGroup.children[0]!;
+  expect(marker.position.equals(first.position)).toBe(true);
+  const angle = marker.rotation.y;
+  fx.update(0.1, camera);
+  expect(marker.rotation.y).not.toBe(angle);
+
+  fx.showTargetEffects("defenseBoost", [second], 0);
+  fx.update(0, camera);
+  expect(orbitGroup.children[0]).toBe(marker);
+  expect(marker.position.equals(second.position)).toBe(true);
+  expect(orbitGroup.children[1]!.visible).toBe(false);
+  fx.clearAim();
+  expect(orbitGroup.visible).toBe(false);
+
+  fx.showTargetEffects("armorBreak", [first], 0.025);
+  fx.update(0, camera);
+  expect(scene.getObjectByName("supply-target-fx-defenseBoost")).toBeUndefined();
+  const flame = scene.getObjectByName("supply-target-fx-armorBreak")!.children[0]!;
+  const origin = flame.position.clone();
+  carrier.position.set(0.24, 0.4, -0.13);
+  fx.update(0.1, camera);
+  expect(flame.position.distanceTo(origin.add(carrier.position))).toBeLessThan(1e-6);
+  fx.dispose();
+  expect(scene.getObjectByName("supply-target-fx-armorBreak")).toBeUndefined();
+});
+
 it("keeps the ice at the same size during the slow and removes it when the simulation field thaws", () => {
   const scene = new THREE.Scene();
   const fx = new SupplyCardFx(scene, null);

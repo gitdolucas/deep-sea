@@ -13,22 +13,22 @@ import { button, element, numberField, row, selectField } from "./map-builder-fi
 type Tool = "castle" | "spawn" | "route" | "decoration" | "erase" | "move-spawn";
 
 const TOOLS: readonly [Tool, string, string][] = [
-  ["castle", "Citadela", "◇"],
-  ["spawn", "Entrada", "⊙"],
-  ["route", "Rota", "↝"],
-  ["decoration", "Decoração", "✳"],
-  ["erase", "Borracha", "×"],
+  ["castle", "Citadel", "◇"],
+  ["spawn", "Spawn point", "⊙"],
+  ["route", "Route", "↝"],
+  ["decoration", "Decoration", "✳"],
+  ["erase", "Eraser", "×"],
 ];
 
 const DECORATIONS = Object.entries(DECORATION_LABELS);
 
 const INSTRUCTIONS: Record<Tool, string> = {
-  castle: "Selecione uma célula para posicionar a citadela.",
-  spawn: "Selecione uma célula para abrir uma entrada de inimigos.",
-  route: "Marque pontos da rota, da entrada até a citadela.",
-  decoration: "Selecione uma célula livre para colocar a decoração.",
-  erase: "Selecione uma decoração, entrada ou último ponto de rota para apagar.",
-  "move-spawn": "Selecione a nova célula da entrada.",
+  castle: "Select a tile to place the Citadel.",
+  spawn: "Select a tile to place an enemy spawn point.",
+  route: "Mark waypoints from the spawn point to the Citadel.",
+  decoration: "Select an open tile to place the decoration.",
+  erase: "Select a decoration, spawn point, or the last waypoint to erase it.",
+  "move-spawn": "Select a new tile for the spawn point.",
 };
 
 export class ScenarioEditor {
@@ -53,7 +53,7 @@ export class ScenarioEditor {
     private readonly message: (text: string) => void,
   ) {
     this.tools.setAttribute("role", "group");
-    this.tools.setAttribute("aria-label", "Ferramentas do cenário");
+    this.tools.setAttribute("aria-label", "Map layout tools");
     for (const [tool, title, icon] of TOOLS) {
       const control = button(title, () => this.selectTool(tool), "editor-tool");
       const symbol = element("span", "", icon);
@@ -64,7 +64,7 @@ export class ScenarioEditor {
       this.toolButtons.set(tool, control);
     }
     const dimensions = element("details", "editor-advanced");
-    dimensions.append(element("summary", "", "Dimensões e citadela"), this.settings);
+    dimensions.append(element("summary", "", "Grid and Citadel settings"), this.settings);
     this.toolbar.append(this.tools);
     this.root.append(this.details, this.roster, dimensions);
   }
@@ -79,11 +79,11 @@ export class ScenarioEditor {
   instruction(): string {
     const side = decorationSide(this.decoration);
     if (this.tool === "decoration" && side > 1) {
-      return `Selecione o canto superior esquerdo de uma área livre de ${side}×${side}.`;
+      return `Select the top-left tile of an open ${side}×${side} area.`;
     }
-    if (this.tool === "route" && !this.pathId) return "Crie uma entrada ou selecione uma rota existente.";
+    if (this.tool === "route" && !this.pathId) return "Place a spawn point or select an existing route.";
     if (this.tool === "route" && this.routeComplete()) {
-      return "Rota ligada à citadela. Ajuste o último ponto ou adicione outra rota.";
+      return "Route connected to the Citadel. Adjust the last waypoint or add another route.";
     }
     return INSTRUCTIONS[this.tool];
   }
@@ -117,15 +117,15 @@ export class ScenarioEditor {
     this.renderDecorationTools();
 
     const heading = element("div", "editor-section-heading");
-    heading.append(element("h3", "", "Entradas e rotas"), element("span", "editor-count", String(doc.spawnPoints.length)));
+    heading.append(element("h3", "", "Spawn points and routes"), element("span", "editor-count", String(doc.spawnPoints.length)));
     this.roster.replaceChildren(heading);
     if (!doc.spawnPoints.length) {
-      this.roster.append(element("p", "editor-muted", "Posicione uma entrada para começar a traçar sua primeira rota."));
+      this.roster.append(element("p", "editor-muted", "Place a spawn point to start your first route."));
     }
     for (const [index, entry] of doc.spawnPoints.entries()) {
       const selected = entry.id === this.spawnId;
       const card = element("div", "editor-lane");
-      const title = button(`Entrada ${index + 1}`, () => {
+      const title = button(`Spawn ${index + 1}`, () => {
         this.spawnId = entry.id;
         this.pathId = entry.pathIds[0] ?? "";
         this.selectTool("route");
@@ -139,39 +139,39 @@ export class ScenarioEditor {
           const waypoints = doc.paths.find((item) => item.id === id)?.waypoints;
           const end = waypoints?.at(-1);
           const ready = Boolean(waypoints && waypoints.length > 1 && end && distanceToCitadel(end, doc.castle) <= 1);
-          const route = button(`Rota ${routeIndex + 1}`, () => {
+          const route = button(`Route ${routeIndex + 1}`, () => {
             this.pathId = id;
             this.selectTool("route");
           }, "editor-route");
           route.setAttribute("aria-pressed", String(id === this.pathId));
-          route.append(element("span", "editor-route-status", ready ? "Ligada" : "Em traçado"));
+          route.append(element("span", "editor-route-status", ready ? "Connected" : "In progress"));
           routes.append(route);
         });
-        const add = button("+ Rota", () => this.addRoute(entry.id), "editor-small");
-        const move = button("Mover entrada", () => this.selectTool("move-spawn"), "editor-small");
+        const add = button("+ Route", () => this.addRoute(entry.id), "editor-small");
+        const move = button("Move spawn point", () => this.selectTool("move-spawn"), "editor-small");
         card.append(routes, row(add, move));
       }
       this.roster.append(card);
     }
     if (spawn && path && this.tool === "route") {
-      const undo = button("Desfazer ponto", () => this.trimRoute(), "editor-small");
+      const undo = button("Undo waypoint", () => this.trimRoute(), "editor-small");
       undo.disabled = path.waypoints.length <= 1;
-      const remove = button("Excluir rota", () => this.removeLane(this.spawnId, this.pathId), "editor-small editor-danger");
+      const remove = button("Delete route", () => this.removeLane(this.spawnId, this.pathId), "editor-small editor-danger");
       this.roster.append(row(undo, remove));
     }
 
-    const width = numberField("Colunas", doc.gridSize[0], () => {}, { min: 1, max: EDITOR_MAX_GRID_SIDE });
-    const depth = numberField("Linhas", doc.gridSize[1], () => {}, { min: 1, max: EDITOR_MAX_GRID_SIDE });
+    const width = numberField("Columns", doc.gridSize[0], () => {}, { min: 1, max: EDITOR_MAX_GRID_SIDE });
+    const depth = numberField("Rows", doc.gridSize[1], () => {}, { min: 1, max: EDITOR_MAX_GRID_SIDE });
     this.settings.replaceChildren(
-      row(width, depth, button("Aplicar grade", () => {
+      row(width, depth, button("Apply grid size", () => {
         const w = width.querySelector("input")!;
         const d = depth.querySelector("input")!;
         if (w.reportValidity() && d.reportValidity()) this.resize([w.valueAsNumber, d.valueAsNumber]);
       }, "editor-small editor-grid-apply")),
       row(
-        numberField("Largura da citadela", doc.castle.size[0], (n) => this.resizeCitadel([n!, doc.castle.size[1]]), { min: 1, max: doc.gridSize[0] }),
-        numberField("Profundidade da citadela", doc.castle.size[1], (n) => this.resizeCitadel([doc.castle.size[0], n!]), { min: 1, max: doc.gridSize[1] }),
-        numberField("Vida da citadela", doc.castle.hp, (hp) => {
+        numberField("Citadel width", doc.castle.size[0], (n) => this.resizeCitadel([n!, doc.castle.size[1]]), { min: 1, max: doc.gridSize[0] }),
+        numberField("Citadel depth", doc.castle.size[1], (n) => this.resizeCitadel([doc.castle.size[0], n!]), { min: 1, max: doc.gridSize[1] }),
+        numberField("Citadel health", doc.castle.hp, (hp) => {
           const current = this.getDoc();
           this.onChange({ ...current, castle: { ...current.castle, hp: hp! } });
         }, { min: 1, step: "any" }),
@@ -185,7 +185,7 @@ export class ScenarioEditor {
 
     const deco = this.decoration;
     const large = isLargeDecorationType(deco.type);
-    this.details.append(selectField("Tipo de decoração", deco.type, DECORATIONS, (type) => {
+    this.details.append(selectField("Decoration type", deco.type, DECORATIONS, (type) => {
       deco.type = type as DecorationTypeKey;
       if (isLargeDecorationType(deco.type)) deco.scale = Math.min(deco.scale, 1);
       this.renderDecorationTools();
@@ -193,16 +193,16 @@ export class ScenarioEditor {
       this.onSelection();
     }));
     if (large) {
-      this.details.append(selectField("Tamanho", String(deco.size), [["2", "2×2"], ["3", "3×3"]], (size) => {
+      this.details.append(selectField("Size", String(deco.size), [["2", "2×2"], ["3", "3×3"]], (size) => {
         deco.size = size === "3" ? 3 : 2;
         this.onSelection();
       }));
     }
     const advanced = element("details", "editor-advanced");
-    advanced.append(element("summary", "", "Posição e escala"), row(
-      numberField("Rotação (°)", deco.rotation, (n) => { deco.rotation = n!; }, { min: -360, step: "any" }),
-      numberField("Escala", deco.scale, (n) => { deco.scale = n!; }, { min: 0.01, max: large ? 1 : undefined, step: "any" }),
-      numberField("Altura", deco.height, (n) => { deco.height = n!; }, { min: -10, step: "any" }),
+    advanced.append(element("summary", "", "Position and scale"), row(
+      numberField("Rotation (°)", deco.rotation, (n) => { deco.rotation = n!; }, { min: -360, step: "any" }),
+      numberField("Scale", deco.scale, (n) => { deco.scale = n!; }, { min: 0.01, max: large ? 1 : undefined, step: "any" }),
+      numberField("Height", deco.height, (n) => { deco.height = n!; }, { min: -10, step: "any" }),
     ));
     this.details.append(advanced);
   }
@@ -224,7 +224,7 @@ export class ScenarioEditor {
       }
       if (spawn?.id === this.spawnId && this.tool === "move-spawn") return;
       if (spawn || deco || tower || distanceToCitadel(pos, doc.castle) === 0) {
-        this.message("Escolha uma célula livre para a entrada.");
+        this.message("Choose an open tile for the spawn point.");
         return;
       }
       if (this.tool === "move-spawn") this.moveSpawn(pos);
@@ -240,7 +240,7 @@ export class ScenarioEditor {
     } else if (sameCell(pos, doc.paths.find((path) => path.id === this.pathId)?.waypoints.at(-1) ?? [-1, -1])) {
       this.trimRoute();
     } else {
-      this.message("Selecione uma decoração, uma entrada ou o último ponto da rota ativa.");
+      this.message("Select a decoration, spawn point, or the last waypoint of the active route.");
     }
   }
 
@@ -260,8 +260,8 @@ export class ScenarioEditor {
     if (decorationCells(replacement).some((cell) => !inMapGrid(cell, doc.gridSize) ||
         distanceToCitadel(cell, doc.castle) === 0 || blocked.has(gridCellKey(...cell)))) {
       const side = decorationSide(replacement);
-      this.message(side > 1 ? `Escolha uma área livre de ${side}×${side} na areia.` :
-        "Escolha uma célula de areia para a decoração.");
+      this.message(side > 1 ? `Choose an open ${side}×${side} area on the sand.` :
+        "Choose a sand tile for the decoration.");
       return;
     }
     this.onChange({
@@ -274,7 +274,7 @@ export class ScenarioEditor {
   private setCitadel(castle: MapDocument["castle"]): void {
     const doc = this.getDoc();
     if (!occupiedCitadelFits(doc, castle)) {
-      this.message("A citadela precisa caber na grade e ficar livre de entradas, decorações e defesas.");
+      this.message("The Citadel must fit on the grid without overlapping spawn points, decorations, or defenses.");
       return;
     }
     this.onChange({ ...doc, castle });
@@ -296,7 +296,7 @@ export class ScenarioEditor {
       ...(doc.tutorialObjectives ?? []).map((objective) => objective.position),
     ];
     if (!occupiedCitadelFits(next, doc.castle) || positions.some((pos) => !inMapGrid(pos, gridSize))) {
-      this.message("A grade precisa conter todas as peças e pontos de rota.");
+      this.message("The grid must contain all pieces and waypoints.");
       return;
     }
     this.onChange(next);
@@ -339,13 +339,13 @@ export class ScenarioEditor {
     const shared = doc.spawnPoints.some((other) => other !== spawn &&
       other.pathIds.some((id) => spawn.pathIds.includes(id)));
     if (shared) {
-      this.message("Esta entrada compartilha uma rota. Exclua o vínculo compartilhado antes de mover.");
+      this.message("This spawn point shares a route. Remove the shared route from this spawn point before moving it.");
       return;
     }
     for (const path of doc.paths) {
       if (spawn.pathIds.includes(path.id) && path.waypoints[1] &&
           (sameCell(pos, path.waypoints[1]) || segmentBlocked(doc, pos, path.waypoints[1]))) {
-        this.message("A nova posição precisa manter livre o primeiro trecho das rotas.");
+        this.message("The first segment of each route must stay clear after the move.");
         return;
       }
     }
@@ -364,16 +364,16 @@ export class ScenarioEditor {
     const path = doc.paths.find((item) => item.id === this.pathId);
     const last = path?.waypoints.at(-1);
     if (!path || !last) {
-      this.message("Selecione uma rota ou posicione uma entrada.");
+      this.message("Select a route or place a spawn point.");
       return;
     }
     if (sameCell(last, pos)) return;
     if (this.routeComplete()) {
-      this.message("Desfaça o último ponto para alterar o final da rota.");
+      this.message("Undo the last waypoint to change where the route ends.");
       return;
     }
     if (segmentBlocked(doc, last, pos)) {
-      this.message("O trecho cruza uma decoração, defesa ou a citadela. Marque um ponto livre.");
+      this.message("This segment crosses a decoration, defense, or the Citadel. Choose an open tile.");
       return;
     }
     this.onChange({
@@ -397,7 +397,7 @@ export class ScenarioEditor {
     const usesLane = (group: { spawnId: string; pathId: string }) =>
       group.spawnId === spawnId && (pathId === undefined || group.pathId === pathId);
     if (doc.waves.some((wave) => wave.groups.some(usesLane)) &&
-        !window.confirm("Excluir também os grupos de inimigos que usam este trecho?")) return;
+        !window.confirm("Also delete the enemy groups that use this route?")) return;
     const spawnPoints = pathId ? doc.spawnPoints.map((spawn) => spawn.id === spawnId ?
       { ...spawn, pathIds: spawn.pathIds.filter((id) => id !== pathId) } : spawn) :
       doc.spawnPoints.filter((spawn) => spawn.id !== spawnId);

@@ -51,11 +51,11 @@ Studio renders use the materials from the exported GLBs.
 | `Spawn` | 3.25 s | Rises nose first from the shaft. The spine follows the head through the loop and settles into the idle pose. |
 | `Idle` | 2.50 s | Hovers with a small head nod and tail wave. |
 | `Swim` | 1.25 s | Sends a lateral wave down the spine while the head stays on the travel axis. |
-| `Float` | 2.00 s | Corkscrews around the forward axis with a wave through the full spine. |
+| `Float` | 2.00 s | Corkscrews around the forward axis during stuns, ice slides, and Current Cannon lifts. |
 | `Enraged` | 0.833 s | Shortens the swim stride with a wider tail wave and more pronounced head motion. |
 | `Death` | 1.25 s | Rolls onto its side and drops to the floor. |
 
-Durations are exported clip lengths. `Float` is the usual travel pose. Path distance drives the stride phase during gait blends, including reverse motion on ice. [Rig script](../../scripts/rig-enemy-models.py) · [Model motion](../../src/render/enemy-models.ts)
+Durations are exported clip lengths. Path distance drives the swim stride. Time under the effect drives the `Float` loop. [Rig script](../../scripts/rig-enemy-models.py) · [Model motion](../../src/render/enemy-models.ts)
 
 ### Animation previews
 

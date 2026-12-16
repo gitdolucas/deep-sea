@@ -81,7 +81,7 @@ export function poseEnemyFloat(visual: EnemyVisualBuild, type: EnemyTypeKey, sec
   if (visual.spriteBillboard) visual.spriteBillboard.material.rotation = roll;
 }
 
-/** Rock the silhouette around its center while the Float clip animates the limbs. */
+/** Rock the silhouette around its center while the model animates in the air. */
 export function poseEnemyCannonDaze(visual: EnemyVisualBuild, elapsedSec: number, liftWeight: number): void {
   const phase = elapsedSec * CANNON_DAZE_WOBBLE_RAD_PER_SEC + visual.root.id * ENEMY_FLOAT.phaseStep;
   const roll = .48 * Math.sin(phase) * liftWeight;
@@ -95,9 +95,9 @@ export function poseEnemyCannonDaze(visual: EnemyVisualBuild, elapsedSec: number
   if (visual.spriteBillboard) visual.spriteBillboard.material.rotation = roll;
 }
 
-/** Layer a stagger over the body during the backward gait. */
+/** Layer a stagger over the body during a slide or stun. */
 export function poseEnemyIceStun(
-  visual: EnemyVisualBuild, elapsedSec: number | undefined, yaw: number, simDt: number,
+  visual: EnemyVisualBuild, elapsedSec: number | undefined, yaw: number, simDt: number, wobble = true,
 ): number {
   if (elapsedSec !== undefined) {
     const stun = visual.iceStun ??= { elapsedSec };
@@ -117,6 +117,8 @@ export function poseEnemyIceStun(
   const recovery = stun.recoverySec ?? 0;
   const weight = THREE.MathUtils.smoothstep(stun.elapsedSec, 0, ICE_STUN_BLEND_IN_SEC) *
     (1 - THREE.MathUtils.smoothstep(recovery, 0, ICE_STUN_RECOVERY_SEC));
+  if (!wobble) return weight;
+
   const phase = stun.elapsedSec * ICE_STUN_WOBBLE_RAD_PER_SEC;
   const pitch = -0.20 + 0.12 * Math.sin(phase * 2);
   const roll = 0.48 * Math.cos(phase);

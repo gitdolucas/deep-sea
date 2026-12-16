@@ -88,7 +88,7 @@ export function listLocalMaps(local: Storage): MapDocument[] {
     const doc = loadLocalMap(local, key.slice(LOCAL_MAP_PREFIX.length));
     if (doc) docs.push(doc);
   }
-  return docs.sort((left, right) => left.name.localeCompare(right.name, "pt-BR"));
+  return docs.sort((left, right) => left.name.localeCompare(right.name, "en-US"));
 }
 
 export function canPublishMap(session: Storage, local: Storage, doc: MapDocument): boolean {

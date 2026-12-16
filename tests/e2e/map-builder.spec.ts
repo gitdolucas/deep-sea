@@ -1,50 +1,56 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { MapDocument } from "../../src/game/map-types.js";
 
+test.use({ locale: "pt-BR" });
+
 async function authorMap(page: Page, name: string, fragile = false): Promise<void> {
   await page.goto("/map-builder.html");
-  await page.getByLabel("Nome do mapa").fill(name);
-  await page.getByRole("button", { name: "Citadela", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+  await expect(page.getByLabel("Map name")).toHaveValue("New map");
+  await page.getByLabel("Map name").fill(name);
+  await page.getByRole("button", { name: "Citadel", exact: true }).click();
   await page.locator('[data-cell="6,4"]').click();
-  await page.getByRole("button", { name: "Entrada", exact: true }).click();
+  await page.getByRole("button", { name: "Spawn point", exact: true }).click();
   await page.locator('[data-cell="1,4"]').click();
   await page.locator('[data-cell="3,4"]').click();
   await page.locator('[data-cell="6,4"]').click();
-  await page.getByRole("button", { name: "Decoração", exact: true }).click();
+  await page.getByRole("button", { name: "Decoration", exact: true }).click();
   await page.locator('[data-cell="2,2"]').click();
 
   if (fragile) {
-    await page.getByText("Dimensões e citadela", { exact: true }).click();
-    await page.getByLabel("Vida da citadela").fill("1");
-    await page.getByLabel("Vida da citadela").press("Tab");
+    await page.getByText("Grid and Citadel settings", { exact: true }).click();
+    await page.getByLabel("Citadel health").fill("1");
+    await page.getByLabel("Citadel health").press("Tab");
   }
 
-  await page.getByRole("button", { name: "Continuar para ondas" }).click();
-  await page.getByRole("button", { name: "+ Onda", exact: true }).click();
-  await page.getByLabel("Conchas da onda").fill("24");
-  await page.getByLabel("Atraso (s)").fill("0");
-  await page.getByText("Variante, armadura e atributos").click();
-  await page.getByLabel("Multiplicador de velocidade").fill("8");
-  await page.getByLabel("Multiplicador de velocidade").press("Tab");
+  await page.getByRole("button", { name: "Continue to waves" }).click();
+  await page.getByRole("button", { name: "+ Wave", exact: true }).click();
+  await page.getByLabel("Wave shell reward").fill("24");
+  await page.getByLabel("Delay (s)").fill("0.5");
+  await page.getByLabel("Delay (s)").press("Tab");
+  await expect(page.getByText(/Last spawn at 0\.5 s/)).toBeVisible();
+  await page.getByText("Variant, armor, and stats").click();
+  await page.getByLabel("Speed multiplier").fill("8");
+  await page.getByLabel("Speed multiplier").press("Tab");
 
-  await expect(page.getByRole("button", { name: "Salvar mapa local" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Exportar JSON" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save map locally" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Export JSON" })).toBeDisabled();
 }
 
 test("a submitted playtest victory unlocks the tested snapshot, local play and export", async ({ page }) => {
   await authorMap(page, "Recife de teste");
-  await page.getByRole("button", { name: "Jogar teste" }).click();
+  await page.getByRole("button", { name: "Start playtest" }).click();
   await page.locator("#sendWave").click({ timeout: 25_000 });
   const victory = page.getByRole("dialog", { name: "Victory" });
   await expect(victory).toBeVisible({ timeout: 25_000 });
   await expect(victory.locator("#overlayWaves")).toHaveText("1 / 1");
-  await victory.getByRole("button", { name: "Submeter vitória" }).click();
+  await victory.getByRole("button", { name: "Submit victory" }).click();
 
-  await expect(page.getByText("Vitória registrada para esta versão do mapa.")).toBeVisible();
-  await page.getByRole("button", { name: "Salvar mapa local" }).click();
-  await expect(page.getByRole("button", { name: "Mapa salvo" })).toBeDisabled();
+  await expect(page.getByText("Victory recorded for this version of the map.")).toBeVisible();
+  await page.getByRole("button", { name: "Save map locally" }).click();
+  await expect(page.getByRole("button", { name: "Map saved" })).toBeDisabled();
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Exportar JSON" }).click();
+  await page.getByRole("button", { name: "Export JSON" }).click();
   const download = await downloadPromise;
   const stream = await download.createReadStream();
   let contents = "";
@@ -59,28 +65,28 @@ test("a submitted playtest victory unlocks the tested snapshot, local play and e
     waves: [{ shellBudget: 24, groups: [{ spawnId: "spawn_1", pathId: "path_1", speedMultiplier: 8 }] }],
   });
 
-  await page.getByLabel("Conchas da onda").fill("25");
-  await page.getByLabel("Conchas da onda").press("Tab");
-  await expect(page.getByRole("button", { name: "Salvar mapa local" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Exportar JSON" })).toBeDisabled();
+  await page.getByLabel("Wave shell reward").fill("25");
+  await page.getByLabel("Wave shell reward").press("Tab");
+  await expect(page.getByRole("button", { name: "Save map locally" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Export JSON" })).toBeDisabled();
 
-  await page.getByRole("button", { name: "Mapas locais" }).click();
-  const library = page.getByRole("dialog", { name: "Mapas locais" });
+  await page.getByRole("button", { name: "Local maps" }).click();
+  const library = page.getByRole("dialog", { name: "Local maps" });
   await expect(library.getByText("Recife de teste")).toBeVisible();
-  await library.getByRole("link", { name: "Jogar" }).click();
+  await library.getByRole("link", { name: "Play" }).click();
   await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", exported.id);
   await expect(page.locator("#gameMount canvas")).toBeVisible({ timeout: 25_000 });
 });
 
 test("a defeated playtest restores the draft and keeps publishing locked", async ({ page }) => {
   await authorMap(page, "Recife frágil", true);
-  await page.getByRole("button", { name: "Jogar teste" }).click();
+  await page.getByRole("button", { name: "Start playtest" }).click();
   await page.locator("#sendWave").click({ timeout: 25_000 });
   const defeat = page.getByRole("dialog", { name: "Defeat" });
   await expect(defeat).toBeVisible({ timeout: 25_000 });
-  await defeat.getByRole("button", { name: "Voltar ao criador" }).click();
+  await defeat.getByRole("button", { name: "Back to Map Builder" }).click();
 
-  await expect(page.getByLabel("Conchas da onda")).toHaveValue("24");
-  await expect(page.getByRole("button", { name: "Salvar mapa local" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Exportar JSON" })).toBeDisabled();
+  await expect(page.getByLabel("Wave shell reward")).toHaveValue("24");
+  await expect(page.getByRole("button", { name: "Save map locally" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Export JSON" })).toBeDisabled();
 });
