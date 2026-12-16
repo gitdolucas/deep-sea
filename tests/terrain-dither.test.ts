@@ -31,7 +31,7 @@ describe("terrain dither", () => {
     const camera = new THREE.OrthographicCamera(-3, 3, 3, -3, 0.1, 30);
     camera.position.set(6, 14, 12);
     camera.lookAt(0, 0, 0);
-    const target = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.4));
+    const target = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.4), new THREE.MeshBasicMaterial());
     target.position.set(0, MAP_TILE_SURFACE_Y + 0.23, 0);
     const pointer = new THREE.Vector2(200, 200);
     const state = shader.uniforms.terrainDitherParams!.value as THREE.Vector4;
