@@ -11,9 +11,10 @@ import { loadSceneAssets } from "./scene-assets.js";
 import { CAMPAIGNS, NIGHTMARE_LEVELS, campaignForDifficulty } from "./levels.js";
 import {
   hasCompletedTutorial,
-  hasSeenTutorialArmorLesson,
-  markTutorialArmorLessonSeen,
+  hasSeenTutorialLesson,
+  markTutorialLessonSeen,
   TUTORIAL_LEVELS,
+  TUTORIAL_RANGE_MISSION_ID,
 } from "./tutorial-levels.js";
 import { DescentMenu, type DescentMenuOptions } from "./descent-menu.js";
 import { hasClearedTrail, loadClearedMissions, markMissionCleared } from "./campaign-progress.js";
@@ -281,8 +282,11 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: 
     supplyCard: campaign && !tutorial && card ? { id: card, supplies } : undefined,
     returnToDescent: campaign,
     fixedCombatStep: campaign || Boolean(builder) || doc.id === pilotMap?.id,
-    onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialArmorLesson()
-      ? markTutorialArmorLessonSeen
+    onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialLesson("armor")
+      ? () => markTutorialLessonSeen("armor")
+      : undefined,
+    onTutorialRangeLessonContinue: tutorial && campaign && doc.id === TUTORIAL_RANGE_MISSION_ID && !hasSeenTutorialLesson("range")
+      ? () => markTutorialLessonSeen("range")
       : undefined,
     returnToMapBuilder: builder || MAP_BUILDER_PLAYTEST_RETURN
       ? () => returnToBuilder(playtestId ? "volta" : undefined)

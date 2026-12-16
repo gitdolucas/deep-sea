@@ -13,7 +13,6 @@ import { COLORS } from "./constants.js";
 const SAMPLE_STEP = 0.2;
 const STRIP_HALF_WIDTH = 0.16;
 const STRIP_LIFT = 0.075;
-const BLOCKED_COLOR = 0xffab61;
 const OUTLINE_HALF_WIDTH = 0.035;
 const ARC_BEAM_Y = 0.6;
 const ARC_HOP_VERTICES = (arcSpineMaxEnemiesPerDischarge(3) - 1) * 2;
@@ -26,7 +25,7 @@ export class ArcBlockedHopsPreview {
   private readonly distances = new THREE.BufferAttribute(new Float32Array(ARC_HOP_VERTICES), 1)
     .setUsage(THREE.DynamicDrawUsage);
   private readonly material = new THREE.LineDashedMaterial({
-    color: BLOCKED_COLOR, dashSize: 0.19, gapSize: 0.12, depthTest: false, depthWrite: false, fog: false,
+    color: COLORS.rangePreviewBlocked, dashSize: 0.19, gapSize: 0.12, depthTest: false, depthWrite: false, fog: false,
   });
   private readonly lines = new THREE.LineSegments(this.geometry, this.material);
 
@@ -164,7 +163,7 @@ export function addRouteCoverage(
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices[coverage], 3));
     const material = new THREE.MeshBasicMaterial({
-      color: coverage === "covered" ? COLORS.rangePreviewPrimary : BLOCKED_COLOR,
+      color: coverage === "covered" ? COLORS.rangePreviewPrimary : COLORS.rangePreviewBlocked,
       opacity: emphasized ? 0.88 : 0.72,
       fog: false,
       transparent: true,

@@ -1,16 +1,27 @@
 import { MathUtils, type OrthographicCamera, type Vector3 } from "three";
 import { TUTORIAL_ARMOR_LESSON } from "./constants.js";
-import "./tutorial-armor-lesson.css";
+import "./tutorial-combat-lesson.css";
 
 type LessonPhase = "approach" | "paused" | "return";
 
-export class TutorialArmorLesson {
+const LESSON_COPY = {
+  armor: {
+    title: "Armor broken",
+    description: "Armored enemies become enraged when their armor breaks. This one now moves faster.",
+  },
+  range: {
+    title: "Blind spot",
+    description: "This enemy is within the laser’s radius. The pillar blocks the beam. Amber marks blind spots in the range preview.",
+  },
+} as const;
+
+export class TutorialCombatLesson {
   private readonly dialog = document.createElement("dialog");
   private shown = false;
   private shot?: {
     startPosition: Vector3;
-    enemyPosition: Vector3;
-    cameraOffset: Vector3;
+    subjectPosition: Vector3;
+    cameraOffset?: Vector3;
     focusPosition: Vector3;
     startZoom: number;
     frameSize: number;
@@ -22,19 +33,22 @@ export class TutorialArmorLesson {
     private readonly camera: OrthographicCamera,
     private readonly mount: HTMLElement,
     private readonly reduceMotion: boolean,
+    kind: keyof typeof LESSON_COPY,
     onContinue: () => void,
   ) {
-    this.dialog.className = "tutorial-armor-lesson";
-    this.dialog.setAttribute("aria-labelledby", "tutorialArmorTitle");
-    this.dialog.setAttribute("aria-describedby", "tutorialArmorDescription");
+    const copy = LESSON_COPY[kind];
+    const id = `tutorial-${kind}-lesson`;
+    this.dialog.className = `tutorial-combat-lesson ${id}`;
+    this.dialog.setAttribute("aria-labelledby", `${id}-title`);
+    this.dialog.setAttribute("aria-describedby", `${id}-description`);
     this.dialog.addEventListener("cancel", (event) => event.preventDefault());
 
     const title = document.createElement("h2");
-    title.id = "tutorialArmorTitle";
-    title.textContent = "Armor broken";
+    title.id = `${id}-title`;
+    title.textContent = copy.title;
     const description = document.createElement("p");
-    description.id = "tutorialArmorDescription";
-    description.textContent = "Armored enemies become enraged when their armor breaks. This one now moves faster.";
+    description.id = `${id}-description`;
+    description.textContent = copy.description;
     const button = document.createElement("button");
     button.type = "button";
     button.autofocus = true;
@@ -62,15 +76,15 @@ export class TutorialArmorLesson {
     return this.shot?.phase;
   }
 
-  start(enemyPosition: Vector3, cameraOffset: Vector3, enemyHeight: number): void {
+  start(subjectPosition: Vector3, frameSize: number, cameraOffset?: Vector3): void {
     this.shown = true;
     this.shot = {
       startPosition: this.camera.position.clone(),
-      enemyPosition,
+      subjectPosition,
       cameraOffset,
-      focusPosition: enemyPosition.clone().add(cameraOffset),
+      focusPosition: subjectPosition.clone(),
       startZoom: this.camera.zoom,
-      frameSize: Math.max(TUTORIAL_ARMOR_LESSON.minFrameSize, enemyHeight * TUTORIAL_ARMOR_LESSON.framePadding),
+      frameSize,
       elapsed: 0,
       phase: "approach",
     };
@@ -85,7 +99,7 @@ export class TutorialArmorLesson {
     if (shot.phase === "approach") {
       const duration = TUTORIAL_ARMOR_LESSON.approachSec;
       shot.elapsed = Math.min(shot.elapsed + dt, duration);
-      shot.focusPosition.copy(shot.enemyPosition).add(shot.cameraOffset);
+      if (shot.cameraOffset) shot.focusPosition.copy(shot.subjectPosition).add(shot.cameraOffset);
       if (!this.reduceMotion) blend = MathUtils.smoothstep(shot.elapsed, 0, duration);
       if (shot.elapsed === duration) {
         shot.phase = "paused";
@@ -100,23 +114,35 @@ export class TutorialArmorLesson {
       }
       blend = 1 - MathUtils.smoothstep(shot.elapsed, 0, duration);
     }
-    const focusZoom = Math.max(shot.startZoom, Math.min(
-      this.camera.right - this.camera.left,
-      this.camera.top - this.camera.bottom,
-    ) / shot.frameSize);
-    this.camera.position.lerpVectors(shot.startPosition, shot.focusPosition, blend);
-    this.camera.zoom = MathUtils.lerp(shot.startZoom, focusZoom, blend);
-    this.camera.updateProjectionMatrix();
-    this.camera.updateMatrixWorld(true);
+    const camera = this.camera;
+    const width = camera.right - camera.left;
+    const height = camera.top - camera.bottom;
+    const focusZoom = Math.max(shot.startZoom, Math.min(width, height) / shot.frameSize);
+    camera.zoom = MathUtils.lerp(shot.startZoom, focusZoom, blend);
+    if (shot.cameraOffset) {
+      camera.position.lerpVectors(shot.startPosition, shot.focusPosition, blend);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld(true);
+    } else {
+      // Shift the orthographic projection to frame the subject from the same camera pose.
+      const focus = shot.focusPosition.copy(shot.subjectPosition).applyMatrix4(camera.matrixWorldInverse);
+      const dx = focus.x - (camera.left + camera.right) / 2;
+      const dy = focus.y - (camera.top + camera.bottom) / 2;
+      camera.setViewOffset(1, 1, blend * dx * camera.zoom / width, -blend * dy * camera.zoom / height, 1, 1);
+    }
     return true;
   }
 
   dispose(): void {
     if (this.shot) {
-      this.camera.position.copy(this.shot.startPosition);
       this.camera.zoom = this.shot.startZoom;
-      this.camera.updateProjectionMatrix();
-      this.camera.updateMatrixWorld(true);
+      if (this.shot.cameraOffset) {
+        this.camera.position.copy(this.shot.startPosition);
+        this.camera.updateProjectionMatrix();
+        this.camera.updateMatrixWorld(true);
+      } else {
+        this.camera.clearViewOffset();
+      }
     }
     this.shot = undefined;
     this.dialog.close();

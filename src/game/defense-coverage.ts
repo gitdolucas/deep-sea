@@ -4,7 +4,7 @@ import type { TerrainRegion } from "./map-types.js";
 import { tileDistanceSq } from "./spatial.js";
 import type { DefenseLevel, DefenseTypeKey, GridPos } from "./types.js";
 
-const SIGHT_HEIGHT = 0.6;
+export const SIGHT_HEIGHT = 0.6;
 
 export function usesTerrainLineOfSight(type: DefenseTypeKey): boolean {
   return type === "tideheart_laser" || type === "bubble_shotgun" || type === "arc_spine";

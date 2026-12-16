@@ -3,8 +3,8 @@ import Stats from "stats.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { ENEMY_VARIANTS, type EnemyVariantKey } from "../game/enemy-variants.js";
 import type { MapDocument } from "../game/map-types.js";
-import { defenseCoverageAt, defenseEngagementRadius, usesTerrainLineOfSight } from "../game/defense-coverage.js";
-import { terrainHeightAt, terrainHeightBounds, terrainSlopeAt } from "../game/map-terrain.js";
+import { defenseCoverageAt, defenseEngagementRadius, SIGHT_HEIGHT, usesTerrainLineOfSight } from "../game/defense-coverage.js";
+import { terrainHeightAt, terrainHeightBounds, terrainImpactFraction, terrainSlopeAt } from "../game/map-terrain.js";
 import { addRouteCoverage, ArcBlockedHopsPreview } from "./route-coverage-preview.js";
 import type { TutorialObjective } from "../game/tutorial-objectives.js";
 import type { EnemyKill, KillShellPop } from "../game/kill-shell-pop.js";
@@ -77,7 +77,8 @@ import {
   type CombatSfxId,
 } from "./game-sfx.js";
 import { placementCinematicPivotForCellWorld } from "./placement-camera-math.js";
-import { TutorialArmorLesson } from "./tutorial-armor-lesson.js";
+import { TutorialBlockedBeam } from "./tutorial-blocked-beam.js";
+import { TutorialCombatLesson } from "./tutorial-combat-lesson.js";
 import { TutorialObjectivesUi } from "./tutorial-objectives-ui.js";
 import { buildDecorationsGroup } from "./decorations.js";
 import { CartoonOutline } from "./cartoon-outline.js";
@@ -95,6 +96,7 @@ import {
   SHELL_EARN_POP_DURATION_SEC,
   TIDEHEART_BEAM_FX_DURATION,
   TUTORIAL_ARMOR_LESSON,
+  TUTORIAL_RANGE_LESSON,
 } from "./constants.js";
 import { BubbleAttackFx } from "./bubble-attack-fx.js";
 import { CannonAttackFx } from "./cannon-attack-fx.js";
@@ -395,7 +397,12 @@ export type MissionEndNavigation = {
   fixedCombatStep?: boolean;
   /** When supplied, teach the first armor break and record the player's acknowledgment. */
   onTutorialArmorLessonContinue?: () => void;
+  onTutorialRangeLessonContinue?: () => void;
 };
+
+type TutorialCombatCue =
+  | { kind: "armor"; enemyId: string }
+  | { kind: "range"; enemyId: string; tower: DefenseSnapshot; enemyPosition: GridPos };
 
 const RANGE_PREVIEW_Y = 0.14;
 
@@ -441,7 +448,20 @@ export class GameApp {
   private simTimeScale: SimTimeScale = 1;
   private readonly fixedCombatStep: boolean;
   private combatRemainder = 0;
-  private readonly tutorialArmorLesson?: TutorialArmorLesson;
+  private readonly tutorialArmorLesson?: TutorialCombatLesson;
+  private readonly tutorialRangeLesson?: TutorialCombatLesson;
+  private readonly tutorialRangeTarget?: GridPos;
+  private tutorialRangeSight?: {
+    beam: TutorialBlockedBeam;
+    coverage: THREE.Group;
+    blindSpotMaterial?: THREE.MeshBasicMaterial;
+    pausedAt?: number;
+    eye: THREE.Vector3;
+    turret: THREE.Vector3;
+    enemyId: string;
+    towerId: string;
+    towerPosition: GridPos;
+  };
   private readonly tutorialUi?: TutorialObjectivesUi;
   private tutorialCameraFocus?: { position: GridPos; zoom: boolean };
   private readonly tutorialMarkerWorld = new THREE.Vector3();
@@ -792,6 +812,7 @@ export class GameApp {
     this.towerHoverRangeGroup.visible = false;
     this.scene.add(this.towerHoverRangeGroup);
 
+    this.selectionRangeGroup.name = "defense-selection-range";
     this.selectionRangeGroup.visible = false;
     this.scene.add(this.selectionRangeGroup);
 
@@ -817,8 +838,16 @@ export class GameApp {
     );
     if (missionEndNav?.onTutorialArmorLessonContinue && !captureSize &&
         doc.waves.some((wave) => wave.groups.some((group) => group.armored))) {
-      this.tutorialArmorLesson = new TutorialArmorLesson(
-        this.camera, this.mount, this.reduceMotion, missionEndNav.onTutorialArmorLessonContinue,
+      this.tutorialArmorLesson = new TutorialCombatLesson(
+        this.camera, this.mount, this.reduceMotion, "armor", missionEndNav.onTutorialArmorLessonContinue,
+      );
+    }
+    const firstObjective = doc.tutorialObjectives?.[0];
+    if (missionEndNav?.onTutorialRangeLessonContinue && !captureSize && this.hasTerrain &&
+        firstObjective?.action === "build" && firstObjective.defense === "tideheart_laser") {
+      this.tutorialRangeTarget = firstObjective.position;
+      this.tutorialRangeLesson = new TutorialCombatLesson(
+        this.camera, this.mount, this.reduceMotion, "range", missionEndNav.onTutorialRangeLessonContinue,
       );
     }
     this.camera.zoom = this.recomputeMapFraming(w0, h0);
@@ -1100,6 +1129,8 @@ export class GameApp {
       this.stopGameplayTips();
     }
     this.tutorialArmorLesson?.dispose();
+    this.tutorialRangeLesson?.dispose();
+    this.disposeTutorialRangeSight();
     if (this.tutorialUi) {
       this.tutorialUi.dispose();
       document.getElementById("defenseDetailUpgrade")?.classList.remove("tutorial-upgrade-target", "tutorial-upgrade-locked");
@@ -1245,9 +1276,20 @@ export class GameApp {
       this.applyCitadelDefeatCamera();
       return;
     }
+    const lesson = this.activeTutorialLesson;
+    if (lesson) {
+      const position = this.camera.position.clone();
+      const rotation = this.camera.quaternion.clone();
+      this.camera.clearViewOffset();
+      this.recomputeMapFraming(w, h);
+      this.camera.position.copy(position);
+      this.camera.quaternion.copy(rotation);
+      this.camera.updateMatrixWorld(true);
+      lesson.stepCamera(0);
+      return;
+    }
     const wasFullyZoomedOut = this.camera.zoom <= this.mapFullFrameZoom + 1e-5;
     const startZoom = this.recomputeMapFraming(w, h);
-    if (this.tutorialArmorLesson?.stepCamera(0)) return;
     this.camera.zoom = wasFullyZoomedOut ? this.mapFullFrameZoom : startZoom;
     this.camera.updateProjectionMatrix();
     this.applyCameraFromPivot();
@@ -1489,7 +1531,7 @@ export class GameApp {
   }
 
   private updateMapNavigateEnabled(): void {
-    if (this.citadelDefeatShot || this.tutorialArmorLesson?.active) {
+    if (this.citadelDefeatShot || this.activeTutorialLesson) {
       this.mapPanEnabled = false;
       this.mapZoomEnabled = false;
       return;
@@ -2015,7 +2057,7 @@ export class GameApp {
   }
 
   private onKeyDown(ev: KeyboardEvent): void {
-    if (this.tutorialArmorLesson?.active || this.mount.closest("[inert]")) return;
+    if (this.activeTutorialLesson || this.mount.closest("[inert]")) return;
     if (this.tabCycleDefenseDrawer(ev)) return;
     if (ev.key === "Escape") {
       if (this.supplyCardsUi?.areaCard) {
@@ -2762,8 +2804,9 @@ export class GameApp {
       if (cell) {
         defense = { id: "preview", type: "arc_spine", level: 1, targetMode: "first", position: [cell.gx, cell.gz] };
       }
-    } else if (this.selectionRangeGroup.visible && this.selectedDefenseId) {
-      defense = this.session.map.getDefenses().find((snap) => snap.id === this.selectedDefenseId);
+    } else if (this.selectionRangeGroup.visible) {
+      const id = this.defenseCellUi.upgradeMarkerPreviewId ?? this.selectedDefenseId;
+      defense = this.session.map.getDefenses().find((snap) => snap.id === id);
     }
     preview.update(defense, this.session.getEnemies());
   }
@@ -2831,8 +2874,9 @@ export class GameApp {
   }
 
   private updateSelectionRangeOverlay(): void {
-    const sid = this.selectedDefenseId;
-    if (!sid || this.session.getOutcome() !== "playing") {
+    const markerId = this.defenseDrawerOpen ? undefined : this.defenseCellUi.upgradeMarkerPreviewId;
+    const sid = markerId ?? this.selectedDefenseId;
+    if (!sid || this.session.getOutcome() !== "playing" || this.activeTutorialLesson) {
       this.selectionRangeGroup.visible = false;
       this.selectionRangeCacheKey = null;
       return;
@@ -2842,19 +2886,20 @@ export class GameApp {
       this.clearSelection();
       return;
     }
-    const emphasized =
-      this.selectedDefenseId !== null && this.session.getOutcome() === "playing";
-    const key = `sel:${snap.id}:${snap.type}:${snap.level}:${snap.position.join(",")}:e${emphasized ? 1 : 0}`;
+    const wantsUpgradePreview = this.defenseDrawerOpen
+      ? document.getElementById("defenseDetailUpgrade")?.matches(":hover, :focus-visible")
+      : markerId !== undefined || this.defenseCellUi.previewingUpgrade;
+    const previewUpgrade = wantsUpgradePreview && snap.level < 3;
+    const level = previewUpgrade ? (snap.level + 1) as DefenseLevel : snap.level;
+    const key = `sel:${snap.id}:${snap.type}:${level}:${snap.position.join(",")}:${previewUpgrade ? "upgrade" : "current"}`;
     if (key !== this.selectionRangeCacheKey) {
       this.selectionRangeCacheKey = key;
       this.clearRangePreviewMeshes(this.selectionRangeGroup);
-      this.fillAttackRangePreview(
-        this.selectionRangeGroup,
-        snap.type,
-        snap.level,
-        emphasized,
-        snap.position,
-      );
+      if (previewUpgrade) {
+        addRouteCoverage(this.selectionRangeGroup, this.doc, snap.type, level, snap.position, RANGE_PREVIEW_Y, true);
+      } else {
+        this.fillAttackRangePreview(this.selectionRangeGroup, snap.type, level, true, snap.position);
+      }
     }
     const w = worldFromGrid(...snap.position, this.doc, RANGE_PREVIEW_Y);
     this.selectionRangeGroup.position.set(w.x, w.y, w.z);
@@ -3255,9 +3300,14 @@ export class GameApp {
       this.session.waveDirector.getPhase() === "active" && this.session.getDueTutorialObjective() !== undefined;
   }
 
+  private get activeTutorialLesson(): TutorialCombatLesson | undefined {
+    if (this.tutorialRangeLesson?.active) return this.tutorialRangeLesson;
+    if (this.tutorialArmorLesson?.active) return this.tutorialArmorLesson;
+  }
+
   private getEffectiveSimTimeScale(): SimTimeScale {
-    const armorLessonPhase = this.tutorialArmorLesson?.phase;
-    if (armorLessonPhase) return armorLessonPhase === "paused" ? 0 : TUTORIAL_SLOW_SCALE;
+    const lessonPhase = this.activeTutorialLesson?.phase;
+    if (lessonPhase) return lessonPhase === "paused" ? 0 : TUTORIAL_SLOW_SCALE;
     return this.tutorialSlowActive() && this.simTimeScale > TUTORIAL_SLOW_SCALE
       ? TUTORIAL_SLOW_SCALE
       : this.simTimeScale;
@@ -3328,7 +3378,7 @@ export class GameApp {
     const focus = this.tutorialCameraFocus;
     const tower = this.tutorialUpgradeTarget(due);
     const active = focus && this.session.getOutcome() === "playing" &&
-      !this.tutorialArmorLesson?.active && !this.defenseDrawerOpen;
+      !this.activeTutorialLesson && !this.defenseDrawerOpen;
     const showMarker = active && (!tower || tower.id !== this.selectedDefenseId);
     const position = showMarker
       ? this.tutorialMarkerWorld.copy(worldFromGrid(
@@ -3347,9 +3397,9 @@ export class GameApp {
       return;
     }
 
-    // The terrain placement and selection previews already draw route coverage.
     const regular = tower ? this.selectionRangeGroup : this.rangePreviewGroup;
-    const coverage = this.hasTerrain && regular.visible ? regular : guide;
+    const hasRouteCoverage = this.hasTerrain || regular.getObjectByName("route-coverage-covered") !== undefined;
+    const coverage = hasRouteCoverage && regular.visible ? regular : guide;
     if (coverage === guide) {
       const level = tower?.level ?? 1;
       const key = `${due.defense}:${level}:${due.position.join(",")}`;
@@ -3364,7 +3414,7 @@ export class GameApp {
 
     const hints: string[] = [];
     if (coverage.getObjectByName("route-coverage-covered")) hints.push("Cyan marks the route in range.");
-    if (coverage.getObjectByName("route-coverage-blocked")) hints.push("Amber marks terrain blocks.");
+    if (coverage.getObjectByName("route-coverage-blocked")) hints.push("Amber marks blind spots.");
     if (hints.length && due.defense === "arc_spine") hints.push("Lightning can jump to nearby enemies.");
     this.tutorialUi?.setRangeHint(hints.join(" "));
   }
@@ -3538,21 +3588,19 @@ export class GameApp {
         this.finishMapBoardIntro();
       }
     }
-    let armorBreakEnemyId: string | undefined;
+    let tutorialCue: TutorialCombatCue | undefined;
     let simDt = 0;
     if (this.session.getOutcome() === "playing" && !this.mapBoardIntroActive && !this.stepWaveLaunch(dt)) {
       const frameDt = this.fixedCombatStep ? Math.min(dt, MAX_COMBAT_FRAME_SEC) : dt;
-      const baseDt = this.defenseDrawerOpen && !this.tutorialArmorLesson?.active
+      const baseDt = this.defenseDrawerOpen && !this.activeTutorialLesson
         ? frameDt * DEFENSE_FOCUS_TICK_SCALE : frameDt;
       simDt = baseDt * this.getEffectiveSimTimeScale();
       if (simDt > 0) {
-        if (this.fixedCombatStep) armorBreakEnemyId = this.stepFixedSimulation(simDt);
+        if (this.fixedCombatStep) tutorialCue = this.stepFixedSimulation(simDt);
         else this.session.tick(simDt);
       }
     }
-    if (this.session.getOutcome() !== "playing" && this.tutorialArmorLesson?.active) {
-      this.tutorialArmorLesson.dispose();
-    }
+    if (this.session.getOutcome() !== "playing") this.activeTutorialLesson?.dispose();
     positionCamera?.();
     const castleHp = this.session.castle.getCurrentHp();
     const holdFinalCollapse = castleHp === 0 &&
@@ -3560,9 +3608,9 @@ export class GameApp {
     this.board.citadel.setHealth(castleHp, this.session.castle.maxHp);
     if (castleHp === 0 && !this.mapBoardIntroActive && !this.captureSize) this.stepCitadelDefeatCamera(dt);
     this.board.citadel.update(dt, holdFinalCollapse);
-    const armorLessonPhase = this.tutorialArmorLesson?.phase;
-    const combatVisualDt = armorLessonPhase || armorBreakEnemyId
-      ? Math.min(dt, MAX_COMBAT_FRAME_SEC) * (armorLessonPhase === "paused" ? 0 : TUTORIAL_SLOW_SCALE)
+    const lessonPhase = this.activeTutorialLesson?.phase;
+    const combatVisualDt = lessonPhase || tutorialCue
+      ? Math.min(dt, MAX_COMBAT_FRAME_SEC) * (lessonPhase === "paused" ? 0 : TUTORIAL_SLOW_SCALE)
       : dt;
     const supplyImpacts = this.supplyCardFx ? this.session.consumeSupplyCardImpacts() : [];
     if (this.supplyCardFx && this.session.getOutcome() !== "playing") {
@@ -3581,7 +3629,8 @@ export class GameApp {
     this.syncDefenses(combatVisualDt, camera);
     this.updateSelectionRangeOverlay();
     const kills = this.session.consumeKillShellPops();
-    this.syncEnemies(combatVisualDt, Math.min(simDt, MAX_COMBAT_FRAME_SEC), kills, camera, armorBreakEnemyId, cardArmorIds);
+    this.syncEnemies(combatVisualDt, Math.min(simDt, MAX_COMBAT_FRAME_SEC), kills, camera, Boolean(tutorialCue), cardArmorIds);
+    if (tutorialCue) this.startTutorialCombatLesson(tutorialCue);
     if (this.mapBoardIntroActive) {
       for (const v of this.defenseObjects.values()) {
         v.root.visible = false;
@@ -3604,7 +3653,7 @@ export class GameApp {
     updateArcSpineHitSparkles(this.arcSpineHitSparkles, combatVisualDt, this.scene);
   }
 
-  private stepFixedSimulation(simDt: number): string | undefined {
+  private stepFixedSimulation(simDt: number): TutorialCombatCue | undefined {
     const director = this.session.waveDirector;
     if (director.getPhase() === "prep") {
       // Let the next frame choose the wave speed after prep ends.
@@ -3618,17 +3667,35 @@ export class GameApp {
         director.getPhase() === "active" && this.session.getOutcome() === "playing") {
       this.session.tick(COMBAT_STEP_SEC);
       this.combatRemainder -= COMBAT_STEP_SEC;
-      if (this.tutorialArmorLesson?.ready && this.session.getOutcome() === "playing") {
-        for (const enemy of this.session.getEnemies().values()) {
-          if (!enemy.isAlive() || !enemy.isEnraged()) continue;
-          // Stop catch-up ticks at the break, including at fast-forward speeds.
-          this.combatRemainder %= COMBAT_STEP_SEC;
-          return enemy.id;
-        }
+      const cue = this.nextTutorialCombatCue();
+      if (cue) {
+        // Keep the triggering combat position even at fast-forward speeds.
+        this.combatRemainder %= COMBAT_STEP_SEC;
+        return cue;
       }
     }
     if (director.getPhase() !== "active" || this.session.getOutcome() !== "playing") {
       this.combatRemainder = 0;
+    }
+  }
+
+  private nextTutorialCombatCue(): TutorialCombatCue | undefined {
+    if (this.activeTutorialLesson || this.session.getOutcome() !== "playing") return;
+    const watchArmor = this.tutorialArmorLesson?.ready;
+    const tower = this.tutorialRangeLesson?.ready && this.tutorialRangeTarget
+      ? this.session.map.getDefenseAt(this.tutorialRangeTarget)
+      : undefined;
+    if (!watchArmor && !tower) return;
+
+    const reach = tower ? defenseEngagementRadius(tower.type, tower.level) : 0;
+    for (const enemy of this.session.getEnemies().values()) {
+      if (!enemy.isAlive()) continue;
+      if (watchArmor && enemy.isEnraged()) return { kind: "armor", enemyId: enemy.id };
+      if (tower?.type !== "tideheart_laser") continue;
+      const enemyPosition = enemy.getGridPosition();
+      if (defenseCoverageAt(tower.type, tower.position, enemyPosition, reach, this.doc.terrain) === "blocked") {
+        return { kind: "range", enemyId: enemy.id, tower, enemyPosition };
+      }
     }
   }
 
@@ -3663,7 +3730,7 @@ export class GameApp {
     this.stats.begin();
     const dt = this.clock.getDelta();
     this.stepScene(dt, this.camera);
-    if (!this.tutorialArmorLesson?.active) this.syncTutorialGuide();
+    if (!this.activeTutorialLesson) this.syncTutorialGuide();
     this.updateHud();
     this.syncWaveProgress();
     this.refreshInventoryUi();
@@ -3685,9 +3752,10 @@ export class GameApp {
         }
       }
     }
-    const armorLessonPhase = this.tutorialArmorLesson?.phase;
-    if (this.tutorialArmorLesson?.stepCamera(Math.min(dt, MAX_COMBAT_FRAME_SEC))) {
-      if (this.tutorialArmorLesson.phase !== armorLessonPhase) this.syncHudSpeedControl();
+    const lesson = this.activeTutorialLesson;
+    const lessonPhase = lesson?.phase;
+    if (lesson?.stepCamera(Math.min(dt, MAX_COMBAT_FRAME_SEC))) {
+      if (lesson.phase !== lessonPhase) this.syncHudSpeedControl();
       this.updateTideheartBeamFx();
     } else if (!this.citadelDefeatShot) {
       this.syncDefenseFocusCamera(dt);
@@ -3696,6 +3764,7 @@ export class GameApp {
       this.applyCameraFromPivot();
       this.updateTideheartBeamFx();
     }
+    this.syncTutorialRangeSight();
     this.syncDefenseCellUi();
     this.syncArcBlockedHopsPreview();
     this.syncSupplyAim();
@@ -3960,7 +4029,7 @@ export class GameApp {
     simDt: number,
     kills: readonly EnemyKill[],
     camera: THREE.Camera,
-    armorBreakEnemyId?: string,
+    snapToCombatPosition: boolean,
     cardArmorIds?: ReadonlySet<string>,
   ): void {
     this.stepEnemyDeaths(dt);
@@ -3968,9 +4037,9 @@ export class GameApp {
     const elapsed = this.clock.elapsedTime;
     const spriteDt = elapsed - this.previousEnemyFrameTime;
     this.previousEnemyFrameTime = elapsed;
-    const movementAlpha = this.fixedCombatStep && this.session.waveDirector.getPhase() === "active"
-      ? this.combatRemainder / COMBAT_STEP_SEC
-      : 1;
+    const interpolate = this.fixedCombatStep && !snapToCombatPosition && !this.activeTutorialLesson &&
+      this.session.waveDirector.getPhase() === "active";
+    const movementAlpha = interpolate ? this.combatRemainder / COMBAT_STEP_SEC : 1;
     const areaCard = this.supplyCardsUi?.areaCard;
     const aimingAtEnemies = areaCard === "armorBreak" || areaCard === "freeze";
     const playing = this.session.getOutcome() === "playing";
@@ -4229,7 +4298,6 @@ export class GameApp {
         this.supplyCardFx?.tintFrozen(vis.model ?? vis.spriteBillboard ?? vis.root, frostGlow);
       }
       vis.frozen = frozen;
-      if (id === armorBreakEnemyId) this.startTutorialArmorLesson(vis);
       vis.pathProgress = progress;
       vis.scriptedTravel = scriptedTravel;
     }
@@ -4249,11 +4317,37 @@ export class GameApp {
     }
   }
 
-  private startTutorialArmorLesson(enemy: EnemyVisualBuild): void {
-    if (!this.tutorialArmorLesson) return;
-    const height = enemy.hpBarY * enemy.root.scale.y;
-    const cameraOffset = this.pivotToCameraOffset.clone();
-    cameraOffset.y += height * TUTORIAL_ARMOR_LESSON.centerHeightRatio;
+  private startTutorialCombatLesson(cue: TutorialCombatCue): void {
+    if (cue.kind === "armor") {
+      const enemy = this.enemyObjects.get(cue.enemyId);
+      if (!enemy || !this.tutorialArmorLesson) return;
+      const height = enemy.hpBarY * enemy.root.scale.y;
+      const cameraOffset = this.pivotToCameraOffset.clone();
+      cameraOffset.y += height * TUTORIAL_ARMOR_LESSON.centerHeightRatio;
+      const frameSize = Math.max(TUTORIAL_ARMOR_LESSON.minFrameSize, height * TUTORIAL_ARMOR_LESSON.framePadding);
+      this.tutorialArmorLesson.start(enemy.root.position, frameSize, cameraOffset);
+    } else {
+      if (!this.tutorialRangeLesson) return;
+      const eye = worldFromGrid(...cue.enemyPosition, this.doc, SIGHT_HEIGHT);
+      const turret = worldFromGrid(...cue.tower.position, this.doc, SIGHT_HEIGHT);
+      const { type, level, position, id } = cue.tower;
+      const beam = new TutorialBlockedBeam(this.scene, level);
+      const coverage = new THREE.Group();
+      coverage.name = "tutorial-blind-spot-coverage";
+      coverage.position.copy(worldFromGrid(...position, this.doc, RANGE_PREVIEW_Y));
+      coverage.visible = false;
+      addRouteCoverage(coverage, this.doc, type, level, position, RANGE_PREVIEW_Y, true, false);
+
+      const blocked = coverage.getObjectByName("route-coverage-blocked");
+      const blindSpotMaterial = blocked instanceof THREE.Mesh && blocked.material instanceof THREE.MeshBasicMaterial
+        ? blocked.material : undefined;
+      blindSpotMaterial?.color.setHex(TUTORIAL_RANGE_LESSON.blindSpotColor);
+
+      this.scene.add(coverage);
+      this.tutorialRangeSight = { beam, coverage, blindSpotMaterial, eye, turret, enemyId: cue.enemyId, towerId: id, towerPosition: position };
+      this.tutorialRangeLesson.start(eye, TUTORIAL_RANGE_LESSON.frameSize);
+      this.selectionRangeGroup.visible = false;
+    }
     this.releaseMapPanPointerCapture();
     if (this.mapPanPointerId !== null) this.endMapPanPointer(this.mapPanPointerId);
     this.activeCanvasPointers.clear();
@@ -4261,8 +4355,56 @@ export class GameApp {
     this.slotPointerStart = null;
     this.resetPlacementPointerGesture();
     this.hideTowerHoverTip();
-    this.tutorialArmorLesson.start(enemy.root.position, cameraOffset, height);
     this.updateMapNavigateEnabled();
+  }
+
+  private disposeTutorialRangeSight(): void {
+    const sight = this.tutorialRangeSight;
+    if (!sight) return;
+    sight.beam.dispose();
+    sight.coverage.removeFromParent();
+    this.clearRangePreviewMeshes(sight.coverage);
+    this.tutorialRangeSight = undefined;
+  }
+
+  private syncTutorialRangeSight(): void {
+    const sight = this.tutorialRangeSight;
+    if (!sight) return;
+    if (!this.tutorialRangeLesson?.active) {
+      this.disposeTutorialRangeSight();
+      return;
+    }
+
+    sight.coverage.visible = this.tutorialRangeLesson.phase === "paused";
+    if (sight.coverage.visible && sight.blindSpotMaterial && !this.reduceMotion) {
+      // Use the render clock so the highlight keeps blinking during the combat pause.
+      sight.pausedAt ??= this.clock.elapsedTime;
+      const cycle = (this.clock.elapsedTime - sight.pausedAt) / TUTORIAL_RANGE_LESSON.blinkPeriodSec;
+      const pulse = (1 + Math.cos(cycle * Math.PI * 2)) / 2;
+      sight.blindSpotMaterial.opacity = THREE.MathUtils.lerp(0.18, 0.96, pulse);
+    }
+
+    const terrain = this.doc.terrain;
+    const enemy = this.session.getEnemies().get(sight.enemyId);
+    if (!enemy?.isAlive() || !terrain) {
+      sight.beam.hide();
+      return;
+    }
+    const position = enemy.getGridPosition();
+    sight.eye.copy(worldFromGrid(...position, this.doc, SIGHT_HEIGHT));
+    const hit = terrainImpactFraction(terrain, sight.towerPosition, sight.turret.y, position, sight.eye.y);
+    if (hit === undefined) {
+      sight.beam.hide();
+      return;
+    }
+    const impact = sight.turret.clone().lerp(sight.eye, hit);
+    const start = this.tideheartBeamStart.copy(sight.turret);
+    const tower = this.defenseObjects.get(sight.towerId)?.tower;
+    if (tower instanceof TideheartLaserTower) {
+      tower.aimAt(sight.eye, true);
+      tower.writeEmitterPosition(0, start);
+    }
+    sight.beam.update(start, impact, this.camera, this.clock.elapsedTime);
   }
 
   private syncDefenses(dt: number, camera: THREE.Camera): void {
@@ -4905,8 +5047,8 @@ export class GameApp {
       );
     }
     if (hudSpeed) {
-      hudSpeed.disabled = out !== "playing" || this.tutorialArmorLesson?.active === true;
-      if (this.tutorialUi || this.tutorialArmorLesson) this.syncHudSpeedControl();
+      hudSpeed.disabled = out !== "playing" || this.activeTutorialLesson !== undefined;
+      if (this.tutorialUi || this.activeTutorialLesson) this.syncHudSpeedControl();
     }
     if (out !== "playing") {
       this.simTimeScale = 1;

@@ -43,6 +43,7 @@ export const COLORS = {
   rangePreviewPrimary: 0x00d4ff,
   /** Arc Spine chain hop radius ring (placement preview). */
   rangePreviewChain: 0xffaa66,
+  rangePreviewBlocked: 0xffab61,
   /** Tile footprint while placing — invalid tile or insufficient shells. */
   placementPreviewBlocked: 0xff3b4a,
   /** Tile footprint while placing — legal tile and can afford build. */
@@ -90,6 +91,12 @@ export const TUTORIAL_ARMOR_LESSON = {
   minFrameSize: 3.5,
   framePadding: 2.5,
   centerHeightRatio: 0.45,
+} as const;
+
+export const TUTORIAL_RANGE_LESSON = {
+  frameSize: 5.2,
+  blindSpotColor: 0xff7d32,
+  blinkPeriodSec: 1.15,
 } as const;
 
 export const ENEMY_FLOAT = {

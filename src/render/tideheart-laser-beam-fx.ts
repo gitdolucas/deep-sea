@@ -12,6 +12,8 @@ void main() {
 const beamFragmentShader = `
 uniform float uTime;
 uniform float uFade;
+uniform vec3 uHaloColor;
+uniform vec3 uCoreColor;
 varying vec2 vUv;
 
 void main() {
@@ -21,7 +23,7 @@ void main() {
   float flow = 0.90 + 0.10 * sin(27.0 * vUv.x - 24.0 * uTime);
   float muzzle = exp(-vUv.x * 46.0) * (1.0 - smoothstep(0.1, 0.92, crossDist));
   float tip = 1.0 - smoothstep(0.985, 1.0, vUv.x);
-  vec3 color = mix(vec3(0.05, 0.80, 1.0), vec3(0.93, 1.0, 1.0), core);
+  vec3 color = mix(uHaloColor, uCoreColor, core);
   float alpha = (halo * 0.42 + core * 0.52 + muzzle * 0.36) * flow * tip;
   gl_FragColor = vec4(color, min(alpha, 1.0) * uFade);
 }
@@ -35,20 +37,26 @@ const normal = new THREE.Vector3();
 const up = new THREE.Vector3(0, 1, 0);
 const basis = new THREE.Matrix4();
 
-/** Camera-facing cyan ribbon. The left edge is pinned to the animated crystal tip. */
+/** Camera-facing ribbon. The left edge is pinned to the animated crystal tip. */
 export class TideheartLaserBeam extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
   private readonly width: number;
 
-  constructor(level: DefenseLevel) {
+  constructor(level: DefenseLevel, palette: "active" | "blocked" = "active") {
+    const blocked = palette === "blocked";
     super(
       new THREE.PlaneGeometry(1, 1),
       new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uFade: { value: 0 } },
+        uniforms: {
+          uTime: { value: 0 },
+          uFade: { value: 0 },
+          uHaloColor: { value: blocked ? new THREE.Vector3(1, 0.045, 0.10) : new THREE.Vector3(0.05, 0.80, 1) },
+          uCoreColor: { value: blocked ? new THREE.Vector3(1, 0.27, 0.32) : new THREE.Vector3(0.93, 1, 1) },
+        },
         vertexShader: beamVertexShader,
         fragmentShader: beamFragmentShader,
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: blocked ? THREE.NormalBlending : THREE.AdditiveBlending,
         side: THREE.DoubleSide,
       }),
     );

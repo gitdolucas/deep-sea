@@ -342,6 +342,33 @@ test("mission briefing shows separate cards for armored and unarmored enemies", 
   await expect(armoredEel.locator("img")).toHaveAttribute("src", "/assets/enemies/razoreel-armored.png");
 });
 
+test("the pillar laser teaches the first blind spot during real combat", async ({ page }) => {
+  await seedTutorialProgress(page, [firstSpark.id, bubbleNarrows.id]);
+  await page.goto("/tutorial/");
+  await page.locator("#btnQuickDive").click();
+  await dive(page, tideheartReach.name, tideheartReach.id);
+
+  await page.locator('#defenseInventoryGrid [data-defense="tideheart_laser"]').click();
+  await expect(page.getByText("Amber marks blind spots.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Build Tideheart Laser on marked tile" }).press("Enter");
+  await expect(page.locator("#tutorialObjectives")).toContainText("1 / 12");
+
+  const dialog = page.getByRole("dialog", { name: "Blind spot" });
+  const speed = page.locator("#hudSpeed");
+  await expect(dialog).toBeHidden();
+  await speed.selectOption("5");
+  await page.locator("#sendWave").click();
+  await expect(page.locator(".tutorial-range-lesson")).toBeAttached({ timeout: 45_000 });
+  await expect(speed).toHaveValue("0.15");
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  await expect(dialog).toContainText("The pillar blocks the beam.");
+  await expect(speed).toHaveValue("0");
+  await dialog.getByRole("button", { name: "Continue" }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(speed).toHaveValue("5");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaTutorialBlindSpotSeen"))).toBe("1");
+});
+
 test("clearing Tideheart Reach unlocks the ten-wave Citadel Crossroads", async ({ page }) => {
   await seedTutorialProgress(page, [firstSpark.id, bubbleNarrows.id]);
   await shortenPhase(page, "05-tideheart-reach.json", tideheartReach, 20);
