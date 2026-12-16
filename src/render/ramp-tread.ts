@@ -1,11 +1,11 @@
 import * as THREE from "three";
+import { RAMP_CELL_BORDER_WIDTH } from "./constants.js";
 
 // The ramp atlas has a sand patch above its shale and coral palette swatches.
 const SAND_UV_INSET = 0.0166;
 const SAND_UV_BOTTOM = 0.648;
 const PALETTE_UV_START = 0.7;
 const TILE_EDGE_EPSILON = 0.00001;
-const BORDER_WIDTH = 0.009;
 const BORDER_SHADE = 0.52;
 
 export function createRampTreadMaterial(source: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
@@ -22,7 +22,7 @@ export function createRampTreadMaterial(source: THREE.MeshStandardMaterial): THR
         vec2 edge = min(cell, 1.0 - cell);
         float distanceToEdge = min(edge.x, edge.y);
         float feather = max(fwidth(distanceToEdge) * 0.5, 0.001);
-        float border = 1.0 - smoothstep(${BORDER_WIDTH} - feather, ${BORDER_WIDTH} + feather, distanceToEdge);
+        float border = 1.0 - smoothstep(${RAMP_CELL_BORDER_WIDTH} - feather, ${RAMP_CELL_BORDER_WIDTH} + feather, distanceToEdge);
         float sand = 1.0 - step(${PALETTE_UV_START}, vMapUv.y);
         diffuseColor.rgb *= mix(1.0, ${BORDER_SHADE}, border * sand);
       #endif

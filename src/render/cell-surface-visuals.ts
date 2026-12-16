@@ -1,31 +1,16 @@
 import * as THREE from "three";
 import type { MapCellSurface } from "../game/map-cell-surface.js";
-import { PATH_CONNECTION_ORDER } from "../game/path-cells.js";
 import type { GridPos } from "../game/types.js";
-import { COLORS } from "./constants.js";
+import { COLORS, MAP_TILE_TOP_UV, RAMP_CELL_BORDER_WIDTH } from "./constants.js";
 import { SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
-import rampPathAtlasUrl from "../../assets/map-tiles/terrain-kit/ramp-paths.png?url";
 
 const CAP_SIZE = 128;
-const RAMP_ATLAS_COLUMNS = 4;
 
-let rampPathAtlas: HTMLImageElement | undefined;
-let rampPathAtlasLoad: Promise<void> | undefined;
-
-export function loadRampPathAtlas(): Promise<void> {
-  return rampPathAtlasLoad ??= new THREE.ImageLoader().loadAsync(rampPathAtlasUrl)
-    .then((image) => {
-      const expectedSize = CAP_SIZE * RAMP_ATLAS_COLUMNS;
-      if (image.width !== expectedSize || image.height !== expectedSize) {
-        throw new Error("Unexpected ramp path atlas dimensions");
-      }
-      rampPathAtlas = image;
-    })
-    .catch((error: unknown) => {
-      rampPathAtlasLoad = undefined;
-      console.warn("[deep-sea] Could not load ramp path atlas. Using painted routes.", error);
-    });
-}
+export type CellTopCapOptions = {
+  rampPath?: boolean;
+  pathArt?: { texture: THREE.Texture; yaw: number };
+  routeExits?: readonly GridPos[];
+};
 
 function hexCss(n: number): string {
   return `#${n.toString(16).padStart(6, "0")}`;
@@ -140,19 +125,21 @@ function drawDecorationSquareMotif(c: CanvasRenderingContext2D): void {
   }
 }
 
-function drawRampRoute(c: CanvasRenderingContext2D, offsets: readonly GridPos[]): void {
-  if (rampPathAtlas) {
-    // Atlas slots are arranged in row-major order by the four-bit path connection mask.
-    let mask = 0;
-    for (const [i, [dx, dz]] of PATH_CONNECTION_ORDER.entries()) {
-      if (offsets.some(([x, z]) => x === dx && z === dz)) mask |= 1 << i;
-    }
-    const x = (mask % RAMP_ATLAS_COLUMNS) * CAP_SIZE;
-    const y = Math.floor(mask / RAMP_ATLAS_COLUMNS) * CAP_SIZE;
-    c.drawImage(rampPathAtlas, x, y, CAP_SIZE, CAP_SIZE, 0, 0, CAP_SIZE, CAP_SIZE);
-    return;
-  }
+function drawPathTile(c: CanvasRenderingContext2D, { texture, yaw }: NonNullable<CellTopCapOptions["pathArt"]>): void {
+  const image = texture.image as HTMLImageElement | ImageBitmap;
+  const { min, maxU, maxV } = MAP_TILE_TOP_UV;
+  const half = CAP_SIZE / 2;
+  c.save();
+  c.translate(half, half);
+  c.rotate(yaw);
+  // Source UVs increase toward +Z. The board canvas increases toward -Z.
+  c.scale(1, -1);
+  c.drawImage(image, min * image.width, min * image.height, (maxU - min) * image.width,
+    (maxV - min) * image.height, -half, -half, CAP_SIZE, CAP_SIZE);
+  c.restore();
+}
 
+function drawRampRoute(c: CanvasRenderingContext2D, offsets: readonly GridPos[]): void {
   c.lineCap = "round";
   c.lineJoin = "round";
   for (const [width, color] of [[37, "#d5a887"], [32, "#397a75"]] as const) {
@@ -194,20 +181,21 @@ function drawRouteExitArrows(c: CanvasRenderingContext2D, exits: readonly GridPo
 
 export function createCellTopCapTexture(
   surface: MapCellSurface,
-  rampRouteOnly = false,
-  routeExits: readonly GridPos[] = [],
+  { rampPath, pathArt, routeExits = [] }: CellTopCapOptions = {},
 ): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = CAP_SIZE;
   canvas.height = CAP_SIZE;
   const c = canvas.getContext("2d")!;
-  if (!rampRouteOnly) {
-    c.fillStyle = hexCss(baseColorForSurface(surface));
-    c.fillRect(0, 0, CAP_SIZE, CAP_SIZE);
-  }
+  c.fillStyle = hexCss(baseColorForSurface(surface));
+  c.fillRect(0, 0, CAP_SIZE, CAP_SIZE);
 
-  if (rampRouteOnly) {
-    if (surface.pathNeighborOffsets?.length) drawRampRoute(c, surface.pathNeighborOffsets);
+  if (rampPath) {
+    if (pathArt) drawPathTile(c, pathArt);
+    else if (surface.pathNeighborOffsets?.length) drawRampRoute(c, surface.pathNeighborOffsets);
+    c.strokeStyle = "rgba(0, 0, 0, 0.25)";
+    c.lineWidth = 2 * RAMP_CELL_BORDER_WIDTH * CAP_SIZE;
+    c.strokeRect(0, 0, CAP_SIZE, CAP_SIZE);
   } else if (surface.surfaceKind === "path" && surface.pathNeighborOffsets?.length) {
     drawPathArms(c, surface.pathNeighborOffsets);
   } else if (surface.surfaceKind === "sand") {

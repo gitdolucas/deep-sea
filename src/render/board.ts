@@ -12,8 +12,8 @@ import {
 } from "../game/map-cell-surface.js";
 import { pathCellExitOffsets, type PathCellVisualKind } from "../game/path-cells.js";
 import type { GridPos } from "../game/types.js";
-import { COLORS, MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
-import { createCellTopCapTexture, createLabelSpriteTexture } from "./cell-surface-visuals.js";
+import { COLORS, MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, MAP_TILE_TOP_UV, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
+import { createCellTopCapTexture, createLabelSpriteTexture, type CellTopCapOptions } from "./cell-surface-visuals.js";
 import { buildCitadelVisual, type CitadelModels, type CitadelVisual } from "./citadel-models.js";
 import { createMapSandBorder } from "./map-sand-border.js";
 import { createMapStoneBorder } from "./map-stone-border.js";
@@ -100,13 +100,10 @@ const TOP_PLANE = new THREE.PlaneGeometry(1, 1);
 const PILLAR_TOP = (() => {
   const geometry = TOP_PLANE.clone();
   const uv = geometry.getAttribute("uv");
-  // Match the sand-a GLB's top UVs so the atlas's other surfaces stay off the cap.
-  const atlasSize = 512;
-  const inset = 8.5 / atlasSize;
-  const sandEnd = 335.5 / atlasSize;
+  const { min, maxU, maxV } = MAP_TILE_TOP_UV;
   for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, THREE.MathUtils.lerp(inset, 1 - inset, uv.getX(i)),
-      THREE.MathUtils.lerp(sandEnd, inset, uv.getY(i)));
+    uv.setXY(i, THREE.MathUtils.lerp(min, maxU, uv.getX(i)),
+      THREE.MathUtils.lerp(maxV, min, uv.getY(i)));
   }
   return geometry;
 })();
@@ -251,20 +248,18 @@ export function buildMapBoard(
 
   const topMaterialFor = (
     surface: MapCellSurface,
-    rampRouteOnly = false,
-    routeExits?: readonly GridPos[],
+    options?: CellTopCapOptions,
   ): THREE.MeshStandardMaterial => {
-    const routeKey = rampRouteOnly ? ":ramp-route" : "";
+    const { rampPath, pathArt, routeExits } = options ?? {};
+    const routeKey = rampPath ? `:ramp-path:${pathArt?.texture.uuid ?? ""}:${pathArt?.yaw ?? 0}` : "";
     const arrowKey = routeExits?.length ? `:exits:${pathNeighborOffsetsTextureKey(routeExits)}` : "";
     const key = mapCellTopTextureKey(surface) + routeKey + arrowKey;
     let mat = topMaterialCache.get(key);
     if (!mat) {
-      const map = createCellTopCapTexture(surface, rampRouteOnly, routeExits);
+      const map = createCellTopCapTexture(surface, options);
       topTextureCache.add(map);
       mat = new THREE.MeshStandardMaterial({
         map,
-        transparent: rampRouteOnly,
-        depthWrite: !rampRouteOnly,
         roughness: 0.82,
         metalness: 0.05,
         polygonOffset: true,
@@ -310,9 +305,9 @@ export function buildMapBoard(
       const height = terrain ? regionHeightAt(terrain, gx, gz) : 0;
       const ramp = terrain?.slope ? terrain : undefined;
       const rampHasModel = ramp && terrainKit?.rampRegions.has(ramp);
-      const routeExits = ramp && floor.pathShape === "cross" ? pathCellExitOffsets(doc.paths, [gx, gz]) : undefined;
+      const rampPath = Boolean(ramp) && floor.surfaceKind === "path";
       const rock = terrain?.rock;
-      const art = !ramp && !rock && options?.tileModels && selectMapTileModel(options.tileModels, floor, gx, gz);
+      const art = (!ramp || rampPath) && !rock && options?.tileModels && selectMapTileModel(options.tileModels, floor, gx, gz);
       let geometry: THREE.BufferGeometry = CELL_BOX;
       let material = art || spawn ? PICK_ONLY_MATERIAL : sideMaterialForSurface(floor);
       if (ramp) {
@@ -322,7 +317,14 @@ export function buildMapBoard(
           rampTops.set(ramp, top);
         }
         geometry = top;
-        material = rampHasModel ? PICK_ONLY_MATERIAL : topMaterialFor(floor, false, routeExits);
+        if (rampPath) {
+          const texture = art ? art.model.floor.find(({ material }) => material.map)?.material.map : undefined;
+          const pathArt = art && texture ? { texture, yaw: art.yaw } : undefined;
+          const routeExits = floor.pathShape === "cross" ? pathCellExitOffsets(doc.paths, [gx, gz]) : undefined;
+          material = topMaterialFor(floor, { rampPath, pathArt, routeExits });
+        } else {
+          material = rampHasModel ? PICK_ONLY_MATERIAL : topMaterialFor(floor);
+        }
       }
       const cell = new THREE.Mesh(geometry, material);
       cell.position.set(gx - origin.x, height + (ramp ? MAP_TILE_SURFACE_Y : halfLift), gz - origin.z);
@@ -330,14 +332,7 @@ export function buildMapBoard(
       cell.userData.gx = gx;
       cell.userData.gz = gz;
 
-      if (rampHasModel && floor.surfaceKind === "path") {
-        const route = new THREE.Mesh(geometry, topMaterialFor(floor, true, routeExits));
-        // Keep the decal flush at tile joins. The material offsets its depth on the ramp.
-        route.raycast = () => {};
-        cell.add(route);
-      }
-
-      if (art) {
+      if (art && !ramp) {
         // Bury the thicker bases so both variants share the walking and building plane.
         const offsetY = MAP_TILE_SURFACE_Y - art.model.surfaceY - halfLift;
         const tile: ModelTile = { cell, floor: art.model.floor, offsetY, yaw: art.yaw };

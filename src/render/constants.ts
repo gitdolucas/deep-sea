@@ -166,6 +166,9 @@ export const MAP_SAND_BORDER = {
 export const MAP_SAND_BORDER_WIDTH = MAP_SAND_BORDER.bands * MAP_SAND_BORDER.bandWidth;
 export const MAP_STONE_BORDER_WIDTH = 1;
 export const MAP_BOARD_BORDER_WIDTH = MAP_STONE_BORDER_WIDTH + MAP_SAND_BORDER_WIDTH;
+// Sand and path GLBs pack their top face into the same part of the albedo atlas.
+export const MAP_TILE_TOP_UV = { min: 8.5 / 512, maxU: 503.5 / 512, maxV: 335.5 / 512 } as const;
+export const RAMP_CELL_BORDER_WIDTH = 0.009;
 
 export const CHAIN_FX_DURATION = 0.15;
 export const ARC_SPINE_MOTION = {

@@ -5,7 +5,6 @@ import { loadAbyssalColossusSpriteTextures } from "./abyssal-colossus-sprite-tex
 import { loadArcSpineModels } from "./arc-spine-models.js";
 import { loadBubbleShotgunModels } from "./bubble-shotgun-models.js";
 import { loadCitadelModels } from "./citadel-models.js";
-import { loadRampPathAtlas } from "./cell-surface-visuals.js";
 import { loadCurrentCannonModels } from "./current-cannon-models.js";
 import { loadEnemyModels } from "./enemy-models.js";
 import { loadEntitySpriteAtlas } from "./entity-sprite-atlas.js";
@@ -52,7 +51,6 @@ export async function loadSceneAssets(
     loadTideheartLaserModels(),
     loadVibrationZoneModels(),
     loadCurrentCannonModels(),
-    includeTerrain ? loadRampPathAtlas() : undefined,
   ]);
   const [razoreel, colossus] = await Promise.all([
     enemyModels.razoreel
