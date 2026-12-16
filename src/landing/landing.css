@@ -585,7 +585,8 @@ html:has(.detail[open]) { overflow: hidden; }
   letter-spacing: 0.05em;
 }
 
-.detail__card-media button {
+.detail__card-media button,
+.supply-preview button {
   min-height: 2.75rem;
   padding: 0.35rem 0.7rem;
   border: 1px solid var(--line);
@@ -595,7 +596,57 @@ html:has(.detail[open]) { overflow: hidden; }
   cursor: pointer;
 }
 
-.detail__card-media button:hover { border-color: var(--accent); }
+.detail__card-media button:hover,
+.supply-preview button:hover { border-color: var(--accent); }
+
+.supply-preview:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #0b1b2b;
+}
+
+.supply-preview__board {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.supply-preview__board:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+  z-index: 1;
+}
+
+.supply-preview__board canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.supply-preview__controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 4.5rem;
+  padding: 0.65rem clamp(0.85rem, 2vw, 1.5rem);
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font: 500 0.78rem/1.4 var(--mono);
+}
+
+.supply-preview__controls p { margin: 0; }
+.supply-preview__controls output {
+  display: block;
+  min-height: 1.4em;
+  color: var(--accent);
+}
 
 .detail__card-usage { margin-top: 1.4rem; }
 
@@ -796,6 +847,10 @@ html:has(.detail[open]) { overflow: hidden; }
   .detail__art img { max-height: 86%; }
   [data-category="cartas"] .detail__art { height: auto; }
   [data-category="cartas"] .detail__art img { max-height: none; }
+  [data-category="cartas"] .detail__art:has(.supply-preview:not([hidden])) {
+    height: clamp(19rem, 58svh, 27rem);
+    padding: 0;
+  }
   .detail__content { align-self: start; }
 }
 

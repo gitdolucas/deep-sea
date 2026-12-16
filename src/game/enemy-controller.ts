@@ -37,6 +37,7 @@ export class EnemyController {
   private readonly waypoints: readonly GridPos[];
   private pathProgress: number;
   private previousPathProgress: number;
+  private scriptedPose?: { position: GridPos; heading: { dx: number; dz: number }; travel: number };
   hp: number;
   readonly maxHp: number;
   armorHp: number;
@@ -104,8 +105,17 @@ export class EnemyController {
     return this.maxArmorHp > 0 && this.armorHp === 0;
   }
 
+  /** Position a stationary-route enemy in an interactive showcase. Combat still reads its position and status. */
+  setScriptedPose(position: GridPos, heading: { dx: number; dz: number }, travel: number): void {
+    this.scriptedPose = { position, heading, travel };
+  }
+
+  getScriptedTravel(): number | undefined {
+    return this.scriptedPose?.travel;
+  }
+
   getGridPosition(progress = this.pathProgress): GridPos {
-    return this.positionFromProgress(progress);
+    return this.scriptedPose?.position ?? this.positionFromProgress(progress);
   }
 
   getPredictedGridPosition(secondsAhead: number): GridPos {
@@ -120,6 +130,7 @@ export class EnemyController {
    * For render-facing (8-way / diagonal art). Defaults to (1,0) if degenerate.
    */
   getPathTangentGrid(progress = this.pathProgress): { dx: number; dz: number } {
+    if (this.scriptedPose) return this.scriptedPose.heading;
     if (this.waypoints.length < 2) return { dx: 1, dz: 0 };
     const p = this.clamp(progress, 0, 1);
     const total = this.totalPathLength();

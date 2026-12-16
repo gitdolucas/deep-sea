@@ -80,6 +80,18 @@
             <span>Efeito em jogo</span>
             <button id="detail-card-motion" type="button">Reproduzir GIF</button>
           </div>
+          <section class="supply-preview" id="supply-preview" hidden>
+            <div class="supply-preview__board" id="supply-preview-board" tabindex="0" role="group"
+              aria-label="Mapa 3D para testar a carta. Use as setas para mirar e Enter para aplicar."
+              aria-describedby="supply-preview-hint" inert></div>
+            <div class="supply-preview__controls">
+              <div>
+                <p id="supply-preview-hint"></p>
+                <output id="supply-preview-status" aria-live="polite"></output>
+              </div>
+              <button id="supply-preview-reset" type="button" hidden>Reiniciar</button>
+            </div>
+          </section>
           <button type="button" id="defense-preview" class="defense-preview"
             aria-label="Disparar com os níveis 1, 2 e 3 da defesa">
             <span class="defense-preview__hint" aria-hidden="true">Dispare no ponto escolhido</span>

@@ -8,6 +8,7 @@ const detail = document.querySelector<HTMLDialogElement>("#detail")!;
 const detailImage = document.querySelector<HTMLImageElement>("#detail-image")!;
 const cardMedia = document.querySelector<HTMLElement>("#detail-card-media")!;
 const cardMotion = document.querySelector<HTMLButtonElement>("#detail-card-motion")!;
+const supplyPreview = document.querySelector<HTMLElement>("#supply-preview")!;
 const enemyPreview = document.querySelector<HTMLElement>("#enemy-preview")!;
 const defensePreview = document.querySelector<HTMLElement>("#defense-preview")!;
 const detailRole = document.querySelector<HTMLElement>("#detail-role")!;
@@ -24,10 +25,11 @@ function stopPreview(): void {
   enemyPreview.inert = true;
   enemyPreview.removeAttribute("tabindex");
   cardMedia.hidden = true;
+  supplyPreview.hidden = true;
   detailImage.classList.remove("detail__image--fallback");
 }
 
-function showSupplyCard(entry: CatalogEntry, { id }: NonNullable<CatalogEntry["supplyCard"]>): void {
+function showSupplyGif(entry: CatalogEntry, id: NonNullable<CatalogEntry["supplyCard"]>["id"]): void {
   const request = new AbortController();
   const { signal } = request;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -48,6 +50,25 @@ function showSupplyCard(entry: CatalogEntry, { id }: NonNullable<CatalogEntry["s
   }, { signal });
   signal.addEventListener("abort", () => setPlaying(false), { once: true });
   setPlaying(!reduceMotion.matches);
+}
+
+async function showSupplyCard(entry: CatalogEntry, { id }: NonNullable<CatalogEntry["supplyCard"]>): Promise<void> {
+  const request = new AbortController();
+  previewRequest = request;
+  function fallback(): void {
+    if (request.signal.aborted || !detail.open) return;
+    stopPreview();
+    showSupplyGif(entry, id);
+  }
+  try {
+    const { mountSupplyPreview } = await import("./supply-preview.js");
+    if (request.signal.aborted || !detail.open) return;
+    detailImage.classList.add("detail__image--fallback");
+    await mountSupplyPreview(supplyPreview, id, request.signal, fallback);
+  } catch (error) {
+    if (!request.signal.aborted) console.warn("Não foi possível carregar a prévia 3D da carta.", error);
+    fallback();
+  }
 }
 
 function supplyCardInstructions(instructions: string): HTMLElement {
@@ -189,7 +210,7 @@ function openDetail(entry: CatalogEntry, category: string, trigger: HTMLButtonEl
   detail.showModal();
   detail.scrollTop = 0;
   detailContent.scrollTop = 0;
-  if (entry.supplyCard) showSupplyCard(entry, entry.supplyCard);
+  if (entry.supplyCard) void showSupplyCard(entry, entry.supplyCard);
   if (entry.enemyType) void showEnemyPreview(entry.enemyType);
   if (entry.defenseType) {
     previewRequest = new AbortController();

@@ -22,7 +22,7 @@ import {
   type MapTileModels,
   type MapTilePart,
 } from "../render/map-tile-models.js";
-import { createPreviewEel } from "./preview-eel.js";
+import { createPreviewEel } from "../render/preview-eel.js";
 import { createModelHull, pickupTouchesCollider, previewCollision, type PreviewCollider } from "./preview-collisions.js";
 import { ARMOR_DURATION_SEC, createArmorPickups, PICKUP_RADIUS } from "./preview-armor.js";
 

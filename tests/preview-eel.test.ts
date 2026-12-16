@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { expect, it } from "vitest";
-import { createPreviewEel } from "../src/landing/preview-eel.js";
+import { createPreviewEel } from "../src/render/preview-eel.js";
 
 it("steers from the nose and keeps the tail on the traveled path through a turn", () => {
   const group = new THREE.Group();

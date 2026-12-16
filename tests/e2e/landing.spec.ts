@@ -35,6 +35,10 @@ test("supply sheets fill the mobile viewport and old campaign URLs reach the gam
   await expect(sheet.getByRole("definition").filter({ hasText: /^3 s$/ })).toBeVisible();
   await expect(sheet.getByRole("definition").filter({ hasText: /^50%$/ })).toBeVisible();
   expect(await sheet.boundingBox()).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
+  const board = sheet.getByRole("group", { name: /Mapa 3D/ });
+  await expect(board.locator("canvas")).toBeVisible();
+  await board.click();
+  await expect(sheet.locator("output")).toHaveText(/mobs congelados/);
   await sheet.getByRole("button", { name: "Fechar" }).click();
 
   await page.goto("/?difficulty=normal");
@@ -42,29 +46,40 @@ test("supply sheets fill the mobile viewport and old campaign URLs reach the gam
   await expect(page.locator("#mainMenu")).toBeVisible();
 });
 
-test("each supply card has its combat stats and a controllable gameplay GIF", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("each supply sheet applies its card on the 3D board and releases the canvas", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto("/");
 
   const cards = [
-    ["Citadel Repair", "5 PV", "citadelRepair"],
-    ["Armor Break", "100% da atual", "armorBreak"],
-    ["Freeze", "50%", "freeze"],
-    ["Defense Boost", "+1 nível", "defenseBoost"],
-  ];
-  for (const [name, stat, id] of cards) {
+    ["Citadel Repair", "5 PV", /\+5 PV · 15\/20 PV/],
+    ["Armor Break", "100% da atual", /5 armaduras quebradas/],
+    ["Freeze", "50%", /8 mobs congelados/],
+    ["Defense Boost", "+1 nível", /2 defesas evoluíram/],
+  ] as const;
+  for (const [name, stat, afterCast] of cards) {
     await page.getByRole("button", { name: new RegExp(name) }).click();
     const sheet = page.getByRole("dialog", { name });
     await expect(sheet.getByRole("heading", { name: "Como usar" })).toBeVisible();
     await expect(sheet.getByText(stat, { exact: true })).toBeVisible();
-    const image = sheet.getByRole("img", { name: `Demonstração de ${name}` });
-    await expect(image).toHaveAttribute("src", `/assets/supply-cards/${id}.jpg`);
-    await sheet.getByRole("button", { name: "Reproduzir GIF" }).click();
-    await expect(image).toHaveAttribute("src", `/assets/supply-cards/${id}.gif`);
-    await image.evaluate((gif: HTMLImageElement) => gif.decode());
-    await sheet.getByRole("button", { name: "Pausar GIF" }).click();
-    await expect(image).toHaveAttribute("src", `/assets/supply-cards/${id}.jpg`);
+    const board = sheet.getByRole("group", { name: /Mapa 3D/ });
+    await expect(board.locator("canvas")).toBeVisible({ timeout: 15_000 });
+    const status = sheet.locator("output");
+    await board.press("Enter");
+    await expect(status).toHaveText(afterCast);
+    if (name === "Armor Break") {
+      await board.press("Enter");
+      await expect(status).toHaveText("Sem mobs com armadura no alcance.");
+      await expect(status).toHaveText("Armadura recuperada.", { timeout: 9000 });
+      await board.press("Enter");
+      await expect(status).toHaveText(afterCast);
+    }
+    if (name === "Defense Boost" || name === "Citadel Repair") {
+      await sheet.getByRole("button", { name: "Reiniciar" }).click();
+      await board.press("Enter");
+      await expect(status).toHaveText(afterCast);
+    }
     await page.keyboard.press("Escape");
+    await expect(page.locator("#supply-preview canvas")).toHaveCount(0);
   }
 });
 

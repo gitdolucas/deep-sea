@@ -117,6 +117,7 @@ import {
   type EnemyModels,
 } from "./enemy-models.js";
 import { createEnemyVisual, enemyAnimationState, poseEnemyCannonDaze, poseEnemyIceStun, type EnemyVisualBuild } from "./enemy-visuals.js";
+import { createPreviewEel } from "./preview-eel.js";
 import { startEnemyEntranceVisual, type EnemyEntranceVisual } from "./enemy-entrance-visual.js";
 import { SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
 import { EnemyArmorBreakFx } from "./enemy-armor-break-fx.js";
@@ -256,6 +257,8 @@ const MAX_COMBAT_FRAME_SEC = 0.1;
 const STONECLAW_WALL_OFFSET = SPAWN_SHAFT_RADIUS - 0.14;
 const STONECLAW_RIM_EXIT = SPAWN_SHAFT_RADIUS + 0.06;
 const STONECLAW_ROUTE_JOIN_DISTANCE = 1.5;
+const MODEL_FROST_GLOW = 0.36;
+const FROST_GLOW_ENEMIES = new Set<EnemyTypeKey>(["stoneclaw", "skeleton_corsair", "abyssal_captain"]);
 type SimTimeScale = (typeof SIM_TIME_SCALES)[number];
 
 const SIM_TIME_SCALE_SET = new Set<number>(SIM_TIME_SCALES);
@@ -496,6 +499,9 @@ export class GameApp {
       armorRetreat?: { ratio: number; elapsed: number };
       pathLength: number;
       pathProgress: number;
+      scriptedTravel?: number;
+      scriptedEel?: ReturnType<typeof createPreviewEel>;
+      scriptedSwimTime?: number;
       frozen: boolean;
       iceSlip?: { startedAt: number; timeLeft: number; startAngle: number; angle: number; pathYaw: number };
       iceRecoveryYaw?: number;
@@ -1104,6 +1110,7 @@ export class GameApp {
     this.supplyCardFx?.dispose();
     for (const vis of this.enemyObjects.values()) {
       vis.entrance?.finish();
+      vis.scriptedEel?.dispose();
       releaseEnemyModel(vis.model, vis.motion);
     }
     for (const death of this.enemyDeaths) {
@@ -3849,6 +3856,7 @@ export class GameApp {
     for (const id of [...entrances.keys(), ...enemies.keys()]) {
       const entrance = entrances.get(id);
       const e = entrance?.enemy ?? enemies.get(id)!;
+      const scriptedTravel = e.getScriptedTravel();
       const onIce = frozenGround !== undefined && isInSupplyArea(frozenGround.center, e.getGridPosition());
       const cannonElapsed = e.getCannonLiftElapsedSec();
       const stunElapsed = playing ? e.getStunElapsedSec() : undefined;
@@ -3987,7 +3995,7 @@ export class GameApp {
       const showEnrage = animation === "run";
       if (!this.mapBoardIntroActive && !frozen && animation !== "air" && (slowed || showEnrage)) {
         const effect = slowed && showEnrage ? "both" : (showEnrage ? "enrage" : "slow");
-        this.enemyTrails.record(id, w, heading, e.enemyType, progress * vis.pathLength, effect);
+        this.enemyTrails.record(id, w, heading, e.enemyType, scriptedTravel ?? progress * vis.pathLength, effect);
       }
       if (vis.frozen && !frozen) {
         this.clearEnemySupplyTint(vis);
@@ -4033,16 +4041,33 @@ export class GameApp {
         vis.armorBar.setFillRatio(ratio);
       }
       if (vis.model) {
-        if (enraged && vis.armor?.visible) {
-          this.clearEnemySupplyTint(vis);
-          this.enemyArmorBreakFx.shatter(vis.root, vis.armor, e.enemyType, MAP_TILE_SURFACE_Y, cardArmorIds?.has(id));
-        }
         if (animation !== "frost" && animation !== "spawning") {
           faceEnemyModel(vis.model, heading);
           vis.model.rotation.y += slipAngle;
           if (vis.motion) {
-            const distance = Math.max(0, progress - vis.pathProgress) * vis.pathLength;
+            const distance = scriptedTravel === undefined
+              ? Math.max(0, progress - vis.pathProgress) * vis.pathLength
+              : scriptedTravel - (vis.scriptedTravel ?? scriptedTravel);
             stepEnemyModelMotion(vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, animation);
+          }
+        }
+        if (scriptedTravel !== undefined && e.enemyType === "razoreel") {
+          const eel = vis.scriptedEel ??= createPreviewEel(vis.model, vis.root.position, vis.armor);
+          if (eel && (!frozen || vis.scriptedSwimTime === undefined)) {
+            vis.scriptedSwimTime = (vis.scriptedSwimTime ?? 0) + dt;
+            eel.track(vis.root.position);
+            if (!enraged) eel.setArmored(e.armorHp > 0);
+            eel.pose(vis.scriptedSwimTime);
+          }
+        }
+        const armor = vis.scriptedEel?.armorMesh ?? vis.armor;
+        if (armor) {
+          if (scriptedTravel !== undefined && e.armorHp > 0) armor.visible = true;
+          if (enraged && armor.visible) {
+            this.clearEnemySupplyTint(vis);
+            this.enemyArmorBreakFx.shatter(
+              vis.root, armor, e.enemyType, MAP_TILE_SURFACE_Y, cardArmorIds?.has(id), vis.armor?.geometry,
+            );
           }
         }
       } else if (!frozen) {
@@ -4062,12 +4087,14 @@ export class GameApp {
         this.enemyDaze.record(vis, e.enemyType, dazeElapsed, dazeWeight);
       }
       if (frozen) {
-        const frostGlow = this.captureSize?.gameplayEffects && (e.enemyType === "abyssal_colossus" || e.enemyType === "razoreel") ? .36 : 0;
+        // Warm palette textures can hide the blue tint. Give those models an unmasked frost glow.
+        const frostGlow = this.captureSize?.gameplayEffects || FROST_GLOW_ENEMIES.has(e.enemyType) ? MODEL_FROST_GLOW : 0;
         this.supplyCardFx?.tintFrozen(vis.model ?? vis.spriteBillboard ?? vis.root, frostGlow);
       }
       vis.frozen = frozen;
       if (id === armorBreakEnemyId) this.startTutorialArmorLesson(vis);
       vis.pathProgress = progress;
+      vis.scriptedTravel = scriptedTravel;
     }
     this.enemyTrails.update(elapsed);
     this.enemyDaze.commit();
@@ -4075,6 +4102,7 @@ export class GameApp {
     for (const [id, vis] of [...this.enemyObjects]) {
       if (!entrances.has(id) && !enemies.get(id)?.isAlive()) {
         vis.entrance?.finish();
+        vis.scriptedEel?.dispose();
         this.clearEnemySupplyTint(vis);
         this.scene.remove(vis.root);
         releaseEnemyModel(vis.model, vis.motion);

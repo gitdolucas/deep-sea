@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import type { PreviewCollider } from "./preview-collisions.js";
 
 const STATIONS = 40;
 const TRAIL_SPACING = 0.17;
@@ -111,7 +110,7 @@ export function createPreviewEel(model: THREE.Group, groupPosition: THREE.Vector
   }
   const bodySections = makeSections([bodySurface]);
   const armoredSections = armorSurface ? makeSections([bodySurface, armorSurface]) : bodySections;
-  const collider = { kind: "eel", radius: 0, sections: bodySections } satisfies PreviewCollider;
+  const collider = { kind: "eel" as const, radius: 0, sections: bodySections };
 
   function setArmored(equipped: boolean): void {
     if (!armorSurface) return;
@@ -241,7 +240,9 @@ export function createPreviewEel(model: THREE.Group, groupPosition: THREE.Vector
   return {
     steer, track, pose, collider, setArmored, armorMesh: armorSurface?.mesh,
     dispose() {
+      body.removeFromParent();
       body.geometry.dispose();
+      armorSurface?.mesh.removeFromParent();
       armorSurface?.mesh.geometry.dispose();
     },
   };
