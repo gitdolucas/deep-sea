@@ -2,12 +2,30 @@ import { describe, expect, it } from "vitest";
 import { GameSession } from "../src/game/game-session.js";
 import { buildCostL1 } from "../src/game/defense-build-costs.js";
 import { DefenseController } from "../src/game/defense-controller.js";
+import { terrainGroundBarrier, terrainHeightBounds } from "../src/game/map-terrain.js";
 import type { MapDocument } from "../src/game/map-types.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
 import { TUTORIAL_LEVELS } from "../src/render/tutorial-levels.js";
 import firstSpark from "../tutorial/01-first-spark.json" with { type: "json" };
 
 describe("guided tutorial missions", () => {
+  it("introduces shelves, then a buildable pillar, then trenches with continuous routes", () => {
+    const maps = TUTORIAL_LEVELS.map(({ document }) => document);
+    expect(maps.map(({ terrain }) => terrainHeightBounds(terrain))).toEqual([
+      { min: 0, max: 0 }, { min: 0, max: 1 }, { min: 0, max: 2 }, { min: -1, max: 2 },
+    ]);
+    const reach = maps[2]!;
+    const pillar = reach.terrain!.find(({ rock }) => rock);
+    expect(pillar).toMatchObject({ position: reach.tutorialObjectives![0]!.position, size: [1, 1], height: 2 });
+    for (const { terrain, paths } of maps) {
+      for (const { waypoints } of paths) {
+        for (let i = 1; i < waypoints.length; i++) {
+          expect(terrainGroundBarrier(terrain, waypoints[i - 1]!, waypoints[i]!)).toBeUndefined();
+        }
+      }
+    }
+  });
+
   const plans = TUTORIAL_LEVELS.flatMap(({ document: doc, name }) => [
     { doc, name, launch: "Send Wave" },
     { doc, name, launch: "prep countdown" },

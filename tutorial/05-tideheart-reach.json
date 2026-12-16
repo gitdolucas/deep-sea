@@ -1,7 +1,7 @@
 {
   "id": "tutorial_05_tideheart_reach",
   "name": "Tideheart Reach",
-  "description": "Place Tideheart Laser inside the long bend so its beam stays on target and grows stronger. Upgrade it for the armored Colossus in wave 3 and cover the right trench with Bubble Shotgun. Reinforce both routes before mixed swarms reach the merge.",
+  "description": "Build Tideheart Laser on the pillar inside the long bend. It can track enemies as they descend the shelves. Upgrade it for the armored Colossus in wave 3 and cover the right route with Bubble Shotgun.",
   "difficulty": "hard",
   "startingShells": 82,
   "availableDefenses": ["arc_spine", "bubble_shotgun", "vibration_zone", "tideheart_laser"],
@@ -20,6 +20,13 @@
     { "wave": 6, "action": "upgrade", "defense": "bubble_shotgun", "position": [12, 7], "level": 2 }
   ],
   "gridSize": [15, 13],
+  "terrain": [
+    { "position": [0, 2], "size": [2, 4], "height": 2 },
+    { "position": [2, 2], "size": [2, 4], "height": 2, "slope": { "axis": "x", "endHeight": 1 } },
+    { "position": [4, 2], "size": [1, 4], "height": 1 },
+    { "position": [5, 2], "size": [2, 3], "height": 1, "slope": { "axis": "x", "endHeight": 0 } },
+    { "position": [7, 6], "size": [1, 1], "height": 2, "rock": true }
+  ],
   "castle": { "position": [11, 10], "hp": 23, "size": [2, 2] },
   "spawnPoints": [
     { "id": "spawn_reach", "position": [0, 4], "pathIds": ["path_reach"] },

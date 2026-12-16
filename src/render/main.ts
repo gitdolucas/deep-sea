@@ -363,7 +363,7 @@ async function startMission(
   app?.dispose();
   app = null;
   try {
-    const useTerrainKit = doc.id === trenchTraverse.id || doc.id === terracedTrench.id;
+    const useTerrainKit = Boolean(playableDoc.terrain?.length);
     const assets = await loadSceneAssets(doc.waves, [], playableDoc.decorations, useTerrainKit);
     if (request !== missionRequest) return false;
     const mission = new GameApp(playableDoc, gameMount,

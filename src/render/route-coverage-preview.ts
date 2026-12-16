@@ -105,12 +105,15 @@ export function addRouteCoverage(
   from: GridPos,
   previewY: number,
   emphasized: boolean,
+  showOutlines = true,
 ): void {
   const origin = worldFromGrid(...from, doc, previewY);
   const radius = defenseEngagementRadius(type, level);
-  group.add(makeTerrainRangeOutline(doc, from, radius, COLORS.rangePreviewPrimary));
-  if (type === "arc_spine") {
-    group.add(makeTerrainRangeOutline(doc, from, arcSpineChainSearchRadius(level), COLORS.rangePreviewChain));
+  if (showOutlines) {
+    group.add(makeTerrainRangeOutline(doc, from, radius, COLORS.rangePreviewPrimary));
+    if (type === "arc_spine") {
+      group.add(makeTerrainRangeOutline(doc, from, arcSpineChainSearchRadius(level), COLORS.rangePreviewChain));
+    }
   }
   const vertices = { covered: [] as number[], blocked: [] as number[] };
   const seen = new Set<string>();

@@ -82,6 +82,7 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(arcSpine).not.toHaveClass(/tutorial-armory-target/);
   await expect(marker).toHaveAttribute("data-action", "build");
   await expect(marker).toBeVisible();
+  await expect(objectives).toContainText("Cyan marks the route in range.");
   const canvasCenterX = page.viewportSize()!.width / 2;
   await expect.poll(async () => {
     const bounds = await marker.boundingBox();
@@ -100,6 +101,7 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await page.getByRole("button", { name: "Select marked Arc Spine" }).click();
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
   await expect(objectives).toContainText("2 / 2");
+  await expect(objectives).not.toContainText("Cyan marks the route in range.");
   await expect(speed).toHaveValue("2");
   const result = page.getByRole("dialog", { name: "Victory" });
   await expect(result).toBeVisible({ timeout: 30_000 });

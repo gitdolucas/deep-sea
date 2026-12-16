@@ -32,6 +32,7 @@ export class TutorialObjectivesUi {
   private readonly image = document.createElement("span");
   private readonly title = document.createElement("strong");
   private readonly hint = document.createElement("p");
+  private readonly rangeHint = document.createElement("p");
   private readonly armory = document.getElementById("hudRightRail");
   private armoryTarget: HTMLButtonElement | null = null;
   private readonly marker = document.createElement("button");
@@ -67,7 +68,8 @@ export class TutorialObjectivesUi {
     this.image.setAttribute("aria-hidden", "true");
     const copy = document.createElement("div");
     copy.setAttribute("aria-live", "polite");
-    copy.append(this.title, this.hint);
+    this.rangeHint.hidden = true;
+    copy.append(this.title, this.hint, this.rangeHint);
     this.current.append(this.image, copy);
     this.panel.append(details, this.current);
     document.getElementById("hudMissionRail")?.append(this.panel);
@@ -124,6 +126,11 @@ export class TutorialObjectivesUi {
     }
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.hint.hidden = !hint;
+  }
+
+  setRangeHint(hint: string): void {
+    if (this.rangeHint.textContent !== hint) this.rangeHint.textContent = hint;
+    this.rangeHint.hidden = !hint;
   }
 
   highlightArmory(type: DefenseTypeKey | undefined): void {

@@ -445,6 +445,8 @@ export class GameApp {
   private readonly tutorialUi?: TutorialObjectivesUi;
   private tutorialCameraFocus?: { position: GridPos; zoom: boolean };
   private readonly tutorialMarkerWorld = new THREE.Vector3();
+  private readonly tutorialRangeGroup = new THREE.Group();
+  private tutorialRangeCacheKey: string | null = null;
   private waveLaunch: { prepAtClick: number; animationRemaining: number } | null = null;
   private cellPickEntries: { mesh: THREE.Mesh; gx: number; gz: number }[] =
     [];
@@ -690,6 +692,9 @@ export class GameApp {
         this.session.tutorial,
         () => this.selectTutorialTarget(),
       );
+      this.tutorialRangeGroup.name = "tutorial-range-highlight";
+      this.tutorialRangeGroup.visible = false;
+      this.scene.add(this.tutorialRangeGroup);
     }
     this.armoryDefenses = [...(this.session.availableDefenses ?? ARMORY_DEFENSE_ORDER)]
       .sort((a, b) => buildCostL1(a) - buildCostL1(b));
@@ -3319,16 +3324,49 @@ export class GameApp {
 
   private syncTutorialMarker(): void {
     if (!this.tutorialUi) return;
+    const due = this.session.getDueTutorialObjective();
     const focus = this.tutorialCameraFocus;
-    const tower = this.tutorialUpgradeTarget(this.session.getDueTutorialObjective());
-    const show = focus && !this.tutorialArmorLesson?.active && !this.defenseDrawerOpen &&
-      (!tower || tower.id !== this.selectedDefenseId);
-    const position = show
+    const tower = this.tutorialUpgradeTarget(due);
+    const active = focus && this.session.getOutcome() === "playing" &&
+      !this.tutorialArmorLesson?.active && !this.defenseDrawerOpen;
+    const showMarker = active && (!tower || tower.id !== this.selectedDefenseId);
+    const position = showMarker
       ? this.tutorialMarkerWorld.copy(worldFromGrid(
         focus.position[0], focus.position[1], this.doc, tower ? DEFENSE_FOCUS_LOOK_AT_Y : MAP_TILE_SURFACE_Y,
       ))
       : undefined;
     this.tutorialUi.positionTarget(position, this.camera);
+    this.syncTutorialRangeHighlight(active ? due : undefined, tower);
+  }
+
+  private syncTutorialRangeHighlight(due: TutorialObjective | undefined, tower: DefenseSnapshot | undefined): void {
+    const guide = this.tutorialRangeGroup;
+    guide.visible = false;
+    if (!due || (this.selectedDefenseId !== null && this.selectedDefenseId !== tower?.id)) {
+      this.tutorialUi?.setRangeHint("");
+      return;
+    }
+
+    // The terrain placement and selection previews already draw route coverage.
+    const regular = tower ? this.selectionRangeGroup : this.rangePreviewGroup;
+    const coverage = this.hasTerrain && regular.visible ? regular : guide;
+    if (coverage === guide) {
+      const level = tower?.level ?? 1;
+      const key = `${due.defense}:${level}:${due.position.join(",")}`;
+      if (this.tutorialRangeCacheKey !== key) {
+        this.tutorialRangeCacheKey = key;
+        this.clearRangePreviewMeshes(guide);
+        addRouteCoverage(guide, this.doc, due.defense, level, due.position, RANGE_PREVIEW_Y, true, false);
+        guide.position.copy(worldFromGrid(...due.position, this.doc, RANGE_PREVIEW_Y));
+      }
+      guide.visible = true;
+    }
+
+    const hints: string[] = [];
+    if (coverage.getObjectByName("route-coverage-covered")) hints.push("Cyan marks the route in range.");
+    if (coverage.getObjectByName("route-coverage-blocked")) hints.push("Amber marks terrain blocks.");
+    if (hints.length && due.defense === "arc_spine") hints.push("Lightning can jump to nearby enemies.");
+    this.tutorialUi?.setRangeHint(hints.join(" "));
   }
 
   private refreshInventoryUi(): void {
