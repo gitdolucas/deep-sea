@@ -32,6 +32,14 @@ Shells are spent on:
 - **Downgrading** — one tier refunds exactly the shells spent on the removed tier’s upgrade (L3→2 refunds the L2→3 payment, L2→1 refunds the L1→2 payment)
 - **Salvaging** — sell a tower back for 50% of total invested shells
 
+| Default armory    | Build cost (shells) |
+|-------------------|---------------------|
+| Arc Spine         | 25                  |
+| Bubble Shotgun    | 32                  |
+| Tideheart Laser   | 32                  |
+| Vibration Zone    | 35                  |
+| Pressure Nautilus | 50                  |
+
 ## Economy Flow
 
 ```

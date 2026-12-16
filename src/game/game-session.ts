@@ -28,11 +28,13 @@ import { MVP_STARTING_SHELLS } from "./mvp-constants.js";
 import type { DefenseLevel, DefenseSnapshot, DefenseTypeKey, EnemyTypeKey, GridPos, TargetMode } from "./types.js";
 import { applyAurasFromDefenses } from "./aura-system.js";
 import {
+  CANNON_FIELD_FADE_SEC,
   DIRECT_DAMAGE,
   FIRE_COOLDOWN_SEC,
   attackRangeTiles,
   tideheartDamageBonusForHits,
 } from "./combat-balance.js";
+import { cannonFieldRemaining, type CannonFieldState } from "./cannon-field.js";
 import { damageAfterArmorEffective } from "./combat-damage.js";
 import {
   TargetingSystem,
@@ -50,6 +52,7 @@ import {
   type BubbleProjectileState,
 } from "./bubble-projectiles.js";
 import {
+  aimCannonAt,
   simulateCannonProjectiles,
   spawnCannonProjectile,
   type CannonProjectileState,
@@ -110,10 +113,12 @@ export class GameSession {
   private readonly tideheartHits = new Map<string, WeakMap<EnemyController, number>>();
   private bubbleProjectiles: BubbleProjectileState[] = [];
   private readonly bubbleShotgunAims = new Map<string, GridPos>();
+  private readonly cannonAims = new Map<string, GridPos>();
   private bubblePopFx: BubblePopFx[] = [];
   private bubbleColumnFxEvents: BubbleColumnFxEvent[] = [];
   private nextBubbleColumnFxSeed = 1;
   private cannonProjectiles: CannonProjectileState[] = [];
+  private readonly cannonFields: CannonFieldState[] = [];
   private readonly defensePops = new Map<string, number>();
   private killShellPops: EnemyKill[] = [];
 
@@ -258,9 +263,17 @@ export class GameSession {
     return this.bubbleShotgunAims.get(defenseId);
   }
 
+  getCannonAim(defenseId: string): GridPos | undefined {
+    return this.cannonAims.get(defenseId);
+  }
+
   /** Current Cannon water bolts for render (read-only; mutated next tick). */
   getCannonProjectiles(): readonly CannonProjectileState[] {
     return this.cannonProjectiles;
+  }
+
+  getCannonFields(): readonly CannonFieldState[] {
+    return this.cannonFields;
   }
 
   /** Impact bursts from this tick’s bubble contacts; clears when consumed. */
@@ -541,7 +554,7 @@ export class GameSession {
         this.enemies.delete(enemy.id);
         continue;
       }
-      enemy.tickMovement(deltaSeconds);
+      enemy.tickMovement(deltaSeconds, this.cannonFields);
       if (enemy.getPathProgress() >= 1) {
         const base = ENEMY_LEAK_DAMAGE[enemy.enemyType];
         const armorMult = enemy.maxArmorHp > 0 ? ARMORED_ENEMY_LEAK_DAMAGE_MULT : 1;
@@ -551,6 +564,12 @@ export class GameSession {
         this.matchStats.enemiesLeaked++;
         this.enemies.delete(enemy.id);
       }
+    }
+
+    for (let i = this.cannonFields.length - 1; i >= 0; i--) {
+      const field = this.cannonFields[i]!;
+      field.ageSec += deltaSeconds;
+      if (cannonFieldRemaining(field) <= -CANNON_FIELD_FADE_SEC) this.cannonFields.splice(i, 1);
     }
 
     if (this.castle.isDestroyed()) {
@@ -576,6 +595,10 @@ export class GameSession {
       (defenseId) =>
         this.map.getDefenses().find((d) => d.id === defenseId),
       (r) => {
+        if (r.cannonBlast) {
+          const { gx, gz, level } = r.cannonBlast;
+          this.cannonFields.push({ center: [gx, gz], level, ageSec: 0 });
+        }
         this.pendingCombat.push(r);
       },
     );
@@ -675,6 +698,7 @@ export class GameSession {
   private tickMainDefenses(dt: number): void {
     const ctx = this.targetingCtx();
     this.bubbleShotgunAims.clear();
+    this.cannonAims.clear();
     for (const snap of this.map.getDefenses()) {
       if (
         snap.type === "tideheart_laser" ||
@@ -686,7 +710,7 @@ export class GameSession {
 
       let cd = this.defenseCooldowns.get(snap.id) ?? 0;
       cd -= dt;
-      if (snap.type === "bubble_shotgun") {
+      if (snap.type === "bubble_shotgun" || snap.type === "current_cannon") {
         const range = attackRangeTiles(snap.type, snap.level);
         const defense = new DefenseController(snap);
         const target = TargetingSystem.selectTarget(
@@ -696,24 +720,30 @@ export class GameSession {
           { maxAttackRangeTiles: range },
           ctx,
         );
-        const aim = target?.getGridPosition();
-        if (aim) this.bubbleShotgunAims.set(snap.id, aim);
+        const isCannon = snap.type === "current_cannon";
+        const aim = target && (isCannon ? aimCannonAt(snap.position, target, snap.level) : target.getGridPosition());
+        const aims = isCannon ? this.cannonAims : this.bubbleShotgunAims;
+        if (aim) aims.set(snap.id, aim);
         if (cd > 0) {
           this.defenseCooldowns.set(snap.id, cd);
         } else if (aim) {
-          const seed = (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0;
-          const volley = spawnBubbleVolley(snap.position, aim, snap.level, seed);
-          this.bubbleProjectiles.push(...volley);
-          this.matchStats.bubblesFired += volley.length;
-          this.bubbleColumnFxEvents.push({
-            preset: "bubble_shotgun_muzzle",
-            seed,
-            defenseId: snap.id,
-            from: snap.position,
-            to: aim,
-            axis: "segment",
-            splash: false,
-          });
+          if (isCannon) {
+            this.cannonProjectiles.push(spawnCannonProjectile(snap.position, aim, snap.level, snap.id));
+          } else {
+            const seed = (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0;
+            const volley = spawnBubbleVolley(snap.position, aim, snap.level, seed);
+            this.bubbleProjectiles.push(...volley);
+            this.matchStats.bubblesFired += volley.length;
+            this.bubbleColumnFxEvents.push({
+              preset: "bubble_shotgun_muzzle",
+              seed,
+              defenseId: snap.id,
+              from: snap.position,
+              to: aim,
+              axis: "segment",
+              splash: false,
+            });
+          }
           this.defenseCooldowns.set(
             snap.id,
             fireIntervalFor(snap.type, snap.level),
@@ -724,36 +754,6 @@ export class GameSession {
 
       if (cd > 0) {
         this.defenseCooldowns.set(snap.id, cd);
-        continue;
-      }
-
-      if (snap.type === "current_cannon") {
-        const cannonAlive = [...this.enemies.values()].filter((e) =>
-          e.isAlive(),
-        );
-        const defense = new DefenseController(snap);
-        const cannonRange = attackRangeTiles(snap.type, snap.level);
-        const aimTarget = TargetingSystem.selectTarget(
-          defense,
-          cannonAlive,
-          snap.targetMode,
-          { maxAttackRangeTiles: cannonRange },
-          ctx,
-        );
-        if (aimTarget) {
-          this.cannonProjectiles.push(
-            spawnCannonProjectile(
-              snap.position,
-              aimTarget.id,
-              snap.level,
-              snap.id,
-            ),
-          );
-          this.defenseCooldowns.set(
-            snap.id,
-            fireIntervalFor(snap.type, snap.level),
-          );
-        }
         continue;
       }
 

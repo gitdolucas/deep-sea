@@ -43,7 +43,7 @@
   "gridSize": [21, 21],
   "castle": {
     "position": [10, 10],
-    "hp": 20,
+    "hp": 23,
     "size": [1, 1]
   },
   "spawnPoints": [

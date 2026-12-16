@@ -13,7 +13,7 @@
       11,
       16
     ],
-    "hp": 12,
+    "hp": 15,
     "size": [
       1,
       1
@@ -105,7 +105,7 @@
       "wave": 6,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 122,
+      "shellBudget": 123,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":9,"spawnId":"trench_1","pathId":"route_1","interval":0.57,"delay":0,"hpMultiplier":1.09,"speedMultiplier":1.04},
         {"enemyType":"razoreel","variant":"heavy","count":6,"spawnId":"trench_2","pathId":"route_2","interval":0.71,"delay":0,"hpMultiplier":0.99,"speedMultiplier":1.04},
@@ -120,7 +120,7 @@
       "wave": 7,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 200,
+      "shellBudget": 227,
       "groups": [
         {"enemyType":"razoreel","variant":"swift","count":7,"spawnId":"trench_4","pathId":"route_4","interval":0.69,"delay":0,"hpMultiplier":1.15,"speedMultiplier":1.25},
         {"enemyType":"razoreel","variant":"heavy","count":7,"spawnId":"trench_1","pathId":"route_1","interval":0.69,"delay":0.66,"hpMultiplier":1.05,"speedMultiplier":1.25},
@@ -136,7 +136,7 @@
       "wave": 8,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 260,
+      "shellBudget": 294,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"standard","count":1,"spawnId":"trench_4","pathId":"route_4","interval":1,"delay":0,"hpMultiplier":0.74,"speedMultiplier":2.8},
         {"enemyType":"razoreel","variant":"guard","count":7,"spawnId":"trench_1","pathId":"route_1","interval":0.66,"delay":0,"hpMultiplier":1.1,"speedMultiplier":1.27},
@@ -174,7 +174,7 @@
       "wave": 10,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 251,
+      "shellBudget": 267,
       "groups": [
         {"enemyType":"razoreel","variant":"standard","count":8,"spawnId":"trench_2","pathId":"route_2","interval":0.61,"delay":0,"hpMultiplier":1.31,"speedMultiplier":1.32},
         {"enemyType":"razoreel","variant":"heavy","count":8,"spawnId":"trench_1","pathId":"route_1","interval":0.61,"delay":0.66,"hpMultiplier":1.21,"speedMultiplier":1.32},

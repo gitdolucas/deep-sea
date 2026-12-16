@@ -22,7 +22,7 @@ The home campaign loads the numbered maps in `data/campaign/`. Guided missions l
   "name": "string",         // display name
   "description": "string",  // optional mission briefing (non-empty when present)
   "difficulty": "string",   // "normal" | "hard" | "nightmare"
-  "availableDefenses": ["arc_spine"], // optional armory and hotkey order
+  "availableDefenses": ["arc_spine"], // optional armory roster
   "tutorialObjectives": [ ... ], // optional guided defense actions, ordered by wave
   "gridSize": [x, z],       // map dimensions in tiles
   "castle": { ... },        // citadel placement & state
@@ -133,7 +133,7 @@ The **walkable path footprint** on the grid is the **union** of every cell touch
 
 Towers currently placed on the map. Empty array for a fresh map. Populated during save.
 
-Use `availableDefenses` to set which towers the player can buy, in hotbar order. Each key must be unique. Omit the field to use the standard armory. On a map with a custom armory, `description` also appears as an in-game tip.
+Use `availableDefenses` to set which towers the player can buy. The armory and its shortcuts follow ascending build cost. Defenses with the same price keep their order in the list. Each key must be unique. Omit the field to use the standard armory. On a map with a custom armory, `description` also appears as an in-game tip.
 
 ```jsonc
 [

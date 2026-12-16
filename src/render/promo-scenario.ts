@@ -29,7 +29,7 @@ const groups: readonly WaveGroupDefinition[] = [
 export const PROMO_MAP: MapDocument = {
   ...map,
   id: "siege_meridian_promo",
-  castle: { ...map.castle, hp: 180 },
+  castle: { ...map.castle, hp: 183 },
   paths: [...map.paths, ...approachPaths],
   spawnPoints: approachPaths.map((path) => ({
     id: path.id,

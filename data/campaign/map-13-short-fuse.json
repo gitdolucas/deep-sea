@@ -13,7 +13,7 @@
       10,
       11
     ],
-    "hp": 10,
+    "hp": 13,
     "size": [
       1,
       1
@@ -63,7 +63,7 @@
       "wave": 3,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 179,
+      "shellBudget": 182,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":8,"spawnId":"trench_1","pathId":"route_1","interval":0.74,"delay":0,"hpMultiplier":0.99,"speedMultiplier":1.02},
         {"enemyType":"stoneclaw","variant":"swift","count":8,"spawnId":"trench_3","pathId":"route_3","interval":0.74,"delay":0.66,"hpMultiplier":0.99,"speedMultiplier":1.02},
@@ -90,7 +90,7 @@
       "wave": 5,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 87,
+      "shellBudget": 102,
       "groups": [
         {"enemyType":"razoreel","variant":"standard","count":6,"spawnId":"trench_3","pathId":"route_3","interval":0.76,"delay":0,"hpMultiplier":1.07,"speedMultiplier":1.24},
         {"enemyType":"stoneclaw","variant":"standard","count":9,"spawnId":"trench_5","pathId":"route_5","interval":0.62,"delay":0.66,"hpMultiplier":1.07,"speedMultiplier":1.06},
@@ -116,7 +116,7 @@
       "wave": 7,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 263,
+      "shellBudget": 272,
       "groups": [
         {"enemyType":"razoreel","variant":"guard","count":7,"spawnId":"trench_3","pathId":"route_3","interval":0.72,"delay":0,"hpMultiplier":1.06,"speedMultiplier":1.27},
         {"enemyType":"razoreel","variant":"standard","count":7,"spawnId":"trench_2","pathId":"route_2","interval":0.72,"delay":0.66,"hpMultiplier":1.16,"speedMultiplier":1.27},
@@ -182,7 +182,7 @@
       "wave": 11,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 156,
+      "shellBudget": 185,
       "groups": [
         {"enemyType":"razoreel","variant":"swift","count":8,"spawnId":"trench_1","pathId":"route_1","interval":0.65,"delay":0,"hpMultiplier":1.33,"speedMultiplier":1.35},
         {"enemyType":"stoneclaw","variant":"heavy","count":12,"spawnId":"trench_4","pathId":"route_4","interval":0.51,"delay":0.66,"hpMultiplier":1.23,"speedMultiplier":1.17},
@@ -220,7 +220,7 @@
       "wave": 13,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 430,
+      "shellBudget": 457,
       "groups": [
         {"enemyType":"razoreel","variant":"heavy","count":9,"spawnId":"trench_2","pathId":"route_2","interval":0.61,"delay":0,"hpMultiplier":1.31,"speedMultiplier":1.39},
         {"enemyType":"razoreel","variant":"swift","count":9,"spawnId":"trench_3","pathId":"route_3","interval":0.61,"delay":0.66,"hpMultiplier":1.41,"speedMultiplier":1.39},

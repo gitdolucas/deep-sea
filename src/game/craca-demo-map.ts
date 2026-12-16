@@ -13,7 +13,7 @@ export const CRACA_DEMO_MAP: MapDocument = {
   name: "Craca L1–L3",
   difficulty: "normal",
   gridSize: [13, 9],
-  castle: { position: castle, hp: 40, size: [1, 1] },
+  castle: { position: castle, hp: 43, size: [1, 1] },
   spawnPoints: lanes.map(({ x, level }) => ({
     id: `craca-spawn-${level}`,
     position: [x, 8],

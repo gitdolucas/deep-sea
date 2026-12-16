@@ -346,7 +346,7 @@ const MAPS = [
       "Four trench mouths slam the hub at once—stacked timelines and nowhere to hide. Apex nightmare.",
     startingShells: 52,
     gridSize: [18, 22],
-    castle: { position: [8, 21], hp: 10, size: [1, 1] },
+    castle: { position: [8, 21], hp: 13, size: [1, 1] },
     spawnPoints: [
       { id: "spawn_w", position: [0, 0], pathIds: ["path_w"] },
       { id: "spawn_e", position: [17, 0], pathIds: ["path_e"] },
@@ -413,7 +413,7 @@ const MAPS = [
       "A razoreel highway meets a crawling siege lane—same clock, different arrival times. Apex nightmare.",
     startingShells: 50,
     gridSize: [16, 22],
-    castle: { position: [8, 21], hp: 10, size: [1, 1] },
+    castle: { position: [8, 21], hp: 13, size: [1, 1] },
     spawnPoints: [
       { id: "spawn_short", position: [15, 0], pathIds: ["path_short"] },
       { id: "spawn_long", position: [0, 0], pathIds: ["path_long"] },
@@ -457,7 +457,7 @@ const MAPS = [
       "Citadel in the corner; three asymmetric jaws—flank speed shifts every few tides. Apex nightmare.",
     startingShells: 54,
     gridSize: [20, 22],
-    castle: { position: [0, 21], hp: 10, size: [1, 1] },
+    castle: { position: [0, 21], hp: 13, size: [1, 1] },
     spawnPoints: [
       { id: "spawn_a", position: [19, 0], pathIds: ["path_a"] },
       { id: "spawn_b", position: [0, 0], pathIds: ["path_b"] },
@@ -512,7 +512,7 @@ const MAPS = [
       "Three rivers braid into one kill-zone—late tides stack the merge. Apex nightmare.",
     startingShells: 53,
     gridSize: [18, 24],
-    castle: { position: [8, 23], hp: 10, size: [1, 1] },
+    castle: { position: [8, 23], hp: 13, size: [1, 1] },
     spawnPoints: [
       { id: "spawn_l", position: [0, 0], pathIds: ["path_l"] },
       { id: "spawn_c", position: [8, 0], pathIds: ["path_c"] },
@@ -566,7 +566,7 @@ const MAPS = [
       "Two serpentines separated by sand—pressure alternates which coil matters. Apex nightmare.",
     startingShells: 51,
     gridSize: [22, 22],
-    castle: { position: [10, 21], hp: 10, size: [1, 1] },
+    castle: { position: [10, 21], hp: 13, size: [1, 1] },
     spawnPoints: [
       { id: "spawn_w", position: [0, 0], pathIds: ["path_w"] },
       { id: "spawn_e", position: [21, 0], pathIds: ["path_e"] },
@@ -616,7 +616,7 @@ const MAPS = [
       "One lane is measured in heartbeats; Colossus crawls the long way—already ahead. Apex nightmare.",
     startingShells: 48,
     gridSize: [16, 20],
-    castle: { position: [8, 19], hp: 10, size: [1, 1] },
+    castle: { position: [8, 19], hp: 13, size: [1, 1] },
     spawnPoints: [
       { id: "spawn_rush", position: [15, 0], pathIds: ["path_rush"] },
       { id: "spawn_main", position: [0, 0], pathIds: ["path_main"] },
@@ -755,7 +755,7 @@ const MAPS = [
       "A ridgeline merge and a jealous flank—boss escorts sprint to catch Colossus. Apex nightmare.",
     startingShells: 55,
     gridSize: [16, 22],
-    castle: { position: [7, 21], hp: 10, size: [1, 1] },
+    castle: { position: [7, 21], hp: 13, size: [1, 1] },
     spawnPoints: [
       { id: "spawn_left", position: [0, 0], pathIds: ["path_left"] },
       { id: "spawn_right", position: [15, 0], pathIds: ["path_right"] },
@@ -817,7 +817,7 @@ const MAPS = [
       "Corridors braid through a shared knot—waves swap which thread carries the Murk. Apex nightmare.",
     startingShells: 52,
     gridSize: [18, 22],
-    castle: { position: [8, 21], hp: 10, size: [1, 1] },
+    castle: { position: [8, 21], hp: 13, size: [1, 1] },
     spawnPoints: [
       { id: "spawn_w", position: [0, 0], pathIds: ["path_w"] },
       { id: "spawn_e", position: [17, 0], pathIds: ["path_e"] },
@@ -863,7 +863,7 @@ const MAPS = [
       "Wide surf, narrow throat—macro shell spend versus stacked masses. Apex nightmare.",
     startingShells: 58,
     gridSize: [20, 24],
-    castle: { position: [9, 23], hp: 10, size: [1, 1] },
+    castle: { position: [9, 23], hp: 13, size: [1, 1] },
     spawnPoints: [
       { id: "spawn_a", position: [0, 0], pathIds: ["path_a"] },
       { id: "spawn_b", position: [6, 0], pathIds: ["path_b"] },
@@ -932,7 +932,7 @@ const MAPS = [
       "Capstone quad convergence—three bossbreakers and a final stacked tsunami. Apex nightmare.",
     startingShells: 56,
     gridSize: [18, 22],
-    castle: { position: [8, 21], hp: 10, size: [1, 1] },
+    castle: { position: [8, 21], hp: 13, size: [1, 1] },
     spawnPoints: [
       { id: "spawn_w", position: [0, 0], pathIds: ["path_w"] },
       { id: "spawn_e", position: [17, 0], pathIds: ["path_e"] },

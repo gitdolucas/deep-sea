@@ -1,5 +1,6 @@
 import arcSpineInventoryThumbUrl from "../../assets/defenses/arc-spine/halo/arc-spine-halo-inventory.png?url";
 import cracaInventoryThumbUrl from "../../assets/defenses/bubble-shotgun/craca/bubble-shotgun-craca-inventory.png?url";
+import nautilusInventoryThumbUrl from "../../assets/defenses/current-cannon/pressure-nautilus/pressure-nautilus-inventory.png?url";
 import tideheartInventoryThumbUrl from "../../assets/defenses/tideheart-laser/astrolabio/tideheart-laser-astrolabio-inventory.png?url";
 import vibrationGongThumbUrl from "../../assets/defenses/vibration-zone/bronze-gong/vibration-zone-bronze-gong-inventory.png?url";
 import type { DefenseTypeKey } from "../game/types.js";
@@ -15,6 +16,7 @@ import { defenseFocusCardIconInnerHtml } from "./defense-focus-card-icons.js";
 const DEFENSE_CARD_ICON_SPRITE_INSET_TOTAL = 8;
 const defenseCardThumbs: Partial<Record<DefenseTypeKey, string>> = {
   bubble_shotgun: cracaInventoryThumbUrl,
+  current_cannon: nautilusInventoryThumbUrl,
   vibration_zone: vibrationGongThumbUrl,
 };
 const inventoryThumbs: Partial<Record<DefenseTypeKey, string>> = {

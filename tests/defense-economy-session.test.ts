@@ -51,10 +51,10 @@ function mapWithDefense(
 }
 
 describe("defense-economy helpers", () => {
-  it("totalInvestedShells matches L1 + upgrade steps (Arc Spine base 30)", () => {
-    expect(totalInvestedShells("arc_spine", 1)).toBe(30);
-    expect(totalInvestedShells("arc_spine", 2)).toBe(30 + 60);
-    expect(totalInvestedShells("arc_spine", 3)).toBe(30 + 60 + 120);
+  it("totalInvestedShells matches L1 + upgrade steps (Arc Spine base 25)", () => {
+    expect(totalInvestedShells("arc_spine", 1)).toBe(25);
+    expect(totalInvestedShells("arc_spine", 2)).toBe(25 + 50);
+    expect(totalInvestedShells("arc_spine", 3)).toBe(25 + 50 + 100);
   });
 
   it("salvageShellsForDefense is floor(50% invested)", () => {
@@ -66,7 +66,7 @@ describe("defense-economy helpers", () => {
         level: 1,
         targetMode: "first",
       }),
-    ).toBe(Math.floor(30 * 0.5));
+    ).toBe(12);
     expect(
       salvageShellsForDefense({
         id: "d1",
@@ -75,13 +75,13 @@ describe("defense-economy helpers", () => {
         level: 3,
         targetMode: "first",
       }),
-    ).toBe(Math.floor((30 + 60 + 120) * 0.5));
+    ).toBe(87);
   });
 
   it("downgradeRefundForLevel mirrors last upgrade payment", () => {
     expect(downgradeRefundForLevel("arc_spine", 1)).toBeNull();
-    expect(downgradeRefundForLevel("arc_spine", 2)).toBe(60);
-    expect(downgradeRefundForLevel("arc_spine", 3)).toBe(120);
+    expect(downgradeRefundForLevel("arc_spine", 2)).toBe(50);
+    expect(downgradeRefundForLevel("arc_spine", 3)).toBe(100);
   });
 });
 
@@ -102,11 +102,11 @@ describe("GameSession downgrade and salvage", () => {
     const shellsBefore = session.economy.getShells();
     expect(session.tryDowngradeDefense("d1")).toBe(true);
     expect(session.map.getDefenses()[0]!.level).toBe(2);
-    expect(session.economy.getShells()).toBe(shellsBefore + 120);
+    expect(session.economy.getShells()).toBe(shellsBefore + 100);
 
     expect(session.tryDowngradeDefense("d1")).toBe(true);
     expect(session.map.getDefenses()[0]!.level).toBe(1);
-    expect(session.economy.getShells()).toBe(shellsBefore + 120 + 60);
+    expect(session.economy.getShells()).toBe(shellsBefore + 100 + 50);
 
     expect(session.tryDowngradeDefense("d1")).toBe(false);
   });

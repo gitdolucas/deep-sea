@@ -82,6 +82,18 @@ describe("GameSession tryUpgradeDefense", () => {
     expect(session.map.getDefenses()[0]!.level).toBe(1);
   });
 
+  it("charges 50, 100, and 200 shells for the Pressure Nautilus", () => {
+    const session = new GameSession(mapWithDefense(), { shells: 350 });
+    expect(session.tryPurchaseDefenseL1("current_cannon", "nautilus", [3, 2])).toBe(true);
+    expect(session.economy.getShells()).toBe(300);
+
+    expect(session.tryUpgradeDefense("nautilus")).toBe(true);
+    expect(session.economy.getShells()).toBe(200);
+
+    expect(session.tryUpgradeDefense("nautilus")).toBe(true);
+    expect(session.economy.getShells()).toBe(0);
+  });
+
   it("returns false after match end", () => {
     const doc = mapWithDefense();
     doc.waves = [];

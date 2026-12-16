@@ -28,7 +28,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
       const x = viewport.width / 2;
       const y = viewport.height / 2 - 3;
       await page.touchscreen.tap(x, y);
-      await expect(page.locator("#statShells")).toHaveText("20");
+      await expect(page.locator("#statShells")).toHaveText("25");
       await expect(page.locator("#placementDock")).toBeVisible();
       await expect(page.locator(".defense-upgrade-marker")).toBeHidden();
       await page.touchscreen.tap(x, y);

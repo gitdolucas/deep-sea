@@ -67,10 +67,8 @@ let lastFrame = -1;
 
 function followSubject(session: GameSession, kind: Shot["follow"]): void {
   if (kind === "cannon") {
-    const projectile = session.getCannonProjectiles().find((item) =>
-      item.shrinkRemaining === undefined && item.fadeOutRemaining === undefined,
-    );
-    if (projectile) target.set(projectile.gx, .58, projectile.gz);
+    const projectile = session.getCannonProjectiles()[0];
+    if (projectile) target.set(projectile.gx, projectile.height, projectile.gz);
   } else if (kind) {
     for (const enemy of session.getEnemies().values()) {
       const [x, z] = enemy.getGridPosition();

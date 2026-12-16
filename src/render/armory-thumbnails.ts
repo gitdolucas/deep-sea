@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { ArcSpineTower } from "./arc-spine-tower.js";
 import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
+import { CurrentCannonTower } from "./current-cannon-tower.js";
 import type { DefenseTowerVisual } from "./defense-tower-visuals.js";
 import { TideheartLaserTower } from "./tideheart-laser-tower.js";
 import { VibrationZoneTower } from "./vibration-zone-models.js";
@@ -10,10 +11,18 @@ const FRAMES_PER_SECOND = 30;
 const FRAME_PADDING = 1.2;
 const CAMERA_POSITION = new THREE.Vector3(2.2, 1.45, 3.5);
 const CAMERA_YAW = Math.atan2(CAMERA_POSITION.x, CAMERA_POSITION.z);
+const PREVIEW_YAW_AMPLITUDE = THREE.MathUtils.degToRad(20);
+const PREVIEW_HALF_TURN_SEC = 2;
+const NAUTILUS_PROFILE_YAW = THREE.MathUtils.degToRad(30);
+
+function previewYaw(time: number): number {
+  return CAMERA_YAW + Math.cos(Math.PI * time / PREVIEW_HALF_TURN_SEC) * PREVIEW_YAW_AMPLITUDE;
+}
 
 function getIdleStep(tower: DefenseTowerVisual): ((time: number) => void) | undefined {
   if (tower instanceof ArcSpineTower) return (time) => tower.updateMotion(time, 1, false);
-  if (tower instanceof BubbleShotgunTower) return (time) => tower.updatePreviewIdle(time, CAMERA_YAW);
+  if (tower instanceof BubbleShotgunTower) return (time) => tower.updatePreviewIdle(time, previewYaw(time));
+  if (tower instanceof CurrentCannonTower) return (time) => tower.setPreviewYaw(previewYaw(time) + NAUTILUS_PROFILE_YAW);
   if (tower instanceof VibrationZoneTower) return (time) => tower.updateMotion(time);
   if (tower instanceof TideheartLaserTower) return (time) => tower.updateMotion(time, 0, 1);
 }

@@ -11,7 +11,7 @@
     { "wave": 3, "action": "upgrade", "defense": "arc_spine", "position": [8, 6], "level": 2 }
   ],
   "gridSize": [13, 11],
-  "castle": { "position": [10, 8], "hp": 20, "size": [2, 2] },
+  "castle": { "position": [10, 8], "hp": 23, "size": [2, 2] },
   "spawnPoints": [
     { "id": "spawn_trench", "position": [0, 2], "pathIds": ["path_bend"] }
   ],

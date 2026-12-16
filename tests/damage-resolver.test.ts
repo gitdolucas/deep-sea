@@ -4,6 +4,7 @@ import {
   DamageResolver,
   KILL_SHELL_REWARD,
   attackRangeTiles,
+  fireIntervalFor,
   primaryDamageFor,
 } from "../src/game/damage-resolver.js";
 import type { KillShellPop } from "../src/game/kill-shell-pop.js";
@@ -31,6 +32,15 @@ describe("DamageResolver", () => {
     expect(attackRangeTiles("arc_spine", 3)).toBe(5);
     expect(attackRangeTiles("tideheart_laser", 1)).toBe(5);
     expect(attackRangeTiles("bubble_shotgun", 1)).toBe(4);
+  });
+
+  it.each([
+    { level: 1, range: 3, interval: 3.75 },
+    { level: 2, range: 4, interval: 2.75 },
+    { level: 3, range: 5, interval: 1.875 },
+  ] as const)("uses the updated Nautilus range and firing interval at L$level", ({ level, range, interval }) => {
+    expect(fireIntervalFor("current_cannon", level)).toBe(interval);
+    expect(attackRangeTiles("current_cannon", level)).toBe(range);
   });
 
   it("Arc Spine L1 kills scaled Stoneclaw in four primary hits (~3.5× effective damage to 36 HP)", () => {

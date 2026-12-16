@@ -113,15 +113,11 @@ A cada spawn, `fillColumnGeometry` troca seis atributos. O descarte do Three.js 
 
 **Vibration Zone · 4/5.** Dois anéis de contraste acompanham a batida do gongo. O efeito instanciado usa **1 draw call** para todos os emissores ativos. O shader mantém o centro aberto. Na areia clara e com câmera longe, a onda enfraquece. Reforçar o bordo claro/escuro e manter a trilha verde do inimigo lento como sinal de status. O módulo antigo de domo físico e seu painel de transmissão existem no repo. O caminho atual de `GameApp` usa gongo e `VibrationZoneRipples`. [Captura](vfx/vibration.jpg) · [Ondulação em lote](../src/render/vibration-zone-ripples.ts) · [Gongo](../src/render/vibration-gong-timing.ts).
 
-**Current Cannon · 3/5.** Decal de choque tem raio por tier, núcleo rápido e frentes concêntricas. Clarear o bordo de maior alcance e reduzir haze e ondas internas concorrentes. Splash marca dano em área. A coluna marca a força no ponto primário. Pool de um quad por decal, `smoothstep` ou LUT nas envoltórias e fade de área conforme cobertura. A câmera deve mostrar a onda mesmo quando o cone vertical fica de perfil. [Captura do impacto em combate](vfx/battle-impact.jpg) · [Decal e shader](../src/render/cannon-attack-fx.ts#L309).
+**Náutilo de Pressão.** O impacto espalha partículas radiais, com um pulso curto e um contorno circular durante o campo. As capturas da auditoria registram o efeito anterior. [Captura histórica](vfx/battle-impact.jpg) · [Efeito atual](../src/render/cannon-attack-fx.ts).
 
 ## Tornado e correntes
 
-**Current Cannon · 2/5.** Trato como “tornado” o funil do Current Cannon. É a coluna cilíndrica do impacto primário, com crescimento, abertura, spokes e fade de 0,95 s. No showcase, parece um cone leitoso, com giro pouco legível. A altura cresce em torno do centro do cilindro. Em combate, lift e stun duram 1 s no alvo direto elegível. O Colossus recebe dano e o evento visual de impacto, com imunidade a lift/stun. O projétil usa casco procedural e **9 hélices de 94 vértices cada**, recalculadas e reenviadas pela CPU.
-
-**Proposta.** Começar a espiral no chão em posição fixa, subir com o alvo e abrir no topo. Duas fitas de água espaçadas mostram rotação, com poucos traços subindo e miolo que preserva a silhueta do inimigo. Para Colossus, usar a assinatura de pancada/splash com coluna baixa, sem sugerir suspensão. Nas vítimas secundárias, o decal indica o splash. Para mesmo perfil de qualidade, passar rotação das hélices de voo ao shader do casco ou a uma única malha instanciada. Compartilhar geometria no funil, limitar tesselação pela cobertura e reduzir ruído por pixel.
-
-[Captura do funil](vfx/cannon.jpg) · [Coluna](../src/render/cannon-column-hit-fx.ts) · [Hélice](../src/render/cannon-dna-helix-tuning.ts#L39) · [Alvo primário e imunidade](../src/game/damage-resolver.ts#L161).
+**Náutilo de Pressão.** Três trechos de uma hélice seguem a trajetória parabólica. Após o impacto, cinco vórtices pequenos orbitam o centro no L1, dois mais altos e largos no L2 e três ainda maiores no L3. Inimigos atingidos pelo campo ficam no ar até ele acabar, inclusive os que entram depois do impacto. [Efeitos](../src/render/cannon-attack-fx.ts) · [Campo](../src/game/cannon-field.ts).
 
 ## Ink Veil e efeitos auxiliares
 

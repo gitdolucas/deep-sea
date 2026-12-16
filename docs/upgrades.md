@@ -59,7 +59,7 @@ When a tower is upgraded:
 | Tideheart Laser | Single dim beam, short range | Dual beam, medium range     | Triple rotating beam, long range, pierces |
 | Bubble Shotgun  | 3-bubble spread, slow fire | 5-bubble spread, faster     | 7-bubble burst, AOE pop on impact     |
 | Vibration Zone  | Small slow radius, mild   | Medium radius, stronger slow | Large radius, slow + damage over time |
-| Current Cannon  | Pushes Stonecrabs only    | Pushes all except Colossus  | Knocks back + stuns briefly           |
+| Current Cannon  | 1.5-tile blast, five small vortices | 2-tile blast, two taller and wider vortices | 2.5-tile blast, three largest vortices |
 | Ink Veil        | Small blind cloud, short  | Wider cloud, longer duration | Persistent ink storm, reduces armor   |
 | Arc Spine       | Chains 2 targets          | Chains 4 targets            | Chains 6 targets, burn DoT            |
 

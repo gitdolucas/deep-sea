@@ -24,7 +24,7 @@ export const ARMORY_ROLE_TAGS: Record<DefenseTypeKey, readonly string[]> = {
   tideheart_laser: ["Beam DPS", "Focus fire"],
   bubble_shotgun: ["Burst DPS", "Close range"],
   vibration_zone: ["Crowd control", "Aura slow"],
-  current_cannon: ["Crowd control", "Knockback"],
+  current_cannon: ["Crowd control", "Area stun"],
   ink_veil: ["Support", "Leak reduction"],
 };
 
@@ -34,7 +34,7 @@ export const ARMORY_DISPLAY_NAME: Record<DefenseTypeKey, string> = {
   tideheart_laser: "Tideheart Laser",
   bubble_shotgun: "Bubble Shotgun",
   vibration_zone: "Vibration Zone",
-  current_cannon: "Current Cannon",
+  current_cannon: "Pressure Nautilus",
   ink_veil: "Ink Veil",
 };
 
@@ -44,8 +44,8 @@ export const ARMORY_DISPLAY_NAME: Record<DefenseTypeKey, string> = {
 export const ARMORY_CARD_PERK: Record<DefenseTypeKey, string> = {
   arc_spine: "Chain lightning to nearby targets",
   bubble_shotgun: "Close-range bubble volley",
-  vibration_zone: "Aura slow and pulse damage",
-  current_cannon: "Knockback bolts",
+  vibration_zone: "Slows enemies in its aura",
+  current_cannon: "Lifts enemies around the impact",
   ink_veil: "Leak reduction aura",
   tideheart_laser: "Sustained beam damage",
 };

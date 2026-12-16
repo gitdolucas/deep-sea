@@ -3,7 +3,7 @@
   "name": "Braided Meridian",
   "description": "Six channels feed two opposing confluences on the same meridian.",
   "difficulty": "nightmare",
-  "startingShells": 234,
+  "startingShells": 249,
   "gridSize": [
     23,
     23
@@ -13,7 +13,7 @@
       11,
       14
     ],
-    "hp": 10,
+    "hp": 13,
     "size": [
       1,
       1
@@ -54,7 +54,7 @@
       "wave": 2,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 84,
+      "shellBudget": 88,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":7,"spawnId":"trench_1","pathId":"route_1","interval":0.67,"delay":0,"hpMultiplier":0.97,"speedMultiplier":1.01},
         {"enemyType":"stoneclaw","variant":"standard","count":7,"spawnId":"trench_3","pathId":"route_3","interval":0.67,"delay":0.54,"hpMultiplier":0.97,"speedMultiplier":1.01},
@@ -67,7 +67,7 @@
       "wave": 3,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 308,
+      "shellBudget": 352,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":8,"spawnId":"trench_5","pathId":"route_5","interval":0.65,"delay":0,"hpMultiplier":1.01,"speedMultiplier":1.03},
         {"enemyType":"razoreel","variant":"swift","count":5,"spawnId":"trench_4","pathId":"route_4","interval":0.79,"delay":0.66,"hpMultiplier":1.01,"speedMultiplier":1.21},
@@ -127,7 +127,7 @@
       "wave": 7,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 222,
+      "shellBudget": 249,
       "groups": [
         {"enemyType":"razoreel","variant":"guard","count":7,"spawnId":"trench_4","pathId":"route_4","interval":0.72,"delay":0,"hpMultiplier":1.08,"speedMultiplier":1.29},
         {"enemyType":"razoreel","variant":"guard","count":7,"spawnId":"trench_1","pathId":"route_1","interval":0.72,"delay":0.66,"hpMultiplier":1.08,"speedMultiplier":1.29},
@@ -243,7 +243,7 @@
       "wave": 13,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 358,
+      "shellBudget": 400,
       "groups": [
         {"enemyType":"stoneclaw","variant":"heavy","count":13,"spawnId":"trench_3","pathId":"route_3","interval":0.47,"delay":0,"hpMultiplier":1.34,"speedMultiplier":1.23},
         {"enemyType":"stoneclaw","variant":"guard","count":13,"spawnId":"trench_2","pathId":"route_2","interval":0.47,"delay":1.65,"hpMultiplier":1.34,"speedMultiplier":1.23},

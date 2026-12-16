@@ -20,7 +20,7 @@
     { "wave": 6, "action": "upgrade", "defense": "bubble_shotgun", "position": [12, 7], "level": 2 }
   ],
   "gridSize": [15, 13],
-  "castle": { "position": [11, 10], "hp": 20, "size": [2, 2] },
+  "castle": { "position": [11, 10], "hp": 23, "size": [2, 2] },
   "spawnPoints": [
     { "id": "spawn_reach", "position": [0, 4], "pathIds": ["path_reach"] },
     { "id": "spawn_right_trench", "position": [13, 0], "pathIds": ["path_right_trench"] }

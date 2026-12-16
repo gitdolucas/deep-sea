@@ -76,10 +76,10 @@ A **wide murk puddle** with a **broken violet vein ring** and subtle **crushed c
 - Moves extremely slowly but absorbs massive damage
 - Tentacles can absorb hits meant for the main body
 - Requires sustained, coordinated fire from multiple towers
-- Immune to Current Cannon crowd control (stun/lift); still takes damage
+- The Pressure Nautilus suspends it while the circular field stays active and releases it when the field ends
 - Drains tower ammo/cooldowns, leaving gaps for follow-up waves
 
 ## Counters
 
-- **Strong against:** Current Cannon CC (immune to stun/lift), single low-DPS towers
+- **Strong against:** Single low-DPS towers
 - **Weak against:** Vibration Zone (slows it even further), Tideheart Laser L3 (piercing sustained DPS)

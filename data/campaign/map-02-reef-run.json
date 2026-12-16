@@ -13,7 +13,7 @@
       14,
       14
     ],
-    "hp": 15,
+    "hp": 18,
     "size": [
       1,
       1
@@ -99,7 +99,7 @@
       "wave": 6,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 132,
+      "shellBudget": 164,
       "groups": [
         {"enemyType":"stoneclaw","variant":"guard","count":10,"spawnId":"trench_3","pathId":"route_3","interval":0.54,"delay":0,"hpMultiplier":1.03,"speedMultiplier":1.05},
         {"enemyType":"razoreel","variant":"guard","count":7,"spawnId":"trench_1","pathId":"route_1","interval":0.68,"delay":0,"hpMultiplier":1.03,"speedMultiplier":1.05},
@@ -128,7 +128,7 @@
       "wave": 8,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 181,
+      "shellBudget": 212,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"standard","count":1,"spawnId":"trench_3","pathId":"route_3","interval":1,"delay":0,"hpMultiplier":0.84,"speedMultiplier":2.71},
         {"enemyType":"stoneclaw","variant":"guard","count":11,"spawnId":"trench_2","pathId":"route_2","interval":0.48,"delay":0,"hpMultiplier":1.16,"speedMultiplier":1.11},

@@ -13,7 +13,7 @@
       12,
       17
     ],
-    "hp": 10,
+    "hp": 13,
     "size": [
       1,
       1
@@ -63,7 +63,7 @@
       "wave": 3,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 242,
+      "shellBudget": 273,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":8,"spawnId":"trench_3","pathId":"route_3","interval":0.65,"delay":0,"hpMultiplier":1.01,"speedMultiplier":1.03},
         {"enemyType":"razoreel","variant":"standard","count":5,"spawnId":"trench_4","pathId":"route_4","interval":0.79,"delay":0.4,"hpMultiplier":1.01,"speedMultiplier":1.03},
@@ -169,7 +169,7 @@
       "wave": 10,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 105,
+      "shellBudget": 169,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":12,"spawnId":"trench_3","pathId":"route_3","interval":0.6,"delay":0,"hpMultiplier":1.33,"speedMultiplier":1.17},
         {"enemyType":"razoreel","variant":"heavy","count":8,"spawnId":"trench_1","pathId":"route_1","interval":0.74,"delay":0.66,"hpMultiplier":1.23,"speedMultiplier":1.17},
@@ -187,7 +187,7 @@
       "wave": 11,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 366,
+      "shellBudget": 409,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"standard","count":1,"spawnId":"trench_5","pathId":"route_5","interval":1,"delay":0,"hpMultiplier":0.94,"speedMultiplier":3.08},
         {"enemyType":"stoneclaw","variant":"guard","count":12,"spawnId":"trench_2","pathId":"route_2","interval":0.49,"delay":0,"hpMultiplier":1.27,"speedMultiplier":1.2},
@@ -207,7 +207,7 @@
       "wave": 12,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 156,
+      "shellBudget": 172,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"heavy","count":1,"spawnId":"trench_5","pathId":"route_5","interval":1,"delay":0,"hpMultiplier":1.01,"speedMultiplier":3.08},
         {"enemyType":"stoneclaw","variant":"heavy","count":13,"spawnId":"trench_2","pathId":"route_2","interval":0.47,"delay":0,"hpMultiplier":1.32,"speedMultiplier":1.22},

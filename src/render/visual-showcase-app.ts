@@ -5,9 +5,12 @@ import type { MapDocument } from "../game/map-types.js";
 import type { BubbleColumnFxEvent } from "../game/bubble-column-fx-events.js";
 import type { BubblePopFx, BubbleProjectileState } from "../game/bubble-projectiles.js";
 import { spawnBubbleVolley } from "../game/bubble-projectiles.js";
-import { auraRadiusTiles, fireIntervalFor } from "../game/damage-resolver.js";
-import type { CannonProjectileState } from "../game/cannon-projectiles.js";
-import type { EnemyTypeKey, GridPos } from "../game/types.js";
+import { attackRangeTiles, auraRadiusTiles, fireIntervalFor } from "../game/damage-resolver.js";
+import { sampleCannonFlight, spawnCannonProjectile, type CannonProjectileState } from "../game/cannon-projectiles.js";
+import type { DefenseLevel, EnemyTypeKey, GridPos } from "../game/types.js";
+import { CANNON_FIELD, CANNON_FIELD_FADE_SEC } from "../game/combat-balance.js";
+import type { CannonFieldState } from "../game/cannon-field.js";
+import { cannonDnaHelixTuning } from "./cannon-dna-helix-tuning.js";
 import { validateMapDocument } from "../game/map-validation.js";
 import {
   buildMapBoard,
@@ -33,6 +36,8 @@ import {
 } from "./defense-tower-visuals.js";
 import type { BubbleShotgunModels } from "./bubble-shotgun-models.js";
 import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
+import type { CurrentCannonModels } from "./current-cannon-models.js";
+import { CurrentCannonTower } from "./current-cannon-tower.js";
 import {
   type AbyssalColossusSpriteTextures,
   updateAbyssalColossusWalkSprite,
@@ -52,18 +57,7 @@ import { createEnemyVisual } from "./enemy-visuals.js";
 import { BubbleAttackFx } from "./bubble-attack-fx.js";
 import { bubbleAttackFxTuning } from "./bubble-attack-fx-tuning.js";
 import { bubbleColumnFxTuning } from "./bubble-column-fx-tuning.js";
-import {
-  ensureCannonProjectilePool,
-  spawnCannonBlastDecals,
-  syncCannonProjectileMeshes,
-  updateCannonBlastDecals,
-  type CannonBlastDecal,
-} from "./cannon-attack-fx.js";
-import {
-  spawnCannonColumnHits,
-  updateCannonColumnHits,
-  type CannonColumnHitFx,
-} from "./cannon-column-hit-fx.js";
+import { CannonAttackFx } from "./cannon-attack-fx.js";
 import { createArcSpineLightningLine } from "./arc-spine-chain-fx.js";
 import type { ArcSpineModels } from "./arc-spine-models.js";
 import { ArcSpineTower } from "./arc-spine-tower.js";
@@ -139,6 +133,7 @@ function disposeObject3DTree(root: THREE.Object3D): void {
       obj instanceof THREE.Points
     ) {
       if (!obj.geometry.userData.sharedBubbleShotgunModel &&
+          !obj.geometry.userData.sharedCurrentCannonModel &&
           !obj.geometry.userData.sharedTideheartLaserModel &&
           !obj.geometry.userData.sharedVibrationZoneModel) obj.geometry.dispose();
       const mat = obj.material;
@@ -197,11 +192,8 @@ export class VisualShowcaseApp {
   private readonly bubbleFx: BubbleAttackFx;
   private readonly bubbleDemos: BubbleDemo[] = [];
   private readonly bubbleMuzzles = new WeakMap<BubbleProjectileState, THREE.Vector3>();
-  private readonly cannonProjectileGroup = new THREE.Group();
-  private cannonProjectilePool: THREE.Mesh[] = [];
-  private cannonBlastDecals: CannonBlastDecal[] = [];
-  private readonly cannonColumnGroup = new THREE.Group();
-  private cannonColumnHits: CannonColumnHitFx[] = [];
+  private readonly cannonFx: CannonAttackFx;
+  private readonly cannonDemos = new Map<DefenseLevel, { shot: CannonProjectileState; field: CannonFieldState }>();
   private readonly chainLines: {
     obj: THREE.Mesh;
     mat: THREE.ShaderMaterial;
@@ -250,6 +242,7 @@ export class VisualShowcaseApp {
     citadelModels?: CitadelModels,
     private readonly tideheartLaserModels?: TideheartLaserModels,
     private readonly vibrationZoneModels?: VibrationZoneModels,
+    private readonly currentCannonModels?: CurrentCannonModels,
     private readonly focusVibrationZone = false,
   ) {
     const issues = validateMapDocument(doc);
@@ -301,8 +294,7 @@ export class VisualShowcaseApp {
     this.scene.add(seabed.mesh);
 
     this.bubbleFx = new BubbleAttackFx(this.scene, doc);
-    this.scene.add(this.cannonProjectileGroup);
-    this.scene.add(this.cannonColumnGroup);
+    this.cannonFx = new CannonAttackFx(this.scene, doc);
 
     this.wireFxTickControls();
 
@@ -373,8 +365,9 @@ export class VisualShowcaseApp {
     this.orbitControls.dispose();
     for (const beam of this.tideheartBeams) beam.mesh.dispose();
     this.bubbleFx.dispose();
+    this.cannonFx.dispose();
     for (const { tower } of this.defenseRoots.values()) {
-      if (tower instanceof TideheartLaserTower || tower instanceof VibrationZoneTower) {
+      if (tower instanceof TideheartLaserTower || tower instanceof VibrationZoneTower || tower instanceof CurrentCannonTower) {
         disposeObject3DTree(tower);
       }
     }
@@ -469,6 +462,7 @@ export class VisualShowcaseApp {
         this.bubbleShotgunModels,
         this.tideheartLaserModels,
         this.vibrationZoneModels,
+        this.currentCannonModels,
       );
       this.cartoonOutline.apply(tower);
       root.add(tower);
@@ -598,45 +592,17 @@ export class VisualShowcaseApp {
       });
     }
 
-    const cannonSamples: CannonProjectileState[] = [
-      {
-        gx: 24,
-        gz: 8,
-        vgx: 0,
-        vgz: 1,
-        defenseId: "showcase_current_cannon",
-        targetEnemyId: "showcase_dummy",
-        level: 2,
-        traveled: 1.4,
-        timeAlive: 0.9,
-        flightLengthProgress: 0.68,
-      },
-    ];
-    ensureCannonProjectilePool(
-      this.cannonProjectileGroup,
-      this.cannonProjectilePool,
-      cannonSamples.length,
-    );
-    syncCannonProjectileMeshes(
-      this.cannonProjectilePool,
-      cannonSamples,
-      doc,
-      this.getFxTimeSec(),
-    );
-
-    spawnCannonBlastDecals(
-      [{ gx: 16, gz: 10, radiusTiles: 2.2 }],
-      doc,
-      this.scene,
-      this.cannonBlastDecals,
-    );
-    spawnCannonColumnHits(
-      [{ gx: 14, gz: 10, fromGx: 14, fromGz: 4 }],
-      doc,
-      this.cannonColumnGroup,
-      this.cannonColumnHits,
-      this.getFxTimeSec(),
-    );
+    for (const cannon of doc.defenses) {
+      if (cannon.type !== "current_cannon") continue;
+      const range = attackRangeTiles(cannon.type, cannon.level);
+      const landing: GridPos = [cannon.position[0] + range - 1, cannon.position[1] + 1];
+      this.cannonDemos.set(cannon.level, {
+        shot: spawnCannonProjectile(cannon.position, landing, cannon.level, cannon.id),
+        field: { center: landing, level: cannon.level, ageSec: 0 },
+      });
+      const tower = this.defenseRoots.get(cannon.id)?.tower;
+      if (tower instanceof CurrentCannonTower) tower.aimAt(cannon.position, landing);
+    }
 
     spawnArcSpineHitSparkles(
       20,
@@ -702,41 +668,19 @@ export class VisualShowcaseApp {
 
     this.updateBubbleDemo(t);
 
-    const cannonSamples: CannonProjectileState[] = [
-      {
-        gx: 24,
-        gz: 8,
-        vgx: 0,
-        vgz: 1,
-        defenseId: "showcase_current_cannon",
-        targetEnemyId: "showcase_dummy",
-        level: 2,
-        traveled: 1.4 + Math.sin(t * 1.8) * 0.04,
-        timeAlive: 0.9,
-        flightLengthProgress: 0.55 + this.fxTick * 0.25,
-      },
-    ];
-    syncCannonProjectileMeshes(
-      this.cannonProjectilePool,
-      cannonSamples,
-      this.doc,
-      t,
-    );
-
-    for (const d of this.cannonBlastDecals) {
-      d.age = this.fxTick * d.duration * 0.999;
+    const cannonDemo = this.cannonDemos.get(cannonDnaHelixTuning.previewLevel);
+    if (cannonDemo) {
+      const { shot, field } = cannonDemo;
+      const impactTick = 0.40;
+      if (this.fxTick < impactTick) {
+        sampleCannonFlight(shot, this.fxTick / impactTick * shot.flightSec);
+        this.cannonFx.sync([shot], []);
+      } else {
+        const duration = CANNON_FIELD[field.level].durationSec + CANNON_FIELD_FADE_SEC;
+        field.ageSec = (this.fxTick - impactTick) / (1 - impactTick) * duration;
+        this.cannonFx.sync([], [field]);
+      }
     }
-    updateCannonBlastDecals(this.cannonBlastDecals, 0, this.scene, t);
-
-    for (const x of this.cannonColumnHits) {
-      x.age = this.fxTick * x.duration * 0.999;
-    }
-    updateCannonColumnHits(
-      this.cannonColumnHits,
-      0,
-      this.cannonColumnGroup,
-      t,
-    );
 
     for (const b of this.arcSpineSparkles) {
       b.t = Math.max(

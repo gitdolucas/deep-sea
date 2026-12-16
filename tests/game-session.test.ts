@@ -190,14 +190,14 @@ describe("GameSession", () => {
     const session = new GameSession(doc);
     expect(session.economy.getShells()).toBe(50);
     expect(session.tryPurchaseArcSpineL1("t1", [2, 2])).toBe(true);
-    expect(session.economy.getShells()).toBe(20);
+    expect(session.economy.getShells()).toBe(25);
     expect(session.map.getDefenses()).toHaveLength(1);
     expect(session.tryUpgradeDefense("t1")).toBe(false);
     expect(session.tryPurchaseArcSpineL1("t2", [2, 2])).toBe(false);
     session.economy.earn(40);
     expect(session.tryUpgradeDefense("t1")).toBe(true);
     expect(session.trySalvageDefense("t1")).toBe(true);
-    expect(session.getMatchStats()).toMatchObject({ shellsSpent: 90, defensesBuilt: 1, upgrades: 1 });
+    expect(session.getMatchStats()).toMatchObject({ shellsSpent: 75, defensesBuilt: 1, upgrades: 1 });
     expect(new GameSession(doc).getMatchStats()).toMatchObject({ shellsSpent: 0, defensesBuilt: 0, upgrades: 0 });
   });
 
@@ -208,7 +208,7 @@ describe("GameSession", () => {
     expect(session.tryPurchaseDefenseL1("bubble_shotgun", "b1", [2, 2])).toBe(
       true,
     );
-    expect(session.economy.getShells()).toBe(50 - 28);
+    expect(session.economy.getShells()).toBe(50 - 32);
     const d = session.map.getDefenses()[0];
     expect(d?.type).toBe("bubble_shotgun");
     expect(d?.level).toBe(1);
@@ -357,6 +357,35 @@ describe("GameSession", () => {
     for (let i = 0; i < 30; i++) session.tick(0.2);
     expect(session.getCannonProjectiles().length).toBe(0);
     expect(session.getDefenseCooldownRemaining("can")).toBe(0);
+  });
+
+  it("retains the Nautilus field after impact and suspends arriving enemies without damage", () => {
+    const doc = combatMap();
+    doc.defenses = [{ id: "cannon", type: "current_cannon", position: [2, 2], level: 1, targetMode: "first" }];
+    doc.spawnPoints = [
+      { id: "center", position: [5, 2], pathIds: ["direct"] },
+      { id: "east", position: [7, 2], pathIds: ["arrival"] },
+    ];
+    doc.paths = [
+      { id: "direct", waypoints: [[5, 2], [5, 7], [4, 7]] },
+      { id: "arrival", waypoints: [[7, 2], [4, 2], [4, 7]] },
+    ];
+    doc.waves[0]!.groups = [
+      { ...doc.waves[0]!.groups[0]!, spawnId: "center", pathId: "direct", speedMultiplier: 0 },
+      { ...doc.waves[0]!.groups[0]!, spawnId: "east", pathId: "arrival", enemyType: "razoreel", delay: 0.80, speedMultiplier: 1 },
+    ];
+    const session = new GameSession(doc);
+    for (let i = 0; i < 27; i++) session.tick(0.05);
+    expect(session.getCannonFields()).toEqual([{ center: [5, 2], level: 1, ageSec: expect.any(Number) }]);
+    const arrival = [...session.getEnemies().values()].find((enemy) => enemy.pathId === "arrival")!;
+    expect(arrival.getGridPosition()[0]).toBeCloseTo(6.5);
+    expect(arrival.getCannonLiftYOffset()).toBeGreaterThan(0);
+    expect(arrival.hp).toBe(arrival.maxHp);
+
+    for (let i = 0; i < 21; i++) session.tick(0.05);
+    expect(arrival.getCannonLiftYOffset()).toBe(0);
+    expect(arrival.getGridPosition()[0]).toBeLessThan(6.5);
+    expect(arrival.hp).toBe(arrival.maxHp);
   });
 
   it("exposes per-defense cooldown remaining for UI", () => {

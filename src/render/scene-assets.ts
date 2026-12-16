@@ -5,6 +5,7 @@ import { loadAbyssalColossusSpriteTextures } from "./abyssal-colossus-sprite-tex
 import { loadArcSpineModels } from "./arc-spine-models.js";
 import { loadBubbleShotgunModels } from "./bubble-shotgun-models.js";
 import { loadCitadelModels } from "./citadel-models.js";
+import { loadCurrentCannonModels } from "./current-cannon-models.js";
 import { loadEnemyModels } from "./enemy-models.js";
 import { loadEntitySpriteAtlas } from "./entity-sprite-atlas.js";
 import { loadMapTileModels } from "./map-tile-models.js";
@@ -33,7 +34,7 @@ export async function loadSceneAssets(waves: readonly WaveDefinition[] = []) {
       if (enemyShieldRatio(group) > 0) armoredTypes.add(group.enemyType);
     }
   }
-  const [atlas, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels, vibrationZoneModels] = await Promise.all([
+  const [atlas, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels, vibrationZoneModels, currentCannonModels] = await Promise.all([
     loadSpriteFallback(loadEntitySpriteAtlas, "the tower and Stoneclaw atlas"),
     loadEnemyModels(armoredTypes),
     loadArcSpineModels(),
@@ -42,6 +43,7 @@ export async function loadSceneAssets(waves: readonly WaveDefinition[] = []) {
     loadCitadelModels(),
     loadTideheartLaserModels(),
     loadVibrationZoneModels(),
+    loadCurrentCannonModels(),
   ]);
   const [razoreel, colossus] = await Promise.all([
     enemyModels.razoreel
@@ -51,5 +53,5 @@ export async function loadSceneAssets(waves: readonly WaveDefinition[] = []) {
       ? null
       : loadSpriteFallback(loadAbyssalColossusSpriteTextures, "Abyssal Colossus sprites"),
   ]);
-  return [atlas, razoreel, colossus, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels, vibrationZoneModels] as const;
+  return [atlas, razoreel, colossus, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels, vibrationZoneModels, currentCannonModels] as const;
 }

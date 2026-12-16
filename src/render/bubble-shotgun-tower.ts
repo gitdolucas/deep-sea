@@ -7,8 +7,6 @@ const MOTION = {
   inhaleRate: 4.5,
   recoilSec: 0.29,
   flashSec: 0.14,
-  previewYawAmplitude: THREE.MathUtils.degToRad(20),
-  previewTurnSec: 2,
   tiers: {
     1: { breath: 0.016, recoil: 0.088, orb: 0.062 },
     2: { breath: 0.019, recoil: 0.105, orb: 0.081 },
@@ -69,9 +67,8 @@ export class BubbleShotgunTower extends THREE.Group {
     this.aimPivot.rotation.y += THREE.MathUtils.clamp(turn, -step, step);
   }
 
-  updatePreviewIdle(now: number, cameraYaw: number): void {
-    const phase = Math.PI * now / MOTION.previewTurnSec;
-    this.aimPivot.rotation.y = cameraYaw + Math.cos(phase) * MOTION.previewYawAmplitude;
+  updatePreviewIdle(now: number, yaw: number): void {
+    this.aimPivot.rotation.y = yaw;
     this.updateMotion(now, 1);
   }
 

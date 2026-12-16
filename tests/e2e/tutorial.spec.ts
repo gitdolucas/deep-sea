@@ -103,7 +103,7 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(speed).toHaveValue("2");
   const result = page.getByRole("dialog", { name: "Victory" });
   await expect(result).toBeVisible({ timeout: 30_000 });
-  await expect(result.locator('[data-match-stat="shellsSpent"]')).toHaveText("90");
+  await expect(result.locator('[data-match-stat="shellsSpent"]')).toHaveText("75");
   await expect(result.locator('[data-match-stat="upgrades"]')).toHaveText("1");
   await returnFromVictory(page);
   await expect(page.locator("#descentProgress")).toHaveText("1 / 4 cleared");
@@ -121,12 +121,12 @@ test("a shell shortfall keeps the guided build and upgrade available", async ({ 
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", "tutorial_01_first_spark");
   const objectives = page.getByRole("region", { name: "Tutorial objectives" });
-  await expect(objectives).toContainText("Tutorial covers 10 shells");
+  await expect(objectives).toContainText("Tutorial covers 5 shells");
   await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
-  await expect(page.locator("#placementShellSummary")).toHaveText("Tutorial covers 10 shells on the marked tile.");
+  await expect(page.locator("#placementShellSummary")).toHaveText("Tutorial covers 5 shells on the marked tile.");
   await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
   await expect(page.locator("#statShells")).toHaveText("0");
-  await expect(objectives).toContainText("Tutorial covers 60 shells");
+  await expect(objectives).toContainText("Tutorial covers 50 shells");
   await page.getByRole("button", { name: "Select marked Arc Spine" }).click();
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
   await expect(objectives).toContainText("2 / 2");
@@ -287,8 +287,8 @@ test("clearing Bubble Narrows unlocks Tideheart Reach, Vibration Zone, and Tideh
   await dive(page, tideheartReach.name, tideheartReach.id);
   const armory = page.locator("#defenseInventoryGrid button[data-defense]");
   await expect(armory).toHaveCount(4);
-  await expect(armory.nth(2)).toHaveAttribute("data-defense", "vibration_zone");
-  await expect(armory.nth(3)).toHaveAttribute("data-defense", "tideheart_laser");
+  await expect(armory.nth(2)).toHaveAttribute("data-defense", "tideheart_laser");
+  await expect(armory.nth(3)).toHaveAttribute("data-defense", "vibration_zone");
   await expect(page.locator("#waveProgressFraction")).toHaveText(/1\s*\/\s*6/);
 });
 

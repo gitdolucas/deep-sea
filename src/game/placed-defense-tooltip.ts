@@ -1,7 +1,6 @@
 import {
-  CANNON_HIT_STUN_LIFT_SEC,
+  CANNON_FIELD,
   CANNON_SPLASH_DAMAGE_FRAC,
-  CANNON_SPLASH_RADIUS_TILES,
   DIRECT_DAMAGE,
   TIDEHEART_DAMAGE_BONUS_PER_STACK,
   TIDEHEART_HITS_PER_DAMAGE_STACK,
@@ -28,7 +27,7 @@ const DEFENSE_DISPLAY: Record<DefenseTypeKey, string> = {
   tideheart_laser: "Tideheart Laser",
   bubble_shotgun: "Bubble Shotgun",
   vibration_zone: "Vibration Zone",
-  current_cannon: "Current Cannon",
+  current_cannon: "Pressure Nautilus",
   ink_veil: "Ink Veil",
 };
 
@@ -152,16 +151,11 @@ function supplementalUpgradeRows(
       break;
     }
     case "current_cannon": {
-      const fmt = (r: number) =>
-        Number.isInteger(r) ? String(r) : r.toFixed(2).replace(/\.?0+$/, "");
-      const bR = CANNON_SPLASH_RADIUS_TILES[L];
-      const aR = CANNON_SPLASH_RADIUS_TILES[Ln];
+      const before = CANNON_FIELD[L];
+      const after = CANNON_FIELD[Ln];
       out.push(
-        compareRow(
-          `Splash radius (${Math.round(CANNON_SPLASH_DAMAGE_FRAC * 100)}% dmg)`,
-          `${fmt(bR)} tiles`,
-          `${fmt(aR)} tiles`,
-        ),
+        compareRow("Blast radius", `${before.radiusTiles} tiles`, `${after.radiusTiles} tiles`),
+        compareRow("Field duration", `${before.durationSec}s`, `${after.durationSec}s`),
       );
       break;
     }
@@ -218,7 +212,7 @@ function tooltipRangeTiles(snap: DefenseSnapshot): string {
     snap.type === "vibration_zone" || snap.type === "ink_veil"
       ? auraRadiusTiles(snap.type, snap.level)
       : attackRangeTiles(snap.type, snap.level);
-  const label = Number.isInteger(n) ? String(n) : n.toFixed(1);
+  const label = Number.isInteger(n) || snap.type === "current_cannon" ? String(n) : n.toFixed(1);
   return `${label} tiles`;
 }
 
@@ -289,9 +283,11 @@ export function buildPlacedDefenseTooltipSpec(
       break;
     }
     case "current_cannon": {
+      const { radiusTiles, durationSec } = CANNON_FIELD[L];
+      const splashPct = Math.round(CANNON_SPLASH_DAMAGE_FRAC * 100);
       mechanics.push(
-        `Hit: ${CANNON_HIT_STUN_LIFT_SEC}s stun + lift (Colossus immune to CC)`,
-        "Splash damage in radius — no CC on splash",
+        `${radiusTiles}-tile blast: full damage in center, ${splashPct}% in the rest of the area`,
+        `${durationSec}s vortex field suspends enemies already inside or entering`,
       );
       break;
     }

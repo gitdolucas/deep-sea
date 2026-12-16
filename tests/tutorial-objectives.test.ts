@@ -88,12 +88,12 @@ describe("guided tutorial missions", () => {
     expect(session.tryPurchaseArcSpineL1("guided", [6, 3])).toBe(true);
     expect(session.tryUpgradeDefense("other")).toBe(false);
     const guided = session.map.getDefenseAt([6, 3])!;
-    expect(session.getDefenseUpgradeCost(guided)).toBe(5);
+    expect(session.getDefenseUpgradeCost(guided)).toBe(10);
     expect(session.tryUpgradeDefense("guided")).toBe(true);
     expect(session.tutorial?.remaining).toBe(0);
     expect(session.getDefenseSalvageValue(guided)).toBe(17);
     expect(session.tryDowngradeDefense("guided")).toBe(true);
-    expect(session.economy.getShells()).toBe(5);
+    expect(session.economy.getShells()).toBe(10);
     expect(session.tryUpgradeDefense("guided")).toBe(false);
   });
 
@@ -116,14 +116,14 @@ describe("guided tutorial missions", () => {
     expect(session.tryPurchaseArcSpineL1("early", [8, 6])).toBe(false);
     expect(session.tryUpgradeDefense("first")).toBe(false);
     expect(session.tryMoveDefenseStep("first", "down")).toBe(false);
-    expect(session.economy.getShells()).toBe(320);
+    expect(session.economy.getShells()).toBe(325);
 
     session.startWaveEarly();
     session.tick(1 / 30);
     expect(session.tryPurchaseArcSpineL1("second", [8, 6])).toBe(true);
     expect(session.tryUpgradeDefense("first")).toBe(false);
     expect(session.tryUpgradeDefense("second")).toBe(false);
-    expect(session.economy.getShells()).toBe(290);
+    expect(session.economy.getShells()).toBe(300);
 
     session.startWaveEarly();
     session.tick(1 / 30);

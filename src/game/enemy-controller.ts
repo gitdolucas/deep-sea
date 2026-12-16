@@ -4,12 +4,14 @@ import {
   ARC_BURN_DAMAGE_PER_TICK,
   ARC_BURN_DURATION,
   ARC_BURN_TICK_INTERVAL,
-  CANNON_HIT_STUN_LIFT_SEC,
+  CANNON_LIFT_FALL_SEC,
+  CANNON_LIFT_RISE_SEC,
   INK_BLIND_LINGER_SEC,
   VIBRATION_DOT_DAMAGE_PER_TICK,
   VIBRATION_DOT_TICK,
   VIBRATION_DOT_LINGER_SEC,
 } from "./combat-balance.js";
+import { cannonFieldEntry, cannonFieldRemaining, isInCannonField, type CannonFieldState } from "./cannon-field.js";
 import { getCannonLiftFxTuning } from "./cannon-hit-fx-tuning.js";
 import { ENEMY_ARMOR, ENEMY_BASE_SPEED_TILES_PER_SEC, ENRAGED_ENEMY_SPEED_MULT } from "./enemy-stats.js";
 
@@ -50,9 +52,10 @@ export class EnemyController {
   private wasInInkLastFrame = false;
 
   private stunRemaining = 0;
-  /** Render-only lift after Current Cannon hit; decays with stun (docs/combat.md). */
-  private cannonLiftRemainingSec = 0;
-  /** Per-hit phase so twist wobble isn’t synchronized across enemies. */
+  private cannonHoldRemainingSec = 0;
+  private cannonLift = 0;
+  private cannonLiftElapsedSec = 0;
+  /** Keeps airborne motion out of phase across enemies. */
   private cannonLiftTwistSeed = 0;
   /** Remaining Arc Spine L3 burn pulses (docs/combat.md §5). */
   private burnTickCharges = 0;
@@ -97,6 +100,13 @@ export class EnemyController {
 
   getGridPosition(progress = this.pathProgress): GridPos {
     return this.positionFromProgress(progress);
+  }
+
+  getPredictedGridPosition(secondsAhead: number): GridPos {
+    const length = this.totalPathLength();
+    if (length <= 0) return this.getGridPosition();
+    const movingSec = Math.max(0, secondsAhead - this.getMovementPauseSec());
+    return this.getGridPosition(this.pathProgress + this.effectiveSpeedTilesPerSec() * movingSec / length);
   }
 
   /**
@@ -192,44 +202,33 @@ export class EnemyController {
     this.stunRemaining = Math.max(this.stunRemaining, seconds);
   }
 
-  addCannonLiftVisual(seconds: number): void {
+  holdCannonLift(seconds: number): void {
     if (seconds <= 0) return;
-    if (this.cannonLiftRemainingSec <= 0) {
+    if (this.cannonHoldRemainingSec <= 0 && this.cannonLift <= 0) {
       this.cannonLiftTwistSeed = Math.random() * Math.PI * 2;
+      this.cannonLiftElapsedSec = 0;
     }
-    this.cannonLiftRemainingSec = Math.max(this.cannonLiftRemainingSec, seconds);
+    this.cannonHoldRemainingSec = Math.max(this.cannonHoldRemainingSec, seconds);
   }
 
   /** World-space Y offset for sprite lift during cannon hit (render only). */
   getCannonLiftYOffset(): number {
-    if (this.cannonLiftRemainingSec <= 0) return 0;
-    const { peakWorldY, riseSec, fallSec } = getCannonLiftFxTuning();
-    const total = CANNON_HIT_STUN_LIFT_SEC;
-    const rem = this.cannonLiftRemainingSec;
-    const elapsed = total - rem;
-    if (elapsed < riseSec) {
-      return peakWorldY * easeInOutCubic(elapsed / riseSec);
-    }
-    if (rem < fallSec) {
-      return peakWorldY * easeInOutCubic(rem / fallSec);
-    }
-    return peakWorldY;
+    const { peakWorldY } = getCannonLiftFxTuning();
+    const weight = this.enemyType === "abyssal_colossus" ? 0.82 : 1;
+    return peakWorldY * weight * easeInOutCubic(this.cannonLift);
   }
 
   /**
    * Local Euler twist (radians) while cannon lift is active — wobble on X/Y/Z in the air.
    */
   getCannonLiftTwistEuler(): { x: number; y: number; z: number } {
-    if (this.cannonLiftRemainingSec <= 0) {
+    if (this.cannonLift <= 0) {
       return { x: 0, y: 0, z: 0 };
     }
     const t = getCannonLiftFxTuning();
-    const total = CANNON_HIT_STUN_LIFT_SEC;
-    const elapsed = total - this.cannonLiftRemainingSec;
-    const phase = Math.min(1, Math.max(0, elapsed / total));
-    const env = Math.sin(Math.PI * phase);
+    const env = easeInOutCubic(this.cannonLift);
     const seed = this.cannonLiftTwistSeed;
-    const el = elapsed;
+    const el = this.cannonLiftElapsedSec;
     return {
       x: env * t.twistAmpX * Math.sin(seed + el * t.twistFreqX),
       y: env * t.twistAmpY * Math.sin(seed * 1.31 + el * t.twistFreqY),
@@ -278,27 +277,102 @@ export class EnemyController {
     }
   }
 
-  tickMovement(deltaSeconds: number): void {
+  tickMovement(deltaSeconds: number, fields: readonly CannonFieldState[] = []): void {
     this.previousPathProgress = this.pathProgress;
     if (!this.isAlive() || this.waypoints.length < 2) return;
-    if (this.stunRemaining > 0) {
-      this.stunRemaining -= deltaSeconds;
-    }
-    if (this.cannonLiftRemainingSec > 0) {
-      this.cannonLiftRemainingSec -= deltaSeconds;
-    }
-    if (this.stunRemaining > 0) {
-      return;
-    }
-    const length = this.totalPathLength();
-    if (length <= 0) return;
+    const pathLength = this.totalPathLength();
     const speed = this.effectiveSpeedTilesPerSec();
-    const deltaProgress = this.clamp(
-      (speed * deltaSeconds) / length,
-      0,
-      1,
+    let elapsed = 0;
+    while (elapsed < deltaSeconds - 1e-8) {
+      const remaining = deltaSeconds - elapsed;
+      if (fields.length) {
+        const pos = this.getGridPosition();
+        for (const field of fields) {
+          const hold = cannonFieldRemaining(field) - elapsed;
+          if (hold > 1e-8 && isInCannonField(pos, field.center, field.level)) this.holdCannonLift(hold);
+        }
+      }
+      const pause = Math.min(this.getMovementPauseSec(), remaining);
+      if (pause > 1e-8) {
+        this.advanceMovementTimers(pause);
+        elapsed += pause;
+        continue;
+      }
+      if (pathLength <= 0 || speed <= 0 || this.pathProgress >= 1) {
+        this.advanceMovementTimers(remaining);
+        return;
+      }
+
+      const from = this.pathProgress * pathLength;
+      const nextProgress = this.clamp(this.pathProgress + this.clamp(speed * remaining / pathLength, 0, 1), 0, 1);
+      const contact = fields.length
+        ? this.firstCannonContact(from, nextProgress * pathLength, speed, elapsed, fields)
+        : undefined;
+      if (!contact) {
+        this.pathProgress = nextProgress;
+        this.advanceMovementTimers(remaining);
+        return;
+      }
+      this.pathProgress = contact.distance / pathLength;
+      this.advanceMovementTimers(contact.time - elapsed);
+      elapsed = contact.time;
+      this.holdCannonLift(contact.hold);
+    }
+  }
+
+  private getMovementPauseSec(): number {
+    const liftAtRelease = Math.min(1, this.cannonLift + this.cannonHoldRemainingSec / CANNON_LIFT_RISE_SEC);
+    return Math.max(this.stunRemaining, this.cannonHoldRemainingSec + liftAtRelease * CANNON_LIFT_FALL_SEC);
+  }
+
+  private advanceMovementTimers(dt: number): void {
+    this.stunRemaining = Math.max(0, this.stunRemaining - dt);
+    if (this.cannonHoldRemainingSec === 0 && this.cannonLift === 0) return;
+    const held = Math.min(dt, this.cannonHoldRemainingSec);
+    this.cannonHoldRemainingSec -= held;
+    this.cannonLift = this.clamp(
+      Math.min(1, this.cannonLift + held / CANNON_LIFT_RISE_SEC) - (dt - held) / CANNON_LIFT_FALL_SEC, 0, 1,
     );
-    this.pathProgress = this.clamp(this.pathProgress + deltaProgress, 0, 1);
+    this.cannonLiftElapsedSec += dt;
+  }
+
+  /** Sweep each traversed path segment so fast enemies can enter between simulation ticks. */
+  private firstCannonContact(
+    from: number, to: number, speed: number, elapsed: number, fields: readonly CannonFieldState[],
+  ): { distance: number; time: number; hold: number } | undefined {
+    let segmentStart = 0;
+    for (let i = 1; i < this.waypoints.length; i++) {
+      const a = this.waypoints[i - 1]!;
+      const b = this.waypoints[i]!;
+      const length = this.segmentLength(a, b);
+      const segmentEnd = segmentStart + length;
+      const start = Math.max(from, segmentStart);
+      const end = Math.min(to, segmentEnd);
+      if (end > start) {
+        const fromFrac = (start - segmentStart) / length;
+        const toFrac = (end - segmentStart) / length;
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const p: GridPos = [a[0] + dx * fromFrac, a[1] + dz * fromFrac];
+        const q: GridPos = [a[0] + dx * toFrac, a[1] + dz * toFrac];
+        let first: { distance: number; time: number; hold: number } | undefined;
+        for (const field of fields) {
+          const expiresAt = cannonFieldRemaining(field);
+          if (expiresAt <= elapsed + (start - from) / speed) continue;
+          const fraction = cannonFieldEntry(p, q, field);
+          if (fraction === undefined) continue;
+          const distance = start + (end - start) * fraction;
+          const time = elapsed + (distance - from) / speed;
+          const hold = expiresAt - time;
+          if (hold <= 1e-8) continue;
+          if (!first || time < first.time || (time === first.time && hold > first.hold)) first = { distance, time, hold };
+        }
+        if (first) return first;
+      }
+      if (segmentEnd >= to) break;
+      segmentStart = segmentEnd;
+    }
+    return undefined;
   }
 
   applyDamage(amount: number): void {

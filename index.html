@@ -909,18 +909,17 @@
         margin: 0;
         padding: 0;
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr);
         gap: 8px;
       }
 
       .defense-inventory-grid > .defense-inventory__btn.defense-card--inventory {
         width: 100%;
         margin: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 6px;
-        padding: 0 0 10px;
+        display: grid;
+        grid-template-columns: 76px minmax(0, 1fr);
+        gap: 10px;
+        padding: 7px 9px 7px 7px;
         text-align: left;
         border-radius: 8px;
         border: 1px solid var(--inventory-slot-border);
@@ -957,28 +956,33 @@
 
       .defense-inventory__key {
         position: absolute;
-        top: 6px;
-        left: 8px;
+        top: 11px;
+        left: 11px;
         z-index: 1;
+        display: grid;
+        place-items: center;
+        width: 17px;
+        height: 17px;
         font-size: 0.68rem;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
-        color: var(--inventory-key);
+        color: #b6d4e5;
+        background: var(--abyss);
+        border: 1px solid var(--panel-edge);
+        border-radius: 4px;
       }
 
       .defense-inventory__thumb {
         position: relative;
-        width: 100%;
-        aspect-ratio: 1 / 1;
+        min-height: 76px;
         display: flex;
         align-items: center;
         justify-content: center;
         overflow: hidden;
-        border-radius: 7px 7px 0 0;
-        background: rgba(6, 14, 28, 0.88);
-        box-shadow: inset 0 -1px rgba(0, 240, 255, 0.2);
+        border-radius: 5px;
+        background: radial-gradient(ellipse at 50% 55%, #12344b, var(--depth) 75%);
+        box-shadow: inset 0 0 0 1px var(--panel-edge);
         color: var(--inventory-cyan);
-        flex-shrink: 0;
       }
 
       .defense-inventory__thumb > :is(img, canvas) {
@@ -1019,61 +1023,54 @@
       .defense-inventory__text {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 4px;
         min-width: 0;
-        padding-inline: 8px;
       }
 
       .defense-inventory__title {
-        font-size: 0.68rem;
+        font-size: 0.875rem;
         font-weight: 700;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
         color: #e8f8ff;
-        line-height: 1.15;
-      }
-
-      .defense-inventory__tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-        margin-top: 2px;
-      }
-
-      .defense-inventory__tag {
-        display: inline-block;
-        padding: 2px 6px;
-        border-radius: 4px;
-        font-family: var(--font-ui);
-        font-size: 0.52rem;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: rgba(180, 230, 255, 0.95);
-        background: rgba(62, 232, 255, 0.12);
-        border: 1px solid rgba(62, 232, 255, 0.28);
         line-height: 1.2;
       }
 
       .defense-inventory__perk {
-        font-size: 0.6rem;
-        font-weight: 600;
-        color: rgba(180, 210, 228, 0.88);
+        font-size: 0.7rem;
+        color: #b4d2e4;
         line-height: 1.25;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
+      }
+
+      .defense-inventory__stats {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        align-items: end;
+        gap: 6px;
+        margin-top: auto;
+        padding-top: 5px;
+        border-top: 1px solid var(--panel-edge);
+        line-height: 1.2;
+      }
+
+      .defense-inventory__stat-label {
+        display: block;
+        font-size: 0.625rem;
+        color: var(--mist);
+      }
+
+      .defense-inventory__stat-value {
+        display: block;
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
+        color: #e8f8ff;
       }
 
       .defense-inventory__cost {
-        margin-top: 4px;
         display: inline-flex;
         align-items: center;
         flex-wrap: wrap;
         gap: 4px;
         font-family: var(--font-mono);
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         color: var(--pulse);
@@ -1096,7 +1093,7 @@
       }
 
       .defense-inventory__cost-unit {
-        font-size: 0.58rem;
+        font-size: 0.625rem;
         font-weight: 500;
         color: #9ecad8;
       }
@@ -1177,24 +1174,18 @@
 
         .defense-inventory-grid > .defense-inventory__btn.defense-card--inventory {
           flex: 0 0 auto;
-          width: clamp(100px, 30vw, 138px);
-          box-sizing: border-box;
-          flex-direction: column;
-          align-items: center;
-          gap: 6px;
-          padding: 0 0 10px;
-          min-height: 0;
-          text-align: center;
+          width: clamp(224px, 62vw, 246px);
+          grid-template-columns: 68px minmax(0, 1fr);
+          gap: 8px;
         }
-        .defense-inventory__text {
-          padding-inline: 6px;
+
+        .defense-inventory__thumb {
+          min-height: 68px;
         }
+
         .defense-inventory__icon-svg {
           width: 32px;
           height: 32px;
-        }
-        .defense-inventory__perk {
-          -webkit-line-clamp: 1;
         }
       }
 
@@ -5438,7 +5429,6 @@
               <div
                 id="defenseInventoryGrid"
                 class="defense-inventory-grid"
-                role="list"
               ></div>
             </div>
           </section>

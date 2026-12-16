@@ -7,6 +7,8 @@ import type { ArcSpineModels } from "./arc-spine-models.js";
 import { ArcSpineTower } from "./arc-spine-tower.js";
 import type { BubbleShotgunModels } from "./bubble-shotgun-models.js";
 import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
+import type { CurrentCannonModels } from "./current-cannon-models.js";
+import { CurrentCannonTower } from "./current-cannon-tower.js";
 import type { TideheartLaserModels } from "./tideheart-laser-models.js";
 import { TideheartLaserTower } from "./tideheart-laser-tower.js";
 import { VibrationZoneTower, type VibrationZoneModels } from "./vibration-zone-models.js";
@@ -43,7 +45,18 @@ export function createDefenseTowerMesh(
   bubbleShotgunModels?: BubbleShotgunModels,
   tideheartLaserModels?: TideheartLaserModels,
   vibrationZoneModels?: VibrationZoneModels,
+  currentCannonModels?: CurrentCannonModels,
 ): DefenseTowerVisual {
+  const cannonModel = type === "current_cannon" ? currentCannonModels?.[level] : undefined;
+  if (cannonModel) {
+    const tower = new CurrentCannonTower(cannonModel);
+    tower.position.y = MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y;
+    tower.userData.kind = "defense_tower";
+    tower.userData.defenseId = defenseId;
+    tower.userData.cooldownBarLocalY = tower.position.y + cannonModel.height + 0.08;
+    return tower;
+  }
+
   const vibrationModel = type === "vibration_zone" ? vibrationZoneModels?.[level] : undefined;
   if (vibrationModel) {
     const tower = new VibrationZoneTower(vibrationModel);

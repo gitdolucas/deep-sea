@@ -274,7 +274,10 @@ describe("Tideheart Reach", () => {
     expect(session.waveDirector.getWaveIndex()).toBe(3);
   });
 
-  it.each(["laser upgrade", "flank shotgun"])("overwhelms the opening without the %s", (omitted) => {
+  it.each([
+    { omitted: "laser upgrade", remainingHp: 1, outcome: "playing" },
+    { omitted: "flank shotgun", remainingHp: 0, outcome: "lose" },
+  ])("damages the Citadel in wave three without the $omitted", ({ omitted, remainingHp, outcome }) => {
     const session = new GameSession({ ...doc, tutorialObjectives: undefined });
     expect(session.tryPurchaseDefenseL1("tideheart_laser", "laser", [7, 6])).toBe(true);
     playTutorialWave(session);
@@ -285,7 +288,8 @@ describe("Tideheart Reach", () => {
       expect(session.tryPurchaseDefenseL1("bubble_shotgun", "flank", [12, 7])).toBe(true);
     }
     playTutorialWave(session);
-    expect(session.getOutcome()).toBe("lose");
+    expect(session.castle.getCurrentHp()).toBe(remainingHp);
+    expect(session.getOutcome()).toBe(outcome);
   });
 
   it.each([

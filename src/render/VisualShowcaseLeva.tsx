@@ -4,9 +4,7 @@ import { resetBubbleAttackFxTuning } from "./bubble-attack-fx-tuning.js";
 import { bubbleAttackFxLevaSchema } from "./BubbleAttackFxLeva.js";
 import { resetBubbleColumnFxTuning } from "./bubble-column-fx-tuning.js";
 import { cannonDnaHelixLevaSchema } from "./CannonDnaHelixLeva.js";
-import { resetCannonBlastFxTuning } from "../game/cannon-blast-tuning.js";
 import { resetCannonHitFxTuning } from "../game/cannon-hit-fx-tuning.js";
-import { resetCannonProjectileFxTuning } from "../game/cannon-projectile-fx-tuning.js";
 import { resetCannonDnaHelixTuning } from "./cannon-dna-helix-tuning.js";
 import { getVisualShowcaseRuntime } from "./visual-showcase-runtime.js";
 import {
@@ -103,9 +101,7 @@ function VisualShowcaseLevaPanel({ onRemount }: { onRemount: () => void }) {
           resetBubbleAttackFxTuning();
           resetBubbleColumnFxTuning();
           resetCannonDnaHelixTuning();
-          resetCannonProjectileFxTuning();
           resetCannonHitFxTuning();
-          resetCannonBlastFxTuning();
           resetInkVeilTuning();
           resetShowcaseFxLoopSeconds();
           const m = getVisualShowcaseRuntime()?.getSeabedMaterial();
@@ -122,8 +118,8 @@ function VisualShowcaseLevaPanel({ onRemount }: { onRemount: () => void }) {
         }),
       }),
       "Bubble Shotgun FX": folder(bubbleAttackFxLevaSchema(onRemount)),
-      "Current Cannon (DNA + bolt + hit + splash)": folder(
-        cannonDnaHelixLevaSchema(onRemount),
+      "Pressure Nautilus FX": folder(
+        cannonDnaHelixLevaSchema(onRemount, true),
       ),
       "Ink Veil aura": folder(inkVeilLevaSchema(onRemount)),
     }),

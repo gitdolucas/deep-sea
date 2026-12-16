@@ -3,6 +3,7 @@ import { EnemyController } from "../src/game/enemy-controller.js";
 import { resolveCurrentCannonAttack } from "../src/game/damage-resolver.js";
 import { EconomyController } from "../src/game/economy-controller.js";
 import { damageAfterArmorEffective } from "../src/game/combat-damage.js";
+import { CANNON_FIELD, CANNON_LIFT_FALL_SEC } from "../src/game/combat-balance.js";
 
 function stoneclaw(over: Partial<ConstructorParameters<typeof EnemyController>[0]> = {}) {
   return new EnemyController({
@@ -52,7 +53,7 @@ describe("status effects (docs/combat.md §5)", () => {
     expect(damageAfterArmorEffective(e, raw)).toBe(4);
   });
 
-  it("current cannon primary applies stun — path progress frozen until stun ends (non-colossus)", () => {
+  it("current cannon freezes the primary target's path progress until stun ends", () => {
     const economy = new EconomyController({ shells: 0 });
     const e = stoneclaw({ pathProgress: 0.9 });
     const enemies = new Map([[e.id, e]]);
@@ -84,7 +85,7 @@ describe("status effects (docs/combat.md §5)", () => {
     expect(e.isAlive()).toBe(true);
   });
 
-  it("abyssal colossus ignores cannon stun/lift (still takes damage)", () => {
+  it("holds an armored Colossus until the field ends and the enemy lands", () => {
     const economy = new EconomyController({ shells: 0 });
     const e = new EnemyController({
       id: "boss",
@@ -97,11 +98,12 @@ describe("status effects (docs/combat.md §5)", () => {
       pathProgress: 0.9,
       hp: 500,
       maxHp: 500,
+      maxArmorHp: 50,
       speedMultiplier: 1,
     });
     const enemies = new Map([[e.id, e]]);
     const p = e.getPathProgress();
-    const hpBefore = e.hp;
+    const armorBefore = e.armorHp;
     resolveCurrentCannonAttack(
       {
         enemies,
@@ -116,9 +118,32 @@ describe("status effects (docs/combat.md §5)", () => {
         targetMode: "first",
       },
     );
+    expect(e.armorHp).toBeLessThan(armorBefore);
+    e.tickMovement(0.5);
     expect(e.getPathProgress()).toBe(p);
+    expect(e.getCannonLiftYOffset()).toBeGreaterThan(0);
+    e.tickMovement(CANNON_FIELD[2].durationSec - 0.5 + CANNON_LIFT_FALL_SEC * 0.5);
+    expect(e.getPathProgress()).toBe(p);
+    expect(e.getCannonLiftYOffset()).toBeGreaterThan(0);
+    e.tickMovement(CANNON_LIFT_FALL_SEC * 0.5 + 0.02);
+    expect(e.getPathProgress()).toBeGreaterThan(p);
     expect(e.getCannonLiftYOffset()).toBe(0);
-    expect(e.hp).toBeLessThan(hpBefore);
+  });
+
+  it("catches a fast enemy between ticks and respects expiry at a later crossing", () => {
+    const input = {
+      waypoints: [[0, -3], [3, -3], [3, 0], [8, 0]] as const,
+      pathProgress: 0,
+      speedMultiplier: 5,
+    };
+    const caught = stoneclaw(input);
+    const missed = stoneclaw(input);
+    caught.tickMovement(1.30, [{ center: [5, 0], level: 1, ageSec: 0 }]);
+    expect(caught.getGridPosition()).toEqual([3.5, 0]);
+    expect(caught.getCannonLiftYOffset()).toBeGreaterThan(0);
+    missed.tickMovement(1.30, [{ center: [5, 0], level: 1, ageSec: 0.55 }]);
+    expect(missed.getGridPosition()[0]).toBeCloseTo(6.75);
+    expect(missed.getCannonLiftYOffset()).toBe(0);
   });
 
   it("Arc L3 refresh burn adds tick charges", () => {

@@ -1,56 +1,37 @@
-# Current Cannon
+# Pressure Nautilus
 
 **Type:** Stun / Control  
 **Best Against:** Razoreel
 
 ## Description
 
-Fires concentrated artificial currents that **stun** lighter enemies on a direct hit, freezing their path progress for a short time, with a visible **upward lift** on the sprite and a vertical **current column** VFX at the impact cell. Splash damage hits nearby enemies but applies **no** crowd control. The Abyssal Colossus still takes damage but is **immune to stun/lift** (CC).
+The shell turns toward the aim point while its stone base stays fixed. The muzzle is angled 42° upward and fires a segmented helix along a parabolic path toward the target's predicted position. On contact, particles burst outward and mini-funnels orbit the landing point. The landing tile takes full damage, and the rest of the circular blast takes 50% damage before armor. The field catches all enemies inside or entering, including the Abyssal Colossus, and releases them when it ends. Damage applies only on impact.
+
+Available in the campaign armory on key **5**. Its firing interval is twice that of the Bubble Shotgun at the same level. Every upgrade adds one tile to the Nautilus's firing range.
 
 ## Upgrade Tiers
 
-| Level | Visual                           | Power    | Behavior                                                                 |
-|-------|-----------------------------------|----------|--------------------------------------------------------------------------|
-| L1    | Small current funnel              | Light    | Primary hit: stun + lift + column VFX; splash in radius                  |
-| L2    | Reinforced funnel, wider mouth    | Medium   | Stronger damage + larger splash radius                                   |
-| L3    | Vortex generator, glowing core    | Strong   | Strongest damage + largest splash; same **1s** primary stun/lift rule |
+| Level | Center damage | Firing range | Firing interval | Blast radius | Field duration | Vortices |
+|-------|---------------|--------------|-----------------|--------------|----------------|----------|
+| L1 | 12 | 3 tiles | 3.75s | 1.50 tiles | 1.30s | 5 small |
+| L2 | 19 | 4 tiles | 2.75s | 2.00 tiles | 1.65s | 2 taller and wider |
+| L3 | 28 | 5 tiles | 1.875s | 2.50 tiles | 1.95s | 3 largest |
 
-## Totem base (grid pedestal)
+## 3D model
 
-| Level | Base silhouette | Thematic decoration (defense-unique) | Level-readability cue |
-|-------|-----------------|--------------------------------------|------------------------|
-| L1 | Low hex stone plinth | Carved current-arrow grooves; one drain notch | Compact; matte stone; little rim glow |
-| L2 | Wider tiered plinth | Spiral channel cuts filled with faint cyan; small anchor bolts | Wider footprint; crystal veins begin at pedestal rim |
-| L3 | Heavy circular dais | Glowing intake grilles; rotating micro-glyph ring at outer edge | Thickest tiers; strongest rim glow; pulse suggests full generator |
+The Blender files and game GLBs share the same hierarchy. `CurrentBase` holds the basalt pedestal and fixed bearing. `CurrentAimPivot` holds the ivory shell, bronze braces, water outlet, and `CurrentMuzzle` marker. In the GLB the shell faces local +Z at rest and turns around +Y.
 
-## Sprite Specs
-
-### Level 1
-- **Base:** Hex stone plinth with carved grooves and drain notch.
-- **Body:** Small coral funnel.
-- **VFX / idle:** Faint water current particles on fire; static idle.
-
-### Level 2
-- **Base:** Tiered plinth with spiral channels and anchor bolts; cyan in grooves.
-- **Body:** Wider funnel with crystal veins through the body.
-- **VFX / idle:** Visible swirling water particles, radius ring; slow rotation idle.
-
-### Level 3
-- **Base:** Heavy dais with intake grilles and glyph ring at rim.
-- **Body:** Full vortex generator with bright cyan core.
-- **VFX / idle:** Intense swirling particles, pulsing radius ring; continuous spiral animation at barrel.
+[Three-tier concept sheet](../../assets/defenses/current-cannon/pressure-nautilus/pressure-nautilus-concept.png)
 
 ## Build Cost
 
 | Action   | Cost (Shells) |
 |----------|---------------|
-| Build    | Base cost     |
-| L1 -> L2 | 2x base cost |
-| L2 -> L3 | 4x base cost |
+| Build    | 50            |
+| L1 -> L2 | 100           |
+| L2 -> L3 | 200           |
 
 ## Strategic Notes
 
-- **Stun** on the primary target stops Razoreels and other non-boss enemies in place so other towers get more time on target
-- **Splash** only deals damage — no stun or lift on secondary targets
-- Abyssal Colossus takes full damage from the blast but ignores stun/lift
-- Best placed where shots **primary** high-priority targets (e.g. Razoreels) while splash chips groups
+- Aim at tightly packed lanes to hold groups in range of other towers.
+- Put high-priority enemies in the center tile to maximize damage.

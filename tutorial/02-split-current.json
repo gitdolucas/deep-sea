@@ -3,7 +3,7 @@
   "name": "Split Current",
   "description": "Build at the left bend, then cover the entrance and lower stretch of the right route. Upgrade the left bend for armored Stoneclaws.",
   "difficulty": "normal",
-  "startingShells": 58,
+  "startingShells": 48,
   "availableDefenses": ["arc_spine"],
   "tutorialObjectives": [
     { "wave": 1, "action": "build", "defense": "arc_spine", "position": [2, 4] },
@@ -14,7 +14,7 @@
     { "wave": 5, "action": "upgrade", "defense": "arc_spine", "position": [2, 4], "level": 2 }
   ],
   "gridSize": [15, 13],
-  "castle": { "position": [7, 11], "hp": 20, "size": [1, 1] },
+  "castle": { "position": [7, 11], "hp": 23, "size": [1, 1] },
   "spawnPoints": [
     { "id": "spawn_left", "position": [0, 0], "pathIds": ["path_left"] },
     { "id": "spawn_right", "position": [10, 1], "pathIds": ["path_right"] }

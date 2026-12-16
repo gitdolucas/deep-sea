@@ -15,7 +15,7 @@
     { "wave": 3, "action": "build", "defense": "bubble_shotgun", "position": [10, 9] }
   ],
   "gridSize": [15, 13],
-  "castle": { "position": [12, 10], "hp": 20, "size": [2, 2] },
+  "castle": { "position": [12, 10], "hp": 23, "size": [2, 2] },
   "spawnPoints": [
     { "id": "spawn_hairpin", "position": [0, 3], "pathIds": ["path_hairpin"] },
     { "id": "spawn_upper_trench", "position": [13, 0], "pathIds": ["path_upper_trench"] }

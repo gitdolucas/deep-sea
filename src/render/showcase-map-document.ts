@@ -45,6 +45,13 @@ export const SHOWCASE_MAP_DOCUMENT: MapDocument = (() => {
       level,
       targetMode: "closest",
     });
+    defenses.push({
+      id: `showcase_current_cannon_l${level}`,
+      type: "current_cannon",
+      position: [11, level * 3 + 1],
+      level,
+      targetMode: "closest",
+    });
   }
   return {
     id: "visual_showcase",
@@ -53,7 +60,7 @@ export const SHOWCASE_MAP_DOCUMENT: MapDocument = (() => {
     difficulty: "normal",
     startingShells: 999,
     gridSize: [gw, gd],
-    castle: { position: [27, 0], hp: 20, size: [1, 1] },
+    castle: { position: [27, 0], hp: 23, size: [1, 1] },
     spawnPoints: [{ id: "s1", position: [0, 0], pathIds: ["p1"] }],
     paths: [
       {

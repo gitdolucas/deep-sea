@@ -14,8 +14,10 @@ import {
   attackRangeTiles,
   auraRadiusTiles,
   fireIntervalFor,
+  primaryDamageFor,
   type TowerHitRecord,
 } from "../game/damage-resolver.js";
+import { INK_CITADEL_DAMAGE_MULT, VIBRATION_SLOW } from "../game/combat-balance.js";
 import {
   ARMORY_DEFENSE_ORDER,
   buildCostL1,
@@ -83,20 +85,7 @@ import {
   TUTORIAL_ARMOR_LESSON,
 } from "./constants.js";
 import { BubbleAttackFx } from "./bubble-attack-fx.js";
-import {
-  disposeCannonAttackFxShared,
-  disposeCannonProjectilePool,
-  ensureCannonProjectilePool,
-  spawnCannonBlastDecals,
-  syncCannonProjectileMeshes,
-  updateCannonBlastDecals,
-  type CannonBlastDecal,
-} from "./cannon-attack-fx.js";
-import {
-  spawnCannonColumnHits,
-  updateCannonColumnHits,
-  type CannonColumnHitFx,
-} from "./cannon-column-hit-fx.js";
+import { CannonAttackFx } from "./cannon-attack-fx.js";
 import { createArcSpineLightningLine } from "./arc-spine-chain-fx.js";
 import type { ArcSpineModels } from "./arc-spine-models.js";
 import { ArcSpineTower } from "./arc-spine-tower.js";
@@ -134,6 +123,9 @@ import {
 } from "./defense-tower-visuals.js";
 import type { BubbleShotgunModels } from "./bubble-shotgun-models.js";
 import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
+import type { CurrentCannonModels } from "./current-cannon-models.js";
+import { CurrentCannonTower } from "./current-cannon-tower.js";
+import type { CannonProjectileState } from "../game/cannon-projectiles.js";
 import type { BubbleProjectileState } from "../game/bubble-projectiles.js";
 import { syncInkVeilAuraForDefense } from "./ink-veil-aura.js";
 import { VibrationZoneRipples } from "./vibration-zone-ripples.js";
@@ -225,6 +217,7 @@ function disposeObject3DTree(root: THREE.Object3D): void {
     ) {
       if (!obj.geometry.userData.sharedArcSpineModel &&
           !obj.geometry.userData.sharedBubbleShotgunModel &&
+          !obj.geometry.userData.sharedCurrentCannonModel &&
           !obj.geometry.userData.sharedTideheartLaserModel &&
           !obj.geometry.userData.sharedVibrationZoneModel) {
         obj.geometry.dispose();
@@ -508,11 +501,9 @@ export class GameApp {
   private readonly tideheartBeamStart = new THREE.Vector3();
   private readonly bubbleFx: BubbleAttackFx;
   private readonly bubbleMuzzleOrigins = new WeakMap<BubbleProjectileState, THREE.Vector3>();
-  private readonly cannonProjectileGroup = new THREE.Group();
-  private cannonProjectilePool: THREE.Mesh[] = [];
-  private cannonBlastDecals: CannonBlastDecal[] = [];
-  private readonly cannonColumnGroup = new THREE.Group();
-  private cannonColumnHits: CannonColumnHitFx[] = [];
+  private readonly cannonFx: CannonAttackFx;
+  private readonly renderedCannonShots = new WeakSet<CannonProjectileState>();
+  private cannonAftermathSec = 0;
   private readonly sceneGridHelper: THREE.GridHelper;
   private readonly seabed: ReturnType<typeof createSeabedOverlay>;
   private nextDefenseId = 1;
@@ -617,6 +608,7 @@ export class GameApp {
     citadelModels?: CitadelModels,
     private readonly tideheartLaserModels?: TideheartLaserModels,
     private readonly vibrationZoneModels?: VibrationZoneModels,
+    private readonly currentCannonModels?: CurrentCannonModels,
     private readonly captureSize?: { width: number; height: number },
   ) {
     this.doc = doc;
@@ -627,7 +619,8 @@ export class GameApp {
         () => this.selectTutorialTarget(),
       );
     }
-    this.armoryDefenses = this.session.availableDefenses ?? ARMORY_DEFENSE_ORDER;
+    this.armoryDefenses = [...(this.session.availableDefenses ?? ARMORY_DEFENSE_ORDER)]
+      .sort((a, b) => buildCostL1(a) - buildCostL1(b));
     this.defenseCellUi = new DefenseCellUi(document.getElementById("gameHud"), {
       select: (id) => this.selectDefense(id),
       upgrade: () => this.onDefenseUpgrade(),
@@ -731,8 +724,7 @@ export class GameApp {
     this.scene.add(this.seabed.mesh);
 
     this.bubbleFx = new BubbleAttackFx(this.scene, doc);
-    this.scene.add(this.cannonProjectileGroup);
-    this.scene.add(this.cannonColumnGroup);
+    this.cannonFx = new CannonAttackFx(this.scene, doc);
 
     const w0 = window.innerWidth;
     const h0 = window.innerHeight;
@@ -1011,25 +1003,7 @@ export class GameApp {
     this.arcSpineHitSparkles = [];
     for (const id of this.tideheartVolleys.keys()) this.disposeTideheartVolley(id);
     this.bubbleFx.dispose();
-    this.scene.remove(this.cannonProjectileGroup);
-    disposeCannonProjectilePool(this.cannonProjectilePool);
-    this.cannonProjectilePool.length = 0;
-    for (let i = this.cannonColumnHits.length - 1; i >= 0; i--) {
-      const c = this.cannonColumnHits[i]!;
-      this.cannonColumnGroup.remove(c.mesh);
-      c.mesh.geometry.dispose();
-      c.mat.dispose();
-    }
-    this.cannonColumnHits.length = 0;
-    this.scene.remove(this.cannonColumnGroup);
-    for (let i = this.cannonBlastDecals.length - 1; i >= 0; i--) {
-      const d = this.cannonBlastDecals[i]!;
-      this.scene.remove(d.mesh);
-      d.mesh.geometry.dispose();
-      d.mat.dispose();
-    }
-    this.cannonBlastDecals.length = 0;
-    disposeCannonAttackFxShared();
+    this.cannonFx.dispose();
     for (const vis of this.enemyObjects.values()) {
       releaseEnemyModel(vis.model, vis.motion);
     }
@@ -1048,6 +1022,7 @@ export class GameApp {
       if (obj instanceof THREE.Mesh) {
         if (!obj.geometry.userData.sharedArcSpineModel &&
             !obj.geometry.userData.sharedBubbleShotgunModel &&
+            !obj.geometry.userData.sharedCurrentCannonModel &&
             !obj.geometry.userData.sharedTideheartLaserModel &&
             !obj.geometry.userData.sharedVibrationZoneModel &&
             !obj.geometry.userData.sharedCitadelModel &&
@@ -1471,6 +1446,7 @@ export class GameApp {
       this.bubbleShotgunModels,
       this.tideheartLaserModels,
       this.vibrationZoneModels,
+      this.currentCannonModels,
     );
     tower.userData.defenseId = undefined;
     this.applyGhostTowerOpacity(tower);
@@ -2070,7 +2046,6 @@ export class GameApp {
       const hotkey = String(index + 1);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.setAttribute("role", "listitem");
       btn.className =
         "pick defense-inventory__btn defense-card--inventory defense-card--affordable";
       btn.dataset.defenseCard = type;
@@ -2087,6 +2062,7 @@ export class GameApp {
         `armory_${type}`, type, 3, null,
         this.arcSpineModels, this.bubbleShotgunModels,
         this.tideheartLaserModels, this.vibrationZoneModels,
+        this.currentCannonModels,
       );
       if (!this.armoryThumbnails.mount(thumb, tower)) disposeObject3DTree(tower);
       const invSvg = thumb.querySelector(".defense-focus-card__icon-svg");
@@ -2094,23 +2070,47 @@ export class GameApp {
         invSvg.classList.remove("defense-focus-card__icon-svg");
         invSvg.classList.add("defense-inventory__icon-svg");
       }
-      const textWrap = document.createElement("div");
+      const textWrap = document.createElement("span");
       textWrap.className = "defense-inventory__text";
       const titleEl = document.createElement("span");
       titleEl.className = "defense-inventory__title";
       titleEl.textContent = ARMORY_DISPLAY_NAME[type];
-      const tagsEl = document.createElement("span");
-      tagsEl.className = "defense-inventory__tags";
-      tagsEl.setAttribute("aria-hidden", "true");
-      for (const tag of ARMORY_ROLE_TAGS[type]) {
-        const chip = document.createElement("span");
-        chip.className = "defense-inventory__tag";
-        chip.textContent = tag;
-        tagsEl.appendChild(chip);
-      }
       const perkEl = document.createElement("span");
       perkEl.className = "defense-inventory__perk";
       perkEl.textContent = ARMORY_CARD_PERK[type];
+      perkEl.id = `armory-perk-${type}`;
+
+      const stats = document.createElement("span");
+      stats.className = "defense-inventory__stats";
+      stats.id = `armory-stats-${type}`;
+      const range = type === "ink_veil" || type === "vibration_zone"
+        ? auraRadiusTiles(type, 1)
+        : attackRangeTiles(type, 1);
+      let effect: [string, string];
+      switch (type) {
+        case "ink_veil":
+          effect = ["Leak reduction", `${Math.round((1 - INK_CITADEL_DAMAGE_MULT[1]) * 100)}%`];
+          break;
+        case "vibration_zone":
+          effect = ["Slow", `${Math.round(VIBRATION_SLOW[1] * 100)}%`];
+          break;
+        default:
+          effect = ["Base damage", String(primaryDamageFor(type, 1))];
+      }
+      for (const [label, value] of [effect, ["Range", `${range} tiles`]]) {
+        const stat = document.createElement("span");
+        stat.className = "defense-inventory__stat";
+        const statLabel = document.createElement("span");
+        statLabel.className = "defense-inventory__stat-label";
+        statLabel.textContent = label;
+        const statValue = document.createElement("strong");
+        statValue.className = "defense-inventory__stat-value";
+        statValue.textContent = value;
+        stat.append(statLabel, " ", statValue);
+        stats.append(stat, " ");
+      }
+      btn.setAttribute("aria-describedby", `${perkEl.id} ${stats.id}`);
+
       const costWrap = document.createElement("span");
       costWrap.className = "defense-inventory__cost";
       const costIcon = document.createElement("span");
@@ -2122,7 +2122,7 @@ export class GameApp {
       costUnit.className = "defense-inventory__cost-unit";
       costUnit.textContent = "shells";
       costWrap.append(costIcon, costNum, costUnit);
-      textWrap.append(titleEl, tagsEl, perkEl, costWrap);
+      textWrap.append(titleEl, perkEl, stats, costWrap);
       btn.append(key, thumb, textWrap);
       btn.addEventListener("click", () => this.onArmoryDefenseClick(type));
       grid.append(btn);
@@ -3717,7 +3717,7 @@ export class GameApp {
         DEFENSE_TOWER_ANCHOR_Y,
       );
       const usesTierModel = d.type === "arc_spine" || d.type === "bubble_shotgun" ||
-        d.type === "tideheart_laser" || d.type === "vibration_zone";
+        d.type === "tideheart_laser" || d.type === "vibration_zone" || d.type === "current_cannon";
       const towerLevel = usesTierModel ? d.level : 1;
       let vis = this.defenseObjects.get(d.id);
       if (!vis || vis.towerLevel !== towerLevel) {
@@ -3730,6 +3730,7 @@ export class GameApp {
           this.bubbleShotgunModels,
           this.tideheartLaserModels,
           this.vibrationZoneModels,
+          this.currentCannonModels,
         );
         if (this.captureSize && d.type === "current_cannon" && tower instanceof THREE.Mesh) {
           const material = tower.material as THREE.MeshStandardMaterial;
@@ -3776,6 +3777,9 @@ export class GameApp {
         const aim = this.session.getBubbleShotgunAim(d.id);
         if (aim) vis.tower.aimAt(d.position, aim, dt);
         vis.tower.updateMotion(this.clock.elapsedTime, ready);
+      } else if (vis.tower instanceof CurrentCannonTower) {
+        const aim = this.session.getCannonAim(d.id);
+        if (aim) vis.tower.aimAt(d.position, aim, dt);
       } else if (vis.tower instanceof TideheartLaserTower) {
         vis.tower.updateMotion(this.clock.elapsedTime, dt, ready, selected);
       } else if (vis.tower instanceof VibrationZoneTower) {
@@ -3868,39 +3872,19 @@ export class GameApp {
 
   private syncCannonAttackFx(dt: number): void {
     const projs = this.session.getCannonProjectiles();
-    ensureCannonProjectilePool(
-      this.cannonProjectileGroup,
-      this.cannonProjectilePool,
-      projs.length,
-    );
-    syncCannonProjectileMeshes(
-      this.cannonProjectilePool,
-      projs,
-      this.doc,
-      this.clock.elapsedTime,
-    );
-    updateCannonBlastDecals(
-      this.cannonBlastDecals,
-      dt,
-      this.scene,
-      this.clock.elapsedTime,
-    );
-    updateCannonColumnHits(
-      this.cannonColumnHits,
-      dt,
-      this.cannonColumnGroup,
-      this.clock.elapsedTime,
-    );
+    for (const projectile of projs) {
+      if (this.renderedCannonShots.has(projectile)) continue;
+      this.renderedCannonShots.add(projectile);
+      const tower = this.defenseObjects.get(projectile.defenseId)?.tower;
+      if (tower instanceof CurrentCannonTower && projectile.flightLengthProgress < 1) {
+        tower.aimAt(projectile.origin, projectile.landing);
+      }
+    }
+    if (this.session.getOutcome() !== "playing") this.cannonAftermathSec += dt;
+    this.cannonFx.sync(projs, this.session.getCannonFields(), this.cannonAftermathSec);
   }
 
   private applyCombatVfx(): void {
-    const cannonBlasts: { gx: number; gz: number; radiusTiles: number }[] = [];
-    const cannonColumns: {
-      gx: number;
-      gz: number;
-      fromGx: number;
-      fromGz: number;
-    }[] = [];
     for (const evt of this.session.consumeCombatEvents()) {
       const snap = this.session.map
         .getDefenses()
@@ -3941,25 +3925,6 @@ export class GameApp {
       if (evt.tideheartBeamHits?.length) {
         this.fireTideheartVolley(snap, evt.tideheartBeamHits, start);
       }
-      if (evt.cannonBlast) cannonBlasts.push(evt.cannonBlast);
-      if (evt.cannonColumnHit) cannonColumns.push(evt.cannonColumnHit);
-    }
-    if (cannonBlasts.length > 0) {
-      spawnCannonBlastDecals(
-        cannonBlasts,
-        this.doc,
-        this.scene,
-        this.cannonBlastDecals,
-      );
-    }
-    if (cannonColumns.length > 0) {
-      spawnCannonColumnHits(
-        cannonColumns,
-        this.doc,
-        this.cannonColumnGroup,
-        this.cannonColumnHits,
-        this.clock.elapsedTime,
-      );
     }
   }
 

@@ -20,7 +20,7 @@
 
 ### Breakpoints
 
-- **Wide (default desktop):** Side **mission** rail (left) and **armory** rail (right), full viewport height. Inventory grid **2 cards per row**; armory defaults **expanded** unless the user has stored a preference in `localStorage` (`deepSeaArmoryOpen`: `"1"` / `"0"`). Placed-defense detail: **left** drawer.
+- **Wide (default desktop):** Side **mission** rail (left) and **armory** rail (right), full viewport height. Inventory stacks one card per row. The armory defaults **expanded** unless the user has stored a preference in `localStorage` (`deepSeaArmoryOpen`: `"1"` / `"0"`). Placed-defense detail opens in the **left** drawer.
 - **Narrow (`max-width: 720px`):** **Stacked HUD:** mission **top** bar — **dense** row+wrap (citadel, speed, send, leave, full-width wave), then **mission bar toggle** to hide/show the stack; **`deepSeaMissionBarOpen`** persists preference. Armory **bottom** dock (`max-height` ~`min(320px, 45dvh)`; shells + Defenses toggle; **`#section-armory`** scrolls vertically if needed). **`--hud-bottom-stack-h`** on `:root` for placement/tips. **Inventory:** horizontal scroller + edge fades. Armory defaults **collapsed** on first visit (`deepSeaArmoryOpen`). Placed-defense detail: **bottom sheet** (`overscroll-behavior: contain`); reduced motion disables sheet transition.
 
 ### Defenses toggle + placement
@@ -30,15 +30,9 @@
 
 ## Inventory defense card
 
-Each card (`[data-defense-card]`) includes:
+Each card (`[data-defense-card]`) puts the thumbnail and shortcut on the left. The right side shows the name, main perk, level-one range, damage or utility effect, and build cost.
 
-- **1:1** icon/thumbnail (tower glyph),
-- **Title** (`ARMORY_DISPLAY_NAME`),
-- **Role tags** (1–2 chips from `ARMORY_ROLE_TAGS` in `src/game/defense-armory-meta.ts`),
-- **Main perk** (one line from `ARMORY_CARD_PERK`),
-- **Cost** accent (L1 build cost from `buildCostL1`).
-
-**Click / tap** the card (`.pick`, `data-defense`) enters placement mode like the legacy hotbar. **Hotkeys 1–6** map to `ARMORY_DEFENSE_ORDER` via `hotbarIndexFromKey` (`src/game/hotbar-key.ts`).
+Click or tap a card to enter placement mode. Number shortcuts follow the displayed order by increasing build cost. Ties follow the map's `availableDefenses` order or the default armory order.
 
 ## Keyboard
 

@@ -3,14 +3,13 @@ import { EnemyController } from "./enemy-controller.js";
 import { TargetingSystem, type TargetingContext } from "./targeting-system.js";
 import type { EconomyController } from "./economy-controller.js";
 import {
-  CANNON_HIT_STUN_LIFT_SEC,
+  CANNON_FIELD,
   DIRECT_DAMAGE,
   FIRE_COOLDOWN_SEC,
-  CANNON_SPLASH_RADIUS_TILES,
   CANNON_SPLASH_DAMAGE_FRAC,
   attackRangeTiles,
 } from "./combat-balance.js";
-import { tileDistanceSq } from "./spatial.js";
+import { isInCannonField, type CannonBlast } from "./cannon-field.js";
 import { damageAfterArmorEffective } from "./combat-damage.js";
 import type { KillShellPop } from "./kill-shell-pop.js";
 import type {
@@ -53,19 +52,8 @@ export type TowerAttackResult = {
   tideheartBeamHits?: TowerHitRecord[];
   /** When false, skip Arc Spine-style chain lightning between tower and hits. */
   chainLightningVfx?: boolean;
-  /** Ground blast decal / shader at impact (Current Cannon splash). */
-  cannonBlast?: {
-    gx: number;
-    gz: number;
-    radiusTiles: number;
-  };
-  /** Upward current column VFX at primary hit (tower cell + impact cell). */
-  cannonColumnHit?: {
-    gx: number;
-    gz: number;
-    fromGx: number;
-    fromGz: number;
-  };
+  /** Exact landing point and fired tier of the Pressure Nautilus shell. */
+  cannonBlast?: CannonBlast;
 };
 
 export type CombatResolveContext = {
@@ -154,7 +142,7 @@ export function resolveArcSpineAttack(
 }
 
 /**
- * Current Cannon impact: direct hit (stun + lift, no knockback) and splash near blast center.
+ * Current Cannon impact: damage and suspension inside the landing radius.
  */
 export function applyCurrentCannonImpact(
   ctx: CombatResolveContext,
@@ -164,43 +152,38 @@ export function applyCurrentCannonImpact(
   const primary = ctx.enemies.get(primaryEnemyId);
   if (!primary?.isAlive()) return null;
 
-  const blastCenter = primary.getGridPosition();
-  const raw = DIRECT_DAMAGE.current_cannon[snap.level];
-  const dealtPrimary = damageAfterArmorEffective(primary, raw);
-  primary.applyDamage(dealtPrimary);
+  return applyCurrentCannonImpactAt(ctx, snap, primary.getGridPosition(), primary);
+}
 
-  if (primary.enemyType !== "abyssal_colossus") {
-    primary.addStun(CANNON_HIT_STUN_LIFT_SEC);
-    primary.addCannonLiftVisual(CANNON_HIT_STUN_LIFT_SEC);
+/** Resolve an impact at the landing point, even when the original target has moved or died. */
+export function applyCurrentCannonImpactAt(
+  ctx: CombatResolveContext,
+  snap: DefenseSnapshot,
+  impact: GridPos,
+  primary?: EnemyController,
+): TowerAttackResult {
+  const gx = Math.round(impact[0]);
+  const gz = Math.round(impact[1]);
+  const raw = DIRECT_DAMAGE.current_cannon[snap.level];
+  const splashRaw = Math.floor(raw * CANNON_SPLASH_DAMAGE_FRAC);
+  const hits: TowerHitRecord[] = [];
+
+  function hit(enemy: EnemyController, position: GridPos, rawDamage: number): void {
+    const damage = damageAfterArmorEffective(enemy, rawDamage);
+    enemy.applyDamage(damage);
+    if (enemy.isAlive()) {
+      enemy.holdCannonLift(CANNON_FIELD[snap.level].durationSec);
+    }
+    hits.push({ enemyId: enemy.id, damage, position });
   }
 
-  const hits: TowerHitRecord[] = [
-    {
-      enemyId: primary.id,
-      damage: dealtPrimary,
-      position: [...primary.getGridPosition()] as GridPos,
-    },
-  ];
-
-  const splashR = CANNON_SPLASH_RADIUS_TILES[snap.level];
-  const splashRsq = splashR * splashR;
-  const splashRaw = Math.max(
-    0,
-    Math.floor(raw * CANNON_SPLASH_DAMAGE_FRAC),
-  );
-  if (splashRaw > 0) {
-    for (const e of ctx.enemies.values()) {
-      if (!e.isAlive() || e.id === primary.id) continue;
-      if (tileDistanceSq(blastCenter, e.getGridPosition()) > splashRsq) continue;
-      const sd = damageAfterArmorEffective(e, splashRaw);
-      if (sd <= 0) continue;
-      e.applyDamage(sd);
-      hits.push({
-        enemyId: e.id,
-        damage: sd,
-        position: [...e.getGridPosition()] as GridPos,
-      });
-    }
+  if (primary) hit(primary, impact, raw);
+  for (const enemy of ctx.enemies.values()) {
+    if (!enemy.isAlive() || enemy === primary) continue;
+    const position = enemy.getGridPosition();
+    if (!isInCannonField(position, impact, snap.level)) continue;
+    const isCenterTile = Math.round(position[0]) === gx && Math.round(position[1]) === gz;
+    hit(enemy, position, isCenterTile ? raw : splashRaw);
   }
 
   collectKills(ctx, snap.id);
@@ -208,17 +191,7 @@ export function applyCurrentCannonImpact(
     defenseId: snap.id,
     hits,
     chainLightningVfx: false,
-    cannonBlast: {
-      gx: blastCenter[0],
-      gz: blastCenter[1],
-      radiusTiles: splashR,
-    },
-    cannonColumnHit: {
-      gx: blastCenter[0],
-      gz: blastCenter[1],
-      fromGx: snap.position[0],
-      fromGz: snap.position[1],
-    },
+    cannonBlast: { gx: impact[0], gz: impact[1], level: snap.level },
   };
 }
 
@@ -250,6 +223,7 @@ export class DamageResolver {
     ctx: CombatResolveContext,
   ): TowerAttackResult | null {
     if (snap.type === "arc_spine") return resolveArcSpineAttack(ctx, snap);
+    if (snap.type === "current_cannon") return resolveCurrentCannonAttack(ctx, snap);
     if (
       snap.type === "ink_veil" ||
       snap.type === "vibration_zone" ||

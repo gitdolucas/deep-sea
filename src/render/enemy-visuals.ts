@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ENEMY_VARIANTS, type EnemyVariantKey } from "../game/enemy-variants.js";
+import { ENEMY_VARIANTS, type EnemyVariantKey, type EnemyVariantSkin } from "../game/enemy-variants.js";
 import type { EnemyTypeKey } from "../game/types.js";
 import { COLORS } from "./constants.js";
 import {
@@ -7,7 +7,7 @@ import {
   type EnemyModelMotion,
   type EnemyModels,
 } from "./enemy-models.js";
-import { applyEnemyVariantSkin } from "./enemy-variant-skins.js";
+import { applyEnemyVariantSkin, recolorEnemyTexture } from "./enemy-variant-skins.js";
 import type { EntitySpriteAtlas } from "./entity-sprite-atlas.js";
 import {
   configurePixelArtTexture,
@@ -43,7 +43,7 @@ export interface EnemyVisualBuild {
 
 function stdMat(
   color: THREE.ColorRepresentation,
-  opts?: { emissive?: number; emissiveIntensity?: number },
+  opts?: { emissive?: THREE.ColorRepresentation; emissiveIntensity?: number },
 ): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
     color,
@@ -58,21 +58,25 @@ function stdMat(
   });
 }
 
-function makeStoneclawSprite(map: THREE.Texture): {
+function enemySpriteMaterial(map: THREE.Texture, color: THREE.ColorRepresentation = 0xffffff): THREE.SpriteMaterial {
+  return new THREE.SpriteMaterial({
+    map,
+    color,
+    transparent: true,
+    alphaTest: 0.01,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+}
+
+function makeStoneclawSprite(map: THREE.Texture, skin?: EnemyVariantSkin): {
   sprite: THREE.Sprite;
   hpBarY: number;
 } {
   const rect = ENTITY_SPRITE_RECTS_PX.stoneclaw;
   const { width, height } = worldSizeForSpriteRect(rect);
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map,
-      transparent: true,
-      alphaTest: 0.01,
-      depthWrite: false,
-      sizeAttenuation: true,
-    }),
-  );
+  const coloredMap = skin ? recolorEnemyTexture(map, skin.color, skin.accent) : undefined;
+  const sprite = new THREE.Sprite(enemySpriteMaterial(coloredMap ?? map, coloredMap ? undefined : skin?.color));
   sprite.scale.set(width, height, 1);
   sprite.position.y = height * 0.5;
   sprite.userData.kind = "enemy_sprite";
@@ -85,26 +89,21 @@ const RAZOREEL_SPRITE_FOOT_LOCAL_Y = 0.02;
 
 const ABYSSAL_COLOSSUS_SPRITE_FOOT_LOCAL_Y = 0.02;
 
-function makeAbyssalColossusWalkSprite(bundle: AbyssalColossusSpriteTextures): {
+function makeAbyssalColossusWalkSprite(bundle: AbyssalColossusSpriteTextures, skin?: EnemyVariantSkin): {
   sprite: THREE.Sprite;
   hpBarY: number;
 } {
-  const walkTop = bundle.walkTop.clone();
-  const walkBottom = bundle.walkBottom.clone();
+  const topSkin = skin ? recolorEnemyTexture(bundle.walkTop, skin.color, skin.accent) : undefined;
+  const bottomSkin = skin ? recolorEnemyTexture(bundle.walkBottom, skin.color, skin.accent) : undefined;
+  const hasSkin = topSkin !== undefined && bottomSkin !== undefined;
+  const walkTop = (hasSkin ? topSkin : bundle.walkTop).clone();
+  const walkBottom = (hasSkin ? bottomSkin : bundle.walkBottom).clone();
   configurePixelArtTexture(walkTop);
   configurePixelArtTexture(walkBottom);
   const frameH = walkFrameHeightPixels(bundle.walkTop);
   applyAbyssalColossusWalkFrame(walkBottom, 0);
   const { width, height } = worldSizeForAbyssalColossusSprite(frameH);
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: walkBottom,
-      transparent: true,
-      alphaTest: 0.01,
-      depthWrite: false,
-      sizeAttenuation: true,
-    }),
-  );
+  const sprite = new THREE.Sprite(enemySpriteMaterial(walkBottom, hasSkin ? undefined : skin?.color));
   sprite.scale.set(width, height, 1);
   sprite.center.set(0.5, 0);
   sprite.position.y = ABYSSAL_COLOSSUS_SPRITE_FOOT_LOCAL_Y;
@@ -115,23 +114,16 @@ function makeAbyssalColossusWalkSprite(bundle: AbyssalColossusSpriteTextures): {
   return { sprite, hpBarY: topY + 0.06 };
 }
 
-function makeRazoreelWalkSprite(walkBase: THREE.Texture): {
+function makeRazoreelWalkSprite(walkBase: THREE.Texture, skin?: EnemyVariantSkin): {
   sprite: THREE.Sprite;
   hpBarY: number;
 } {
-  const tex = walkBase.clone();
+  const coloredMap = skin ? recolorEnemyTexture(walkBase, skin.color, skin.accent) : undefined;
+  const tex = (coloredMap ?? walkBase).clone();
   configurePixelArtTexture(tex);
   applyRazoreelStripFrame(tex, 0, RAZOREEL_WALK_FRAME_COUNT);
   const { width, height } = worldSizeForRazoreelFrame(RAZOREEL_STRIP_FRAME_PX);
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: tex,
-      transparent: true,
-      alphaTest: 0.01,
-      depthWrite: false,
-      sizeAttenuation: true,
-    }),
-  );
+  const sprite = new THREE.Sprite(enemySpriteMaterial(tex, coloredMap ? undefined : skin?.color));
   sprite.scale.set(width, height, 1);
   /** Bottom-center pivot: feet on sand line (same baseline as primitive box). */
   sprite.center.set(0.5, 0);
@@ -157,12 +149,13 @@ export function createEnemyVisual(
   variant: EnemyVariantKey = "standard",
 ): EnemyVisualBuild {
   const root = new THREE.Group();
-  const { color, visualScale = 1 } = ENEMY_VARIANTS[enemyType][variant];
+  const { skin, visualScale = 1 } = ENEMY_VARIANTS[enemyType][variant];
+  const { color, accent, glow } = skin ?? {};
   root.scale.setScalar(visualScale);
   const asset = enemyModels?.[enemyType];
   if (asset) {
     const instance = createEnemyModel(asset, armored);
-    if (color) applyEnemyVariantSkin(instance.model, color);
+    if (skin || armored) applyEnemyVariantSkin(instance.model, enemyType, skin);
     root.add(instance.model);
     let armor: THREE.SkinnedMesh | undefined;
     if (armored) {
@@ -179,20 +172,19 @@ export function createEnemyVisual(
     case "stoneclaw": {
       const tex = getEntitySpriteTextureForEnemy(spriteAtlas, enemyType);
       if (tex) {
-        const { sprite, hpBarY } = makeStoneclawSprite(tex);
-        if (color) sprite.material.color.set(color);
+        const { sprite, hpBarY } = makeStoneclawSprite(tex, skin);
         root.add(sprite);
         return { root, hpBarY, spriteBillboard: sprite };
       }
       const body = new THREE.Mesh(
         new THREE.BoxGeometry(0.45, 0.35, 0.45),
-        stdMat(COLORS.stoneclaw),
+        stdMat(color ?? COLORS.stoneclaw),
       );
       body.position.y = 0.175;
       root.add(body);
       const shell = new THREE.Mesh(
         new THREE.BoxGeometry(0.3, 0.12, 0.34),
-        stdMat(color ?? COLORS.stoneclawShell),
+        stdMat(accent ?? COLORS.stoneclawShell),
       );
       shell.position.set(0, 0.35 + 0.06, -0.04);
       root.add(shell);
@@ -200,15 +192,14 @@ export function createEnemyVisual(
     }
     case "razoreel": {
       if (razoreelTextures) {
-        const { sprite, hpBarY } = makeRazoreelWalkSprite(razoreelTextures.walk);
-        if (color) sprite.material.color.set(color);
+        const { sprite, hpBarY } = makeRazoreelWalkSprite(razoreelTextures.walk, skin);
         root.add(sprite);
         return { root, hpBarY, spriteBillboard: sprite };
       }
       const body = new THREE.Mesh(
         new THREE.BoxGeometry(0.22, 0.16, 0.78),
         stdMat(color ?? COLORS.razoreelBody, {
-          emissive: COLORS.razoreelAccent,
+          emissive: glow ?? COLORS.razoreelAccent,
           emissiveIntensity: 0.45,
         }),
       );
@@ -216,8 +207,8 @@ export function createEnemyVisual(
       root.add(body);
       const head = new THREE.Mesh(
         new THREE.BoxGeometry(0.2, 0.14, 0.18),
-        stdMat(COLORS.razoreelAccent, {
-          emissive: COLORS.razoreelAccent,
+        stdMat(accent ?? COLORS.razoreelAccent, {
+          emissive: glow ?? COLORS.razoreelAccent,
           emissiveIntensity: 0.7,
         }),
       );
@@ -228,16 +219,15 @@ export function createEnemyVisual(
     case "abyssal_colossus": {
       if (abyssalColossusTextures) {
         const { sprite, hpBarY } = makeAbyssalColossusWalkSprite(
-          abyssalColossusTextures,
+          abyssalColossusTextures, skin,
         );
-        if (color) sprite.material.color.set(color);
         root.add(sprite);
         return { root, hpBarY, spriteBillboard: sprite };
       }
       const core = new THREE.Mesh(
         new THREE.BoxGeometry(0.88, 0.68, 0.88),
         stdMat(color ?? COLORS.abyssalColossusBody, {
-          emissive: COLORS.abyssalColossusVein,
+          emissive: glow ?? COLORS.abyssalColossusVein,
           emissiveIntensity: 0.22,
         }),
       );
@@ -245,8 +235,8 @@ export function createEnemyVisual(
       root.add(core);
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(0.38, 0.035, 8, 20),
-        stdMat(COLORS.abyssalColossusVein, {
-          emissive: COLORS.abyssalColossusVein,
+        stdMat(accent ?? COLORS.abyssalColossusVein, {
+          emissive: glow ?? COLORS.abyssalColossusVein,
           emissiveIntensity: 0.55,
         }),
       );

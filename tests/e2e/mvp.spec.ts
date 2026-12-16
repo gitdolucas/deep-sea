@@ -28,6 +28,7 @@ test("MVP HUD shows shells and castle HP", async ({ page }) => {
 test("in-game HUD shows mission controls and upcoming enemies by spawn", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await beginMission(page);
   await expect(page.locator("#gameHud")).toBeVisible();
   await expect(page.locator("#statShells")).toHaveText(/\d+/);
@@ -43,6 +44,21 @@ test("in-game HUD shows mission controls and upcoming enemies by spawn", async (
   await expect(preview.getByRole("list", { name: "Next wave at spawn 1" })).toContainText("×5");
   await expect(preview.getByRole("list", { name: "Next wave at spawn 3" })).toContainText("×4");
   await expect(preview.locator(".spawn-wave-chip")).toHaveCount(2);
+
+  const armory = page.locator("#defenseInventoryGrid");
+  await expect(armory.locator(".defense-inventory__title")).toHaveText([
+    "Arc Spine", "Bubble Shotgun", "Tideheart Laser", "Vibration Zone", "Pressure Nautilus",
+  ]);
+  await expect(armory.locator("[data-defense-cost]")).toHaveText(["25", "32", "32", "35", "50"]);
+  const cannon = armory.locator('button[data-defense="current_cannon"]');
+  await expect(cannon).toBeVisible();
+  const thumbnail = cannon.locator(".defense-inventory__thumb canvas");
+  await expect(thumbnail).toBeVisible();
+  const initialFrame = await thumbnail.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(() => thumbnail.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).not.toBe(initialFrame);
+  await page.keyboard.press("5");
+  await expect(cannon).toHaveAttribute("aria-pressed", "true");
 });
 
 test("all campaign missions are playable after the tutorial before any campaign win", async ({

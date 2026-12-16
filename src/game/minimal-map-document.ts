@@ -9,7 +9,7 @@ export const MINIMAL_MAP_DOCUMENT: MapDocument = {
   difficulty: "normal",
   gridSize: [9, 9],
   /** Single citadel tile at grid center (9×9 → tile [4,4]). */
-  castle: { position: [4, 4], hp: 20, size: [1, 1] },
+  castle: { position: [4, 4], hp: 23, size: [1, 1] },
   spawnPoints: [],
   paths: [],
   defenses: [],

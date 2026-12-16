@@ -13,7 +13,7 @@
       10,
       16
     ],
-    "hp": 15,
+    "hp": 18,
     "size": [
       1,
       1
@@ -118,7 +118,7 @@
       "wave": 7,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 260,
+      "shellBudget": 301,
       "groups": [
         {"enemyType":"stoneclaw","variant":"guard","count":10,"spawnId":"trench_2","pathId":"route_2","interval":0.53,"delay":0,"hpMultiplier":1.06,"speedMultiplier":1.07},
         {"enemyType":"stoneclaw","variant":"guard","count":10,"spawnId":"trench_1","pathId":"route_1","interval":0.53,"delay":0,"hpMultiplier":1.06,"speedMultiplier":1.07},
@@ -150,7 +150,7 @@
       "wave": 9,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 258,
+      "shellBudget": 296,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":12,"spawnId":"trench_3","pathId":"route_3","interval":0.57,"delay":0,"hpMultiplier":1.28,"speedMultiplier":1.13},
         {"enemyType":"stoneclaw","variant":"guard","count":12,"spawnId":"trench_2","pathId":"route_2","interval":0.57,"delay":0.66,"hpMultiplier":1.18,"speedMultiplier":1.13},

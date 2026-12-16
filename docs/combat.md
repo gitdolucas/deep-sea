@@ -28,7 +28,7 @@ Each tower uses a default targeting mode. The player can cycle through modes by 
 | Tideheart Laser | Single lock-on   | Locks onto one target, beam persists until target dies or exits range. L2 locks two. L3 locks three + pierce. |
 | Bubble Shotgun  | Cone direction   | Fires toward the densest cluster in its cone. Does not lock on — aims at a position.                          |
 | Vibration Zone  | Aura (no target) | Affects all enemies within radius. No targeting needed.                                                       |
-| Current Cannon  | Single lock-on   | Fires at one target, projectile pushes on hit.                                                                |
+| Pressure Nautilus | Leads one target | Selects the landing point from the target's predicted movement when firing.                                |
 | Ink Veil        | Aura (no target) | Deploys cloud in radius. No targeting needed.                                                                 |
 | Arc Spine       | Single + chain   | Targets one enemy, then chains to nearest neighbors.                                                          |
 
@@ -60,7 +60,7 @@ Every tower follows this loop:
 | Tideheart Laser | 0.1s (continuous beam, DPS tick rate) | 0.1s | 0.08s                           |
 | Bubble Shotgun  | 1.875s                                | 1.375s | 0.9375s                       |
 | Vibration Zone  | Continuous slow                      | Continuous slow | Continuous slow + 0.5s damage ticks |
-| Current Cannon  | 2.5s                                  | 2.0s | 1.5s                            |
+| Current Cannon  | 3.75s                                 | 2.75s  | 1.875s                        |
 | Ink Veil        | 3.0s (cloud redeploy)                 | 3.0s | Persistent (no cooldown)        |
 | Arc Spine       | 1.5s                                  | 1.2s | 1.0s                            |
 
@@ -77,7 +77,7 @@ Each tower delivers damage differently. This affects how hits are resolved.
 | Tideheart Laser | **Hitscan**    | Instant beam — no travel time. Damage applies immediately per tick.                                                                     |
 | Bubble Shotgun  | **Projectile** | Bubbles travel in a cone spread. Each bubble is an independent projectile with travel time.                                             |
 | Vibration Zone  | **Aura**       | Slows all enemies in radius. L3 adds periodic damage.                                                                                   |
-| Current Cannon  | **Projectile** | Single water blast travels to target. Primary hit: **stun** (path freeze) + render lift + column VFX; splash damage only.               |
+| Pressure Nautilus | **Projectile** | A segmented helix follows a parabolic path. It bursts into particles and leaves a circular field of orbiting mini-vortices on landing.   |
 | Ink Veil        | **Aura**       | Cloud field — debuff applies to all enemies in radius while they're inside.                                                             |
 | Arc Spine       | **Chain**      | First hit is hitscan on primary target. Chain then jumps to nearest enemy within chain range, one jump per frame (fast visual cascade). |
 
@@ -88,9 +88,10 @@ Each tower delivers damage differently. This affects how hits are resolved.
 | Property      | Bubble Shotgun                       | Current Cannon                       |
 | ------------- | ------------------------------------ | ------------------------------------ |
 | Speed         | Medium                               | Fast                                 |
-| Can miss?     | Yes — if target moves out of path    | No — tracks target (homing)          |
-| Collision     | Per-bubble, hits first enemy in path | Single target                        |
-| AOE on impact | L3 only — splash radius on pop       | Splash by level (damage only, no CC) |
+| Can miss?     | Yes — if target moves out of path    | Yes — the landing point is fixed at launch |
+| Collision     | Per-bubble, hits first enemy in path | Impacts the board at the landing point |
+| Range (L1–L3) | 4 / 5 / 6 tiles                      | 3 / 4 / 5 tiles                      |
+| AOE on impact | L3 only — splash radius on pop       | 1.50 / 2.00 / 2.50 tile radius       |
 
 
 ---
@@ -145,7 +146,7 @@ This means a Colossus inside an L3 Ink Veil drops from 8 armor to 3 — every to
 | Tideheart Laser | 2/tick      | 3/tick       | 3/tick (×3 beams)                                  |
 | Bubble Shotgun  | 25/bubble   | 30/bubble    | 35/bubble + 15 splash                              |
 | Vibration Zone  | 0           | 0            | 2/tick (DoT)                                       |
-| Current Cannon  | 12          | 19           | 28 + primary stun/lift (1s, non-Colossus) + splash |
+| Current Cannon  | 12 (center) | 19 (center)  | 28 (center)                                        |
 | Ink Veil        | 0           | 0            | 0 (utility only)                                   |
 | Arc Spine       | 8 (primary) | 10 (primary) | 12 (primary) + 2/tick burn                         |
 
@@ -183,8 +184,7 @@ Towers can apply effects beyond raw damage. Effects have a **source** and a **du
 | **Burn**            | Arc Spine L3                             | 3s after hit                        | Damage per tick, does not stack — refreshes duration                |
 | **Blind**           | Ink Veil (all levels)                    | While in cloud + 0.5s after leaving | Reduces enemy damage to Citadel                                     |
 | **Armor Shred**     | Ink Veil L3                              | While in cloud                      | Flat armor reduction                                                |
-| **Stun**            | Current Cannon (primary hit, all levels) | **1s**                              | Path progress frozen; enemy does not advance along waypoints        |
-| **Lift (visual)**   | Current Cannon primary                   | 1s (matched to stun)                | Render-only Y offset on the enemy sprite (no gameplay displacement) |
+| **Suspension**      | Pressure Nautilus field (all levels)     | While the field is active, then a short descent | Lifts enemies already inside or entering and freezes path progress until landing |
 
 
 ### Slow Values
@@ -209,14 +209,15 @@ Overlapping Vibration Zones apply the strongest slow and share one L3 damage eff
 | L3             | 70%                      |
 
 
-### Current Cannon primary CC
+### Current Cannon impact
 
 
 | Rule                 | Detail                                        |
 | -------------------- | --------------------------------------------- |
-| Stun + lift duration | **1s** on **direct** hit (all levels)         |
-| Splash               | Damage only — **no** stun, lift, or column CC |
-| Colossus             | Takes damage; **immune** to stun/lift         |
+| Field duration | 1.30s / 1.65s / 1.95s for L1 / L2 / L3 |
+| Landing tile | Full damage on impact |
+| Rest of the circular area | 50% damage on impact before armor, rounded down |
+| Enemies entering later | Suspended until the field ends, without impact damage |
 
 
 ---
@@ -258,7 +259,7 @@ Ink Veil L3 shreds 5 armor. Every other tower's damage against armored targets i
 
 ### Combo: Current Cannon + Vibration Zone — "The Loop"
 
-Current Cannon **stuns** the primary target inside (or at the edge of) a Vibration Zone, so they stay in the slow field longer while other DPS piles on. Splash still spreads damage without CC.
+Current Cannon stuns groups inside or at the edge of a Vibration Zone, keeping them in the slow field longer while other towers fire.
 
 **Best against:** Razoreels (stun + slow = time to kill)
 
@@ -276,7 +277,7 @@ Each effect deals 4 damage per second. Vibration damages the whole group inside 
 
 ### Combo: Ink Veil + Current Cannon — "Dark Tide"
 
-Blinded enemies can be **primary-stunned** by the cannon while inside the ink cloud: no path progress during stun, full citadel leak reduction + L3 armor shred where applicable, then follow-up DPS.
+Current Cannon can hold groups inside the ink cloud, giving other towers time to fire while L3 armor shred applies.
 
 **Best against:** Mixed waves (control + debuff layering)
 
@@ -299,19 +300,17 @@ When damage reaches an enemy, it flows through this pipeline:
 ```
 Incoming Hit
   │
-  ├─ 1. Check immunity (Colossus immune to Current Cannon **CC** — stun/lift; damage still applies)
+  ├─ 1. Apply armor: effective_dmg = max(1, damage - current_armor)
   │
-  ├─ 2. Apply armor: effective_dmg = max(1, damage - current_armor)
+  ├─ 2. Subtract HP: current_hp -= effective_dmg
   │
-  ├─ 3. Subtract HP: current_hp -= effective_dmg
+  ├─ 3. Apply status effects (slow, burn, blind, stun, …)
   │
-  ├─ 4. Apply status effects (slow, burn, blind, stun, …)
+  ├─ 4. Trigger hit reaction animation (flash white, shake)
   │
-  ├─ 5. Trigger hit reaction animation (flash white, shake)
+  ├─ 5. Check death: if current_hp <= 0 → enter death sequence
   │
-  ├─ 6. Check death: if current_hp <= 0 → enter death sequence
-  │
-  └─ 7. Update HP bar
+  └─ 6. Update HP bar
 ```
 
 ### Hit Reaction by Enemy
@@ -434,9 +433,9 @@ Main Body HP = 50% of total Colossus HP
 - Destroying a tentacle removes it visually and opens a clear path to the body
 - Tentacles regenerate slowly if not destroyed within 10s of taking damage
 
-### Current Cannon CC immunity
+### Current Cannon impact on the Colossus
 
-The Colossus is **immune to stun/lift** from Current Cannon at all levels but still **takes damage** from the blast. Optional UX: a "RESIST" (CC) popup while damage numbers still appear.
+At all levels, the Pressure Nautilus suspends the Colossus if it is inside the field at impact or enters while the field is active. Armor reduces impact damage as usual.
 
 ### Boss HP Scaling
 
@@ -458,7 +457,7 @@ The Colossus is **immune to stun/lift** from Current Cannon at all levels but st
 | Tideheart Laser | ★★★ Precision killer        | ★☆☆ Wastes single target      | ★★☆ Sustained DPS, L3 pierce    |
 | Bubble Shotgun  | ★☆☆ Too fast, dodges        | ★★★ AOE clears groups         | ★☆☆ Armor blocks most damage    |
 | Vibration Zone  | ★☆☆ L1 too slow, L2+ ok     | ★★☆ Slows + L3 DoT            | ★★★ Slows the unstoppable       |
-| Current Cannon  | ★★★ Stun holds fast targets | ★★☆ Stun + splash             | ★★☆ Damage only (CC immune)     |
+| Current Cannon  | ★★★ Stun holds fast targets | ★★☆ Stun + splash             | ★★☆ Stun + lift                 |
 | Ink Veil        | ★★☆ Reduces leak damage     | ★★☆ Reduces leak damage       | ★★★ L3 armor shred is essential |
 | Arc Spine       | ★☆☆ No chain targets        | ★★★ Chain devastates swarms   | ★☆☆ Only single hit             |
 

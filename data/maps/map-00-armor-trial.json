@@ -5,7 +5,7 @@
   "difficulty": "normal",
   "startingShells": 220,
   "gridSize": [13, 13],
-  "castle": { "position": [6, 1], "hp": 60, "size": [1, 1] },
+  "castle": { "position": [6, 1], "hp": 63, "size": [1, 1] },
   "spawnPoints": [
     { "id": "west-spawn", "position": [3, 11], "pathIds": ["west-lane"] },
     { "id": "east-spawn", "position": [9, 11], "pathIds": ["east-lane"] }

@@ -13,7 +13,7 @@
       11,
       10
     ],
-    "hp": 10,
+    "hp": 13,
     "size": [
       1,
       1
@@ -61,7 +61,7 @@
       "wave": 3,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 266,
+      "shellBudget": 278,
       "groups": [
         {"enemyType":"stoneclaw","variant":"swift","count":7,"spawnId":"trench_3","pathId":"route_3","interval":0.74,"delay":0,"hpMultiplier":0.94,"speedMultiplier":0.98},
         {"enemyType":"stoneclaw","variant":"standard","count":7,"spawnId":"trench_4","pathId":"route_4","interval":0.74,"delay":0.66,"hpMultiplier":0.94,"speedMultiplier":0.98},
@@ -88,7 +88,7 @@
       "wave": 5,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 75,
+      "shellBudget": 80,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":8,"spawnId":"trench_3","pathId":"route_3","interval":0.61,"delay":2.6,"hpMultiplier":1.03,"speedMultiplier":1.02},
         {"enemyType":"stoneclaw","variant":"guard","count":8,"spawnId":"trench_1","pathId":"route_1","interval":0.61,"delay":3.25,"hpMultiplier":0.93,"speedMultiplier":1.02},
@@ -114,7 +114,7 @@
       "wave": 7,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 174,
+      "shellBudget": 207,
       "groups": [
         {"enemyType":"razoreel","variant":"standard","count":7,"spawnId":"trench_2","pathId":"route_2","interval":0.71,"delay":0,"hpMultiplier":1.12,"speedMultiplier":1.07},
         {"enemyType":"stoneclaw","variant":"guard","count":9,"spawnId":"trench_3","pathId":"route_3","interval":0.57,"delay":0,"hpMultiplier":1.02,"speedMultiplier":1.07},
@@ -161,7 +161,7 @@
       "wave": 10,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 135,
+      "shellBudget": 178,
       "groups": [
         {"enemyType":"razoreel","variant":"standard","count":8,"spawnId":"trench_3","pathId":"route_3","interval":0.65,"delay":0,"hpMultiplier":1.26,"speedMultiplier":1.13},
         {"enemyType":"stoneclaw","variant":"heavy","count":11,"spawnId":"trench_4","pathId":"route_4","interval":0.51,"delay":0,"hpMultiplier":1.16,"speedMultiplier":1.13},
@@ -176,7 +176,7 @@
       "wave": 11,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 216,
+      "shellBudget": 239,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"standard","count":1,"spawnId":"trench_1","pathId":"route_1","interval":1,"delay":0,"hpMultiplier":0.87,"speedMultiplier":2.89},
         {"enemyType":"abyssal_colossus","variant":"guard","count":1,"spawnId":"trench_2","pathId":"route_2","interval":1,"delay":1.05,"hpMultiplier":0.87,"speedMultiplier":2.89},
