@@ -67,7 +67,6 @@ export const DEFENSE_LEVEL_MARKER = {
   offsetX: 0.303,
   offsetZ: 0.38,
   pitch: -Math.PI / 4,
-  renderOrder: Infinity,
   stone: {
     width: 0.38,
     depth: 0.228,

@@ -6,6 +6,54 @@ import { DEFENSE_TOWER_ANCHOR_Y } from "./defense-tower-visuals.js";
 
 // Three immutable textures serve all defenses across missions.
 const textures = new Map<DefenseLevel, THREE.CanvasTexture>();
+const lastStencilRef = new WeakMap<THREE.WebGLRenderer, number>();
+const markerRenderOrder = 1;
+const actorRenderOrder = 2;
+type TowerDraw = {
+  part: THREE.Object3D;
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+  group: THREE.GeometryGroup;
+};
+
+/** Draw solid actors after markers, so the markers cannot cover their silhouettes. */
+export function prioritizeActorOverLevelMarkers(root: THREE.Object3D): void {
+  root.traverse((part) => {
+    if (!(part instanceof THREE.Mesh)) return;
+    const materials = Array.isArray(part.material) ? part.material : [part.material];
+    if (materials.some((material) => !material.transparent)) {
+      part.renderOrder = Math.max(part.renderOrder, actorRenderOrder);
+    }
+  });
+}
+
+function nextStencilRef(renderer: THREE.WebGLRenderer): number {
+  const previous = lastStencilRef.get(renderer) ?? 0;
+  const next = previous === 255 ? 1 : previous + 1;
+  if (previous === 255) renderer.clearStencil();
+  lastStencilRef.set(renderer, next);
+  return next;
+}
+
+/** Mark only the tower pixels that survived the opaque scene's depth test. */
+function drawTowerMask(
+  renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera,
+  draws: readonly TowerDraw[], ref: number,
+): void {
+  for (const { part, geometry, material, group } of draws) {
+    const { colorWrite, depthFunc, stencilWrite, stencilFunc, stencilRef, stencilZPass } = material;
+    try {
+      Object.assign(material, {
+        colorWrite: false, depthWrite: false, depthFunc: THREE.EqualDepth,
+        stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilRef: ref,
+        stencilZPass: THREE.ReplaceStencilOp,
+      });
+      renderer.renderBufferDirect(camera, scene, geometry, material, part, group);
+    } finally {
+      Object.assign(material, { colorWrite, depthWrite: true, depthFunc, stencilWrite, stencilFunc, stencilRef, stencilZPass });
+    }
+  }
+}
 
 function textureForLevel(level: DefenseLevel): THREE.CanvasTexture {
   const cached = textures.get(level);
@@ -77,24 +125,25 @@ function createStoneGeometry(): THREE.ExtrudeGeometry {
   return geometry;
 }
 
-/** Cell-mounted stone totem with a level panel that draws over defense geometry. */
+/** Cell-mounted stone totem with an inset level panel. */
 export class DefenseLevelMarker extends THREE.Group {
+  private readonly stone: THREE.Mesh<THREE.ExtrudeGeometry, THREE.MeshStandardMaterial>;
   private readonly panel: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly towerDraws: TowerDraw[] = [];
+  private towerRenderFrame = -1;
 
-  constructor(private level: DefenseLevel) {
+  constructor(private level: DefenseLevel, tower: THREE.Object3D) {
     super();
     this.name = "Defense level totem";
-    this.renderOrder = STYLE.renderOrder;
     this.position.set(STYLE.offsetX, MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y, STYLE.offsetZ);
+    this.setTower(tower);
 
-    const stone = new THREE.Mesh(
+    this.stone = new THREE.Mesh(
       createStoneGeometry(),
       new THREE.MeshStandardMaterial({
         vertexColors: true,
         flatShading: true,
         roughness: 1,
-        transparent: true,
-        depthTest: false,
         depthWrite: false,
       }),
     );
@@ -102,18 +151,74 @@ export class DefenseLevelMarker extends THREE.Group {
       new THREE.PlaneGeometry(STYLE.panel.width, STYLE.panel.height),
       new THREE.MeshBasicMaterial({
         map: textureForLevel(level),
-        transparent: true,
-        depthTest: false,
+        alphaTest: 0.5,
+        alphaToCoverage: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        forceSinglePass: true,
         toneMapped: false,
       }),
     );
     this.panel.rotation.x = STYLE.pitch;
     this.panel.position.y = STYLE.stone.crownY + STYLE.panel.surfaceOffset;
-    this.panel.renderOrder = 1;
-    this.add(stone, this.panel);
+    this.stone.renderOrder = markerRenderOrder;
+    this.panel.renderOrder = markerRenderOrder;
+    this.add(this.stone, this.panel);
+
+    // Run the owner-only redraw after opaque actors and before transparent bars and attacks.
+    this.stone.geometry.computeBoundingSphere();
+    const passGeometry = new THREE.BufferGeometry();
+    passGeometry.boundingSphere = this.stone.geometry.boundingSphere!.clone();
+    const pass = new THREE.Mesh(passGeometry, new THREE.MeshBasicMaterial({ transparent: true }));
+    pass.onBeforeRender = (renderer, scene, camera) => this.drawOverTower(renderer, scene, camera);
+    const beforeEffects = new THREE.Group();
+    beforeEffects.renderOrder = -Infinity;
+    beforeEffects.add(pass);
+    this.add(beforeEffects);
+  }
+
+  setTower(tower: THREE.Object3D): void {
+    this.towerDraws.length = 0;
+    this.towerRenderFrame = -1;
+    prioritizeActorOverLevelMarkers(tower);
+    if (tower instanceof THREE.Sprite) {
+      // Cutout fallback sprites participate in the same depth and stencil passes as models.
+      tower.renderOrder = actorRenderOrder;
+      tower.material.transparent = false;
+      tower.material.alphaToCoverage = true;
+      tower.material.depthWrite = true;
+      tower.material.needsUpdate = true;
+    }
+    tower.traverse((part) => {
+      if (!(part instanceof THREE.Mesh || part instanceof THREE.Sprite)) return;
+      const afterRender = part.onAfterRender;
+      part.onAfterRender = (renderer, scene, camera, geometry, material, group) => {
+        afterRender.call(part, renderer, scene, camera, geometry, material, group);
+        if (material.transparent || !material.depthTest || !material.depthWrite) return;
+        if (this.towerRenderFrame !== renderer.info.render.frame) {
+          this.towerDraws.length = 0;
+          this.towerRenderFrame = renderer.info.render.frame;
+        }
+        // Three passes a geometry draw group here, despite the callback's Object3D.Group type.
+        this.towerDraws.push({ part, geometry, material, group: group as unknown as THREE.GeometryGroup });
+      };
+    });
+  }
+
+  private drawOverTower(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {
+    if (this.towerRenderFrame !== renderer.info.render.frame) return;
+    const ref = nextStencilRef(renderer);
+    drawTowerMask(renderer, scene, camera, this.towerDraws, ref);
+    for (const part of [this.stone, this.panel]) {
+      const { material } = part;
+      try {
+        Object.assign(material, {
+          depthTest: false, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: ref,
+        });
+        renderer.renderBufferDirect(camera, scene, part.geometry, material, part, null!);
+      } finally {
+        Object.assign(material, { depthTest: true, stencilWrite: false });
+      }
+    }
   }
 
   setLevel(level: DefenseLevel): void {

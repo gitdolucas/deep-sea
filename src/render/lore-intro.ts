@@ -22,13 +22,13 @@ export function mountLoreIntro(menu: HTMLElement, onFinish: () => void): boolean
   const replay = menu.querySelector<HTMLButtonElement>("#btnReplayLore");
   if (!replay) return false;
   replay.hidden = false;
-  replay.addEventListener("click", () => showLoreIntro(replay, onFinish));
+  replay.addEventListener("click", () => showLoreIntro(replay, onFinish, true));
   if (hasSeenLoreIntro()) return false;
   showLoreIntro(menu, onFinish);
   return true;
 }
 
-function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void): void {
+function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void, replaying = false): void {
   const dialog = document.createElement("dialog");
   dialog.className = "lore-intro";
   dialog.setAttribute("aria-label", "Deep Abyss intro");
@@ -36,7 +36,17 @@ function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void): void {
     <div class="lore-intro__scene" aria-hidden="true"></div>
     <div class="lore-intro__mist" aria-hidden="true"></div>
     <div class="lore-intro__grade" aria-hidden="true"></div>
-    <p class="lore-intro__loading" role="status">Loading intro…</p>
+    <p class="lore-intro__loading" role="status" hidden>Loading intro…</p>
+    <div class="lore-intro__entry" hidden>
+      <img class="lore-intro__cover" alt="Deep Abyss TD" width="1600" height="840" />
+      <p class="lore-intro__entry-title" aria-hidden="true">Deep<br />Abyss <span>TD</span></p>
+      <div class="lore-intro__entry-action">
+        <button class="lore-intro__begin" type="button" aria-describedby="lore-intro-entry-hint">
+          Begin descent <span aria-hidden="true">↓</span>
+        </button>
+        <p id="lore-intro-entry-hint">Opening plays with sound</p>
+      </div>
+    </div>
     <div class="lore-intro__intertitle" hidden>
       <p class="lore-intro__copy" aria-hidden="true"><span class="lore-intro__typed"><span></span><mark></mark><span></span></span><span class="lore-intro__remaining"></span></p>
       <div class="lore-intro__transcript" hidden></div>
@@ -48,6 +58,8 @@ function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void): void {
   const mount = dialog.querySelector<HTMLElement>(".lore-intro__scene")!;
   const mist = dialog.querySelector<HTMLElement>(".lore-intro__mist")!;
   const loading = dialog.querySelector<HTMLElement>(".lore-intro__loading")!;
+  const entry = dialog.querySelector<HTMLElement>(".lore-intro__entry")!;
+  const start = dialog.querySelector<HTMLButtonElement>(".lore-intro__begin")!;
   const intertitle = dialog.querySelector<HTMLElement>(".lore-intro__intertitle")!;
   const typed = dialog.querySelector<HTMLElement>(".lore-intro__typed")!;
   const [before, highlight, after] = typed.children;
@@ -195,39 +207,60 @@ function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void): void {
   }, { signal });
   document.body.append(dialog);
   dialog.showModal();
-  if (reducedMotion.matches) {
-    showTranscript();
-    return;
+  function begin(): void {
+    entry.hidden = true;
+    if (reducedMotion.matches) {
+      showTranscript();
+      return;
+    }
+    loading.hidden = false;
+    skip.focus({ preventScroll: true });
+
+    reducedMotion.addEventListener("change", ({ matches }) => {
+      if (matches) showTranscript();
+    }, { signal });
+
+    try {
+      narration = prepareLoreNarration(LORE_INTERTITLES.map(({ clip }) => clip));
+    } catch {
+      // Text and the cinematic remain available without audio output.
+    }
+
+    void import("./lore-intro-scene.js").then(async ({ playLoreScene }) => {
+      if (signal.aborted || dialog.dataset.beat === "transcript") return;
+      const cleanup = await playLoreScene(mount, signal, (time, beat) => {
+        loading.hidden = true;
+        dialog.dataset.beat = beat;
+        mist.style.opacity = String(Math.max(0, 1 - time / 5.4));
+        fade.style.opacity = String(Math.max(0, (time - LORE_FADE_START) / (LORE_END - LORE_FADE_START)));
+        const cue = LORE_INTERTITLES[nextCue];
+        if (cue && time >= cue.time) {
+          nextCue++;
+          return showIntertitle(cue);
+        }
+      }, finish, showTranscript);
+      if (signal.aborted || dialog.dataset.beat === "transcript") cleanup?.();
+      else dispose = cleanup;
+    }).catch((error: unknown) => {
+      if (signal.aborted) return;
+      console.warn("[deep-sea] Cinematic unavailable.", error);
+      showTranscript();
+    });
   }
 
-  reducedMotion.addEventListener("change", ({ matches }) => {
-    if (matches) showTranscript();
-  }, { signal });
-
-  try {
-    narration = prepareLoreNarration(LORE_INTERTITLES.map(({ clip }) => clip));
-  } catch {
-    // Text and the cinematic remain available without audio output.
+  if (replaying) begin();
+  else {
+    const cover = entry.querySelector("img")!;
+    cover.sizes = "max(100vw, 190.48dvh)";
+    cover.srcset = [
+      "/assets/splash/deep-abyss-entry-800.webp 800w",
+      "/assets/splash/deep-abyss-entry-1600.webp 1600w",
+      "/assets/splash/deep-abyss-entry-3840.webp 3840w",
+    ].join(", ");
+    cover.src = "/assets/splash/deep-abyss-entry-1600.webp";
+    if (reducedMotion.matches) dialog.querySelector("#lore-intro-entry-hint")!.textContent = "Read the opening story";
+    entry.hidden = false;
+    start.addEventListener("click", begin, { once: true, signal });
+    start.focus({ preventScroll: true });
   }
-
-  void import("./lore-intro-scene.js").then(async ({ playLoreScene }) => {
-    if (signal.aborted || dialog.dataset.beat === "transcript") return;
-    const cleanup = await playLoreScene(mount, signal, (time, beat) => {
-      loading.hidden = true;
-      dialog.dataset.beat = beat;
-      mist.style.opacity = String(Math.max(0, 1 - time / 5.4));
-      fade.style.opacity = String(Math.max(0, (time - LORE_FADE_START) / (LORE_END - LORE_FADE_START)));
-      const cue = LORE_INTERTITLES[nextCue];
-      if (cue && time >= cue.time) {
-        nextCue++;
-        return showIntertitle(cue);
-      }
-    }, finish, showTranscript);
-    if (signal.aborted || dialog.dataset.beat === "transcript") cleanup?.();
-    else dispose = cleanup;
-  }).catch((error: unknown) => {
-    if (signal.aborted) return;
-    console.warn("[deep-sea] Cinematic unavailable.", error);
-    showTranscript();
-  });
 }

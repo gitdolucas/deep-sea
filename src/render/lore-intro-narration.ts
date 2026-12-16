@@ -12,7 +12,8 @@ export function prepareLoreNarration(files: readonly string[]) {
   if (typeof AudioContext === "undefined") return;
   const context = new AudioContext();
   const downloads = new AbortController();
-  void context.resume().catch(() => {});
+  // Request playback permission during the click that begins or replays the intro.
+  const ready = context.resume().catch(() => {});
 
   const clips = new Map(files.map((file) => [file, load(file)]));
 
@@ -27,13 +28,13 @@ export function prepareLoreNarration(files: readonly string[]) {
 
   return {
     async play(file: string, signal: AbortSignal): Promise<LorePlayback | undefined> {
-      if (signal.aborted || context.state !== "running") return;
+      if (signal.aborted) return;
       const clip = clips.get(file);
       if (!clip) return;
 
       let timeout: number | undefined;
       const buffer = await Promise.race([
-        clip,
+        Promise.all([ready, clip]).then(([, decoded]) => decoded),
         new Promise<undefined>((resolve) => {
           timeout = window.setTimeout(resolve, MAX_CLIP_WAIT_MS);
         }),

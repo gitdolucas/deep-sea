@@ -146,7 +146,7 @@ import { EnemyTrails } from "./enemy-trails.js";
 import { GAMEPLAY_TIPS } from "./gameplay-tips.js";
 import { ArmoryThumbnails } from "./armory-thumbnails.js";
 import { DefenseCellUi, usesTargetPriority } from "./defense-cell-ui.js";
-import { DefenseLevelMarker } from "./defense-level-marker.js";
+import { DefenseLevelMarker, prioritizeActorOverLevelMarkers } from "./defense-level-marker.js";
 import { SpawnWavePreview } from "./spawn-wave-preview.js";
 import {
   mountDefenseCardIcon,
@@ -692,7 +692,7 @@ export class GameApp {
     this.armoryExpanded = this.readArmoryExpandedInitial();
     this.missionBarExpanded = this.readMissionBarExpandedInitial();
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
     this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(captureSize ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(
@@ -3778,6 +3778,7 @@ export class GameApp {
       armored,
       variant,
     );
+    prioritizeActorOverLevelMarkers(visual.root);
     this.cartoonOutline.apply(visual.root);
     return visual;
   }
@@ -4198,10 +4199,11 @@ export class GameApp {
           disposeObject3DTree(vis.tower);
           vis.tower = tower;
           vis.towerLevel = towerLevel;
+          vis.levelMarker.setTower(tower);
           vis.root.add(tower);
         } else {
           const root = new THREE.Group();
-          const levelMarker = new DefenseLevelMarker(d.level);
+          const levelMarker = new DefenseLevelMarker(d.level, tower);
           const bar = makeBarBillboard(
             0.44,
             0.062,
