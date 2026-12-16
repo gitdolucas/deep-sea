@@ -30,6 +30,7 @@ type WallFace = {
   highA: Vertex;
   highB: Vertex;
   outward: GridPos;
+  hasFlatTop: boolean;
   region?: TerrainRegion;
 };
 
@@ -59,6 +60,7 @@ export function makeTerrainWalls(
   for (let x = -1; x <= width; x++) {
     for (let z = -1; z <= depth; z++) {
       const region = regions[x]?.[z];
+      const hasFlatTop = x >= 0 && x < width && z >= 0 && z < depth && !region?.slope;
       for (const [dx, dz] of TERRAIN_EDGES) {
         const neighbor = regions[x + dx]?.[z + dz];
         if (neighbor === region) continue;
@@ -88,7 +90,7 @@ export function makeTerrainWalls(
         const highA = vertex(t0, aTop, bTop);
         const highB = vertex(t1, aTop, bTop);
         positions.push(...lowA, ...highB, ...lowB, ...lowA, ...highA, ...highB);
-        addFace?.({ lowA, lowB, highA, highB, outward: [dx, dz], region });
+        addFace?.({ lowA, lowB, highA, highB, outward: [dx, dz], hasFlatTop, region });
         const tone = 0.8 + ((x * 7 + z * 3) % 5) * 0.08;
         const upper = (region?.rock ? ROCK_COLOR : CLIFF_COLOR).clone().multiplyScalar(tone);
         const lower = upper.clone().multiplyScalar(0.52);
@@ -174,6 +176,12 @@ function appendWallCourses(
 
   for (let course = 0; course < courses; course++) {
     const geo = part.geometry.clone();
+    const stoneUv = geo.getAttribute("uv1");
+    if (stoneUv) {
+      // The secondary UV set colors the sand lip as shale on covered courses.
+      if (!wall.hasFlatTop || course < courses - 1) geo.setAttribute("uv", stoneUv);
+      geo.deleteAttribute("uv1");
+    }
     const points = geo.getAttribute("position");
     for (let i = 0; i < points.count; i++) {
       const t = THREE.MathUtils.lerp(first, last, points.getX(i) + 0.5);

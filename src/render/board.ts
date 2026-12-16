@@ -99,7 +99,6 @@ const TOP_CAP_OFFSET = 0.002;
 const TOP_PLANE = new THREE.PlaneGeometry(1, 1);
 export const MAP_TILE_SURFACE_Y = CELL_BOX.parameters.height + TOP_CAP_OFFSET;
 export const MAP_SAND_SURFACE_Y = MAP_TILE_SURFACE_Y - MAP_SAND_BORDER.drop;
-const ROCK_TOP_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x385263, roughness: 0.94 });
 const PICK_ONLY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
 
 const SPAWN_FLOOR_RADIUS = 0.35;
@@ -232,6 +231,10 @@ export function buildMapBoard(
   const topMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
   const labelTextureCache = new Map<string, THREE.CanvasTexture>();
   const labelSpriteMaterialCache = new Map<string, THREE.SpriteMaterial>();
+  const pillarSand = options?.tileModels?.get("sand-a")?.floor.find(({ material }) => material.map)?.material.map;
+  const pillarTopMaterial = pillarSand && doc.terrain?.some(({ rock }) => rock)
+    ? new THREE.MeshStandardMaterial({ map: pillarSand, roughness: 0.94 })
+    : undefined;
 
   const topMaterialFor = (
     surface: MapCellSurface,
@@ -335,7 +338,8 @@ export function buildMapBoard(
         }
         modelTiles.set(cell, tile);
       } else if (!ramp) {
-        const topCap = new THREE.Mesh(spawn ? SPAWN_CAP : TOP_PLANE, rock ? ROCK_TOP_MATERIAL : topMaterialFor(floor));
+        const topMaterial = rock && pillarTopMaterial ? pillarTopMaterial : topMaterialFor(floor);
+        const topCap = new THREE.Mesh(spawn ? SPAWN_CAP : TOP_PLANE, topMaterial);
         topCap.name = "cell_top_cap";
         topCap.rotation.x = -Math.PI / 2;
         topCap.position.y = halfLift + TOP_CAP_OFFSET;
@@ -441,6 +445,7 @@ export function buildMapBoard(
       if (piece instanceof THREE.Mesh) piece.geometry.dispose();
     });
     for (const top of rampTops.values()) top.dispose();
+    pillarTopMaterial?.dispose();
     for (const mat of topMaterialCache.values()) mat.dispose();
     for (const tex of topTextureCache.values()) tex.dispose();
     for (const mat of labelSpriteMaterialCache.values()) mat.dispose();
