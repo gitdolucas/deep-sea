@@ -33,14 +33,18 @@ describe("terrain dither", () => {
     camera.lookAt(0, 0, 0);
     const target = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.4), new THREE.MeshBasicMaterial());
     target.position.set(0, MAP_TILE_SURFACE_Y + 0.23, 0);
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.11, 0.12), target.material);
+    marker.position.set(0.31, MAP_TILE_SURFACE_Y + 0.083, 0.42);
     const pointer = new THREE.Vector2(200, 200);
     const state = shader.uniforms.terrainDitherParams!.value as THREE.Vector4;
     const circle = shader.uniforms.terrainDitherCircle!.value as THREE.Vector3;
 
     dither.beginFrame(renderer, camera, pointer);
-    dither.consider(camera, target.position, [target], true);
+    dither.consider(camera, target.position, [target, marker], true);
     expect(state.x).toBeGreaterThan(0);
-    expect(circle.z).toBeGreaterThan(4);
+    expect(circle.z).toBeLessThan(40);
+    const markerPixel = marker.position.clone().project(camera).addScalar(1).multiplyScalar(200);
+    expect(Math.hypot(markerPixel.x - circle.x, markerPixel.y - circle.y)).toBeLessThan(circle.z);
     expect(shader.fragmentShader).toContain("length(gl_FragCoord.xy - terrainDitherCircle.xy)");
 
     target.position.set(0, MAP_TILE_SURFACE_Y + 1.23, 1);
@@ -50,6 +54,7 @@ describe("terrain dither", () => {
 
     dither.dispose();
     expect(floor.material).toBe(original);
+    marker.geometry.dispose();
     target.geometry.dispose();
     target.material.dispose();
     floor.geometry.dispose();

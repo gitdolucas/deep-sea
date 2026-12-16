@@ -3810,7 +3810,7 @@ export class GameApp {
     if (this.placementType !== null) {
       const cell = this.placementDisplayCellForPreview();
       if (cell && this.placementHoverCell && this.placementGhostGroup.visible) {
-        dither.consider(this.camera, this.placementGhostGroup.position, [this.placementGhostGroup, this.placementFootprintGroup], true);
+        dither.consider(this.camera, this.placementGhostGroup.position, [this.placementGhostGroup], true);
       }
       return;
     }

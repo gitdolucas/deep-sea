@@ -4,8 +4,8 @@ import type { MapDocument } from "../game/map-types.js";
 import { MAP_TILE_SURFACE_Y, mapGridOrigin, type MapBoard } from "./board.js";
 
 const HOVER_PADDING_PX = 18;
-const CLEAR_PADDING_PX = 4;
-const DITHER_EDGE_PX = 13;
+const CLEAR_PADDING_PX = 3;
+const DITHER_EDGE_PX = 9;
 const DITHER_PIXEL_PX = 2.5;
 const GROUND_CLEARANCE = 0.008;
 const OCCLUSION_SAMPLE_INSET = 0.18;
@@ -46,6 +46,8 @@ export class TerrainDither {
   private readonly bounds = new THREE.Box3();
   private readonly pixelMin = new THREE.Vector3();
   private readonly pixelMax = new THREE.Vector3();
+  private readonly projectedCorners: THREE.Vector2[] = [];
+  private cornerCount = 0;
   private readonly point = new THREE.Vector3();
   private readonly spriteScale = new THREE.Vector3();
   private readonly spritePosition = new THREE.Vector3();
@@ -131,36 +133,20 @@ export class TerrainDither {
     }
 
     this.bounds.makeEmpty();
-    for (const part of parts) {
-      if (!part.visible) continue;
-      this.bounds.expandByObject(part);
-      part.traverseVisible((obj) => {
-        if (!(obj instanceof THREE.Sprite)) return;
-        obj.getWorldPosition(this.spritePosition);
-        obj.getWorldScale(this.spriteScale);
-        // Billboard geometry faces the camera, independently of its object matrix.
-        for (const x of [-obj.center.x, 1 - obj.center.x]) {
-          for (const y of [-obj.center.y, 1 - obj.center.y]) {
-            this.point.copy(this.spritePosition).addScaledVector(this.cameraRight, x * this.spriteScale.x)
-              .addScaledVector(this.cameraUp, y * this.spriteScale.y);
-            this.bounds.expandByPoint(this.point);
-          }
-        }
-      });
-    }
-    if (this.bounds.isEmpty()) return;
     this.pixelMin.setScalar(Infinity);
     this.pixelMax.setScalar(-Infinity);
-    const { min, max } = this.bounds;
-    for (const x of [min.x, max.x]) {
-      for (const y of [min.y, max.y]) {
-        for (const z of [min.z, max.z]) {
-          this.projectToBuffer(this.point.set(x, y, z), camera);
-          this.pixelMin.min(this.point);
-          this.pixelMax.max(this.point);
-        }
-      }
+    this.cornerCount = 0;
+    for (const part of parts) {
+      if (!part.visible) continue;
+      part.updateWorldMatrix(true, false);
+      // Skinned meshes refresh their bind transform in updateMatrixWorld.
+      part.updateMatrixWorld(true);
+      part.traverseVisible((obj) => {
+        if (obj instanceof THREE.Mesh) this.projectMeshCorners(obj, camera);
+        else if (obj instanceof THREE.Sprite) this.projectSpriteCorners(obj, camera);
+      });
     }
+    if (this.cornerCount === 0) return;
     const centerX = (this.pixelMin.x + this.pixelMax.x) / 2;
     const centerY = (this.pixelMin.y + this.pixelMax.y) / 2;
     const halfWidth = this.pixelMax.x - centerX;
@@ -174,10 +160,60 @@ export class TerrainDither {
     const ground = this.groundAt(location.x, location.z);
     if (!this.isOccluded(ground)) return;
     this.nearestDistance = distance;
-    const radius = Math.hypot(halfWidth, halfHeight) + CLEAR_PADDING_PX * this.pixelRatio;
-    this.circle.value.set(centerX, centerY, radius);
+    let radiusSquared = 0;
+    for (let i = 0; i < this.cornerCount; i++) {
+      const { x, y } = this.projectedCorners[i]!;
+      radiusSquared = Math.max(radiusSquared, (x - centerX) ** 2 + (y - centerY) ** 2);
+    }
+    this.circle.value.set(centerX, centerY, Math.sqrt(radiusSquared) + CLEAR_PADDING_PX * this.pixelRatio);
     this.params.value.set(this.pixelMax.z, ground + GROUND_CLEARANCE,
       DITHER_EDGE_PX * this.pixelRatio, DITHER_PIXEL_PX * this.pixelRatio);
+  }
+
+  private projectMeshCorners(mesh: THREE.Mesh, camera: THREE.Camera): void {
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    if (!mesh.geometry.hasAttribute("position") || !materials.some((material) => material.visible && material.opacity > 0)) return;
+    const shape = mesh instanceof THREE.SkinnedMesh || mesh instanceof THREE.InstancedMesh ? mesh : mesh.geometry;
+    if (!shape.boundingBox) shape.computeBoundingBox();
+    const box = shape.boundingBox;
+    if (!box || box.isEmpty()) return;
+    const { min, max } = box;
+    // Project each local box before combining them, avoiding empty corners around the full tower.
+    for (const x of [min.x, max.x]) {
+      for (const y of [min.y, max.y]) {
+        for (const z of [min.z, max.z]) {
+          this.point.set(x, y, z).applyMatrix4(mesh.matrixWorld);
+          this.recordCorner(camera);
+        }
+      }
+    }
+  }
+
+  private projectSpriteCorners(sprite: THREE.Sprite, camera: THREE.Camera): void {
+    if (!sprite.material.visible || sprite.material.opacity <= 0) return;
+    sprite.getWorldPosition(this.spritePosition);
+    sprite.getWorldScale(this.spriteScale);
+    const cos = Math.cos(sprite.material.rotation);
+    const sin = Math.sin(sprite.material.rotation);
+    for (const x of [-sprite.center.x, 1 - sprite.center.x]) {
+      for (const y of [-sprite.center.y, 1 - sprite.center.y]) {
+        const u = x * this.spriteScale.x;
+        const v = y * this.spriteScale.y;
+        this.point.copy(this.spritePosition).addScaledVector(this.cameraRight, u * cos - v * sin)
+          .addScaledVector(this.cameraUp, u * sin + v * cos);
+        this.recordCorner(camera);
+      }
+    }
+  }
+
+  private recordCorner(camera: THREE.Camera): void {
+    this.bounds.expandByPoint(this.point);
+    this.projectToBuffer(this.point, camera);
+    this.pixelMin.min(this.point);
+    this.pixelMax.max(this.point);
+    const corner = this.projectedCorners[this.cornerCount] ??= new THREE.Vector2();
+    corner.set(this.point.x, this.point.y);
+    this.cornerCount++;
   }
 
   private projectToBuffer(point: THREE.Vector3, camera: THREE.Camera): void {
