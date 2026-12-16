@@ -458,6 +458,7 @@ export function buildMapBoard(
     terrainKit?.root.traverse((piece) => {
       if (piece instanceof THREE.Mesh) piece.geometry.dispose();
     });
+    for (const material of terrainKit?.rampMaterials ?? []) material.dispose();
     for (const top of rampTops.values()) top.dispose();
     pillarTopMaterial?.dispose();
     for (const mat of topMaterialCache.values()) mat.dispose();

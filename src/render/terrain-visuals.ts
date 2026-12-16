@@ -4,6 +4,7 @@ import { regionHeightAt } from "../game/map-terrain.js";
 import type { MapDocument, TerrainRegion } from "../game/map-types.js";
 import type { MapTileModels, MapTilePart } from "./map-tile-models.js";
 import type { GridPos } from "../game/types.js";
+import { tileRampTread } from "./ramp-tread-geometry.js";
 
 const CLIFF_COLOR = new THREE.Color(0x345970);
 const ROCK_COLOR = new THREE.Color(0x304251);
@@ -133,6 +134,7 @@ function widenRamp(geometry: THREE.BufferGeometry, width: number): void {
 function fitRamp(
   region: TerrainRegion,
   part: MapTilePart,
+  material: THREE.MeshStandardMaterial,
   gridSize: GridPos,
   baseY: number,
 ): THREE.Mesh {
@@ -144,7 +146,8 @@ function fitRamp(
   const center = region.position[across] + (region.size[across] - 1) / 2;
   const geometry = part.geometry.clone();
   if (region.size[across] > 1) widenRamp(geometry, region.size[across]);
-  const ramp = new THREE.Mesh(geometry, part.material);
+  tileRampTread(geometry, region.size[across], region.size[along]);
+  const ramp = new THREE.Mesh(geometry, material);
   const x = along === 0 ? lowEdge : center;
   const z = along === 1 ? lowEdge : center;
   ramp.position.set(x - (gridSize[0] - 1) / 2, baseY + Math.min(region.height, slope.endHeight), z - (gridSize[1] - 1) / 2);
@@ -214,13 +217,20 @@ export function makeTerrainKit(
   root.name = "terrain_glb_kit";
   const rampRegions = new Set<TerrainRegion>();
   const rampBases = new Map<TerrainRegion, number>();
+  const rampMaterials = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
   for (const region of doc.terrain) {
     const { slope } = region;
     if (!slope || Math.abs(slope.endHeight - region.height) !== 1) continue;
     const run = region.size[slope.axis === "x" ? 0 : 1];
     const part = run === 2 ? short : run === 3 ? long : undefined;
     if (!part) continue;
-    const ramp = fitRamp(region, part, doc.gridSize, baseY);
+    let material = rampMaterials.get(part.material);
+    if (!material) {
+      material = part.material.clone();
+      material.vertexColors = true;
+      rampMaterials.set(part.material, material);
+    }
+    const ramp = fitRamp(region, part, material, doc.gridSize, baseY);
     rampRegions.add(region);
     rampBases.set(region, ramp.position.y);
     root.add(ramp);
@@ -239,5 +249,5 @@ export function makeTerrainKit(
     wall.raycast = () => {};
     root.add(wall);
   }
-  return { root, rampRegions, terrainWalls };
+  return { root, rampRegions, terrainWalls, rampMaterials: [...rampMaterials.values()] };
 }
