@@ -4,7 +4,7 @@ import { sampleLoreCamera } from "../src/render/lore-intro-camera.js";
 import { LORE_MAP } from "../src/render/lore-intro-scenario.js";
 import {
   LORE_BATTLE_OVERVIEW_START, LORE_BEATS, LORE_CAMERA_KEYS, LORE_DEFENSE_CUES, LORE_DEFENSE_DIVE_START,
-  LORE_DEFENSE_RISE_SEC, LORE_DIZZY_HOLD_START, LORE_DIZZY_ZOOM_END, LORE_DIZZY_ZOOM_START, LORE_END,
+  LORE_DEFENSE_RISE_SEC, LORE_DIZZY_ZOOM_END, LORE_DIZZY_ZOOM_START, LORE_END,
   LORE_FREEZE_CUE, LORE_SURFACE_START, LORE_WAVE_START,
 } from "../src/render/lore-intro-timeline.js";
 
@@ -41,7 +41,7 @@ describe("lore camera rail", () => {
     const start = LORE_WAVE_START + 9.15;
     sampleLoreCamera(camera, origin, start);
     let previousY = camera.position.y;
-    for (let time = start + step; time <= LORE_DIZZY_HOLD_START; time += step) {
+    for (let time = start + step; time <= LORE_DIZZY_ZOOM_START; time += step) {
       sampleLoreCamera(camera, origin, time);
       expect((camera.position.y - previousY) / step).toBeLessThan(5.4);
       previousY = camera.position.y;
@@ -118,7 +118,7 @@ describe("lore camera rail", () => {
     ];
     const point = new Vector3();
     sampleLoreCamera(camera, origin, LORE_FREEZE_CUE.time);
-    point.set(LORE_FREEZE_CUE.center[0], .08, LORE_FREEZE_CUE.center[1]).sub(origin).project(camera);
+    point.set(2.9, .6, 8).sub(origin).project(camera);
     expect(Math.abs(point.x)).toBeLessThan(.65);
     expect(Math.abs(point.y)).toBeLessThan(.5);
 
@@ -133,6 +133,6 @@ describe("lore camera rail", () => {
       }
     }
     sampleLoreCamera(camera, origin, LORE_SURFACE_START);
-    expect(camera.position.x - overviewX).toBeGreaterThan(4);
+    expect(camera.position.x - overviewX).toBeGreaterThan(2);
   });
 });

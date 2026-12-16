@@ -242,7 +242,7 @@ function launchPlaytest(): void {
   try {
     const id = beginMapPlaytest(sessionStorage, doc);
     if (!id) return;
-    location.assign(`/?mapPlaytest=${encodeURIComponent(id)}`);
+    location.assign(`/play?mapPlaytest=${encodeURIComponent(id)}`);
   } catch {
     message("O navegador não conseguiu guardar o rascunho para o teste.");
   }
@@ -282,7 +282,7 @@ function renderLibrary(): void {
     for (const map of maps) {
       const item = element("div", "editor-library-map");
       const play = element("a", "editor-small", "Jogar");
-      play.href = `/?customMap=${encodeURIComponent(map.id)}`;
+      play.href = `/play?customMap=${encodeURIComponent(map.id)}`;
       const edit = button("Editar", () => {
         const current = loadLocalMap(localStorage, map.id);
         if (current && confirmReplaceDraft()) loadDocument(current);

@@ -1,5 +1,5 @@
-import { MathUtils, type PerspectiveCamera, type Vector3 } from "three";
-import { LORE_CAMERA_KEYS, LORE_END } from "./lore-intro-timeline.js";
+import { MathUtils, type PerspectiveCamera, type Vector2, type Vector3 } from "three";
+import { LORE_CAMERA_KEYS, LORE_EEL_FOLLOW_START, LORE_END, LORE_FREEZE_CUE } from "./lore-intro-timeline.js";
 
 const times = LORE_CAMERA_KEYS.map(({ time }) => time);
 
@@ -48,7 +48,7 @@ for (const { yaw } of headings) {
 const yaw = makeChannel(unwrappedYaw);
 const pitch = makeChannel(headings.map((heading) => heading.pitch));
 
-export function sampleLoreCamera(camera: PerspectiveCamera, origin: Vector3, seconds: number): void {
+export function sampleLoreCamera(camera: PerspectiveCamera, origin: Vector3, seconds: number, eel?: Vector2): void {
   const time = MathUtils.clamp(seconds, 0, LORE_END);
   const index = times.findIndex((key) => key > time);
   const i = index < 0 ? times.length - 2 : index - 1;
@@ -56,6 +56,15 @@ export function sampleLoreCamera(camera: PerspectiveCamera, origin: Vector3, sec
   const u = (time - times[i]!) / duration;
 
   camera.position.set(x(i, u, duration), y(i, u, duration), z(i, u, duration)).sub(origin);
+  if (eel) {
+    const follow = MathUtils.smoothstep(time, LORE_EEL_FOLLOW_START, LORE_EEL_FOLLOW_START + .32) *
+      (1 - MathUtils.smoothstep(time, LORE_FREEZE_CUE.time + .52, LORE_FREEZE_CUE.time + 1.25));
+    // Keep the rail's composition while correcting for the eel's exact position along the lane.
+    const stagedX = MathUtils.lerp(0, 2.9, MathUtils.clamp((time - LORE_EEL_FOLLOW_START) /
+      (LORE_FREEZE_CUE.time - LORE_EEL_FOLLOW_START), 0, 1));
+    camera.position.x += (eel.x - stagedX) * follow;
+    camera.position.z += (eel.y - 8) * follow;
+  }
   camera.rotation.set(pitch(i, u, duration), yaw(i, u, duration), roll(i, u, duration), "YXZ");
   const baseZoom = zoom(i, u, duration);
 

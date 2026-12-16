@@ -42,6 +42,7 @@ export async function playLoreScene(
   const canvas = mount.querySelector("canvas")!;
   let viewportWidth = 0;
   let viewportHeight = 0;
+  let cameraEel: THREE.Vector2 | undefined;
   // The camera rail can pause while combat and scene effects keep running.
   let time = 0;
   let elapsed = 0;
@@ -105,9 +106,14 @@ export async function playLoreScene(
       staging.placeDefenses(elapsed, app.session.map);
       app.captureFrame(dt, camera, () => {
         battle.update(app.session, elapsed);
+        const eel = battle.getEelPosition();
+        if (eel) {
+          cameraEel ??= new THREE.Vector2(...eel);
+          cameraEel.set(THREE.MathUtils.damp(cameraEel.x, eel[0], 18, dt), THREE.MathUtils.damp(cameraEel.y, eel[1], 18, dt));
+        }
         const holdTime = time <= LORE_SURFACE_START && app.session.getOutcome() === "playing" ? battle.cameraHoldTime() : undefined;
         time = Math.min(time + dt, holdTime ?? LORE_END);
-        sampleLoreCamera(camera, origin, time);
+        sampleLoreCamera(camera, origin, time, cameraEel);
       }, stage);
       onFrame(time, LORE_BEATS.find(({ end }) => time <= end)!.id);
     } catch (error) {

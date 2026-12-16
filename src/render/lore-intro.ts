@@ -3,7 +3,7 @@ import { LORE_CAPTIONS, LORE_END, LORE_FADE_START } from "./lore-intro-timeline.
 import "./lore-intro.css";
 
 export function mountLoreIntro(menu: HTMLElement): void {
-  if (location.pathname !== "/" && location.pathname !== "/index.html") return;
+  if (!["/play", "/play/", "/play/index.html"].includes(location.pathname)) return;
   const params = new URLSearchParams(location.search);
   if (params.has("mapPlaytest") || params.has("customMap") ||
       ["playtest", "armor", "craca", "mapBuilderReturn"].some((key) => params.get(key) === "1")) return;

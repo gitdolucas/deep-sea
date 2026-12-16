@@ -113,7 +113,7 @@ function takePlaytestDocument(): MapDocument | null {
 const mainMenu = document.getElementById("mainMenu");
 const supplies = shopShells === undefined ? new CampaignSupplies() : createShopTestSupplies(shopShells);
 const shop = mainMenu ? new CampaignShop(supplies) : null;
-document.querySelector<HTMLAnchorElement>("#overlayLinkCampaign")?.setAttribute("href", withShopShells("/"));
+document.querySelector<HTMLAnchorElement>("#overlayLinkCampaign")?.setAttribute("href", withShopShells("/play"));
 const gameScreen = document.getElementById("gameScreen");
 const gameMount = document.getElementById("gameMount");
 const btnMainMenu = document.getElementById("btnMainMenu");

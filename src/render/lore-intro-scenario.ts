@@ -24,6 +24,7 @@ const stagedCells = decorationCellKeys(loreDecorations);
 for (const { position } of PROMO_MAP.defenses) stagedCells.add(gridCellKey(...position));
 
 const bossSpawnId = PROMO_MAP.waves[0]?.groups.find(({ enemyType }) => enemyType === "abyssal_colossus")?.spawnId;
+export const LORE_LEFT_PATH_ID = PROMO_MAP.spawnPoints[0]!.pathIds[0]!;
 
 const FIRST_STONECLAW_DELAY = 2.15;
 // Delay is measured at combat entry. Add the clip length to time when emergence begins.
@@ -31,7 +32,7 @@ const FIRST_RAZOREEL_DELAY = FIRST_STONECLAW_DELAY + .3 + ENEMY_ENTRANCE_SECONDS
 
 function stageWaveGroup(group: WaveGroupDefinition): WaveGroupDefinition[] {
   if (group.enemyType === "abyssal_colossus") {
-    return [{ ...group, delay: .45, speedMultiplier: 3.7, hpMultiplier: 1.8 }];
+    return [{ ...group, delay: .45, speedMultiplier: .85, hpMultiplier: 1.8 }];
   }
 
   if (group.enemyType !== "stoneclaw" && group.enemyType !== "razoreel") return [group];
@@ -49,7 +50,7 @@ function stageWaveGroup(group: WaveGroupDefinition): WaveGroupDefinition[] {
 
   // The two featured mobs get separate turns in the left shaft before the rest of the wave.
   const delay = group.enemyType === "stoneclaw" ? FIRST_STONECLAW_DELAY : FIRST_RAZOREEL_DELAY;
-  const lead = { ...staged, delay, count: 1 };
+  const lead = { ...staged, delay, count: 1, hpMultiplier: group.enemyType === "razoreel" ? 7 : staged.hpMultiplier };
   if (group.count === 1) return [lead];
   const gap = group.enemyType === "stoneclaw" ? .34 : .12;
   return [lead, {

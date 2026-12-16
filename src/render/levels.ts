@@ -41,7 +41,7 @@ type Campaign = {
 const normalCampaign: Campaign = {
   difficulty: "normal",
   label: "Normal",
-  href: "/",
+  href: "/play",
   levels: NORMAL_LEVELS,
   sequential: true,
   zones: 3,
@@ -52,7 +52,7 @@ export const CAMPAIGNS: readonly Campaign[] = [
   {
     difficulty: "hard",
     label: "Hard",
-    href: "/?difficulty=hard",
+    href: "/play?difficulty=hard",
     levels: HARD_LEVELS,
     sequential: true,
     zones: 3,
@@ -60,7 +60,7 @@ export const CAMPAIGNS: readonly Campaign[] = [
   {
     difficulty: "nightmare",
     label: "Nightmare",
-    href: "/?difficulty=nightmare",
+    href: "/play?difficulty=nightmare",
     levels: NIGHTMARE_LEVELS,
     sequential: false,
   },

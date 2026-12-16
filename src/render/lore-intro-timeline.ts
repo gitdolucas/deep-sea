@@ -1,5 +1,3 @@
-import { SUPPLY_CARDS } from "../game/supply-cards.js";
-
 type Point = readonly [x: number, y: number, z: number];
 
 export type LoreCameraKey = {
@@ -13,11 +11,11 @@ export type LoreCameraKey = {
 };
 
 export const LORE_WAVE_START = 34.2;
-export const LORE_FREEZE_CUE = { time: LORE_WAVE_START + 11.6, center: [3, 8] } as const;
-export const LORE_BATTLE_OVERVIEW_START = LORE_FREEZE_CUE.time + .35;
-export const LORE_DIZZY_HOLD_START = LORE_FREEZE_CUE.time + 1.95;
-export const LORE_DIZZY_ZOOM_START = LORE_FREEZE_CUE.time + SUPPLY_CARDS.freeze.seconds;
-export const LORE_DIZZY_ZOOM_END = LORE_DIZZY_ZOOM_START + 1.2;
+export const LORE_EEL_FOLLOW_START = LORE_WAVE_START + 9.8;
+export const LORE_FREEZE_CUE = { time: LORE_WAVE_START + 10.57, center: [4, 8] } as const;
+export const LORE_BATTLE_OVERVIEW_START = LORE_FREEZE_CUE.time + 4.0;
+export const LORE_DIZZY_ZOOM_START = LORE_FREEZE_CUE.time + 4.83;
+export const LORE_DIZZY_ZOOM_END = LORE_DIZZY_ZOOM_START + .95;
 export const LORE_SURFACE_START = LORE_DIZZY_ZOOM_END + .2;
 export const LORE_FADE_START = LORE_SURFACE_START + 7.2;
 export const LORE_END = LORE_FADE_START + 1.5;
@@ -85,13 +83,16 @@ export const LORE_CAMERA_KEYS: readonly LoreCameraKey[] = [
   { time: LORE_WAVE_START + 6.72, position: [.79, 1.33, 9.68], target: [.09, .49, 8.05], fov: 51, zoom: 1.01, roll: .015 },
   { time: LORE_WAVE_START + 8.05, position: [.12, 1.54, 9.84], target: [.10, .74, 8.08], fov: 55, zoom: 1.01, roll: .025 },
   { time: LORE_WAVE_START + 9.15, position: [-.26, 1.47, 9.87], target: [-.43, .68, 8.1], fov: 50, zoom: 1.02, roll: .015 },
-  { time: LORE_WAVE_START + 10.12, position: [.46, 3.50, 10.1], target: [1.19, .63, 8.07], fov: 54, zoom: .98, roll: -.018 },
-  // Pull back from the shaft and cross behind the defenses with both routes in view.
-  { time: LORE_WAVE_START + 10.94, position: [2.45, 7.25, 12.8], target: [4.65, .42, 10.35], fov: 61, zoom: .92, roll: .035 },
-  { time: LORE_FREEZE_CUE.time, position: [4.75, 10.62, 14.8], target: [5.62, .42, 10.65], fov: 64, zoom: .9, roll: .025 },
-  { time: LORE_BATTLE_OVERVIEW_START, position: [5.9, 12.25, 15.45], target: [5.93, .42, 10.5], fov: 67, zoom: .88, roll: .015 },
-  { time: LORE_FREEZE_CUE.time + 1.12, position: [7.76, 14.48, 16.33], target: [6.58, .44, 11.05], fov: 64, zoom: .9, roll: 0 },
-  { time: LORE_DIZZY_HOLD_START, ...RIGHT_FLANK_WIDE },
+  // Track the Razoreel across the left lane and keep its frost impact in the foreground.
+  { time: LORE_EEL_FOLLOW_START, position: [.42, 1.52, 10.05], target: [.46, .57, 8.04], fov: 51, zoom: 1.02, roll: .015 },
+  { time: LORE_FREEZE_CUE.time, position: [3.55, 1.72, 10.24], target: [2.80, .60, 8.12], fov: 54, zoom: .99, roll: -.04 },
+  { time: LORE_FREEZE_CUE.time + .6, position: [4.03, 2.10, 10.75], target: [2.82, .60, 8.14], fov: 56, zoom: .98, roll: -.02 },
+  // Pick up the Colossus as it slides past the frozen eel, then open onto the two routes.
+  { time: LORE_FREEZE_CUE.time + 1.25, position: [4.55, 3.25, 11.35], target: [3.27, .65, 8.60], fov: 59, zoom: .95, roll: .025 },
+  { time: LORE_FREEZE_CUE.time + 2.05, position: [5.43, 6.05, 12.67], target: [4.35, .62, 9.53], fov: 61, zoom: .92, roll: .035 },
+  { time: LORE_FREEZE_CUE.time + 2.72, position: [5.94, 8.25, 13.36], target: [4.66, .66, 9.67], fov: 60, zoom: .95, roll: .025 },
+  { time: LORE_FREEZE_CUE.time + 3.38, position: [6.46, 10.20, 14.08], target: [4.8, .73, 9.82], fov: 61, zoom: .93, roll: .02 },
+  { time: LORE_BATTLE_OVERVIEW_START, position: [8.13, 13.10, 15.59], target: [6.95, .48, 10.70], fov: 67, zoom: .88, roll: .015 },
   { time: LORE_DIZZY_ZOOM_START, ...RIGHT_FLANK_WIDE },
   { time: LORE_DIZZY_ZOOM_END, ...COLOSSUS_WIDE },
   { time: LORE_SURFACE_START, ...COLOSSUS_WIDE },

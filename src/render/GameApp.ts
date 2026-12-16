@@ -3992,7 +3992,6 @@ export class GameApp {
         const ground = vis.root.position.clone().setY(MAP_TILE_SURFACE_Y);
         this.supplyCardFx?.iceCrack(ground);
       }
-      const featuredBoss = this.captureSize?.gameplayEffects && e.enemyType === "abyssal_colossus";
       if (!frozen || !vis.frozen) {
         vis.root.position.set(w.x, w.y + e.getCannonLiftYOffset(), w.z);
       }
@@ -4061,7 +4060,10 @@ export class GameApp {
       if (dazeElapsed !== undefined && !this.mapBoardIntroActive) {
         this.enemyDaze.record(vis, e.enemyType, dazeElapsed, dazeWeight);
       }
-      if (frozen) this.supplyCardFx?.tintFrozen(vis.model ?? vis.spriteBillboard ?? vis.root, featuredBoss ? .36 : 0);
+      if (frozen) {
+        const frostGlow = this.captureSize?.gameplayEffects && (e.enemyType === "abyssal_colossus" || e.enemyType === "razoreel") ? .36 : 0;
+        this.supplyCardFx?.tintFrozen(vis.model ?? vis.spriteBillboard ?? vis.root, frostGlow);
+      }
       vis.frozen = frozen;
       if (id === armorBreakEnemyId) this.startTutorialArmorLesson(vis);
       vis.pathProgress = progress;

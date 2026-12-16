@@ -1,20 +1,35 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Connect } from "vite";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
+const serveGamePage: Connect.NextHandleFunction = (req, _res, next) => {
+  if (req.url) {
+    req.url = req.url.replace(
+      /^\/(?:play\/?|tutorial(?:\/(?:index\.html)?)?)(?=\?|$)/,
+      "/play/index.html",
+    );
+  }
+  next();
+};
+
 export default defineConfig({
   plugins: [
     react(),
     {
-      name: "tutorial-page",
-      apply: "build",
+      name: "game-pages",
+      configureServer(server) {
+        server.middlewares.use(serveGamePage);
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(serveGamePage);
+      },
       generateBundle: {
         order: "post",
         handler(_options, bundle) {
-          const page = bundle["index.html"];
+          const page = bundle["play/index.html"];
           if (page?.type === "asset") {
             this.emitFile({ type: "asset", fileName: "tutorial/index.html", source: page.source });
           }
@@ -37,6 +52,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: path.join(rootDir, "index.html"),
+        play: path.join(rootDir, "play/index.html"),
         mapBuilder: path.join(rootDir, "map-builder.html"),
         visualShowcase: path.join(rootDir, "visual-showcase.html"),
       },
