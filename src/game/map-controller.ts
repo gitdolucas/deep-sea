@@ -8,6 +8,7 @@ import type {
   WaveDefinition,
 } from "./map-types.js";
 import { gridCellKey, pathCellKeySetUnion } from "./path-cells.js";
+import { decorationCellKeys } from "./map-decorations.js";
 import type {
   DefenseLevel,
   DefenseSnapshot,
@@ -20,19 +21,6 @@ function cloneDefense(d: DefenseSnapshot): DefenseSnapshot {
     ...d,
     position: [d.position[0], d.position[1]],
   };
-}
-
-/** Horizontal tile indices for each decoration (`docs/map-schema.md`). */
-function decorationOccupiedCellKeys(
-  decorations: readonly DecorationDefinition[],
-): Set<string> {
-  const set = new Set<string>();
-  for (const d of decorations) {
-    const gx = Math.floor(d.position[0]);
-    const gz = Math.floor(d.position[2]);
-    set.add(gridCellKey(gx, gz));
-  }
-  return set;
 }
 
 /** All grid cells covered by the citadel footprint (origin = front-left of `castle.position`). */
@@ -80,9 +68,7 @@ export class MapController {
     this.spawnPoints = doc.spawnPoints;
     this.pathsById = new Map(doc.paths.map((p) => [p.id, p]));
     this.pathOccupiedCellKeys = pathCellKeySetUnion(doc.paths);
-    this.decorationOccupiedCellKeys = decorationOccupiedCellKeys(
-      doc.decorations,
-    );
+    this.decorationOccupiedCellKeys = decorationCellKeys(doc.decorations);
     this.castleOccupiedCellKeys = castleOccupiedCellKeys(doc.castle);
     this.defenses = doc.defenses.map(cloneDefense);
     this.waves = doc.waves;

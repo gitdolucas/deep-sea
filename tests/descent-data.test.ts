@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { OrthographicCamera, Vector3 } from "three";
 import type { MapDocument } from "../src/game/map-types.js";
 import { MVP_STARTING_SHELLS } from "../src/game/mvp-constants.js";
-import { LEVELS } from "../src/render/levels.js";
+import { CAMPAIGNS } from "../src/render/levels.js";
 import { MAP_CAMERA_OFFSET } from "../src/render/constants.js";
 import {
   CLEARED_MISSIONS_STORAGE_KEY,
@@ -179,7 +179,7 @@ describe("summarizeMission", () => {
   });
 
   it("summarizes every bundled level", () => {
-    for (const level of LEVELS) {
+    for (const level of CAMPAIGNS.flatMap(({ levels }) => levels)) {
       const info = summarizeMission(level.document);
       expect(info.waves).toBeGreaterThan(0);
       expect(info.threats.length).toBeGreaterThan(0);

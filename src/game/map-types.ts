@@ -1,6 +1,9 @@
 import type { DefenseSnapshot, DefenseTypeKey, EnemyTypeKey, GridPos } from "./types.js";
 import type { EnemyVariantKey } from "./enemy-variants.js";
 import type { TutorialObjective } from "./tutorial-objectives.js";
+import type { DecorationTypeKey, LargeDecorationSize } from "./map-decorations.js";
+
+export type { DecorationTypeKey } from "./map-decorations.js";
 
 export type MapDifficulty = "normal" | "hard" | "nightmare";
 
@@ -43,23 +46,13 @@ export interface WaveDefinition {
   groups: readonly WaveGroupDefinition[];
 }
 
-export type DecorationTypeKey =
-  | "coral_branch"
-  | "coral_fan"
-  | "kelp_cluster"
-  | "rock_small"
-  | "rock_large"
-  | "shell_pile"
-  | "vent_bubble"
-  | "trench_edge"
-  | "anemone"
-  | "skull";
-
 export interface DecorationDefinition {
   type: DecorationTypeKey;
   position: readonly [number, number, number];
   rotation: number;
   scale: number;
+  /** Side length in tiles for a large decoration. Defaults to 2. */
+  size?: LargeDecorationSize;
 }
 
 /** Top-level map JSON (docs/map-schema.md); `saveState` is optional for runtime saves. */

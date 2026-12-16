@@ -292,6 +292,10 @@
     {"type":"rock_small","position":[5,0,20],"rotation":218.18,"scale":0.84},
     {"type":"rock_large","position":[8,0,20],"rotation":197.19,"scale":0.83},
     {"type":"vent_bubble","position":[10,0,20],"rotation":46.74,"scale":0.97},
-    {"type":"shell_pile","position":[13,0,20],"rotation":273.45,"scale":1.26}
+    {"type":"shell_pile","position":[13,0,20],"rotation":273.45,"scale":1.26},
+    { "type": "coral_reef", "position": [19, 0, 10], "rotation": 325, "scale": 1, "size": 3 },
+    { "type": "sunken_barrel_cluster", "position": [13, 0, 1], "rotation": 345, "scale": 1, "size": 2 },
+    { "type": "shipwreck", "position": [0, 0, 17], "rotation": 345, "scale": 1, "size": 2 },
+    { "type": "plane_wreck", "position": [19, 0, 15], "rotation": 285, "scale": 1, "size": 3 }
   ]
 }

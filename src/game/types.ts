@@ -18,10 +18,15 @@ export type TargetMode =
   | "weakest"
   | "closest";
 
-export type EnemyTypeKey =
-  | "stoneclaw"
-  | "razoreel"
-  | "abyssal_colossus";
+export const ENEMY_TYPE_KEYS = [
+  "stoneclaw",
+  "razoreel",
+  "abyssal_colossus",
+  "skeleton_corsair",
+  "abyssal_captain",
+] as const;
+
+export type EnemyTypeKey = (typeof ENEMY_TYPE_KEYS)[number];
 
 export type DefenseLevel = 1 | 2 | 3;
 
@@ -35,6 +40,7 @@ export interface DefenseSnapshot {
 
 export interface EnemyInstanceInput {
   id: string;
+  entranceId?: string;
   enemyType: EnemyTypeKey;
   variant?: EnemyVariantKey;
   pathId: string;

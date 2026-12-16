@@ -1,0 +1,179 @@
+{
+  "id": "hard_06_lantern_grave",
+  "name": "Lantern Grave",
+  "description": "Watch the fourth trench after the opening. The outer bends are far enough apart that a defense aimed at the inner merge cannot cover them all.",
+  "difficulty": "hard",
+  "startingShells": 258,
+  "gridSize": [23, 21],
+  "castle": {"position": [11, 12], "hp": 29, "size": [1, 1]},
+  "spawnPoints": [
+    {"id": "trench_1", "position": [9, 0], "pathIds": ["channel_1"]},
+    {"id": "trench_2", "position": [0, 10], "pathIds": ["channel_2"]},
+    {"id": "trench_3", "position": [22, 7], "pathIds": ["channel_3"]},
+    {"id": "trench_4", "position": [16, 20], "pathIds": ["channel_4"]}
+  ],
+  "paths": [
+    {"id": "channel_1", "waypoints": [[9, 0], [9, 4], [6, 4], [6, 7], [10, 7], [10, 10], [11, 10], [11, 12]]},
+    {"id": "channel_2", "waypoints": [[0, 10], [3, 10], [3, 13], [7, 13], [7, 12], [11, 12]]},
+    {"id": "channel_3", "waypoints": [[22, 7], [19, 7], [19, 3], [16, 3], [16, 7], [14, 7], [14, 12], [11, 12]]},
+    {"id": "channel_4", "waypoints": [[16, 20], [16, 17], [13, 17], [13, 15], [11, 15], [11, 12]]}
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 28,
+      "isBoss": false,
+      "shellBudget": 81,
+      "groups": [
+        {"enemyType": "stoneclaw", "variant": "guard", "count": 7, "spawnId": "trench_1", "pathId": "channel_1", "interval": 0.82, "delay": 0, "hpMultiplier": 0.99, "speedMultiplier": 1.03},
+        {"enemyType": "stoneclaw", "variant": "standard", "count": 8, "spawnId": "trench_2", "pathId": "channel_2", "interval": 0.82, "delay": 3.57, "hpMultiplier": 0.99, "speedMultiplier": 1.03},
+        {"enemyType": "razoreel", "variant": "standard", "count": 7, "spawnId": "trench_3", "pathId": "channel_3", "interval": 1.18, "delay": 4.84, "hpMultiplier": 0.69, "speedMultiplier": 0.98}
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 19,
+      "isBoss": false,
+      "shellBudget": 86,
+      "groups": [
+        {"enemyType": "razoreel", "variant": "standard", "count": 8, "spawnId": "trench_4", "pathId": "channel_4", "interval": 1.13, "delay": 1.15, "hpMultiplier": 0.72, "speedMultiplier": 0.99},
+        {"enemyType": "razoreel", "variant": "guard", "count": 5, "spawnId": "trench_1", "pathId": "channel_1", "interval": 1.13, "delay": 2.15, "hpMultiplier": 0.72, "speedMultiplier": 0.99},
+        {"enemyType": "stoneclaw", "variant": "heavy", "count": 6, "spawnId": "trench_2", "pathId": "channel_2", "interval": 0.78, "delay": 5.45, "hpMultiplier": 1.02, "speedMultiplier": 1.04},
+        {"enemyType": "razoreel", "variant": "heavy", "count": 5, "spawnId": "trench_3", "pathId": "channel_3", "interval": 1.13, "delay": 6.45, "hpMultiplier": 0.72, "speedMultiplier": 0.99}
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 19,
+      "isBoss": false,
+      "shellBudget": 121,
+      "groups": [
+        {"enemyType": "razoreel", "variant": "guard", "count": 7, "spawnId": "trench_2", "pathId": "channel_2", "interval": 1.08, "delay": 1.15, "hpMultiplier": 0.75, "speedMultiplier": 1},
+        {"enemyType": "stoneclaw", "variant": "heavy", "count": 7, "spawnId": "trench_3", "pathId": "channel_3", "interval": 0.73, "delay": 1.88, "hpMultiplier": 1.05, "speedMultiplier": 1.05},
+        {"enemyType": "razoreel", "variant": "heavy", "count": 6, "spawnId": "trench_4", "pathId": "channel_4", "interval": 1.08, "delay": 4.91, "hpMultiplier": 0.75, "speedMultiplier": 1},
+        {"enemyType": "stoneclaw", "variant": "standard", "count": 9, "spawnId": "trench_1", "pathId": "channel_1", "interval": 0.73, "delay": 5.64, "hpMultiplier": 1.05, "speedMultiplier": 1.05},
+        {"enemyType": "stoneclaw", "variant": "standard", "count": 7, "spawnId": "trench_1", "pathId": "channel_1", "interval": 0.71, "delay": 5.6, "hpMultiplier": 0.98, "speedMultiplier": 1.08}
+      ]
+    },
+    {
+      "wave": 4,
+      "prepTime": 19,
+      "isBoss": false,
+      "shellBudget": 146,
+      "groups": [
+        {"enemyType": "stoneclaw", "variant": "swift", "count": 11, "spawnId": "trench_3", "pathId": "channel_3", "interval": 0.68, "delay": 0, "hpMultiplier": 1.08, "speedMultiplier": 1.07},
+        {"enemyType": "razoreel", "variant": "heavy", "count": 7, "spawnId": "trench_4", "pathId": "channel_4", "interval": 1.03, "delay": 2.76, "hpMultiplier": 0.77, "speedMultiplier": 1.02},
+        {"enemyType": "stoneclaw", "variant": "standard", "count": 10, "spawnId": "trench_1", "pathId": "channel_1", "interval": 0.68, "delay": 3.22, "hpMultiplier": 1.08, "speedMultiplier": 1.07},
+        {"enemyType": "razoreel", "variant": "standard", "count": 9, "spawnId": "trench_2", "pathId": "channel_2", "interval": 1.03, "delay": 5.98, "hpMultiplier": 0.77, "speedMultiplier": 1.02},
+        {"enemyType": "razoreel", "variant": "swift", "count": 8, "spawnId": "trench_2", "pathId": "channel_2", "interval": 0.71, "delay": 5.6, "hpMultiplier": 1.01, "speedMultiplier": 1.08}
+      ]
+    },
+    {
+      "wave": 5,
+      "prepTime": 19,
+      "isBoss": false,
+      "shellBudget": 161,
+      "groups": [
+        {"enemyType": "stoneclaw", "variant": "standard", "armored": true, "count": 10, "spawnId": "trench_1", "pathId": "channel_1", "interval": 0.64, "delay": 0, "hpMultiplier": 1.12, "speedMultiplier": 1.08},
+        {"enemyType": "stoneclaw", "variant": "standard", "count": 11, "spawnId": "trench_2", "pathId": "channel_2", "interval": 0.64, "delay": 2.49, "hpMultiplier": 1.12, "speedMultiplier": 1.08},
+        {"enemyType": "razoreel", "variant": "standard", "count": 10, "spawnId": "trench_3", "pathId": "channel_3", "interval": 0.99, "delay": 2.68, "hpMultiplier": 0.8, "speedMultiplier": 1.03},
+        {"enemyType": "stoneclaw", "variant": "swift", "count": 11, "spawnId": "trench_4", "pathId": "channel_4", "interval": 0.64, "delay": 5.17, "hpMultiplier": 1.12, "speedMultiplier": 1.08},
+        {"enemyType": "stoneclaw", "variant": "standard", "armored": true, "count": 8, "spawnId": "trench_4", "pathId": "channel_4", "interval": 0.71, "delay": 5.6, "hpMultiplier": 1.05, "speedMultiplier": 1.08}
+      ]
+    },
+    {
+      "wave": 6,
+      "prepTime": 23,
+      "isBoss": true,
+      "shellBudget": 196,
+      "groups": [
+        {"enemyType": "abyssal_colossus", "variant": "standard", "count": 1, "spawnId": "trench_4", "pathId": "channel_4", "interval": 1, "delay": 0, "hpMultiplier": 0.41, "speedMultiplier": 2.61},
+        {"enemyType": "stoneclaw", "variant": "heavy", "count": 11, "spawnId": "trench_4", "pathId": "channel_4", "interval": 0.59, "delay": 7.25, "hpMultiplier": 1.15, "speedMultiplier": 1.09},
+        {"enemyType": "razoreel", "variant": "standard", "count": 11, "spawnId": "trench_1", "pathId": "channel_1", "interval": 0.94, "delay": 1.07, "hpMultiplier": 0.82, "speedMultiplier": 1.04},
+        {"enemyType": "stoneclaw", "variant": "swift", "count": 12, "spawnId": "trench_2", "pathId": "channel_2", "interval": 0.59, "delay": 3.29, "hpMultiplier": 1.15, "speedMultiplier": 1.09},
+        {"enemyType": "razoreel", "variant": "swift", "count": 11, "spawnId": "trench_3", "pathId": "channel_3", "interval": 0.94, "delay": 3.21, "hpMultiplier": 0.82, "speedMultiplier": 1.04},
+        {"enemyType": "stoneclaw", "variant": "standard", "count": 9, "spawnId": "trench_3", "pathId": "channel_3", "interval": 0.71, "delay": 5.6, "hpMultiplier": 1.08, "speedMultiplier": 1.08}
+      ]
+    },
+    {
+      "wave": 7,
+      "prepTime": 19,
+      "isBoss": false,
+      "shellBudget": 175,
+      "groups": [
+        {"enemyType": "razoreel", "variant": "swift", "count": 12, "spawnId": "trench_3", "pathId": "channel_3", "interval": 0.89, "delay": 0, "hpMultiplier": 0.85, "speedMultiplier": 1.05},
+        {"enemyType": "stoneclaw", "variant": "swift", "count": 12, "spawnId": "trench_4", "pathId": "channel_4", "interval": 0.54, "delay": 2, "hpMultiplier": 1.18, "speedMultiplier": 1.1},
+        {"enemyType": "razoreel", "variant": "swift", "count": 11, "spawnId": "trench_1", "pathId": "channel_1", "interval": 0.89, "delay": 1.7, "hpMultiplier": 0.85, "speedMultiplier": 1.05},
+        {"enemyType": "stoneclaw", "variant": "guard", "count": 10, "spawnId": "trench_2", "pathId": "channel_2", "interval": 0.54, "delay": 3.7, "hpMultiplier": 1.18, "speedMultiplier": 1.1},
+        {"enemyType": "razoreel", "variant": "swift", "count": 10, "spawnId": "trench_2", "pathId": "channel_2", "interval": 0.71, "delay": 5.6, "hpMultiplier": 1.11, "speedMultiplier": 1.08}
+      ]
+    },
+    {
+      "wave": 8,
+      "prepTime": 23,
+      "isBoss": true,
+      "groups": [
+        {"enemyType": "abyssal_colossus", "variant": "swift", "count": 1, "spawnId": "trench_1", "pathId": "channel_1", "interval": 1, "delay": 0, "hpMultiplier": 0.49, "speedMultiplier": 2.61},
+        {"enemyType": "stoneclaw", "variant": "guard", "count": 12, "spawnId": "trench_2", "pathId": "channel_2", "interval": 0.5, "delay": 1.15, "hpMultiplier": 1.22, "speedMultiplier": 1.11},
+        {"enemyType": "razoreel", "variant": "swift", "count": 12, "spawnId": "trench_3", "pathId": "channel_3", "interval": 0.85, "delay": 0.85, "hpMultiplier": 0.88, "speedMultiplier": 1.06},
+        {"enemyType": "stoneclaw", "variant": "guard", "count": 11, "spawnId": "trench_4", "pathId": "channel_4", "interval": 0.5, "delay": 2.85, "hpMultiplier": 1.22, "speedMultiplier": 1.11},
+        {"enemyType": "stoneclaw", "variant": "standard", "count": 13, "spawnId": "trench_1", "pathId": "channel_1", "interval": 0.5, "delay": 9.35, "hpMultiplier": 1.22, "speedMultiplier": 1.11},
+        {"enemyType": "stoneclaw", "variant": "standard", "armored": true, "count": 11, "spawnId": "trench_1", "pathId": "channel_1", "interval": 0.71, "delay": 8.7, "hpMultiplier": 1.15, "speedMultiplier": 1.08},
+        {"enemyType": "stoneclaw", "variant": "guard", "count": 7, "spawnId": "trench_4", "pathId": "channel_4", "interval": 0.8, "delay": 7.9, "hpMultiplier": 1.02, "speedMultiplier": 1.09}
+      ]
+    }
+  ],
+  "decorations": [
+    {"type": "rock_small", "position": [0.5, 0, 2.5], "rotation": 321, "scale": 0.78},
+    {"type": "kelp_cluster", "position": [4.5, 0, 2.5], "rotation": 115, "scale": 0.82},
+    {"type": "coral_branch", "position": [6.5, 0, 1.5], "rotation": 273, "scale": 0.9},
+    {"type": "anemone", "position": [11.5, 0, 2.5], "rotation": 168, "scale": 1.02},
+    {"type": "rock_small", "position": [14.5, 0, 2.5], "rotation": 224, "scale": 1.02},
+    {"type": "rock_large", "position": [15.5, 0, 0.5], "rotation": 8, "scale": 1.1},
+    {"type": "shell_pile", "position": [19.5, 0, 1.5], "rotation": 328, "scale": 0.78},
+    {"type": "coral_fan", "position": [21.5, 0, 1.5], "rotation": 264, "scale": 0.86},
+    {"type": "anemone", "position": [2.5, 0, 3.5], "rotation": 263, "scale": 0.98},
+    {"type": "anemone", "position": [4.5, 0, 4.5], "rotation": 229, "scale": 1.02},
+    {"type": "rock_small", "position": [10.5, 0, 5.5], "rotation": 78, "scale": 1.02},
+    {"type": "coral_branch", "position": [12.5, 0, 4.5], "rotation": 246, "scale": 0.98},
+    {"type": "coral_branch", "position": [21.5, 0, 5.5], "rotation": 302, "scale": 0.78},
+    {"type": "rock_large", "position": [1.5, 0, 7.5], "rotation": 148, "scale": 0.78},
+    {"type": "vent_bubble", "position": [5.5, 0, 8.5], "rotation": 206, "scale": 1.02},
+    {"type": "rock_small", "position": [11.5, 0, 6.5], "rotation": 341, "scale": 0.78},
+    {"type": "shell_pile", "position": [13.5, 0, 6.5], "rotation": 109, "scale": 0.94},
+    {"type": "shell_pile", "position": [17.5, 0, 8.5], "rotation": 101, "scale": 0.9},
+    {"type": "vent_bubble", "position": [18.5, 0, 8.5], "rotation": 77, "scale": 1.1},
+    {"type": "rock_small", "position": [4.5, 0, 9.5], "rotation": 10, "scale": 0.82},
+    {"type": "anemone", "position": [6.5, 0, 10.5], "rotation": 48, "scale": 0.86},
+    {"type": "kelp_cluster", "position": [12.5, 0, 9.5], "rotation": 177, "scale": 1.02},
+    {"type": "coral_branch", "position": [16.5, 0, 9.5], "rotation": 289, "scale": 0.78},
+    {"type": "coral_branch", "position": [20.5, 0, 9.5], "rotation": 137, "scale": 0.82},
+    {"type": "rock_small", "position": [21.5, 0, 11.5], "rotation": 113, "scale": 0.78},
+    {"type": "vent_bubble", "position": [1.5, 0, 13.5], "rotation": 67, "scale": 1.02},
+    {"type": "rock_large", "position": [8.5, 0, 14.5], "rotation": 275, "scale": 1.1},
+    {"type": "vent_bubble", "position": [9.5, 0, 14.5], "rotation": 186, "scale": 0.82},
+    {"type": "anemone", "position": [14.5, 0, 14.5], "rotation": 90, "scale": 0.86},
+    {"type": "skull", "position": [16.5, 0, 13.5], "rotation": 58, "scale": 1.02},
+    {"type": "rock_small", "position": [19.5, 0, 13.5], "rotation": 202, "scale": 1.02},
+    {"type": "coral_branch", "position": [22.5, 0, 12.5], "rotation": 82, "scale": 1.06},
+    {"type": "shell_pile", "position": [0.5, 0, 16.5], "rotation": 93, "scale": 0.86},
+    {"type": "rock_small", "position": [3.5, 0, 17.5], "rotation": 231, "scale": 1.02},
+    {"type": "rock_small", "position": [7.5, 0, 15.5], "rotation": 37, "scale": 1.02},
+    {"type": "rock_large", "position": [9.5, 0, 17.5], "rotation": 276, "scale": 0.78},
+    {"type": "anemone", "position": [17.5, 0, 16.5], "rotation": 356, "scale": 0.9},
+    {"type": "kelp_cluster", "position": [20.5, 0, 15.5], "rotation": 308, "scale": 0.98},
+    {"type": "vent_bubble", "position": [21.5, 0, 16.5], "rotation": 228, "scale": 0.9},
+    {"type": "anemone", "position": [2.5, 0, 18.5], "rotation": 2, "scale": 1.1},
+    {"type": "rock_small", "position": [3.5, 0, 20.5], "rotation": 24, "scale": 1.06},
+    {"type": "skull", "position": [6.5, 0, 19.5], "rotation": 210, "scale": 1.06},
+    {"type": "rock_large", "position": [10.5, 0, 20.5], "rotation": 187, "scale": 0.98},
+    {"type": "kelp_cluster", "position": [14.5, 0, 19.5], "rotation": 203, "scale": 0.98},
+    {"type": "shell_pile", "position": [20.5, 0, 18.5], "rotation": 11, "scale": 0.78},
+    {"type": "rock_large", "position": [21.5, 0, 20.5], "rotation": 203, "scale": 1.06},
+    { "type": "sunken_barrel_cluster", "position": [0, 0, 4], "rotation": 260, "scale": 1, "size": 3 },
+    { "type": "submarine_wreck", "position": [18, 0, 14], "rotation": 350, "scale": 1, "size": 2 },
+    { "type": "coral_reef", "position": [1, 0, 16], "rotation": 355, "scale": 1, "size": 2 },
+    { "type": "shipwreck", "position": [7, 0, 18], "rotation": 170, "scale": 0.97, "size": 3 }
+  ]
+}

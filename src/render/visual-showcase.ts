@@ -1,4 +1,5 @@
 import { validateMapDocument } from "../game/map-validation.js";
+import { ENEMY_TYPE_KEYS } from "../game/types.js";
 import { loadSceneAssets } from "./scene-assets.js";
 import { mountVisualShowcaseLeva } from "./mount-visual-showcase-leva.js";
 import { SHOWCASE_MAP_DOCUMENT } from "./showcase-map-document.js";
@@ -26,7 +27,7 @@ if (focusVibrationZone) {
 }
 
 void (async () => {
-  const assets = await loadSceneAssets();
+  const assets = await loadSceneAssets([], focusVibrationZone ? [] : ENEMY_TYPE_KEYS);
   new VisualShowcaseApp(SHOWCASE_MAP_DOCUMENT, mount, ...assets, focusVibrationZone);
 })();
 if (!focusVibrationZone) mountVisualShowcaseLeva();

@@ -10,6 +10,7 @@ export function spawnEnemyFromWaveGroup(
   group: WaveGroupDefinition,
   map: MapController,
   enemyId: string,
+  entranceId?: string,
 ): EnemyController | null {
   const spawn = map.getSpawnPoint(group.spawnId);
   const waypoints = map.getPathWaypoints(group.pathId);
@@ -19,6 +20,7 @@ export function spawnEnemyFromWaveGroup(
 
   return new EnemyController({
     id: enemyId,
+    entranceId,
     enemyType: group.enemyType,
     variant: group.variant,
     pathId: group.pathId,

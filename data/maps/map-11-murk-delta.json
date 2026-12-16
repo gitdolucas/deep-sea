@@ -1383,6 +1383,10 @@
       ],
       "rotation": 0,
       "scale": 1.15
-    }
+    },
+    { "type": "whale_fall", "position": [11, 0, 4], "rotation": 315, "scale": 1, "size": 3 },
+    { "type": "submarine_wreck", "position": [2, 0, 19], "rotation": 320, "scale": 1, "size": 2 },
+    { "type": "coral_reef", "position": [16, 0, 19], "rotation": 270, "scale": 1, "size": 2 },
+    { "type": "sunken_treasures", "position": [10, 0, 10], "rotation": 290, "scale": 1, "size": 3 }
   ]
 }

@@ -236,7 +236,6 @@
     {"type":"vent_bubble","position":[16,0,0],"rotation":292.02,"scale":1.1},
     {"type":"rock_small","position":[4,0,1],"rotation":185.76,"scale":1.12},
     {"type":"rock_small","position":[5,0,1],"rotation":262.81,"scale":1.13},
-    {"type":"vent_bubble","position":[7,0,1],"rotation":154.57,"scale":1.06},
     {"type":"vent_bubble","position":[16,0,1],"rotation":193.76,"scale":0.8},
     {"type":"skull","position":[9,0,2],"rotation":335.87,"scale":0.8},
     {"type":"rock_small","position":[16,0,2],"rotation":294.25,"scale":1.21},
@@ -277,7 +276,6 @@
     {"type":"anemone","position":[22,0,16],"rotation":137.79,"scale":1.03},
     {"type":"kelp_cluster","position":[3,0,19],"rotation":12.17,"scale":0.96},
     {"type":"coral_fan","position":[15,0,19],"rotation":229.55,"scale":0.76},
-    {"type":"coral_branch","position":[1,0,20],"rotation":305.74,"scale":0.82},
     {"type":"vent_bubble","position":[4,0,20],"rotation":20.57,"scale":1.15},
     {"type":"rock_large","position":[6,0,20],"rotation":275.16,"scale":1.11},
     {"type":"skull","position":[15,0,20],"rotation":158.05,"scale":0.82},
@@ -291,6 +289,11 @@
     {"type":"coral_fan","position":[3,0,22],"rotation":260.47,"scale":1.21},
     {"type":"coral_fan","position":[8,0,22],"rotation":79.84,"scale":1.28},
     {"type":"rock_small","position":[13,0,22],"rotation":58.99,"scale":1.12},
-    {"type":"shell_pile","position":[17,0,22],"rotation":39.72,"scale":1.28}
+    {"type":"shell_pile","position":[17,0,22],"rotation":39.72,"scale":1.28},
+    { "type": "whale_fall", "position": [0, 0, 20], "rotation": 220, "scale": 0.97, "size": 3 },
+    { "type": "plane_wreck", "position": [1, 0, 11], "rotation": 30, "scale": 0.94, "size": 2 },
+    { "type": "coral_reef", "position": [21, 0, 20], "rotation": 235, "scale": 0.97, "size": 2 },
+    { "type": "sunken_treasures", "position": [6, 0, 1], "rotation": 175, "scale": 0.97, "size": 3 },
+    { "type": "submarine_wreck", "position": [11, 0, 21], "rotation": 350, "scale": 1, "size": 2 }
   ]
 }

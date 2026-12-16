@@ -25,6 +25,7 @@ import {
 } from "./defense-economy.js";
 import { DefenseController } from "./defense-controller.js";
 import { MVP_STARTING_SHELLS } from "./mvp-constants.js";
+import { SUPPLY_CARDS, isInSupplyArea, type AreaSupplyCardId, type FrozenGround, type SupplyCardImpact } from "./supply-cards.js";
 import type { DefenseLevel, DefenseSnapshot, DefenseTypeKey, EnemyTypeKey, GridPos, TargetMode } from "./types.js";
 import { applyAurasFromDefenses } from "./aura-system.js";
 import {
@@ -78,6 +79,8 @@ type TideheartTargetBonus = {
   damageBonus: number;
 };
 
+type SupplyTargets = { defenses: readonly DefenseSnapshot[] } | { enemies: readonly EnemyController[] };
+
 /** One orthogonal step when repositioning a defense from the focus UI (grid / map axes). */
 export type DefenseMoveStep = "up" | "down" | "left" | "right";
 
@@ -91,12 +94,14 @@ export class GameSession {
   readonly waveDirector: WaveDirector;
   readonly availableDefenses: MapDocument["availableDefenses"];
   readonly tutorial: TutorialObjectives | undefined;
-  private readonly tutorialCreditsByDefense = new Map<string, Map<DefenseLevel, number>>();
+  private readonly creditsByDefense = new Map<string, Map<DefenseLevel, number>>();
 
   private readonly enemies = new Map<string, EnemyController>();
   private defenseCooldowns = new Map<string, number>();
   private nextEnemyId = 1;
   private outcome: GameOutcome = "playing";
+  private supplyCardImpacts: SupplyCardImpact[] = [];
+  private frozenGround?: FrozenGround;
   private readonly matchStats: MatchStats = {
     damageDealt: 0,
     shellsSpent: 0,
@@ -125,6 +130,7 @@ export class GameSession {
   constructor(
     doc: MapDocument,
     economy?: Partial<EconomyInitialState>,
+    entranceSeconds?: Readonly<Partial<Record<EnemyTypeKey, number>>>,
   ) {
     this.map = new MapController(doc);
     this.availableDefenses = doc.availableDefenses;
@@ -139,7 +145,8 @@ export class GameSession {
       spawnEnemy: (e) => {
         e.onDamageApplied = this.recordDamage;
         this.enemies.set(e.id, e);
-        const from = e.getGridPosition();
+      },
+      onEnemyEntrance: (from) => {
         this.bubbleColumnFxEvents.push({
           preset: "bubble_shotgun_muzzle",
           seed: (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0,
@@ -150,7 +157,7 @@ export class GameSession {
       },
       assignEnemyId: () => `enemy_${this.nextEnemyId++}`,
       onWaveStarted: (wave) => this.economy.beginWave(wave),
-    });
+    }, entranceSeconds);
   }
 
   private targetingCtx(): TargetingContext {
@@ -220,6 +227,70 @@ export class GameSession {
 
   getEnemies(): ReadonlyMap<string, EnemyController> {
     return this.enemies;
+  }
+
+  canUseAreaSupplyCard(card: AreaSupplyCardId, center: GridPos): boolean {
+    const targets = this.getAreaSupplyTargets(card, center);
+    return targets !== undefined && ("defenses" in targets ? targets.defenses.length : targets.enemies.length) > 0;
+  }
+
+  useAreaSupplyCard(card: AreaSupplyCardId, center: GridPos): number {
+    const targets = this.getAreaSupplyTargets(card, center);
+    if (!targets) return 0;
+    const targetIds: string[] = [];
+    if ("defenses" in targets) {
+      for (const { id } of targets.defenses) {
+        if (this.upgradeDefense(id, true)) targetIds.push(id);
+      }
+    } else {
+      for (const enemy of targets.enemies) {
+        if (card === "armorBreak") enemy.applyDamage(enemy.armorHp);
+        else enemy.freeze(SUPPLY_CARDS.freeze.seconds);
+        targetIds.push(enemy.id);
+      }
+    }
+    if (targetIds.length) {
+      if (card === "freeze") this.frozenGround = { center, remainingSec: SUPPLY_CARDS.freeze.seconds };
+      this.supplyCardImpacts.push({ card, center, targetIds });
+    }
+    return targetIds.length;
+  }
+
+  getAreaSupplyTargets(card: AreaSupplyCardId, center: GridPos): SupplyTargets | undefined {
+    if (this.outcome !== "playing" || this.tutorial || !this.map.positionInBounds(center)) return;
+    const inRange = (pos: GridPos) => isInSupplyArea(center, pos);
+    if (card === "defenseBoost") {
+      return { defenses: this.map.getDefenses().filter((defense) => defense.level < 3 && inRange(defense.position)) };
+    }
+    return {
+      enemies: [...this.enemies.values()].filter((enemy) => enemy.isAlive() &&
+        (card !== "armorBreak" || enemy.armorHp > 0) && inRange(enemy.getGridPosition())),
+    };
+  }
+
+  getFrozenGround(): Readonly<FrozenGround> | undefined {
+    return this.outcome === "playing" ? this.frozenGround : undefined;
+  }
+
+  canUseRepairSupplyCard(): boolean {
+    return this.outcome === "playing" && !this.tutorial && !this.castle.isDestroyed() &&
+      this.castle.getCurrentHp() < this.castle.maxHp;
+  }
+
+  useRepairSupplyCard(): number {
+    if (!this.canUseRepairSupplyCard()) return 0;
+    const before = this.castle.getCurrentHp();
+    this.castle.heal(SUPPLY_CARDS.citadelRepair.healHp);
+    const after = this.castle.getCurrentHp();
+    if (after > before) this.supplyCardImpacts.push({ card: "citadelRepair", before, after });
+    return after - before;
+  }
+
+  consumeSupplyCardImpacts(): SupplyCardImpact[] {
+    if (this.supplyCardImpacts.length === 0) return this.supplyCardImpacts;
+    const impacts = this.supplyCardImpacts;
+    this.supplyCardImpacts = [];
+    return impacts;
   }
 
   /** Accumulated bonus for the next hit on each living enemy this Tideheart has hit. */
@@ -310,6 +381,7 @@ export class GameSession {
     this.killShellPops.push({
       ...pop,
       enemyId: enemy.id,
+      ...(enemy.entranceId ? { entranceId: enemy.entranceId } : {}),
       enemyType: enemy.enemyType,
       ...(enemy.variant !== "standard" ? { variant: enemy.variant } : {}),
       ...(enemy.maxArmorHp > 0 ? { armored: true } : {}),
@@ -328,7 +400,7 @@ export class GameSession {
 
   getDefenseSalvageValue(defense: DefenseSnapshot): number {
     let credit = 0;
-    for (const amount of this.tutorialCreditsByDefense.get(defense.id)?.values() ?? []) credit += amount;
+    for (const amount of this.creditsByDefense.get(defense.id)?.values() ?? []) credit += amount;
     return salvageShellsForDefense(defense, credit);
   }
 
@@ -345,12 +417,12 @@ export class GameSession {
     return Math.min(cost, this.economy.getShells());
   }
 
-  private recordTutorialCredit(defense: DefenseSnapshot, credit: number): void {
+  private recordDefenseCredit(defense: DefenseSnapshot, credit: number): void {
     if (credit <= 0) return;
-    let credits = this.tutorialCreditsByDefense.get(defense.id);
+    let credits = this.creditsByDefense.get(defense.id);
     if (!credits) {
       credits = new Map();
-      this.tutorialCreditsByDefense.set(defense.id, credits);
+      this.creditsByDefense.set(defense.id, credits);
     }
     credits.set(defense.level, credit);
   }
@@ -376,7 +448,7 @@ export class GameSession {
     }
     this.matchStats.shellsSpent += cost;
     this.matchStats.defensesBuilt++;
-    this.recordTutorialCredit(defense, buildCostL1(type) - cost);
+    this.recordDefenseCredit(defense, buildCostL1(type) - cost);
     this.tutorial?.record("build", defense);
     return true;
   }
@@ -389,11 +461,15 @@ export class GameSession {
    * Spend shells and raise tier (uses {@link DefenseController.upgradeShellCost} × L1 build cost).
    */
   tryUpgradeDefense(defenseId: string): boolean {
+    return this.upgradeDefense(defenseId);
+  }
+
+  private upgradeDefense(defenseId: string, coveredByCard = false): boolean {
     if (this.outcome !== "playing") return false;
     const before = this.map.getDefenses().find((d) => d.id === defenseId);
     if (!before || before.level >= 3 || this.isTutorialUpgradeLocked(before)) return false;
     const normalCost = DefenseController.upgradeShellCost(before.level, buildCostL1(before.type));
-    const cost = this.getDefenseUpgradeCost(before);
+    const cost = coveredByCard ? 0 : this.getDefenseUpgradeCost(before);
     if (normalCost === null || cost === null || !this.economy.trySpend(cost)) return false;
     if (!this.map.tryIncrementDefenseLevel(defenseId)) {
       this.economy.refund(cost);
@@ -402,7 +478,7 @@ export class GameSession {
     this.matchStats.shellsSpent += cost;
     this.matchStats.upgrades++;
     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
-    this.recordTutorialCredit(after, normalCost - cost);
+    this.recordDefenseCredit(after, normalCost - cost);
     this.defenseCooldowns.set(
       defenseId,
       fireIntervalFor(after.type, after.level),
@@ -421,7 +497,7 @@ export class GameSession {
     const refundAmt = downgradeRefundForLevel(before.type, before.level);
     if (refundAmt === null) return false;
     const level = before.level;
-    const credits = this.tutorialCreditsByDefense.get(defenseId);
+    const credits = this.creditsByDefense.get(defenseId);
     if (!this.map.tryDecrementDefenseLevel(defenseId)) return false;
     this.economy.refund(refundAmt - (credits?.get(level) ?? 0));
     credits?.delete(level);
@@ -443,7 +519,7 @@ export class GameSession {
     const salvage = this.getDefenseSalvageValue(before);
     if (!this.map.removeDefense(defenseId)) return false;
     this.economy.refund(salvage);
-    this.tutorialCreditsByDefense.delete(defenseId);
+    this.creditsByDefense.delete(defenseId);
     this.defenseCooldowns.delete(defenseId);
     this.laserBeamAccum.delete(defenseId);
     this.tideheartHits.delete(defenseId);
@@ -533,7 +609,11 @@ export class GameSession {
   tick(deltaSeconds: number): void {
     if (this.outcome !== "playing" || deltaSeconds <= 0) return;
 
-    this.waveDirector.tick(deltaSeconds);
+    this.waveDirector.tick(deltaSeconds, this.tickCombat);
+  }
+
+  private readonly tickCombat = (deltaSeconds: number): void => {
+    if (this.outcome !== "playing") return;
 
     applyAurasFromDefenses(
       this.enemies,
@@ -554,7 +634,7 @@ export class GameSession {
         this.enemies.delete(enemy.id);
         continue;
       }
-      enemy.tickMovement(deltaSeconds, this.cannonFields);
+      enemy.tickMovement(deltaSeconds, this.cannonFields, this.frozenGround);
       if (enemy.getPathProgress() >= 1) {
         const base = ENEMY_LEAK_DAMAGE[enemy.enemyType];
         const armorMult = enemy.maxArmorHp > 0 ? ARMORED_ENEMY_LEAK_DAMAGE_MULT : 1;
@@ -564,6 +644,11 @@ export class GameSession {
         this.matchStats.enemiesLeaked++;
         this.enemies.delete(enemy.id);
       }
+    }
+
+    if (this.frozenGround) {
+      this.frozenGround.remainingSec -= deltaSeconds;
+      if (this.frozenGround.remainingSec <= 1e-8) this.frozenGround = undefined;
     }
 
     for (let i = this.cannonFields.length - 1; i >= 0; i--) {
@@ -612,7 +697,7 @@ export class GameSession {
     if (this.waveDirector.getPhase() === "completed") {
       this.outcome = this.tutorial?.remaining ? "lose" : "win";
     }
-  }
+  };
 
   private collectDeadEnemies(): void {
     for (const e of [...this.enemies.values()]) {

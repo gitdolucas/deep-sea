@@ -2,7 +2,7 @@
   "id": "map_02_reef_run",
   "name": "Coral Zigzag",
   "description": "The reef doubles back on itself as Razoreels race the incoming swells.",
-  "difficulty": "hard",
+  "difficulty": "nightmare",
   "startingShells": 176,
   "gridSize": [
     21,
@@ -209,6 +209,10 @@
     {"type":"rock_large","position":[7,0,16],"rotation":163.99,"scale":0.75},
     {"type":"rock_large","position":[12,0,16],"rotation":7.65,"scale":1.07},
     {"type":"rock_small","position":[6,0,17],"rotation":299.83,"scale":0.83},
-    {"type":"coral_fan","position":[10,0,18],"rotation":175.48,"scale":0.95}
+    {"type":"coral_fan","position":[10,0,18],"rotation":175.48,"scale":0.95},
+    { "type": "subsea_christmas_tree", "position": [1, 0, 13], "rotation": 285, "scale": 1, "size": 3 },
+    { "type": "submarine_wreck", "position": [18, 0, 1], "rotation": 340, "scale": 1, "size": 2 },
+    { "type": "sunken_barrel_cluster", "position": [8, 0, 17], "rotation": 320, "scale": 1, "size": 2 },
+    { "type": "shipwreck", "position": [7, 0, 4], "rotation": 30, "scale": 0.94, "size": 3 }
   ]
 }

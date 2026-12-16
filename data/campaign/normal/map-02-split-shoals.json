@@ -1,0 +1,81 @@
+{
+  "id": "normal_02_split_shoals",
+  "name": "Split Shoals",
+  "description": "Cover both channels while their attacks are staggered. Reinforce the merge for the armored Stoneclaws, then hold both routes as they attack together.",
+  "difficulty": "normal",
+  "startingShells": 96,
+  "gridSize": [15, 13],
+  "castle": { "position": [7, 11], "hp": 26, "size": [1, 1] },
+  "spawnPoints": [
+    { "id": "north_trench", "position": [2, 0], "pathIds": ["north_channel"] },
+    { "id": "east_trench", "position": [14, 2], "pathIds": ["east_channel"] }
+  ],
+  "paths": [
+    { "id": "north_channel", "waypoints": [[2, 0], [2, 4], [5, 4], [5, 8], [7, 8], [7, 11]] },
+    { "id": "east_channel", "waypoints": [[14, 2], [11, 2], [11, 6], [9, 6], [9, 8], [7, 8], [7, 11]] }
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 30,
+      "isBoss": false,
+      "shellBudget": 42,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 6, "spawnId": "north_trench", "pathId": "north_channel", "interval": 0.95, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 1 },
+        { "enemyType": "stoneclaw", "count": 5, "spawnId": "east_trench", "pathId": "east_channel", "interval": 1.05, "delay": 6, "hpMultiplier": 1, "speedMultiplier": 1 }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 22,
+      "isBoss": false,
+      "shellBudget": 47,
+      "groups": [
+        { "enemyType": "razoreel", "count": 5, "spawnId": "east_trench", "pathId": "east_channel", "interval": 1.25, "delay": 0, "hpMultiplier": 0.72, "speedMultiplier": 1 },
+        { "enemyType": "stoneclaw", "count": 9, "spawnId": "north_trench", "pathId": "north_channel", "interval": 0.65, "delay": 4.5, "hpMultiplier": 1, "speedMultiplier": 1 }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 22,
+      "isBoss": false,
+      "shellBudget": 55,
+      "groups": [
+        { "enemyType": "stoneclaw", "armored": true, "count": 3, "spawnId": "north_trench", "pathId": "north_channel", "interval": 1.35, "delay": 0, "hpMultiplier": 0.95, "speedMultiplier": 0.96 },
+        { "enemyType": "stoneclaw", "count": 8, "spawnId": "north_trench", "pathId": "north_channel", "interval": 0.72, "delay": 3.6, "hpMultiplier": 1, "speedMultiplier": 1 },
+        { "enemyType": "razoreel", "count": 5, "spawnId": "east_trench", "pathId": "east_channel", "interval": 1.2, "delay": 5.5, "hpMultiplier": 0.78, "speedMultiplier": 1.02 }
+      ]
+    },
+    {
+      "wave": 4,
+      "prepTime": 22,
+      "isBoss": false,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 11, "spawnId": "north_trench", "pathId": "north_channel", "interval": 0.62, "delay": 0, "hpMultiplier": 1.08, "speedMultiplier": 1 },
+        { "enemyType": "stoneclaw", "armored": true, "count": 4, "spawnId": "east_trench", "pathId": "east_channel", "interval": 1.05, "delay": 0.7, "hpMultiplier": 1, "speedMultiplier": 0.98 },
+        { "enemyType": "razoreel", "count": 7, "spawnId": "east_trench", "pathId": "east_channel", "interval": 1.1, "delay": 3.1, "hpMultiplier": 0.82, "speedMultiplier": 1.02 }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "coral_fan", "position": [0.5, 0, 0.5], "rotation": 35, "scale": 0.85 },
+    { "type": "rock_large", "position": [4.5, 0, 1.5], "rotation": 153, "scale": 0.85 },
+    { "type": "kelp_cluster", "position": [7.5, 0, 0.5], "rotation": 37, "scale": 0.98 },
+    { "type": "anemone", "position": [10.5, 0, 0.5], "rotation": 21, "scale": 0.8 },
+    { "type": "coral_branch", "position": [13.5, 0, 0.5], "rotation": 190, "scale": 0.9 },
+    { "type": "kelp_cluster", "position": [0.5, 0, 4.5], "rotation": 113, "scale": 0.9 },
+    { "type": "rock_small", "position": [7.5, 0, 3.5], "rotation": 90, "scale": 0.87 },
+    { "type": "coral_fan", "position": [13.5, 0, 4.5], "rotation": 163, "scale": 0.88 },
+    { "type": "shell_pile", "position": [1.5, 0, 7.5], "rotation": 75, "scale": 0.9 },
+    { "type": "anemone", "position": [3.5, 0, 8.5], "rotation": 38, "scale": 0.93 },
+    { "type": "kelp_cluster", "position": [12.5, 0, 7.5], "rotation": 215, "scale": 1 },
+    { "type": "coral_branch", "position": [14.5, 0, 9.5], "rotation": 60, "scale": 0.95 },
+    { "type": "rock_small", "position": [0.5, 0, 11.5], "rotation": 82, "scale": 0.8 },
+    { "type": "coral_fan", "position": [4.5, 0, 11.5], "rotation": 160, "scale": 0.92 },
+    { "type": "shell_pile", "position": [9.5, 0, 11.5], "rotation": 48, "scale": 0.92 },
+    { "type": "kelp_cluster", "position": [12.5, 0, 12.5], "rotation": 270, "scale": 1 },
+    { "type": "shipwreck", "position": [12, 0, 9], "rotation": 350, "scale": 1, "size": 2 },
+    { "type": "sunken_treasures", "position": [2, 0, 10], "rotation": 275, "scale": 1, "size": 2 }
+  ]
+}

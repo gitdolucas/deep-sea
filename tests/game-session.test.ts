@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ARMOR_TRIAL_MAP } from "../src/game/armor-trial-map.js";
+import { ENEMY_ENTRANCE_SECONDS } from "../src/game/enemy-stats.js";
 import { enemySpawnStats } from "../src/game/enemy-variants.js";
 import { GameSession } from "../src/game/game-session.js";
 import type { MapDocument } from "../src/game/map-types.js";
+import { SUPPLY_CARDS } from "../src/game/supply-cards.js";
+import type { GridPos } from "../src/game/types.js";
 
 function combatMap(): MapDocument {
   return {
@@ -54,9 +57,128 @@ function combatMap(): MapDocument {
   };
 }
 
+/** Keep focused combat assertions on the authored combat clock. */
+function combatSession(doc: MapDocument): GameSession {
+  return new GameSession(doc, undefined, {});
+}
+
 describe("GameSession", () => {
+  it.each(Object.entries(ENEMY_ENTRANCE_SECONDS) as [keyof typeof ENEMY_ENTRANCE_SECONDS, number][])(
+    "keeps %s out of combat for the full entrance",
+    (enemyType, duration) => {
+      const doc = combatMap();
+      const group = doc.waves[0]!.groups[0]!;
+      group.enemyType = enemyType;
+      group.armored = true;
+      doc.defenses[0]!.type = "bubble_shotgun";
+      const session = new GameSession(doc);
+      session.startWaveEarly();
+      session.tick(duration - 0.01);
+
+      const [entrance] = session.waveDirector.getEnemyEntrances().values();
+      expect(entrance!.elapsedSec).toBeLessThan(duration);
+      expect(entrance!.enemy.getPathProgress()).toBe(0);
+      expect(session.getLivingEnemyCount()).toBe(0);
+      expect(session.getBubbleProjectiles()).toHaveLength(0);
+      expect(session.canUseAreaSupplyCard("armorBreak", [0, 0])).toBe(false);
+      expect(session.waveDirector.getWaveSpawnReleaseFraction()).toBe(0);
+      expect(session.waveDirector.isWaveSpawnComplete()).toBe(false);
+
+      session.tick(0.1);
+      const [enemy] = session.getEnemies().values();
+      expect(enemy!.entranceId).toBe(entrance!.enemy.id);
+      expect(enemy!.getPathProgress()).toBeGreaterThan(0);
+      expect(session.getBubbleProjectiles()).toHaveLength(3);
+      expect(session.canUseAreaSupplyCard("armorBreak", [0, 0])).toBe(true);
+      expect(session.waveDirector.getEnemyEntrances().size).toBe(0);
+      expect(session.waveDirector.getWaveSpawnReleaseFraction()).toBe(1);
+    },
+  );
+
+  it("breaks armor and freezes enemies at the edge of the two-tile radius", () => {
+    const doc = combatMap();
+    const positions: GridPos[] = [[0, 0], [0, 2], [1, 2], [0, 1]];
+    doc.defenses = [];
+    doc.spawnPoints = positions.map((position, i) => ({ id: `s${i}`, position, pathIds: [`p${i}`] }));
+    doc.paths = positions.map((position, i) => ({ id: `p${i}`, waypoints: [position, [4, position[1]], [4, 7]] }));
+    const wave = doc.waves[0]!;
+    doc.waves = [{ ...wave, groups: positions.map((_, i) => ({
+      ...wave.groups[0]!, spawnId: `s${i}`, pathId: `p${i}`, armored: true, delay: i === 3 ? 0.2 : 0,
+    })) }];
+    const session = combatSession(doc);
+    expect(session.canUseAreaSupplyCard("armorBreak", [0, 0])).toBe(false);
+    session.startWaveEarly();
+    const enemies = [...session.getEnemies().values()];
+    expect(enemies).toHaveLength(3);
+    expect(session.useAreaSupplyCard("armorBreak", [0, 0])).toBe(2);
+    expect(enemies.map((enemy) => enemy.armorHp === 0)).toEqual([true, true, false]);
+    expect(enemies.every((enemy) => enemy.hp === enemy.maxHp)).toBe(true);
+    expect(session.getMatchStats().armorBroken).toBe(2);
+    expect(session.consumeSupplyCardImpacts()).toEqual([
+      { card: "armorBreak", center: [0, 0], targetIds: enemies.slice(0, 2).map(({ id }) => id) },
+    ]);
+    expect(session.useAreaSupplyCard("armorBreak", [0, 0])).toBe(0);
+    expect(session.consumeSupplyCardImpacts()).toHaveLength(0);
+
+    expect(session.useAreaSupplyCard("freeze", [0, 0])).toBe(2);
+    const duration = SUPPLY_CARDS.freeze.seconds;
+    session.tick(0);
+    expect(session.getFrozenGround()).toEqual({ center: [0, 0], remainingSec: duration });
+    expect(enemies.map((enemy) => enemy.isFrozen())).toEqual([true, true, false]);
+    session.tick(0.25);
+    const lateEnemy = [...session.getEnemies().values()].find((enemy) => enemy.pathId === "p3")!;
+    expect(lateEnemy.isFrozen()).toBe(false);
+    expect(lateEnemy.getPathProgress()).toBeGreaterThan(0);
+    enemies[0]!.applyDamage(1);
+    expect(enemies[0]!.hp).toBe(enemies[0]!.maxHp - 1);
+    session.tick(duration - 0.3);
+    expect(enemies.map((enemy) => enemy.getPathProgress() === 0)).toEqual([true, true, false]);
+    session.tick(0.1);
+    expect(session.getFrozenGround()).toBeUndefined();
+    expect(enemies[0]!.isFrozen()).toBe(false);
+    expect(enemies[0]!.getPathProgress()).toBeGreaterThan(0);
+  });
+
+  it("boosts each eligible defense by one level and keeps card credit out of shell refunds", () => {
+    const doc = combatMap();
+    doc.defenses = [
+      { id: "at-center", type: "arc_spine", position: [2, 2], level: 1, targetMode: "first" },
+      { id: "at-edge", type: "arc_spine", position: [2, 4], level: 2, targetMode: "first" },
+      { id: "outside", type: "arc_spine", position: [4, 4], level: 1, targetMode: "first" },
+      { id: "maxed", type: "arc_spine", position: [1, 2], level: 3, targetMode: "first" },
+    ];
+    const session = combatSession(doc);
+    expect(session.canUseAreaSupplyCard("defenseBoost", [0, 1])).toBe(false);
+    expect(session.useAreaSupplyCard("defenseBoost", [0, 1])).toBe(0);
+    expect(session.consumeSupplyCardImpacts()).toHaveLength(0);
+    const initial = session.economy.getShells();
+    const originalSalvage = session.getDefenseSalvageValue(session.map.getDefenses()[1]!);
+    expect(session.useAreaSupplyCard("defenseBoost", [2, 2])).toBe(2);
+    expect(session.map.getDefenses().map(({ level }) => level)).toEqual([2, 3, 1, 3]);
+    expect(session.consumeSupplyCardImpacts()).toEqual([
+      { card: "defenseBoost", center: [2, 2], targetIds: ["at-center", "at-edge"] },
+    ]);
+    expect(session.canUseAreaSupplyCard("defenseBoost", [0, 2])).toBe(true);
+    expect(session.tryDowngradeDefense("at-center")).toBe(true);
+    expect(session.economy.getShells()).toBe(initial);
+    expect(session.trySalvageDefense("at-edge")).toBe(true);
+    expect(session.economy.getShells()).toBe(initial + originalSalvage);
+    expect(session.getMatchStats().upgrades).toBe(2);
+  });
+
+  it("reports the actual repaired HP and leaves a full Citadel ineligible", () => {
+    const session = combatSession(combatMap());
+    expect(session.canUseRepairSupplyCard()).toBe(false);
+    expect(session.useRepairSupplyCard()).toBe(0);
+    expect(session.consumeSupplyCardImpacts()).toHaveLength(0);
+    session.castle.applyDamage(2);
+    expect(session.useRepairSupplyCard()).toBe(2);
+    expect(session.consumeSupplyCardImpacts()).toEqual([{ card: "citadelRepair", before: 18, after: 20 }]);
+    expect(session.canUseRepairSupplyCard()).toBe(false);
+  });
+
   it("compares the two armor variants under matching fire in Armor Trial", () => {
-    const session = new GameSession(ARMOR_TRIAL_MAP);
+    const session = combatSession(ARMOR_TRIAL_MAP);
     const hitsByEnemy = new Map<string, { count: number; towers: Set<string> }>();
     const killsByVariant = new Map<string, number>();
 
@@ -101,7 +223,7 @@ describe("GameSession", () => {
   it("points the Bubble Shotgun along the volley and tracks its target during cooldown", () => {
     const doc = combatMap();
     doc.defenses[0]!.type = "bubble_shotgun";
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
 
     expect(session.getBubbleShotgunAim("d1")).toBeUndefined();
     session.tick(0.01);
@@ -123,7 +245,7 @@ describe("GameSession", () => {
   });
 
   it("runs wave spawn, tower damage, and wave advance", () => {
-    const session = new GameSession(combatMap());
+    const session = combatSession(combatMap());
 
     expect(session.waveDirector.getPhase()).toBe("prep");
     session.tick(0.01);
@@ -156,7 +278,7 @@ describe("GameSession", () => {
       { ...wave, wave: 2, shellBudget: 10, groups: [group] },
       { ...wave, wave: 3 },
     ];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
 
     session.startWaveEarly();
     [...session.getEnemies().values()][0]!.applyDamage(Infinity);
@@ -187,7 +309,7 @@ describe("GameSession", () => {
   it("starts with MVP shells and can place Arc Spine L1", () => {
     const doc = combatMap();
     doc.defenses = [];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     expect(session.economy.getShells()).toBe(50);
     expect(session.tryPurchaseArcSpineL1("t1", [2, 2])).toBe(true);
     expect(session.economy.getShells()).toBe(25);
@@ -198,13 +320,13 @@ describe("GameSession", () => {
     expect(session.tryUpgradeDefense("t1")).toBe(true);
     expect(session.trySalvageDefense("t1")).toBe(true);
     expect(session.getMatchStats()).toMatchObject({ shellsSpent: 75, defensesBuilt: 1, upgrades: 1 });
-    expect(new GameSession(doc).getMatchStats()).toMatchObject({ shellsSpent: 0, defensesBuilt: 0, upgrades: 0 });
+    expect(combatSession(doc).getMatchStats()).toMatchObject({ shellsSpent: 0, defensesBuilt: 0, upgrades: 0 });
   });
 
   it("can place other defense types at their L1 shell cost", () => {
     const doc = combatMap();
     doc.defenses = [];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     expect(session.tryPurchaseDefenseL1("bubble_shotgun", "b1", [2, 2])).toBe(
       true,
     );
@@ -225,7 +347,7 @@ describe("GameSession", () => {
         targetMode: "first",
       },
     ];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     session.tick(0.01);
     expect(session.getLivingEnemyCount()).toBe(1);
     session.tick(0.05);
@@ -248,7 +370,7 @@ describe("GameSession", () => {
   });
 
   it("emits upward bubble column FX at each enemy spawn", () => {
-    const session = new GameSession(combatMap());
+    const session = combatSession(combatMap());
     session.tick(0.01);
     const cols = session.consumeBubbleColumnFxEvents();
     const spawns = cols.filter(
@@ -302,7 +424,7 @@ describe("GameSession", () => {
         ],
       },
     ];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     session.tick(0.01);
     expect(session.getLivingEnemyCount()).toBe(1);
     for (let i = 0; i < 30; i++) session.tick(0.2);
@@ -351,7 +473,7 @@ describe("GameSession", () => {
         ],
       },
     ];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     session.tick(0.01);
     expect(session.getLivingEnemyCount()).toBe(1);
     for (let i = 0; i < 30; i++) session.tick(0.2);
@@ -374,7 +496,7 @@ describe("GameSession", () => {
       { ...doc.waves[0]!.groups[0]!, spawnId: "center", pathId: "direct", speedMultiplier: 0 },
       { ...doc.waves[0]!.groups[0]!, spawnId: "east", pathId: "arrival", enemyType: "razoreel", delay: 0.80, speedMultiplier: 1 },
     ];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     for (let i = 0; i < 27; i++) session.tick(0.05);
     expect(session.getCannonFields()).toEqual([{ center: [5, 2], level: 1, ageSec: expect.any(Number) }]);
     const arrival = [...session.getEnemies().values()].find((enemy) => enemy.pathId === "arrival")!;
@@ -400,7 +522,7 @@ describe("GameSession", () => {
       },
     ];
     doc.waves[0]!.groups[0]!.count = 2;
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     expect(session.getDefenseCooldownRemaining("d_arc")).toBe(0);
     session.tick(0.05);
     const r = session.getDefenseCooldownRemaining("d_arc");
@@ -413,7 +535,7 @@ describe("GameSession", () => {
     const doc = combatMap();
     doc.defenses[0]!.level = 3;
     Object.assign(doc.waves[0]!.groups[0]!, { count: 4, interval: 0, hpMultiplier: 20 });
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     expect(session.getDefenseCooldownRemaining("d1")).toBe(0);
 
     session.tick(0.18);
@@ -431,7 +553,7 @@ describe("GameSession", () => {
   it("stacks fractional Tideheart damage after every five hits, even through armor", () => {
     const doc = combatMap();
     Object.assign(doc.waves[0]!.groups[0]!, { hpMultiplier: 100, speedMultiplier: 0 });
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
 
     session.tick(1.105);
     const [attack] = session.consumeCombatEvents();
@@ -451,7 +573,7 @@ describe("GameSession", () => {
     const wave = doc.waves[0]!;
     const firstGroup = { ...wave.groups[0]!, count: 2, hpMultiplier: 20 };
     wave.groups = [firstGroup, { ...firstGroup, count: 1, delay: 0.55 }];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
 
     session.tick(0.51);
     session.consumeCombatEvents();
@@ -517,7 +639,7 @@ describe("GameSession", () => {
         targetMode: "first",
       },
     ];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     for (let i = 0; i < 20; i++) session.tick(0.1);
     expect(session.getLivingEnemyCount()).toBe(0);
     expect(session.getDefenseCooldownRemaining("d_arc")).toBe(0);
@@ -550,7 +672,7 @@ describe("GameSession", () => {
         ],
       },
     ];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     session.tick(0.01);
     if (breakArmor) {
       const [enemy] = session.getEnemies().values();
@@ -567,7 +689,7 @@ describe("GameSession", () => {
   });
 
   it("cycleDefenseTargetMode updates the placed defense", () => {
-    const session = new GameSession(combatMap());
+    const session = combatSession(combatMap());
     expect(session.map.getDefenses()[0]!.targetMode).toBe("first");
     expect(session.cycleDefenseTargetMode("d1")).toBe(true);
     expect(session.map.getDefenses()[0]!.targetMode).toBe("last");
@@ -611,7 +733,7 @@ describe("GameSession", () => {
         ],
       },
     ];
-    const session = new GameSession(doc);
+    const session = combatSession(doc);
     expect(session.getWaveFeedbackState()).toBe("not_started");
     session.tick(2);
     expect(session.getWaveFeedbackState()).toBe("started");

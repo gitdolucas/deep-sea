@@ -50,10 +50,10 @@ import {
   faceEnemyModel,
   releaseEnemyModel,
   seekEnemyModelMotion,
-  type EnemyModelMotion,
   type EnemyModels,
 } from "./enemy-models.js";
-import { createEnemyVisual } from "./enemy-visuals.js";
+import { createEnemyVisual, poseEnemyFloat, type EnemyVisualBuild } from "./enemy-visuals.js";
+import { EnemyDazeFx } from "./enemy-daze-fx.js";
 import { BubbleAttackFx } from "./bubble-attack-fx.js";
 import { bubbleAttackFxTuning } from "./bubble-attack-fx-tuning.js";
 import { bubbleColumnFxTuning } from "./bubble-column-fx-tuning.js";
@@ -143,11 +143,13 @@ function disposeObject3DTree(root: THREE.Object3D): void {
   });
 }
 
-const ENEMY_TYPES: readonly EnemyTypeKey[] = [
-  "stoneclaw",
-  "razoreel",
-  "abyssal_colossus",
-];
+const ENEMY_GALLERY = [
+  ["skeleton_corsair", 12, 17],
+  ["abyssal_captain", 15, 17],
+  ["stoneclaw", 18, 17],
+  ["razoreel", 21, 17],
+  ["abyssal_colossus", 24, 17],
+] as const satisfies readonly [EnemyTypeKey, number, number][];
 
 const PATH_GALLERY_KINDS: readonly PathCellMaterialKey[] = [
   "empty",
@@ -180,6 +182,7 @@ export class VisualShowcaseApp {
   private readonly scene = new THREE.Scene();
   private readonly cartoonOutline = new CartoonOutline();
   private readonly vibrationRipples = new VibrationZoneRipples(this.scene);
+  private readonly enemyDaze = new EnemyDazeFx(this.scene);
   private readonly camera: THREE.PerspectiveCamera;
   private readonly mount: HTMLElement;
   /** Single scrub control for all VFX / shader time (0 = start of loop, 1 = end). */
@@ -206,16 +209,10 @@ export class VisualShowcaseApp {
     end: THREE.Vector3;
   }[] = [];
   private arcSpineSparkles: ArcSpineHitSparkleBurst[] = [];
-  private enemyBars: THREE.Group[] = [];
-  private readonly enemyModelInstances: {
-    model: THREE.Group;
-    motion?: EnemyModelMotion;
-  }[] = [];
+  private readonly enemies: { type: EnemyTypeKey; visual: EnemyVisualBuild; bar: THREE.Group }[] = [];
   private readonly entitySpriteAtlas: EntitySpriteAtlas | null;
   private readonly razoreelTextures: RazoreelSpriteTextures | null;
   private readonly abyssalColossusTextures: AbyssalColossusSpriteTextures | null;
-  private razoreelShowcaseSprite: THREE.Sprite | null = null;
-  private abyssalColossusShowcaseSprite: THREE.Sprite | null = null;
   private defenseRoots = new Map<
     string,
     {
@@ -359,8 +356,8 @@ export class VisualShowcaseApp {
     registerVisualShowcaseRuntime(null);
     this.abortController.abort();
     this.renderer.setAnimationLoop(null);
-    for (const { model, motion } of this.enemyModelInstances) {
-      releaseEnemyModel(model, motion);
+    for (const { visual } of this.enemies) {
+      releaseEnemyModel(visual.model, visual.motion);
     }
     this.orbitControls.dispose();
     for (const beam of this.tideheartBeams) beam.mesh.dispose();
@@ -373,6 +370,7 @@ export class VisualShowcaseApp {
     }
     this.decorationMotion.dispose();
     this.vibrationRipples.dispose();
+    this.enemyDaze.dispose();
     this.board.disposeTileVisuals();
     this.cartoonOutline.dispose();
     this.renderer.dispose();
@@ -497,36 +495,22 @@ export class VisualShowcaseApp {
   }
 
   private placeEnemies(): void {
-    const positions: [number, number][] = [
-      [18, 17],
-      [21, 17],
-      [24, 17],
-    ];
-    for (let i = 0; i < ENEMY_TYPES.length; i++) {
-      const t = ENEMY_TYPES[i]!;
-      const [gx, gz] = positions[i]!;
-      const { root, hpBarY, model, motion, spriteBillboard } = createEnemyVisual(
-        t,
+    for (const [type, gx, gz] of ENEMY_GALLERY) {
+      const visual = createEnemyVisual(
+        type,
         this.entitySpriteAtlas,
         this.razoreelTextures,
         this.abyssalColossusTextures,
         this.enemyModels,
       );
-      this.cartoonOutline.apply(root);
-      if (model) this.enemyModelInstances.push({ model, motion });
-      if (t === "razoreel") {
-        this.razoreelShowcaseSprite = spriteBillboard ?? null;
-      } else if (t === "abyssal_colossus") {
-        this.abyssalColossusShowcaseSprite = spriteBillboard ?? null;
-      }
-      const w = worldFromGrid(gx, gz, this.doc, model ? MAP_TILE_SURFACE_Y : 0);
-      root.position.set(w.x, w.y, w.z);
-      this.scene.add(root);
+      this.cartoonOutline.apply(visual.root);
+      const w = worldFromGrid(gx, gz, this.doc, visual.model ? MAP_TILE_SURFACE_Y : 0);
+      visual.root.position.copy(w);
+      this.scene.add(visual.root);
       const bar = makeBarBillboard(0.5, 0.07, 0x1a2230, 0x39ff6e);
-      bar.group.position.set(0, hpBarY, 0);
-      root.add(bar.group);
+      visual.root.add(bar.group);
       bar.setFillRatio(0.75);
-      this.enemyBars.push(bar.group);
+      this.enemies.push({ type, visual, bar: bar.group });
     }
   }
 
@@ -690,30 +674,23 @@ export class VisualShowcaseApp {
     }
     updateArcSpineHitSparkles(this.arcSpineSparkles, 0, this.scene);
 
-    for (const g of this.enemyBars) {
-      g.quaternion.copy(this.camera.quaternion);
-    }
-    const fxT = this.getFxTimeSec();
-    {
-      const ang = fxT * 0.5;
-      const dir = { dx: Math.cos(ang), dz: Math.sin(ang) };
-      for (const { model, motion } of this.enemyModelInstances) {
-        faceEnemyModel(model, dir);
-        if (motion) seekEnemyModelMotion(motion, animationTime);
+    const enemyAngle = t * 0.5;
+    const enemyDirection = { dx: Math.cos(enemyAngle), dz: Math.sin(enemyAngle) };
+    for (const { type, visual, bar } of this.enemies) {
+      poseEnemyFloat(visual, type, animationTime);
+      bar.position.copy(visual.body.position).y += visual.hpBarY;
+      bar.quaternion.copy(this.camera.quaternion);
+      if (visual.model) {
+        faceEnemyModel(visual.model, enemyDirection);
+        if (visual.motion) seekEnemyModelMotion(visual.motion, animationTime);
+      } else if (type === "razoreel") {
+        updateRazoreelWalkSprite(visual.spriteBillboard, enemyDirection, this.camera, t);
+      } else if (type === "abyssal_colossus") {
+        updateAbyssalColossusWalkSprite(visual.spriteBillboard, enemyDirection, this.camera, t);
       }
-      updateRazoreelWalkSprite(
-        this.razoreelShowcaseSprite ?? undefined,
-        dir,
-        this.camera,
-        fxT,
-      );
-      updateAbyssalColossusWalkSprite(
-        this.abyssalColossusShowcaseSprite ?? undefined,
-        dir,
-        this.camera,
-        fxT,
-      );
+      this.enemyDaze.record(visual, type, animationTime);
     }
+    this.enemyDaze.commit();
     const tideheartAge = this.fxTick * TIDEHEART_BEAM_FX_DURATION * 1.35;
     for (const d of this.doc.defenses) {
       const vis = this.defenseRoots.get(d.id);

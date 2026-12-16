@@ -1,7 +1,9 @@
 import { gridCellKey, pathCellKeySetUnion } from "./path-cells.js";
 import { ARMORY_DEFENSE_ORDER } from "./defense-build-costs.js";
 import { ENEMY_VARIANT_KEYS, type EnemyVariantKey } from "./enemy-variants.js";
+import { DECORATION_LABELS, decorationCells, isLargeDecorationType } from "./map-decorations.js";
 import type { MapDifficulty, MapDocument } from "./map-types.js";
+import { ENEMY_TYPE_KEYS } from "./types.js";
 import type {
   DefenseTypeKey,
   EnemyTypeKey,
@@ -28,11 +30,7 @@ const DEFENSE_TYPES = new Set<DefenseTypeKey>([
   "arc_spine",
 ]);
 
-const ENEMY_TYPES = new Set<EnemyTypeKey>([
-  "stoneclaw",
-  "razoreel",
-  "abyssal_colossus",
-]);
+const ENEMY_TYPES = new Set<EnemyTypeKey>(ENEMY_TYPE_KEYS);
 
 const TARGET_MODES = new Set<TargetMode>([
   "first",
@@ -40,19 +38,6 @@ const TARGET_MODES = new Set<TargetMode>([
   "strongest",
   "weakest",
   "closest",
-]);
-
-const DECORATION_KEYS = new Set<string>([
-  "coral_branch",
-  "coral_fan",
-  "kelp_cluster",
-  "rock_small",
-  "rock_large",
-  "shell_pile",
-  "vent_bubble",
-  "trench_edge",
-  "anemone",
-  "skull",
 ]);
 
 function isObject(x: unknown): x is Record<string, unknown> {
@@ -70,21 +55,6 @@ function push(
   message: string,
 ): void {
   issues.push({ code, path, message });
-}
-
-function decorationCellKeys(
-  decorations: readonly {
-    position: readonly [number, number, number];
-  }[],
-): Set<string> {
-  const set = new Set<string>();
-  for (let i = 0; i < decorations.length; i++) {
-    const p = decorations[i]!.position;
-    const gx = Math.floor(p[0]!);
-    const gz = Math.floor(p[2]!);
-    set.add(gridCellKey(gx, gz));
-  }
-  return set;
 }
 
 function castleFootprintCellKeys(
@@ -426,6 +396,7 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
         )
       : new Set<string>();
 
+  const spawnKeys = new Set<string>();
   if (!Array.isArray(doc.spawnPoints)) {
     push(
       issues,
@@ -476,6 +447,8 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
           `${sPath}.position`,
           "Spawn position out of grid bounds.",
         );
+      } else {
+        spawnKeys.add(gridCellKey(spos[0], spos[1]));
       }
       const pids = s.pathIds;
       if (!Array.isArray(pids) || pids.length === 0) {
@@ -501,6 +474,24 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
     }
   }
 
+  const castleKeysForDefense =
+    isObject(doc.castle) &&
+    Array.isArray(doc.castle.position) &&
+    doc.castle.position.length === 2 &&
+    Array.isArray(doc.castle.size) &&
+    doc.castle.size.length === 2 &&
+    isIntGridCoord(doc.castle.position[0]) &&
+    isIntGridCoord(doc.castle.position[1]) &&
+    isIntGridCoord(doc.castle.size[0]) &&
+    isIntGridCoord(doc.castle.size[1])
+      ? castleFootprintCellKeys(
+          doc.castle as { position: [number, number]; size: [number, number] },
+          inGrid,
+        )
+      : new Set<string>();
+
+  const decorationFloorKeys = new Set<string>();
+  const largeDecorationKeys = new Set<string>();
   if (!Array.isArray(doc.decorations)) {
     push(
       issues,
@@ -518,13 +509,17 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
         continue;
       }
       const dt = d.type;
-      if (typeof dt !== "string" || !DECORATION_KEYS.has(dt)) {
+      if (typeof dt !== "string" || !Object.hasOwn(DECORATION_LABELS, dt)) {
         push(
           issues,
           "decoration.type",
           `${dPath}.type`,
           "Unknown decoration `type` (see docs/map-schema.md § Decoration Types).",
         );
+      }
+      const large = isLargeDecorationType(dt);
+      if (d.size !== undefined && (!large || (d.size !== 2 && d.size !== 3))) {
+        push(issues, "decoration.size", `${dPath}.size`, "Only large decorations support `size` (2 or 3).");
       }
       const pos = d.position;
       if (
@@ -544,15 +539,30 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
           "`position` must be [x, y, z] numbers.",
         );
       } else {
-        const gx = Math.floor(pos[0]!);
-        const gz = Math.floor(pos[2]!);
-        if (!inGrid(gx, gz)) {
+        if (large && (!isIntGridCoord(pos[0]) || !isIntGridCoord(pos[2]))) {
+          push(issues, "decoration.anchor", `${dPath}.position`, "Large decorations require integer x and z anchors.");
+        }
+        const cells = decorationCells({ type: dt, size: d.size, position: [pos[0], pos[1], pos[2]] });
+        if (cells.some(([x, z]) => !inGrid(x, z))) {
           push(
             issues,
             "grid.bounds",
             `${dPath}.position`,
-            "Decoration floor tile (floor(x), floor(z)) out of grid bounds.",
+            "Decoration footprint out of grid bounds.",
           );
+        }
+        const keys = cells.map(([x, z]) => gridCellKey(x, z));
+        if (large && keys.some((key) => pathKeysUnion.has(key) || castleKeysForDefense.has(key) || spawnKeys.has(key))) {
+          push(issues, "decoration.occupied", `${dPath}.position`, "Large decorations require sand clear of paths, spawns, and the citadel.");
+        }
+        // Preserve legacy maps that stack several small props on one tile.
+        const occupiedKeys = large ? decorationFloorKeys : largeDecorationKeys;
+        if (keys.some((key) => occupiedKeys.has(key))) {
+          push(issues, "decoration.overlap", `${dPath}.position`, "Large decorations cannot share tiles with other decorations.");
+        }
+        for (const key of keys) {
+          decorationFloorKeys.add(key);
+          if (large) largeDecorationKeys.add(key);
         }
       }
       if (typeof d.rotation !== "number" || !Number.isFinite(d.rotation)) {
@@ -566,42 +576,18 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
       if (
         typeof d.scale !== "number" ||
         !Number.isFinite(d.scale) ||
-        d.scale <= 0
+        d.scale <= 0 ||
+        (large && d.scale > 1)
       ) {
         push(
           issues,
           "decoration.scale",
           `${dPath}.scale`,
-          "`scale` must be a positive finite number.",
+          large ? "Large decoration `scale` must be greater than 0 and at most 1." : "`scale` must be a positive finite number.",
         );
       }
     }
   }
-
-  const decorationFloorKeys =
-    Array.isArray(doc.decorations) &&
-    doc.decorations.every((x) => isObject(x) && Array.isArray((x as { position?: unknown }).position))
-      ? decorationCellKeys(
-          (doc.decorations as { position: readonly [number, number, number] }[])
-            .filter((d) => d.position?.length === 3),
-        )
-      : new Set<string>();
-
-  const castleKeysForDefense =
-    isObject(doc.castle) &&
-    Array.isArray(doc.castle.position) &&
-    doc.castle.position.length === 2 &&
-    Array.isArray(doc.castle.size) &&
-    doc.castle.size.length === 2 &&
-    isIntGridCoord(doc.castle.position[0]) &&
-    isIntGridCoord(doc.castle.position[1]) &&
-    isIntGridCoord(doc.castle.size[0]) &&
-    isIntGridCoord(doc.castle.size[1])
-      ? castleFootprintCellKeys(
-          doc.castle as { position: [number, number]; size: [number, number] },
-          inGrid,
-        )
-      : new Set<string>();
 
   if (!Array.isArray(doc.defenses)) {
     push(issues, "shape.defenses", "defenses", "`defenses` must be an array.");

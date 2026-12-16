@@ -1,0 +1,101 @@
+{
+  "id": "normal_05_bastion_approach",
+  "name": "Bastion Approach",
+  "description": "Cover the north and west bends, then build on the eastern approach before wave 2. Keep a Tideheart Laser on the long northern bend for the Colossus in the final wave.",
+  "difficulty": "normal",
+  "startingShells": 145,
+  "gridSize": [19, 15],
+  "castle": { "position": [9, 11], "hp": 26, "size": [1, 1] },
+  "spawnPoints": [
+    { "id": "north_trench", "position": [8, 0], "pathIds": ["north_channel"] },
+    { "id": "west_trench", "position": [0, 10], "pathIds": ["west_channel"] },
+    { "id": "east_trench", "position": [18, 4], "pathIds": ["east_channel"] }
+  ],
+  "paths": [
+    { "id": "north_channel", "waypoints": [[8, 0], [8, 4], [10, 4], [10, 8], [9, 8], [9, 11]] },
+    { "id": "west_channel", "waypoints": [[0, 10], [4, 10], [4, 7], [6, 7], [6, 11], [9, 11]] },
+    { "id": "east_channel", "waypoints": [[18, 4], [15, 4], [15, 7], [17, 7], [17, 11], [14, 11], [14, 13], [11, 13], [11, 11], [9, 11]] }
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 32,
+      "isBoss": false,
+      "shellBudget": 55,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 8, "spawnId": "north_trench", "pathId": "north_channel", "interval": 0.82, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 1 },
+        { "enemyType": "stoneclaw", "count": 7, "spawnId": "west_trench", "pathId": "west_channel", "interval": 0.84, "delay": 3.4, "hpMultiplier": 1.04, "speedMultiplier": 1 }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 24,
+      "isBoss": false,
+      "shellBudget": 55,
+      "groups": [
+        { "enemyType": "razoreel", "count": 6, "spawnId": "east_trench", "pathId": "east_channel", "interval": 1.3, "delay": 0, "hpMultiplier": 0.78, "speedMultiplier": 1 },
+        { "enemyType": "stoneclaw", "count": 9, "spawnId": "north_trench", "pathId": "north_channel", "interval": 0.67, "delay": 2.1, "hpMultiplier": 1.07, "speedMultiplier": 1 }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 22,
+      "isBoss": false,
+      "shellBudget": 60,
+      "groups": [
+        { "enemyType": "stoneclaw", "variant": "guard", "count": 3, "spawnId": "west_trench", "pathId": "west_channel", "interval": 1.1, "delay": 0, "hpMultiplier": 1.02, "speedMultiplier": 1 },
+        { "enemyType": "stoneclaw", "count": 10, "spawnId": "west_trench", "pathId": "west_channel", "interval": 0.64, "delay": 3, "hpMultiplier": 1.08, "speedMultiplier": 1 },
+        { "enemyType": "razoreel", "count": 7, "spawnId": "east_trench", "pathId": "east_channel", "interval": 0.94, "delay": 2.8, "hpMultiplier": 0.86, "speedMultiplier": 1 }
+      ]
+    },
+    {
+      "wave": 4,
+      "prepTime": 22,
+      "isBoss": false,
+      "shellBudget": 70,
+      "groups": [
+        { "enemyType": "stoneclaw", "armored": true, "count": 5, "spawnId": "north_trench", "pathId": "north_channel", "interval": 0.98, "delay": 0, "hpMultiplier": 1.08, "speedMultiplier": 1 },
+        { "enemyType": "stoneclaw", "count": 11, "spawnId": "west_trench", "pathId": "west_channel", "interval": 0.62, "delay": 0.8, "hpMultiplier": 1.13, "speedMultiplier": 1.02 },
+        { "enemyType": "razoreel", "variant": "swift", "count": 8, "spawnId": "east_trench", "pathId": "east_channel", "interval": 1, "delay": 2.6, "hpMultiplier": 0.85, "speedMultiplier": 1 }
+      ]
+    },
+    {
+      "wave": 5,
+      "prepTime": 26,
+      "isBoss": true,
+      "groups": [
+        { "enemyType": "abyssal_colossus", "count": 1, "spawnId": "north_trench", "pathId": "north_channel", "interval": 1, "delay": 0, "hpMultiplier": 0.28, "speedMultiplier": 2.1 },
+        { "enemyType": "stoneclaw", "count": 11, "spawnId": "north_trench", "pathId": "north_channel", "interval": 0.65, "delay": 5.8, "hpMultiplier": 1.12, "speedMultiplier": 1.02 },
+        { "enemyType": "stoneclaw", "variant": "guard", "count": 7, "spawnId": "west_trench", "pathId": "west_channel", "interval": 0.84, "delay": 2.5, "hpMultiplier": 1.08, "speedMultiplier": 1 },
+        { "enemyType": "razoreel", "count": 10, "spawnId": "east_trench", "pathId": "east_channel", "interval": 0.94, "delay": 3.6, "hpMultiplier": 0.92, "speedMultiplier": 1.04 }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "coral_fan", "position": [1.5, 0, 1.5], "rotation": 31, "scale": 0.88 },
+    { "type": "kelp_cluster", "position": [5.5, 0, 0.5], "rotation": 96, "scale": 0.94 },
+    { "type": "anemone", "position": [11.5, 0, 0.5], "rotation": 44, "scale": 0.87 },
+    { "type": "coral_branch", "position": [15.5, 0, 1.5], "rotation": 147, "scale": 0.93 },
+    { "type": "rock_small", "position": [18.5, 0, 3.5], "rotation": 52, "scale": 0.9 },
+    { "type": "rock_large", "position": [3.5, 0, 4.5], "rotation": 110, "scale": 0.95 },
+    { "type": "coral_branch", "position": [6.5, 0, 3.5], "rotation": 236, "scale": 0.83 },
+    { "type": "kelp_cluster", "position": [13.5, 0, 4.5], "rotation": 64, "scale": 1 },
+    { "type": "anemone", "position": [16.5, 0, 5.5], "rotation": 93, "scale": 0.87 },
+    { "type": "kelp_cluster", "position": [0.5, 0, 7.5], "rotation": 136, "scale": 0.95 },
+    { "type": "rock_small", "position": [2.5, 0, 8.5], "rotation": 79, "scale": 0.85 },
+    { "type": "coral_fan", "position": [7.5, 0, 6.5], "rotation": 169, "scale": 0.86 },
+    { "type": "shell_pile", "position": [12.5, 0, 7.5], "rotation": 38, "scale": 0.87 },
+    { "type": "coral_fan", "position": [18.5, 0, 8.5], "rotation": 193, "scale": 0.95 },
+    { "type": "shell_pile", "position": [1.5, 0, 12.5], "rotation": 65, "scale": 0.83 },
+    { "type": "coral_branch", "position": [4.5, 0, 13.5], "rotation": 38, "scale": 0.9 },
+    { "type": "kelp_cluster", "position": [7.5, 0, 14.5], "rotation": 193, "scale": 1 },
+    { "type": "rock_small", "position": [10.5, 0, 13.5], "rotation": 116, "scale": 0.82 },
+    { "type": "coral_fan", "position": [14.5, 0, 14.5], "rotation": 143, "scale": 0.94 },
+    { "type": "anemone", "position": [17.5, 0, 12.5], "rotation": 100, "scale": 0.89 },
+    { "type": "kelp_cluster", "position": [18.5, 0, 14.5], "rotation": 159, "scale": 0.91 },
+    { "type": "sunken_treasures", "position": [2, 0, 0], "rotation": 340, "scale": 1, "size": 3 },
+    { "type": "coral_reef", "position": [12, 0, 1], "rotation": 335, "scale": 1, "size": 2 },
+    { "type": "subsea_christmas_tree", "position": [2, 0, 13], "rotation": 220, "scale": 0.97, "size": 2 }
+  ]
+}

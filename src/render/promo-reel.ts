@@ -53,7 +53,7 @@ ctx.scale(scale, scale);
 
 const splash = new Image();
 splash.src = splashUrl;
-const [assets] = await Promise.all([loadSceneAssets(), splash.decode()]);
+const [assets] = await Promise.all([loadSceneAssets([], [], PROMO_MAP.decorations), splash.decode()]);
 
 const app = new GameApp(PROMO_MAP, document.querySelector<HTMLElement>("#game-source")!, null, ...assets, size);
 const drone = new PerspectiveCamera(60, size.width / size.height, .08, 150);

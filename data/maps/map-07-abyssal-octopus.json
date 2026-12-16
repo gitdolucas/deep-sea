@@ -3753,6 +3753,17 @@
       ],
       "rotation": 0,
       "scale": 0.86
-    }
+    },
+    { "type": "sunken_barrel_cluster", "position": [69, 0, 28], "rotation": 355, "scale": 1, "size": 3 },
+    { "type": "plane_wreck", "position": [96, 0, 7], "rotation": 355, "scale": 1, "size": 2 },
+    { "type": "sunken_treasures", "position": [78, 0, 53], "rotation": 355, "scale": 1, "size": 2 },
+    { "type": "whale_fall", "position": [43, 0, 1], "rotation": 355, "scale": 1, "size": 3 },
+    { "type": "shipwreck", "position": [82, 0, 34], "rotation": 355, "scale": 1, "size": 2 },
+    { "type": "submarine_wreck", "position": [71, 0, 80], "rotation": 355, "scale": 1, "size": 2 },
+    { "type": "coral_reef", "position": [26, 0, 27], "rotation": 355, "scale": 1, "size": 3 },
+    { "type": "subsea_christmas_tree", "position": [25, 0, 38], "rotation": 355, "scale": 1, "size": 2 },
+    { "type": "sunken_barrel_cluster", "position": [44, 0, 73], "rotation": 355, "scale": 1, "size": 2 },
+    { "type": "sunken_treasures", "position": [53, 0, 1], "rotation": 355, "scale": 1, "size": 3 },
+    { "type": "whale_fall", "position": [96, 0, 19], "rotation": 355, "scale": 1, "size": 2 }
   ]
 }

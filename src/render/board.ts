@@ -7,11 +7,12 @@ import {
   type MapCellSurface,
   type MapCellSurfaceKind,
 } from "../game/map-cell-surface.js";
-import { gridCellKey, type PathCellVisualKind } from "../game/path-cells.js";
+import type { PathCellVisualKind } from "../game/path-cells.js";
 import { COLORS, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
 import { createCellTopCapTexture, createLabelSpriteTexture } from "./cell-surface-visuals.js";
 import { buildCitadelVisual, type CitadelModels, type CitadelVisual } from "./citadel-models.js";
 import { selectMapTileModel, type MapTileModels, type MapTilePart } from "./map-tile-models.js";
+import { SPAWN_SHAFT_DEPTH, SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
 
 export type SlotPick = { mesh: THREE.Mesh; gx: number; gz: number };
 
@@ -84,12 +85,16 @@ const TOP_PLANE = new THREE.PlaneGeometry(1, 1);
 export const MAP_TILE_SURFACE_Y = CELL_BOX.parameters.height + TOP_CAP_OFFSET;
 const PICK_ONLY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
 
-/** Shared mesh assets for all map spawn portals (multi-spawn maps e.g. trench_gate). */
-const SPAWN_PORTAL_GEO = new THREE.CylinderGeometry(0.35, 0.45, 0.2, 16);
-const SPAWN_PORTAL_MAT = new THREE.MeshStandardMaterial({
-  color: COLORS.spawn,
-  roughness: 1,
-});
+const SPAWN_FLOOR_RADIUS = 0.35;
+const SPAWN_WALL = new THREE.CylinderGeometry(SPAWN_SHAFT_RADIUS, SPAWN_FLOOR_RADIUS, SPAWN_SHAFT_DEPTH, 48, 1, true);
+const SPAWN_WALL_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x34314e, side: THREE.BackSide, roughness: 1 });
+const SPAWN_FLOOR = new THREE.CircleGeometry(SPAWN_FLOOR_RADIUS, 48);
+const SPAWN_FLOOR_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x12182a, roughness: 1 });
+const SPAWN_CAP = (() => {
+  const square = new THREE.Shape().moveTo(0, 0).lineTo(1, 0).lineTo(1, 1).lineTo(0, 1).closePath();
+  square.holes.push(new THREE.Path().absarc(0.5, 0.5, SPAWN_SHAFT_RADIUS, 0, 2 * Math.PI, true));
+  return new THREE.ShapeGeometry(square, 24).translate(-0.5, -0.5, 0);
+})();
 
 const CELL_MATERIALS: Record<
   PathCellVisualKind | "empty",
@@ -256,8 +261,10 @@ export function buildMapBoard(
   for (let gx = 0; gx < gw; gx++) {
     for (let gz = 0; gz < gd; gz++) {
       const surface = classifyMapCellSurface(surfaceCtx, gx, gz);
-      const art = options?.tileModels && selectMapTileModel(options.tileModels, surface, gx, gz);
-      const cell = new THREE.Mesh(CELL_BOX, art ? PICK_ONLY_MATERIAL : sideMaterialForSurface(surface));
+      const floor = surface.surfaceKind === "castle" ? { ...surface, surfaceKind: "sand" as const } : surface;
+      const spawn = floor.surfaceKind === "spawn";
+      const art = options?.tileModels && selectMapTileModel(options.tileModels, floor, gx, gz);
+      const cell = new THREE.Mesh(CELL_BOX, art || spawn ? PICK_ONLY_MATERIAL : sideMaterialForSurface(floor));
       cell.position.set(gx - origin.x, halfLift, gz - origin.z);
       cell.userData.kind = "grid_cell";
       cell.userData.gx = gx;
@@ -277,18 +284,21 @@ export function buildMapBoard(
         }
         modelTiles.set(cell, tile);
       } else {
-        const topCap = new THREE.Mesh(TOP_PLANE, topMaterialFor(surface));
+        const topCap = new THREE.Mesh(spawn ? SPAWN_CAP : TOP_PLANE, topMaterialFor(floor));
         topCap.name = "cell_top_cap";
         topCap.rotation.x = -Math.PI / 2;
         topCap.position.y = halfLift + TOP_CAP_OFFSET;
         topCap.raycast = () => {};
         cell.add(topCap);
-      }
 
-      if (surfaceCtx.spawnKeys.has(gridCellKey(gx, gz)) && !(art && surface.surfaceKind === "spawn")) {
-        const hole = new THREE.Mesh(SPAWN_PORTAL_GEO, SPAWN_PORTAL_MAT);
-        hole.position.y = 0.1 - halfLift;
-        cell.add(hole);
+        if (spawn) {
+          const wall = new THREE.Mesh(SPAWN_WALL, SPAWN_WALL_MATERIAL);
+          wall.position.y = topCap.position.y - SPAWN_SHAFT_DEPTH / 2;
+          const floor = new THREE.Mesh(SPAWN_FLOOR, SPAWN_FLOOR_MATERIAL);
+          floor.rotation.x = -Math.PI / 2;
+          floor.position.y = topCap.position.y - SPAWN_SHAFT_DEPTH;
+          cell.add(wall, floor);
+        }
       }
 
       if (showCellLabels) {

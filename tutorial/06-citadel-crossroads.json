@@ -949,6 +949,8 @@
     { "type": "coral_branch", "position": [13.5, 0, 19.5], "rotation": 124, "scale": 0.88 },
     { "type": "shell_pile", "position": [19.5, 0, 18.5], "rotation": 52, "scale": 0.78 },
     { "type": "kelp_cluster", "position": [5.5, 0, 20.5], "rotation": 156, "scale": 0.9 },
-    { "type": "coral_fan", "position": [19.5, 0, 20.5], "rotation": 43, "scale": 0.83 }
+    { "type": "coral_fan", "position": [19.5, 0, 20.5], "rotation": 43, "scale": 0.83 },
+    { "type": "submarine_wreck", "position": [16, 0, 2], "rotation": 310, "scale": 1, "size": 2 },
+    { "type": "coral_reef", "position": [2, 0, 16], "rotation": 335, "scale": 1, "size": 2 }
   ]
 }

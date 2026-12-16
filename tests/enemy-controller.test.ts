@@ -84,6 +84,25 @@ describe("EnemyController", () => {
   });
 
   describe("public movement", () => {
+    it("slows a mob entering frozen ground and releases it when leaving or thawing", () => {
+      const ground = { center: [4, 0] as const, remainingSec: 3 };
+      const at = (x: number) => makeStoneclaw({
+        waypoints: [[0, 0], [10, 0]], pathProgress: x / 10, speedMultiplier: 2 / 3,
+      });
+      const entering = at(1.5);
+      entering.tickMovement(1, [], ground);
+      expect(entering.getGridPosition()[0]).toBeCloseTo(2.25, 1);
+      expect(entering.isFrozen()).toBe(false);
+
+      const exiting = at(5.75);
+      exiting.tickMovement(1, [], ground);
+      expect(exiting.getGridPosition()[0]).toBeCloseTo(6.5, 1);
+
+      const thawing = at(3);
+      thawing.tickMovement(1, [], { ...ground, remainingSec: 0.25 });
+      expect(thawing.getGridPosition()[0]).toBeCloseTo(3.875, 5);
+    });
+
     it("moves a Razoreel 2.2 tiles in one second at base speed", () => {
       const enemy = makeStoneclaw({ enemyType: "razoreel" });
       enemy.tickMovement(1);

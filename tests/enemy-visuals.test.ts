@@ -6,12 +6,17 @@ import type { EnemyTypeKey } from "../src/game/types.js";
 import {
   attachEnemyArmor,
   faceEnemyModel,
+  finishEnemyModelEntrance,
+  poseEnemyModelEntrance,
+  seekEnemyModelMotion,
   startEnemyModelDeath,
+  startEnemyModelEntrance,
   stepEnemyModelDeath,
   stepEnemyModelMotion,
 } from "../src/render/enemy-models.js";
 import { EnemyArmorBreakFx } from "../src/render/enemy-armor-break-fx.js";
-import { createEnemyVisual } from "../src/render/enemy-visuals.js";
+import { EnemyDazeFx } from "../src/render/enemy-daze-fx.js";
+import { createEnemyVisual, poseEnemyFloat, poseEnemyIceStun } from "../src/render/enemy-visuals.js";
 
 const ALL_ENEMY_TYPES: EnemyTypeKey[] = [
   "stoneclaw",
@@ -74,11 +79,111 @@ describe("EnemyArmorBreakFx", () => {
   });
 });
 
+describe("EnemyDazeFx", () => {
+  it("tracks the posed head and drops particles when the enemy is gone", () => {
+    const scene = new THREE.Scene();
+    const fx = new EnemyDazeFx(scene);
+    const template = new THREE.Group();
+    const head = new THREE.Bone();
+    head.name = "Head";
+    template.add(head);
+    const visual = createEnemyVisual("razoreel", null, null, null, { razoreel: { template, hpBarY: 0.6 } });
+    const anchor = visual.headAnchor!;
+    const joint = visual.model!.getObjectByName("Head")!;
+    expect(anchor.parent).toBe(joint);
+    scene.add(visual.root);
+    const mesh = scene.children[0] as THREE.Mesh<THREE.InstancedBufferGeometry>;
+    const data = mesh.geometry.getAttribute("aAnchorRadius");
+
+    fx.record(visual, "razoreel", 0);
+    fx.commit();
+    expect(mesh.visible).toBe(true);
+    expect(mesh.geometry.instanceCount).toBe(1);
+    const initial = new THREE.Vector3(data.getX(0), data.getY(0), data.getZ(0));
+
+    visual.root.position.set(2, 1, -3);
+    joint.rotation.z = Math.PI / 2;
+    fx.record(visual, "razoreel", 0.5);
+    fx.commit();
+    const next = new THREE.Vector3(data.getX(0), data.getY(0), data.getZ(0));
+    expect(next.distanceTo(initial)).toBeGreaterThan(1);
+    expect(next.distanceTo(anchor.getWorldPosition(new THREE.Vector3()))).toBeLessThan(1e-6);
+
+    fx.commit();
+    expect(mesh.visible).toBe(false);
+    expect(mesh.geometry.instanceCount).toBe(0);
+    fx.dispose();
+    expect(scene.children).toEqual([visual.root]);
+  });
+});
+
 describe("createEnemyVisual", () => {
-  it.each(ALL_ENEMY_TYPES)("builds a non-empty group for %s", (enemyType) => {
-    const { root, hpBarY } = createEnemyVisual(enemyType);
-    expect(root.children.length).toBeGreaterThan(0);
-    expect(hpBarY).toBeGreaterThan(0);
+  it.each(ALL_ENEMY_TYPES)("floats the %s fallback around its path anchor", (enemyType) => {
+    const visual = createEnemyVisual(enemyType);
+    expect(visual.body.children.length).toBeGreaterThan(0);
+    expect(visual.hpBarY).toBeGreaterThan(0);
+    visual.root.position.set(2, 0.5, -3);
+    visual.root.rotation.z = 0.2;
+
+    poseEnemyFloat(visual, enemyType, 0);
+    const firstOffset = visual.body.position.clone();
+    poseEnemyFloat(visual, enemyType, 0.5);
+
+    expect(visual.body.position.y).toBeGreaterThan(0);
+    expect(visual.body.position.distanceTo(firstOffset)).toBeGreaterThan(0.04);
+    expect(visual.root.position.toArray()).toEqual([2, 0.5, -3]);
+    expect(visual.root.rotation.z).toBe(0.2);
+  });
+
+  it("rolls a billboard in screen space with the floating body", () => {
+    const textures = { walk: new THREE.Texture(), death: new THREE.Texture(), dispose() {} };
+    const visual = createEnemyVisual("razoreel", null, textures);
+    const sprite = visual.spriteBillboard!;
+
+    poseEnemyFloat(visual, "razoreel", 0);
+    const firstRoll = sprite.material.rotation;
+    poseEnemyFloat(visual, "razoreel", 0.5);
+
+    expect(sprite.parent).toBe(visual.body);
+    expect(sprite.material.rotation).toBe(visual.body.rotation.z);
+    expect(sprite.material.rotation).not.toBe(firstRoll);
+  });
+
+  it("layers the sliding stagger over the body and settles in simulation time", () => {
+    const textures = { walk: new THREE.Texture(), death: new THREE.Texture(), dispose() {} };
+    const visual = createEnemyVisual("razoreel", null, textures);
+    const material = visual.spriteBillboard!.material;
+    const yaw = Math.PI / 3;
+    poseEnemyFloat(visual, "razoreel", 0.5);
+    const base = visual.body.quaternion.clone();
+    const baseRoll = material.rotation;
+    const rootMatrix = visual.root.matrix.clone();
+    const pose = (elapsedSec: number | undefined, simDt: number) => {
+      poseEnemyFloat(visual, "razoreel", 0.5);
+      poseEnemyIceStun(visual, elapsedSec, yaw, simDt);
+    };
+
+    pose(0, 0);
+    expect(visual.body.quaternion.angleTo(base)).toBeCloseTo(0);
+    pose(0.19, 0.19);
+    const stagger = visual.body.quaternion.clone();
+    expect(stagger.angleTo(base)).toBeGreaterThan(0.1);
+    expect(material.rotation).not.toBeCloseTo(baseRoll);
+    pose(0.36, 0.17);
+    expect(visual.body.quaternion.angleTo(stagger)).toBeGreaterThan(0.2);
+    const lastSlip = visual.body.quaternion.clone();
+    pose(undefined, 0.05);
+    expect(visual.body.quaternion.angleTo(lastSlip)).toBeCloseTo(0);
+    pose(undefined, 0);
+    expect(visual.body.quaternion.angleTo(lastSlip)).toBeCloseTo(0);
+    pose(undefined, 0.15);
+    expect(visual.body.quaternion.angleTo(base)).toBeLessThan(lastSlip.angleTo(base));
+    pose(undefined, 0.1);
+    expect(visual.iceStun).toBeUndefined();
+    expect(visual.body.quaternion.angleTo(base)).toBeCloseTo(0);
+    expect(material.rotation).toBe(baseRoll);
+    visual.root.updateMatrix();
+    expect(visual.root.matrix.equals(rootMatrix)).toBe(true);
   });
 
   it.each([
@@ -104,16 +209,68 @@ describe("createEnemyVisual", () => {
     const second = spawn();
     expect(first.hpBarY).toBe(0.45);
     expect(first.spriteBillboard).toBeUndefined();
-    expect(first.root.children).toEqual([first.model]);
+    expect(first.body.children).toEqual([first.model]);
     expect(first.model).not.toBe(second.model);
     const mesh = first.model!.children[0] as THREE.Mesh;
     expect(mesh.geometry).toBe(geometry);
     expect(mesh.material).toBe(material);
 
     faceEnemyModel(first.model!, { dx: -1, dz: 0 });
+    poseEnemyFloat(first, "stoneclaw", 0.5);
+    poseEnemyFloat(second, "stoneclaw", 0.5);
+    expect(first.body.position.equals(second.body.position)).toBe(false);
     expect(first.model!.rotation.y).toBeCloseTo(-Math.PI / 2);
     expect(second.model!.rotation.y).toBe(0);
     expect(template.rotation.y).toBe(0);
+  });
+
+  it("uses the distance-driven gait after the entrance even when a float clip exists", () => {
+    const template = new THREE.Group();
+    const fin = new THREE.Bone();
+    fin.name = "Fin";
+    template.add(fin);
+    const clip = (name: string, start: number, end = start) => new THREE.AnimationClip(name, 1, [
+      new THREE.VectorKeyframeTrack("Fin.position", [0, 1], [0, start, 0, 0, end, 0]),
+    ]);
+    const { model, motion } = createEnemyVisual("razoreel", null, null, null, {
+      razoreel: {
+        template,
+        hpBarY: 0.5,
+        clips: {
+          move: clip("Swim", 0.1, 0.5),
+          idle: clip("Idle", 0),
+          float: clip("Float", 0.5, 1.5),
+          spawn: clip("Spawn", -1, 0),
+          death: clip("Death", -1),
+          stride: 0.5,
+        },
+      },
+    });
+    const bone = model!.getObjectByName("Fin")!;
+
+    expect(bone.position.y).toBe(0);
+    seekEnemyModelMotion(motion!, 0.25);
+    expect(bone.position.y).toBeCloseTo(0.75);
+
+    const spawn = startEnemyModelEntrance(motion!)!;
+    poseEnemyModelEntrance(motion!, spawn, 0.4);
+    expect(bone.position.y).toBeCloseTo(-0.6);
+    finishEnemyModelEntrance(motion!, spawn);
+    expect(bone.position.y).toBe(0);
+    stepEnemyModelMotion(motion!, 0.125, 0.125, false);
+    expect(bone.position.y).toBeCloseTo(0.2);
+    expect(motion!.float!.action.getEffectiveWeight()).toBe(0);
+
+    stepEnemyModelMotion(motion!, 0.125, 0.125, false, true);
+    expect(bone.position.y).toBeCloseTo(0.1);
+    stepEnemyModelMotion(motion!, 0, 0.125, false);
+    expect(bone.position.y).toBeCloseTo(0);
+
+    const death = startEnemyModelDeath(motion!)!;
+    stepEnemyModelDeath(motion!, death, 0.05);
+    expect(bone.position.y).toBeCloseTo(-0.5);
+    stepEnemyModelDeath(motion!, death, 0.1);
+    expect(bone.position.y).toBeCloseTo(-1);
   });
 
   it("moves independent skeletons through armored, enraged, idle and death poses", () => {
@@ -190,6 +347,10 @@ describe("createEnemyVisual", () => {
     const plainFoot = (plain.model!.children[0] as THREE.SkinnedMesh).skeleton.bones[0]!;
     expect(plainFoot.position.y).toBeCloseTo(0.2);
     expect(plain.motion!.enraged!.action.getEffectiveWeight()).toBe(0);
+    stepEnemyModelMotion(plain.motion!, 0.125, 0.2, false, true);
+    expect(plain.motion!.move.time).toBeCloseTo(0.25);
+    stepEnemyModelMotion(plain.motion!, 0.25, 0.2, false, true);
+    expect(plain.motion!.move.time).toBeCloseTo(0.75);
 
     stepEnemyModelMotion(first.motion!, 0, 0.2, false);
     expect(first.motion!.move.time).toBe(0.5);

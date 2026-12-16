@@ -1,0 +1,165 @@
+{
+  "hard_01_breaker_shelf": [
+    [["tideheart_laser", 6, 9, 1], ["tideheart_laser", 13, 8, 1], ["tideheart_laser", 6, 10, 1], ["tideheart_laser", 13, 10, 1], ["tideheart_laser", 7, 9, 1], ["tideheart_laser", 6, 8, 1]],
+    [["tideheart_laser", 6, 11, 1], ["tideheart_laser", 6, 7, 1], ["arc_spine", 8, 10, 1]],
+    [["tideheart_laser", 11, 9, 1], ["tideheart_laser", 11, 8, 1]],
+    [["tideheart_laser", 7, 11, 1], ["tideheart_laser", 5, 9, 1], ["tideheart_laser", 9, 9, 1]],
+    [["tideheart_laser", 14, 9, 1], ["tideheart_laser", 14, 8, 1], ["tideheart_laser", 11, 10, 1]],
+    [["tideheart_laser", 5, 8, 1], ["tideheart_laser", 8, 11, 1], ["tideheart_laser", 8, 9, 1], ["tideheart_laser", 9, 11, 1]],
+    [["tideheart_laser", 9, 10, 1], ["tideheart_laser", 6, 6, 1], ["tideheart_laser", 4, 9, 1], ["tideheart_laser", 4, 8, 1]]
+  ],
+  "hard_02_gilded_channels": [
+    [["tideheart_laser", 16, 13, 1], ["tideheart_laser", 10, 10, 1], ["tideheart_laser", 11, 11, 1], ["tideheart_laser", 16, 12, 1], ["tideheart_laser", 11, 10, 1], ["tideheart_laser", 10, 11, 1]],
+    [["tideheart_laser", 15, 13, 1], ["tideheart_laser", 15, 11, 1], ["arc_spine", 16, 14, 1]],
+    [["tideheart_laser", 11, 12, 1], ["tideheart_laser", 14, 11, 1]],
+    [["tideheart_laser", 9, 11, 1], ["tideheart_laser", 8, 11, 1], ["tideheart_laser", 9, 12, 1]],
+    [["tideheart_laser", 13, 12, 1], ["tideheart_laser", 16, 11, 1], ["tideheart_laser", 13, 11, 1]],
+    [["tideheart_laser", 15, 14, 1], ["tideheart_laser", 10, 12, 1], ["tideheart_laser", 13, 10, 1], ["arc_spine", 14, 13, 1]],
+    [["tideheart_laser", 8, 10, 1], ["tideheart_laser", 11, 13, 1], ["tideheart_laser", 8, 12, 1]]
+  ],
+  "hard_03_needlefin_gates": [
+    [["tideheart_laser", 14, 13, 1], ["tideheart_laser", 5, 7, 1], ["tideheart_laser", 15, 13, 1], ["tideheart_laser", 15, 12, 1], ["tideheart_laser", 13, 11, 1], ["tideheart_laser", 15, 11, 1], ["tideheart_laser", 13, 12, 1]],
+    [["tideheart_laser", 7, 7, 1], ["tideheart_laser", 16, 11, 1]],
+    [["tideheart_laser", 9, 8, 1], ["tideheart_laser", 5, 5, 1]],
+    [["tideheart_laser", 5, 6, 1], ["tideheart_laser", 16, 10, 1], ["tideheart_laser", 9, 9, 1], ["arc_spine", 6, 5, 1]],
+    [["tideheart_laser", 15, 10, 1], ["tideheart_laser", 16, 9, 1], ["tideheart_laser", 14, 10, 1]],
+    [["tideheart_laser", 13, 13, 1], ["tideheart_laser", 10, 7, 1], ["tideheart_laser", 8, 7, 1]],
+    [["tideheart_laser", 8, 9, 1], ["tideheart_laser", 10, 10, 1], ["tideheart_laser", 11, 8, 1], ["tideheart_laser", 9, 7, 1]]
+  ],
+  "hard_04_salt_bastion": [
+    [["tideheart_laser", 14, 8, 1], ["tideheart_laser", 11, 10, 1], ["tideheart_laser", 10, 10, 1], ["tideheart_laser", 11, 11, 1], ["tideheart_laser", 10, 13, 1], ["tideheart_laser", 11, 12, 1], ["tideheart_laser", 9, 11, 1]],
+    [["tideheart_laser", 11, 6, 1], ["tideheart_laser", 13, 9, 1]],
+    [["tideheart_laser", 14, 7, 1], ["tideheart_laser", 9, 13, 1]],
+    [["tideheart_laser", 15, 8, 1], ["tideheart_laser", 16, 10, 1], ["tideheart_laser", 9, 12, 1]],
+    [["tideheart_laser", 9, 10, 1], ["tideheart_laser", 8, 10, 1], ["tideheart_laser", 11, 8, 1]],
+    [["tideheart_laser", 15, 7, 1], ["tideheart_laser", 13, 13, 1], ["tideheart_laser", 16, 9, 1], ["tideheart_laser", 11, 13, 1]],
+    [["tideheart_laser", 13, 10, 1], ["tideheart_laser", 16, 12, 1], ["tideheart_laser", 13, 11, 1], ["tideheart_laser", 15, 12, 1]],
+    [["tideheart_laser", 5, 14, 1], ["tideheart_laser", 12, 8, 1], ["tideheart_laser", 9, 15, 1], ["tideheart_laser", 14, 13, 1]]
+  ],
+  "hard_05_tidegate": [
+    [["tideheart_laser", 8, 5, 1], ["tideheart_laser", 9, 13, 1], ["tideheart_laser", 13, 9, 1], ["tideheart_laser", 7, 12, 1], ["tideheart_laser", 14, 10, 1], ["tideheart_laser", 12, 9, 1], ["tideheart_laser", 14, 11, 1]],
+    [["tideheart_laser", 15, 10, 1], ["tideheart_laser", 12, 12, 1]],
+    [["tideheart_laser", 14, 12, 1], ["tideheart_laser", 8, 12, 1], ["arc_spine", 12, 11, 1]],
+    [["tideheart_laser", 16, 9, 1], ["tideheart_laser", 16, 10, 1]],
+    [["tideheart_laser", 10, 10, 1], ["tideheart_laser", 7, 6, 1], ["tideheart_laser", 7, 7, 1], ["arc_spine", 5, 6, 1]],
+    [["tideheart_laser", 11, 12, 1], ["tideheart_laser", 11, 11, 1], ["tideheart_laser", 13, 14, 1], ["tideheart_laser", 14, 8, 1]],
+    [["tideheart_laser", 17, 12, 1], ["tideheart_laser", 15, 8, 1], ["tideheart_laser", 16, 7, 1], ["tideheart_laser", 16, 12, 1]],
+    [["tideheart_laser", 7, 13, 1], ["tideheart_laser", 6, 12, 1], ["tideheart_laser", 10, 12, 1], ["tideheart_laser", 9, 14, 1]]
+  ],
+  "hard_06_lantern_grave": [
+    [["tideheart_laser", 12, 8, 1], ["tideheart_laser", 7, 10, 1], ["tideheart_laser", 11, 8, 1], ["tideheart_laser", 10, 11, 1], ["tideheart_laser", 12, 11, 1], ["tideheart_laser", 11, 9, 1], ["tideheart_laser", 7, 11, 1], ["tideheart_laser", 13, 9, 1]],
+    [["tideheart_laser", 14, 13, 1], ["tideheart_laser", 12, 14, 1]],
+    [["tideheart_laser", 13, 14, 1], ["tideheart_laser", 6, 9, 1], ["tideheart_laser", 10, 13, 1]],
+    [["tideheart_laser", 12, 13, 1], ["tideheart_laser", 9, 11, 1], ["tideheart_laser", 8, 11, 1], ["tideheart_laser", 10, 14, 1]],
+    [["tideheart_laser", 15, 13, 1], ["tideheart_laser", 13, 13, 1], ["tideheart_laser", 13, 11, 1], ["tideheart_laser", 12, 10, 1]],
+    [["tideheart_laser", 13, 10, 1], ["tideheart_laser", 13, 8, 1], ["tideheart_laser", 15, 14, 1], ["tideheart_laser", 9, 10, 1], ["tideheart_laser", 14, 15, 1]],
+    [["tideheart_laser", 7, 9, 1], ["tideheart_laser", 9, 8, 1], ["tideheart_laser", 8, 10, 1], ["tideheart_laser", 8, 9, 1], ["tideheart_laser", 5, 9, 1], ["tideheart_laser", 8, 8, 1], ["arc_spine", 17, 6, 1]],
+    [["tideheart_laser", 10, 6, 1], ["tideheart_laser", 9, 13, 1], ["tideheart_laser", 12, 6, 1], ["tideheart_laser", 9, 9, 1], ["tideheart_laser", 10, 15, 1]]
+  ],
+  "hard_07_harpoon_reef": [
+    [["tideheart_laser", 8, 14, 1], ["tideheart_laser", 10, 9, 1], ["tideheart_laser", 10, 10, 1], ["tideheart_laser", 10, 11, 1], ["tideheart_laser", 9, 16, 1], ["tideheart_laser", 12, 11, 1], ["tideheart_laser", 10, 14, 1], ["tideheart_laser", 8, 15, 1]],
+    [["tideheart_laser", 12, 9, 1], ["tideheart_laser", 12, 7, 1], ["arc_spine", 14, 10, 1]],
+    [["tideheart_laser", 10, 8, 1], ["tideheart_laser", 12, 10, 1], ["tideheart_laser", 9, 8, 1]],
+    [["tideheart_laser", 9, 9, 1], ["tideheart_laser", 10, 7, 1], ["tideheart_laser", 16, 10, 1], ["arc_spine", 9, 10, 1]],
+    [["tideheart_laser", 17, 10, 1], ["tideheart_laser", 7, 12, 1], ["tideheart_laser", 9, 11, 1], ["tideheart_laser", 9, 13, 1], ["arc_spine", 13, 10, 1]],
+    [["tideheart_laser", 7, 15, 1], ["tideheart_laser", 8, 13, 1], ["tideheart_laser", 7, 14, 1], ["tideheart_laser", 10, 13, 1], ["tideheart_laser", 8, 7, 1], ["arc_spine", 10, 15, 1]],
+    [["tideheart_laser", 7, 11, 1], ["tideheart_laser", 7, 13, 1], ["tideheart_laser", 7, 7, 1], ["tideheart_laser", 7, 6, 1], ["tideheart_laser", 13, 11, 1]],
+    [["tideheart_laser", 18, 11, 1], ["tideheart_laser", 14, 14, 1], ["tideheart_laser", 17, 9, 1], ["tideheart_laser", 13, 13, 1], ["tideheart_laser", 14, 15, 1], ["arc_spine", 19, 10, 1]]
+  ],
+  "hard_08_fourfold_current": [
+    [["tideheart_laser", 16, 12, 1], ["tideheart_laser", 8, 12, 1], ["tideheart_laser", 15, 12, 1], ["tideheart_laser", 14, 12, 1], ["tideheart_laser", 8, 10, 1], ["tideheart_laser", 17, 13, 1], ["tideheart_laser", 16, 13, 1], ["tideheart_laser", 13, 12, 1]],
+    [["tideheart_laser", 8, 8, 1], ["tideheart_laser", 8, 9, 1], ["tideheart_laser", 11, 10, 1]],
+    [["tideheart_laser", 10, 9, 1], ["tideheart_laser", 11, 12, 1], ["tideheart_laser", 9, 10, 1]],
+    [["tideheart_laser", 20, 8, 1], ["tideheart_laser", 10, 10, 1], ["tideheart_laser", 8, 7, 1], ["tideheart_laser", 20, 7, 1]],
+    [["tideheart_laser", 13, 10, 1], ["tideheart_laser", 19, 8, 1], ["tideheart_laser", 13, 9, 1], ["tideheart_laser", 15, 13, 1], ["tideheart_laser", 11, 9, 1]],
+    [["tideheart_laser", 7, 8, 1], ["tideheart_laser", 9, 12, 1], ["tideheart_laser", 6, 8, 1], ["tideheart_laser", 10, 12, 1], ["tideheart_laser", 16, 14, 1]],
+    [["tideheart_laser", 14, 14, 1], ["tideheart_laser", 13, 13, 1], ["tideheart_laser", 15, 14, 1], ["tideheart_laser", 17, 14, 1], ["tideheart_laser", 14, 10, 1], ["arc_spine", 9, 9, 1]],
+    [["tideheart_laser", 10, 7, 1], ["tideheart_laser", 7, 7, 1], ["tideheart_laser", 11, 7, 1], ["tideheart_laser", 5, 7, 1], ["tideheart_laser", 7, 6, 1]],
+    [["tideheart_laser", 22, 7, 1], ["tideheart_laser", 19, 13, 1], ["tideheart_laser", 19, 10, 1], ["tideheart_laser", 15, 10, 1], ["tideheart_laser", 13, 7, 1], ["arc_spine", 6, 6, 1]]
+  ],
+  "hard_09_cragwater_vault": [
+    [["tideheart_laser", 10, 11, 1], ["tideheart_laser", 8, 10, 1], ["tideheart_laser", 7, 11, 1], ["tideheart_laser", 10, 13, 1], ["tideheart_laser", 8, 11, 1], ["tideheart_laser", 8, 8, 1], ["tideheart_laser", 10, 10, 1], ["tideheart_laser", 12, 11, 1], ["arc_spine", 8, 12, 1]],
+    [["tideheart_laser", 9, 13, 1], ["tideheart_laser", 13, 11, 1]],
+    [["tideheart_laser", 10, 15, 1], ["tideheart_laser", 14, 11, 1], ["tideheart_laser", 13, 10, 1], ["arc_spine", 12, 13, 1]],
+    [["tideheart_laser", 11, 15, 1], ["tideheart_laser", 9, 15, 1], ["tideheart_laser", 9, 16, 1], ["tideheart_laser", 13, 13, 1]],
+    [["tideheart_laser", 10, 6, 1], ["tideheart_laser", 10, 7, 1], ["tideheart_laser", 12, 10, 1], ["tideheart_laser", 10, 8, 1]],
+    [["tideheart_laser", 10, 9, 1], ["tideheart_laser", 12, 8, 1], ["tideheart_laser", 7, 10, 1], ["tideheart_laser", 11, 6, 1], ["tideheart_laser", 13, 8, 1]],
+    [["tideheart_laser", 18, 14, 1], ["tideheart_laser", 6, 9, 1], ["tideheart_laser", 15, 10, 1], ["tideheart_laser", 8, 7, 1], ["tideheart_laser", 9, 8, 1], ["tideheart_laser", 18, 13, 1]],
+    [["tideheart_laser", 12, 14, 1], ["tideheart_laser", 7, 12, 1], ["tideheart_laser", 15, 11, 1], ["tideheart_laser", 13, 9, 1], ["tideheart_laser", 7, 14, 1]],
+    [["tideheart_laser", 7, 16, 1], ["tideheart_laser", 6, 12, 1], ["tideheart_laser", 7, 10, 2], ["tideheart_laser", 12, 9, 1], ["tideheart_laser", 10, 5, 1]]
+  ],
+  "hard_10_murk_reservoir": [
+    [["tideheart_laser", 19, 12, 1], ["tideheart_laser", 13, 11, 1], ["tideheart_laser", 13, 10, 1], ["tideheart_laser", 8, 13, 1], ["tideheart_laser", 16, 11, 1], ["tideheart_laser", 16, 12, 1], ["tideheart_laser", 14, 10, 1], ["tideheart_laser", 16, 10, 1], ["tideheart_laser", 11, 11, 1]],
+    [["tideheart_laser", 10, 16, 1], ["tideheart_laser", 11, 16, 1]],
+    [["tideheart_laser", 9, 17, 1], ["tideheart_laser", 7, 14, 1], ["tideheart_laser", 15, 11, 1]],
+    [["tideheart_laser", 11, 10, 1], ["tideheart_laser", 12, 8, 1], ["tideheart_laser", 14, 12, 1], ["tideheart_laser", 11, 9, 1]],
+    [["tideheart_laser", 7, 13, 1], ["tideheart_laser", 10, 14, 1], ["tideheart_laser", 11, 12, 1], ["tideheart_laser", 8, 14, 1], ["tideheart_laser", 13, 12, 1]],
+    [["tideheart_laser", 11, 17, 1], ["tideheart_laser", 18, 13, 1], ["tideheart_laser", 10, 15, 1], ["tideheart_laser", 13, 15, 1], ["tideheart_laser", 9, 13, 1], ["arc_spine", 19, 14, 1]],
+    [["tideheart_laser", 8, 16, 1], ["tideheart_laser", 15, 12, 1], ["tideheart_laser", 14, 6, 1], ["tideheart_laser", 9, 15, 1], ["tideheart_laser", 11, 15, 1]],
+    [["tideheart_laser", 19, 13, 1], ["tideheart_laser", 15, 10, 1], ["tideheart_laser", 17, 12, 1], ["tideheart_laser", 14, 14, 1], ["tideheart_laser", 18, 14, 1]],
+    [["tideheart_laser", 14, 16, 1], ["tideheart_laser", 18, 15, 1], ["tideheart_laser", 16, 14, 1], ["tideheart_laser", 17, 11, 1], ["tideheart_laser", 17, 12, 2]]
+  ],
+  "hard_11_nightglass_span": [
+    [["tideheart_laser", 11, 16, 1], ["tideheart_laser", 9, 17, 1], ["tideheart_laser", 16, 13, 1], ["tideheart_laser", 10, 16, 1], ["tideheart_laser", 10, 17, 1], ["tideheart_laser", 16, 14, 1], ["tideheart_laser", 11, 15, 1], ["tideheart_laser", 11, 14, 1], ["arc_spine", 13, 14, 1]],
+    [["tideheart_laser", 7, 11, 1], ["tideheart_laser", 8, 12, 1], ["tideheart_laser", 16, 12, 1]],
+    [["tideheart_laser", 9, 12, 1], ["tideheart_laser", 14, 12, 1], ["tideheart_laser", 17, 11, 1]],
+    [["tideheart_laser", 15, 12, 1], ["tideheart_laser", 12, 17, 1], ["tideheart_laser", 11, 12, 1], ["tideheart_laser", 13, 15, 1], ["arc_spine", 17, 13, 1]],
+    [["tideheart_laser", 8, 11, 1], ["tideheart_laser", 10, 14, 1], ["tideheart_laser", 9, 16, 1], ["tideheart_laser", 10, 11, 1], ["tideheart_laser", 10, 12, 1]],
+    [["tideheart_laser", 18, 12, 1], ["tideheart_laser", 13, 12, 1], ["tideheart_laser", 16, 11, 1], ["tideheart_laser", 7, 12, 1], ["tideheart_laser", 11, 11, 1]],
+    [["tideheart_laser", 9, 14, 1], ["tideheart_laser", 6, 11, 1], ["tideheart_laser", 11, 17, 1], ["tideheart_laser", 9, 15, 1], ["tideheart_laser", 14, 14, 1], ["tideheart_laser", 14, 16, 1]],
+    [["tideheart_laser", 5, 10, 1], ["tideheart_laser", 7, 10, 1], ["tideheart_laser", 9, 10, 1], ["tideheart_laser", 5, 11, 1], ["tideheart_laser", 8, 14, 1], ["tideheart_laser", 8, 10, 1]],
+    [["tideheart_laser", 14, 17, 1], ["tideheart_laser", 8, 16, 1], ["tideheart_laser", 8, 17, 1], ["tideheart_laser", 14, 15, 1], ["tideheart_laser", 16, 16, 1], ["tideheart_laser", 15, 16, 1]],
+    [["tideheart_laser", 9, 19, 1], ["tideheart_laser", 7, 16, 1], ["tideheart_laser", 12, 18, 1], ["tideheart_laser", 11, 18, 1], ["tideheart_laser", 14, 18, 1], ["tideheart_laser", 11, 15, 2]]
+  ],
+  "hard_12_broken_astrolabe": [
+    [["tideheart_laser", 10, 14, 1], ["tideheart_laser", 13, 8, 1], ["tideheart_laser", 10, 16, 1], ["tideheart_laser", 11, 14, 1], ["tideheart_laser", 14, 10, 1], ["tideheart_laser", 11, 13, 1], ["tideheart_laser", 10, 13, 1], ["tideheart_laser", 17, 10, 1], ["tideheart_laser", 12, 14, 1]],
+    [["tideheart_laser", 14, 8, 1], ["tideheart_laser", 16, 10, 1], ["arc_spine", 15, 10, 1]],
+    [["tideheart_laser", 14, 13, 1], ["tideheart_laser", 18, 8, 1], ["tideheart_laser", 14, 11, 1]],
+    [["tideheart_laser", 7, 8, 1], ["tideheart_laser", 10, 8, 1], ["tideheart_laser", 4, 7, 1], ["tideheart_laser", 12, 10, 1], ["arc_spine", 5, 7, 1]],
+    [["tideheart_laser", 9, 16, 1], ["tideheart_laser", 18, 10, 1], ["tideheart_laser", 9, 14, 1], ["tideheart_laser", 15, 13, 1], ["arc_spine", 15, 11, 1]],
+    [["tideheart_laser", 16, 8, 1], ["tideheart_laser", 12, 8, 1], ["tideheart_laser", 15, 8, 1], ["tideheart_laser", 12, 9, 1], ["tideheart_laser", 17, 12, 1]],
+    [["tideheart_laser", 18, 9, 1], ["tideheart_laser", 19, 9, 1], ["tideheart_laser", 12, 11, 1], ["tideheart_laser", 14, 14, 1], ["tideheart_laser", 11, 11, 1], ["arc_spine", 12, 13, 1]],
+    [["tideheart_laser", 19, 8, 1], ["tideheart_laser", 16, 13, 1], ["tideheart_laser", 18, 7, 1], ["tideheart_laser", 17, 13, 1], ["tideheart_laser", 16, 7, 1]],
+    [["tideheart_laser", 12, 15, 1], ["tideheart_laser", 10, 18, 1], ["tideheart_laser", 12, 16, 1], ["tideheart_laser", 10, 17, 1], ["tideheart_laser", 15, 15, 1], ["tideheart_laser", 15, 14, 1], ["arc_spine", 20, 10, 1]],
+    [["tideheart_laser", 9, 12, 1], ["tideheart_laser", 9, 11, 1], ["tideheart_laser", 11, 8, 1], ["tideheart_laser", 11, 10, 1], ["tideheart_laser", 14, 15, 1], ["tideheart_laser", 6, 9, 1], ["tideheart_laser", 19, 11, 1], ["arc_spine", 5, 6, 1]]
+  ],
+  "hard_13_black_kelp_crown": [
+    [["tideheart_laser", 15, 9, 1], ["tideheart_laser", 10, 12, 1], ["tideheart_laser", 16, 10, 1], ["tideheart_laser", 10, 11, 1], ["tideheart_laser", 15, 11, 1], ["tideheart_laser", 16, 9, 1], ["tideheart_laser", 15, 10, 1], ["tideheart_laser", 12, 12, 1], ["tideheart_laser", 15, 12, 1]],
+    [["tideheart_laser", 13, 17, 1], ["tideheart_laser", 14, 16, 1], ["tideheart_laser", 14, 15, 1]],
+    [["tideheart_laser", 14, 12, 1], ["tideheart_laser", 9, 11, 1], ["tideheart_laser", 12, 15, 1], ["arc_spine", 20, 10, 1]],
+    [["tideheart_laser", 9, 10, 1], ["tideheart_laser", 10, 10, 1], ["tideheart_laser", 12, 11, 1], ["tideheart_laser", 14, 11, 1], ["arc_spine", 14, 10, 1]],
+    [["tideheart_laser", 11, 15, 1], ["tideheart_laser", 14, 14, 1], ["tideheart_laser", 10, 15, 1], ["tideheart_laser", 12, 17, 1], ["tideheart_laser", 15, 15, 1]],
+    [["tideheart_laser", 12, 10, 1], ["tideheart_laser", 17, 12, 1], ["tideheart_laser", 12, 14, 1], ["tideheart_laser", 15, 14, 1], ["tideheart_laser", 16, 15, 1], ["tideheart_laser", 17, 10, 1]],
+    [["tideheart_laser", 11, 17, 1], ["tideheart_laser", 11, 14, 1], ["tideheart_laser", 9, 14, 1], ["tideheart_laser", 13, 18, 1], ["tideheart_laser", 15, 16, 1], ["tideheart_laser", 10, 14, 1], ["tideheart_laser", 9, 12, 1]],
+    [["tideheart_laser", 9, 9, 1], ["tideheart_laser", 19, 12, 1], ["tideheart_laser", 20, 12, 1], ["tideheart_laser", 17, 13, 1], ["tideheart_laser", 8, 9, 1], ["tideheart_laser", 14, 9, 1], ["tideheart_laser", 20, 9, 1]],
+    [["tideheart_laser", 11, 11, 1], ["tideheart_laser", 8, 11, 1], ["tideheart_laser", 11, 12, 1], ["tideheart_laser", 16, 14, 1], ["tideheart_laser", 7, 10, 1], ["tideheart_laser", 11, 10, 1], ["tideheart_laser", 7, 9, 1], ["tideheart_laser", 20, 13, 1], ["arc_spine", 11, 6, 1]],
+    [["tideheart_laser", 11, 9, 1], ["tideheart_laser", 9, 16, 1], ["tideheart_laser", 8, 8, 1], ["tideheart_laser", 10, 8, 1], ["tideheart_laser", 9, 8, 1], ["tideheart_laser", 17, 15, 1], ["tideheart_laser", 15, 17, 1], ["tideheart_laser", 14, 18, 1]],
+    [["tideheart_laser", 7, 11, 1], ["tideheart_laser", 8, 12, 1], ["tideheart_laser", 9, 12, 2], ["tideheart_laser", 9, 17, 1], ["tideheart_laser", 11, 11, 2], ["tideheart_laser", 5, 10, 1]]
+  ],
+  "hard_14_warden_spiral": [
+    [["tideheart_laser", 10, 14, 1], ["tideheart_laser", 11, 14, 1], ["tideheart_laser", 9, 15, 1], ["tideheart_laser", 12, 15, 1], ["tideheart_laser", 12, 14, 1], ["tideheart_laser", 10, 15, 1], ["tideheart_laser", 17, 10, 1], ["tideheart_laser", 11, 15, 1], ["tideheart_laser", 9, 14, 1]],
+    [["tideheart_laser", 15, 15, 1], ["tideheart_laser", 14, 6, 1], ["tideheart_laser", 16, 15, 1]],
+    [["tideheart_laser", 16, 14, 1], ["tideheart_laser", 17, 14, 1], ["tideheart_laser", 17, 12, 1], ["arc_spine", 15, 10, 1]],
+    [["tideheart_laser", 15, 17, 1], ["tideheart_laser", 15, 14, 1], ["tideheart_laser", 16, 17, 1], ["tideheart_laser", 14, 15, 1], ["arc_spine", 14, 14, 1]],
+    [["tideheart_laser", 6, 11, 1], ["tideheart_laser", 12, 16, 1], ["tideheart_laser", 11, 12, 1], ["tideheart_laser", 11, 11, 1], ["tideheart_laser", 15, 12, 1]],
+    [["tideheart_laser", 14, 12, 1], ["tideheart_laser", 17, 15, 1], ["tideheart_laser", 17, 17, 1], ["tideheart_laser", 10, 16, 1], ["tideheart_laser", 16, 12, 1], ["tideheart_laser", 14, 17, 1]],
+    [["tideheart_laser", 15, 11, 1], ["tideheart_laser", 12, 12, 1], ["tideheart_laser", 16, 18, 1], ["tideheart_laser", 14, 10, 1], ["tideheart_laser", 14, 11, 1], ["tideheart_laser", 15, 18, 1], ["tideheart_laser", 11, 9, 1], ["arc_spine", 5, 10, 1]],
+    [["tideheart_laser", 16, 11, 1], ["tideheart_laser", 13, 5, 1], ["tideheart_laser", 15, 6, 1], ["tideheart_laser", 15, 9, 1], ["tideheart_laser", 16, 6, 1], ["tideheart_laser", 16, 10, 1], ["tideheart_laser", 12, 11, 1]],
+    [["tideheart_laser", 11, 10, 1], ["tideheart_laser", 10, 12, 1], ["tideheart_laser", 10, 11, 1], ["tideheart_laser", 11, 17, 1], ["tideheart_laser", 12, 17, 1], ["tideheart_laser", 6, 10, 1], ["tideheart_laser", 6, 9, 1], ["tideheart_laser", 10, 17, 1]],
+    [["tideheart_laser", 17, 9, 1], ["tideheart_laser", 10, 10, 1], ["tideheart_laser", 8, 14, 1], ["tideheart_laser", 17, 11, 1], ["tideheart_laser", 12, 10, 1], ["tideheart_laser", 10, 9, 1], ["tideheart_laser", 8, 15, 1], ["tideheart_laser", 7, 15, 1]],
+    [["tideheart_laser", 16, 5, 1], ["tideheart_laser", 14, 3, 1], ["tideheart_laser", 14, 4, 1], ["tideheart_laser", 14, 9, 1], ["tideheart_laser", 15, 5, 1], ["tideheart_laser", 19, 8, 1], ["tideheart_laser", 17, 8, 1], ["tideheart_laser", 19, 10, 1]]
+  ],
+  "hard_15_abyssal_lock": [
+    [["tideheart_laser", 10, 8, 1], ["tideheart_laser", 23, 11, 1], ["tideheart_laser", 11, 9, 1], ["tideheart_laser", 11, 10, 1], ["tideheart_laser", 14, 10, 1], ["tideheart_laser", 12, 12, 1], ["tideheart_laser", 12, 10, 1], ["tideheart_laser", 11, 12, 1], ["tideheart_laser", 11, 8, 1], ["tideheart_laser", 23, 12, 1]],
+    [["tideheart_laser", 10, 14, 1], ["tideheart_laser", 11, 14, 1]],
+    [["tideheart_laser", 12, 15, 1], ["tideheart_laser", 15, 10, 1], ["tideheart_laser", 11, 15, 1]],
+    [["tideheart_laser", 10, 9, 1], ["tideheart_laser", 12, 9, 1], ["tideheart_laser", 9, 13, 1], ["tideheart_laser", 12, 14, 1], ["tideheart_laser", 14, 12, 1]],
+    [["tideheart_laser", 10, 15, 1], ["tideheart_laser", 10, 10, 1], ["tideheart_laser", 15, 6, 1], ["tideheart_laser", 10, 17, 1], ["tideheart_laser", 12, 11, 1], ["arc_spine", 15, 11, 1]],
+    [["tideheart_laser", 15, 9, 1], ["tideheart_laser", 17, 11, 1], ["tideheart_laser", 14, 11, 1], ["tideheart_laser", 15, 12, 1], ["tideheart_laser", 13, 5, 1], ["tideheart_laser", 10, 6, 1]],
+    [["tideheart_laser", 11, 7, 1], ["tideheart_laser", 10, 7, 1], ["tideheart_laser", 16, 9, 1], ["tideheart_laser", 12, 5, 1], ["tideheart_laser", 15, 5, 1], ["tideheart_laser", 15, 8, 1], ["tideheart_laser", 10, 11, 1], ["tideheart_laser", 12, 7, 1]],
+    [["tideheart_laser", 11, 17, 1], ["tideheart_laser", 12, 17, 1], ["tideheart_laser", 9, 15, 1], ["tideheart_laser", 22, 12, 1], ["tideheart_laser", 22, 13, 1], ["tideheart_laser", 14, 14, 1], ["tideheart_laser", 9, 17, 1]],
+    [["tideheart_laser", 16, 11, 1], ["tideheart_laser", 16, 10, 1], ["tideheart_laser", 9, 11, 1], ["tideheart_laser", 17, 13, 1], ["tideheart_laser", 12, 9, 2], ["tideheart_laser", 14, 15, 1], ["tideheart_laser", 9, 9, 1]],
+    [["tideheart_laser", 8, 8, 1], ["tideheart_laser", 9, 11, 2], ["tideheart_laser", 6, 11, 1], ["tideheart_laser", 9, 10, 1], ["tideheart_laser", 9, 9, 2], ["tideheart_laser", 15, 14, 1], ["arc_spine", 6, 10, 1]],
+    [["tideheart_laser", 7, 16, 1], ["tideheart_laser", 9, 11, 3], ["tideheart_laser", 16, 6, 1], ["tideheart_laser", 12, 11, 2]]
+  ]
+}

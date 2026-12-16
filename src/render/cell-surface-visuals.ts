@@ -3,6 +3,7 @@ import type { MapCellSurface } from "../game/map-cell-surface.js";
 import type { PathCellVisualKind } from "../game/path-cells.js";
 import type { GridPos } from "../game/types.js";
 import { COLORS } from "./constants.js";
+import { SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
 
 const CAP_SIZE = 128;
 
@@ -141,7 +142,7 @@ export function createCellTopCapTexture(surface: MapCellSurface): THREE.CanvasTe
     c.strokeStyle = "rgba(102, 238, 255, 0.5)";
     c.lineWidth = 3;
     c.beginPath();
-    c.arc(CAP_SIZE / 2, CAP_SIZE / 2, CAP_SIZE * 0.28, 0, Math.PI * 2);
+    c.arc(CAP_SIZE / 2, CAP_SIZE / 2, CAP_SIZE * SPAWN_SHAFT_RADIUS, 0, Math.PI * 2);
     c.stroke();
   }
 

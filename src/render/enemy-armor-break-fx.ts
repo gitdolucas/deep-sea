@@ -5,6 +5,8 @@ const PROFILES = {
   stoneclaw: { pieces: 10, push: 1.65, lift: 1.45, spin: 10, gravity: 8 },
   razoreel: { pieces: 14, push: 1.25, lift: 0.95, spin: 14, gravity: 6.5 },
   abyssal_colossus: { pieces: 18, push: 1.9, lift: 1.5, spin: 7, gravity: 11 },
+  skeleton_corsair: { pieces: 7, push: 1.3, lift: 1.05, spin: 8, gravity: 11 },
+  abyssal_captain: { pieces: 8, push: 1.45, lift: 1.2, spin: 8, gravity: 11 },
 } satisfies Record<EnemyTypeKey, BreakProfile>;
 const MAX_FRAGMENTS = 72;
 const SETTLE_SECONDS = 0.2;
@@ -31,6 +33,7 @@ interface Fragment {
   gravity: number;
   flight: number;
   age: number;
+  fromCard?: boolean;
 }
 
 const armorParts = new WeakMap<THREE.BufferGeometry, number[][]>();
@@ -162,7 +165,7 @@ export class EnemyArmorBreakFx {
 
   constructor(private readonly scene: THREE.Scene) {}
 
-  shatter(root: THREE.Group, armor: THREE.SkinnedMesh, type: EnemyTypeKey, floorY: number): void {
+  shatter(root: THREE.Group, armor: THREE.SkinnedMesh, type: EnemyTypeKey, floorY: number, fromCard = false): void {
     if (!armor.visible) return;
     root.updateMatrixWorld(true);
     armor.visible = false;
@@ -171,6 +174,7 @@ export class EnemyArmorBreakFx {
     for (const vertices of getArmorParts(armor.geometry).slice(0, profile.pieces)) {
       if (this.fragments.length >= MAX_FRAGMENTS) this.remove(0);
       const fragment = makeFragment(armor, vertices, center, floorY, profile);
+      fragment.fromCard = fromCard;
       this.scene.add(fragment.mesh);
       this.fragments.push(fragment);
     }
@@ -204,6 +208,12 @@ export class EnemyArmorBreakFx {
 
   dispose(): void {
     for (let i = this.fragments.length - 1; i >= 0; i--) this.remove(i);
+  }
+
+  clearCardFragments(): void {
+    for (let i = this.fragments.length - 1; i >= 0; i--) {
+      if (this.fragments[i]!.fromCard) this.remove(i);
+    }
   }
 
   private remove(index: number): void {

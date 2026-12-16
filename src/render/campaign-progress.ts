@@ -26,6 +26,13 @@ export function loadClearedMissions(
   }
 }
 
+export function hasClearedTrail(
+  levels: readonly { id: string }[],
+  cleared: ReadonlySet<string> = loadClearedMissions(),
+): boolean {
+  return levels.length > 0 && levels.every(({ id }) => cleared.has(id));
+}
+
 export function markMissionCleared(
   missionId: string,
   storage: WriteStorage | null = defaultStorage(),

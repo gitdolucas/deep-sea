@@ -7,10 +7,12 @@ JSON format for saving and loading complete map states. Used for level design (p
 ```
 data/maps/{map_id}.json
 data/campaign/map-NN-name.json
+data/campaign/normal/map-NN-name.json
+data/campaign/hard/map-NN-name.json
 tutorial/NN-name.json
 ```
 
-The home campaign loads the numbered maps in `data/campaign/`. Guided missions live in `tutorial/`.
+Normal and Hard load numbered maps from their respective subdirectories. In both trails, maps 01–05 belong to Sunlit Shallows, 06–10 to Twilight Reef, and 11–15 to Midnight Trench. Nightmare loads the numbered maps directly in `data/campaign/`. Guided missions live in `tutorial/`. Mission IDs are unique across all trails and track clears in existing saves. Each completed trail unlocks the next. The order is Tutorial → Normal → Hard → Nightmare.
 
 ---
 
@@ -54,7 +56,7 @@ A grid tile may hold a defense only if all of the following are true:
 - The tile is **not occupied by the enemy path** (any cell a waypoint segment passes through; see path definitions).
 - The tile is **not inside the citadel footprint** — `castle.position` is the front-left corner of the footprint; all cells in the `[width]×[depth]` rectangle are reserved.
 - The tile does **not already have a defense**.
-- The tile is **not occupied by a decoration** — each decoration reserves the horizontal tile at `(position[0], position[2])` (same `x` / `z` grid indices as towers; use integer coordinates in map data). Players cannot place defenses on top of decorations.
+- The tile is **not occupied by a decoration**. Small props reserve one tile. Large props reserve every tile in their 2×2 or 3×3 footprint.
 
 Every other land tile is a valid build location (open sand). There is no separate `buildSlots` list in map JSON.
 
@@ -200,6 +202,8 @@ Set `armored: true` to give a group armor equal to its scaled max HP, or `armore
 | `stoneclaw`        | Stoneclaw        |
 | `razoreel`         | Razoreel         |
 | `abyssal_colossus` | Abyssal Colossus |
+| `skeleton_corsair` | Corsário         |
+| `abyssal_captain`  | Capitão Abissal  |
 
 #### Multiple Groups Per Wave
 
@@ -221,15 +225,16 @@ This spawns 12 Stonecrabs immediately from spawn A, then 3 Razoreels from spawn 
 
 ### `decorations`
 
-Non-gameplay visual elements placed on the map. Used by the 3D renderer for ambiance. Each entry **blocks tower placement** on its `(x, z)` tile (`position[0]`, `position[2]`); keep decorations off cells where the player should be able to build.
+Decorations add scenery and block tower placement across their footprint. Small props reserve the tile at `[floor(x), floor(z)]`. Large props take an integer anchor `[x, z]` at the minimum corner and extend along positive X and Z. The model sits at the center of the square. Rotation and scale affect the model while the reserved tiles stay fixed. The whole square must fit on open sand, clear of paths, spawns, the citadel, and other props.
 
 ```jsonc
 [
   {
-    "type": "string",         // decoration key (see Decoration Types)
-    "position": [x, y, z],   // 3D position (y = height above floor)
+    "type": "shipwreck",      // decoration key (see Decoration Types)
+    "position": [2, 0, 4],   // [x, y, z], with y as height above floor
     "rotation": 0,            // degrees, Y-axis rotation
-    "scale": 1.0              // uniform scale multiplier
+    "scale": 1.0,             // uniform scale multiplier; large props accept 0 < scale <= 1
+    "size": 3                 // only for large props; 2 (default) or 3 tiles per side
   }
 ]
 ```
@@ -248,6 +253,19 @@ Non-gameplay visual elements placed on the map. Used by the 3D renderer for ambi
 | `trench_edge`    | Null Trench rim piece                |
 | `anemone`        | Glowing anemone                      |
 | `skull`          | Ancient creature skull               |
+
+Large props are available in both 2×2 and 3×3 sizes.
+
+| Key | Description |
+|-----|-------------|
+| `shipwreck` | Sunken boat |
+| `plane_wreck` | Sunken twin-engine plane |
+| `submarine_wreck` | Submarine wreck |
+| `whale_fall` | Whale skeleton on the seabed |
+| `subsea_christmas_tree` | Subsea oil wellhead valve assembly |
+| `coral_reef` | Branching and tubular coral colonies |
+| `sunken_treasures` | Treasure chests, spilled coins, and gems |
+| `sunken_barrel_cluster` | Cluster of sunken barrels |
 
 ---
 

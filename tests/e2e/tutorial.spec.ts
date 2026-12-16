@@ -226,9 +226,14 @@ test("the first armor break slows Bubble Narrows before pausing for Continue", a
 test("clearing First Spark unlocks Bubble Narrows and Bubble Shotgun after reload", async ({ page }) => {
   await shortenPhase(page, "01-first-spark.json", firstSpark, 20);
   await page.goto("/");
-  await expect(page.locator(".descent-node:disabled")).toHaveCount(17);
-  await page.getByRole("link", { name: "Tutorial", exact: true }).click();
-  await expect(page).toHaveURL(/\/tutorial\/?$/);
+  const nav = page.getByRole("navigation", { name: "Campaign navigation" });
+  await expect(nav.getByRole("link")).toHaveText(["Tutorial", "Normal", "Hard", "Nightmare"]);
+  await expect(nav.getByRole("link", { name: "Tutorial" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Tutorial" }).locator(".descent__trail-badge use"))
+    .toHaveAttribute("href", "#trailUnlocked");
+  await expect(nav.getByRole("link", { name: "Normal" })).toBeDisabled();
+  await expect(nav.getByRole("link", { name: "Hard" })).toBeDisabled();
+  await expect(nav.getByRole("link", { name: "Nightmare" })).toBeDisabled();
   await expect(page.getByRole("heading", { name: "Tutorial", exact: true })).toBeVisible();
   const phases = page.locator(".descent-node");
   await expect(phases).toHaveCount(4);
@@ -259,10 +264,11 @@ test("clearing First Spark unlocks Bubble Narrows and Bubble Shotgun after reloa
   await page.locator("#quitConfirmYes").click();
   await expect(page.locator("#descentProgress")).toHaveText("1 / 4 cleared");
 
-  await page.getByRole("link", { name: "Back to campaign" }).click();
+  await page.goto("/?difficulty=normal");
   await expect(page.getByRole("heading", { name: "Deep Abyss" })).toBeVisible();
-  await expect(phases).toHaveCount(17);
-  await expect(page.locator("#descentProgress")).toHaveText("0 / 17 cleared");
+  await expect(phases).toHaveCount(15);
+  await expect(page.locator(".descent-node:disabled")).toHaveCount(15);
+  await expect(page.locator("#descentProgress")).toHaveText("0 / 15 cleared");
 });
 
 test("clearing Bubble Narrows unlocks Tideheart Reach, Vibration Zone, and Tideheart Laser", async ({ page }) => {
@@ -374,14 +380,14 @@ test("losing a tutorial phase keeps the next phase locked", async ({ page }) => 
   await expect(page.locator(".descent-node").nth(1)).toBeDisabled();
 });
 
-test("winning the tutorial finale opens its completion screen and unlocks the whole campaign", async ({ page }) => {
+test("winning the tutorial finale opens its completion screen and unlocks Normal", async ({ page }) => {
   await seedTutorialProgress(page, tutorialMissionIds.slice(0, -1));
   await shortenPhase(page, "06-citadel-crossroads.json", citadelCrossroads, 20, {
     objectives: [{ wave: 1, action: "build", defense: "arc_spine", position: [8, 5] }],
   });
-  await page.goto("/");
+  await page.goto("/?difficulty=normal");
   const missions = page.locator(".descent-node");
-  await expect(page.locator(".descent-node:disabled")).toHaveCount(17);
+  await expect(page.locator(".descent-node:disabled")).toHaveCount(15);
   await page.locator("#btnQuickDive").click();
   await expect(page).toHaveURL(/\/tutorial\/?$/);
   await expect(page.locator("#btnQuickDive")).toContainText("04 · Citadel Crossroads");
@@ -399,10 +405,15 @@ test("winning the tutorial finale opens its completion screen and unlocks the wh
   await expect(enterCampaign).toBeFocused();
   await enterCampaign.click();
   await expect(page).toHaveURL(new URL("/", page.url()).href, { timeout: 15_000 });
-  await expect(page.locator(".descent-node:enabled")).toHaveCount(17);
-  await expect(page.locator("#descentProgress")).toHaveText("0 / 17 cleared");
+  await expect(page.locator(".descent-node:enabled")).toHaveCount(1);
+  await expect(page.locator("#descentProgress")).toHaveText("0 / 15 cleared");
   await page.reload();
-  await expect(missions.last()).toBeEnabled();
-  await missions.last().click();
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Last Tide" })).toBeVisible();
+  await expect(missions.first()).toBeEnabled();
+  const normal = page.getByRole("link", { name: "Normal" });
+  await expect(normal).toBeEnabled();
+  await expect(normal.locator(".descent__trail-badge use")).toHaveAttribute("href", "#trailUnlocked");
+  await expect(page.getByRole("link", { name: "Tutorial" }).locator(".descent__trail-badge use"))
+    .toHaveAttribute("href", "#trailCheck");
+  await expect(page.getByRole("link", { name: "Hard" })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "Nightmare" })).toBeDisabled();
 });

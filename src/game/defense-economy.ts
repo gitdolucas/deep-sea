@@ -17,8 +17,8 @@ export function totalInvestedShells(
 }
 
 /** Salvage return: floor(50% of shells paid by the player) per docs/economy.md §Spending / Salvage. */
-export function salvageShellsForDefense(snap: DefenseSnapshot, tutorialCredit = 0): number {
-  const invested = totalInvestedShells(snap.type, snap.level) - tutorialCredit;
+export function salvageShellsForDefense(snap: DefenseSnapshot, credit = 0): number {
+  const invested = totalInvestedShells(snap.type, snap.level) - credit;
   return Math.floor(invested * 0.5);
 }
 

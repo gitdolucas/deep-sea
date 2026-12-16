@@ -114,7 +114,7 @@ describe("vibration zone aura vs map placements", () => {
     const noVib = new GameSession(noVibDoc);
     withVib.tick(0.01);
     noVib.tick(0.01);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 55; i++) {
       withVib.tick(0.1);
       noVib.tick(0.1);
     }

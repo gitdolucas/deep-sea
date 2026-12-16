@@ -7,7 +7,7 @@
   margin: 0 auto;
   padding: 1rem 1.15rem;
   border: 1px solid #986655;
-  border-radius: .75rem;
+  border-radius: var(--radius);
   background: #0b1b29;
   color: #eafaff;
   box-shadow: 0 .6rem 2rem #020811b3;
@@ -49,7 +49,7 @@
   margin-left: auto;
   padding: .45rem .95rem;
   border: 0;
-  border-radius: .45rem;
+  border-radius: var(--radius);
   background: #ffbf9d;
   color: #24130e;
   font: inherit;

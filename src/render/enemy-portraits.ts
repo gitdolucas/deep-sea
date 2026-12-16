@@ -8,7 +8,7 @@ export function enemyPortraitSrc(
 ): string {
   const slug = type.replaceAll("_", "-");
   const armor = armored ? "-armored" : "";
-  return variant === "standard"
+  return !ENEMY_VARIANTS[type][variant].skin
     ? `/assets/enemies/${slug}${armor}.png`
     : `/assets/enemies/${slug}-${variant}${armor}.webp`;
 }

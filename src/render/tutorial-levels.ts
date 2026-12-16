@@ -1,5 +1,5 @@
 import type { MapDocument } from "../game/map-types.js";
-import { loadClearedMissions } from "./campaign-progress.js";
+import { hasClearedTrail } from "./campaign-progress.js";
 import type { LevelEntry } from "./levels.js";
 
 const ARMOR_LESSON_STORAGE_KEY = "deepSeaTutorialArmorLessonSeen";
@@ -19,9 +19,8 @@ export const TUTORIAL_LEVELS: readonly (LevelEntry & { number: string })[] = Obj
     return { id: document.id, name: document.name, document, number: filename.slice(0, 2) };
   });
 
-export function hasCompletedTutorial(): boolean {
-  const cleared = loadClearedMissions();
-  return TUTORIAL_LEVELS.length > 0 && TUTORIAL_LEVELS.every(({ id }) => cleared.has(id));
+export function hasCompletedTutorial(cleared?: ReadonlySet<string>): boolean {
+  return hasClearedTrail(TUTORIAL_LEVELS, cleared);
 }
 
 export function hasSeenTutorialArmorLesson(): boolean {

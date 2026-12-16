@@ -2,7 +2,7 @@
   "id": "map_01_tutorial",
   "name": "Tidebreak Shoals",
   "description": "Three channels cut through the shoals. The rising tide reaches the Citadel from both shores.",
-  "difficulty": "hard",
+  "difficulty": "nightmare",
   "startingShells": 148,
   "gridSize": [
     19,
@@ -207,6 +207,9 @@
     {"type":"rock_small","position":[6,0,16],"rotation":342.51,"scale":0.81},
     {"type":"rock_small","position":[8,0,16],"rotation":95.28,"scale":0.9},
     {"type":"vent_bubble","position":[9,0,16],"rotation":146.14,"scale":1.11},
-    {"type":"coral_fan","position":[11,0,16],"rotation":319.91,"scale":1.19}
+    {"type":"coral_fan","position":[11,0,16],"rotation":319.91,"scale":1.19},
+    { "type": "shipwreck", "position": [13, 0, 14], "rotation": 135, "scale": 0.97, "size": 3 },
+    { "type": "submarine_wreck", "position": [10, 0, 4], "rotation": 250, "scale": 1, "size": 2 },
+    { "type": "coral_reef", "position": [0, 0, 10], "rotation": 255, "scale": 1, "size": 2 }
   ]
 }

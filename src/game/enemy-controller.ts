@@ -14,6 +14,7 @@ import {
 import { cannonFieldEntry, cannonFieldRemaining, isInCannonField, type CannonFieldState } from "./cannon-field.js";
 import { getCannonLiftFxTuning } from "./cannon-hit-fx-tuning.js";
 import { ENEMY_ARMOR, ENEMY_BASE_SPEED_TILES_PER_SEC, ENRAGED_ENEMY_SPEED_MULT } from "./enemy-stats.js";
+import { FROZEN_GROUND_STEP_SEC, SUPPLY_CARDS, isInSupplyArea, type FrozenGround } from "./supply-cards.js";
 
 const ARC_BURN_TICK_COUNT = Math.round(ARC_BURN_DURATION / ARC_BURN_TICK_INTERVAL);
 
@@ -28,6 +29,7 @@ function easeInOutCubic(u: number): number {
  */
 export class EnemyController {
   readonly id: string;
+  readonly entranceId?: string;
   readonly enemyType: EnemyTypeKey;
   readonly variant: EnemyVariantKey;
   readonly pathId: string;
@@ -52,6 +54,7 @@ export class EnemyController {
   private wasInInkLastFrame = false;
 
   private stunRemaining = 0;
+  private freezeRemaining = 0;
   private cannonHoldRemainingSec = 0;
   private cannonLift = 0;
   private cannonLiftElapsedSec = 0;
@@ -67,6 +70,7 @@ export class EnemyController {
 
   constructor(input: EnemyInstanceInput) {
     this.id = input.id;
+    this.entranceId = input.entranceId;
     this.enemyType = input.enemyType;
     this.variant = input.variant ?? "standard";
     this.pathId = input.pathId;
@@ -202,6 +206,14 @@ export class EnemyController {
     this.stunRemaining = Math.max(this.stunRemaining, seconds);
   }
 
+  freeze(seconds: number): void {
+    this.freezeRemaining = Math.max(this.freezeRemaining, seconds);
+  }
+
+  isFrozen(): boolean {
+    return this.freezeRemaining > 1e-8;
+  }
+
   holdCannonLift(seconds: number): void {
     if (seconds <= 0) return;
     if (this.cannonHoldRemainingSec <= 0 && this.cannonLift <= 0) {
@@ -277,14 +289,17 @@ export class EnemyController {
     }
   }
 
-  tickMovement(deltaSeconds: number, fields: readonly CannonFieldState[] = []): void {
+  tickMovement(deltaSeconds: number, fields: readonly CannonFieldState[] = [], frozenGround?: Readonly<FrozenGround>): void {
     this.previousPathProgress = this.pathProgress;
     if (!this.isAlive() || this.waypoints.length < 2) return;
     const pathLength = this.totalPathLength();
-    const speed = this.effectiveSpeedTilesPerSec();
     let elapsed = 0;
     while (elapsed < deltaSeconds - 1e-8) {
       const remaining = deltaSeconds - elapsed;
+      const iceTimeLeft = (frozenGround?.remainingSec ?? 0) - elapsed;
+      const iceActive = iceTimeLeft > 1e-8;
+      // Resample the field on long ticks, including the step where it expires.
+      const step = iceActive ? Math.min(remaining, iceTimeLeft, FROZEN_GROUND_STEP_SEC) : remaining;
       if (fields.length) {
         const pos = this.getGridPosition();
         for (const field of fields) {
@@ -292,26 +307,30 @@ export class EnemyController {
           if (hold > 1e-8 && isInCannonField(pos, field.center, field.level)) this.holdCannonLift(hold);
         }
       }
-      const pause = Math.min(this.getMovementPauseSec(), remaining);
+      const pause = Math.min(this.getMovementPauseSec(), step);
       if (pause > 1e-8) {
         this.advanceMovementTimers(pause);
         elapsed += pause;
         continue;
       }
+      const iceSlow = frozenGround && iceActive && isInSupplyArea(frozenGround.center, this.getGridPosition())
+        ? SUPPLY_CARDS.freeze.groundSlow : 0;
+      const speed = this.effectiveSpeedTilesPerSec(iceSlow);
       if (pathLength <= 0 || speed <= 0 || this.pathProgress >= 1) {
         this.advanceMovementTimers(remaining);
         return;
       }
 
       const from = this.pathProgress * pathLength;
-      const nextProgress = this.clamp(this.pathProgress + this.clamp(speed * remaining / pathLength, 0, 1), 0, 1);
+      const nextProgress = this.clamp(this.pathProgress + this.clamp(speed * step / pathLength, 0, 1), 0, 1);
       const contact = fields.length
         ? this.firstCannonContact(from, nextProgress * pathLength, speed, elapsed, fields)
         : undefined;
       if (!contact) {
         this.pathProgress = nextProgress;
-        this.advanceMovementTimers(remaining);
-        return;
+        this.advanceMovementTimers(step);
+        elapsed += step;
+        continue;
       }
       this.pathProgress = contact.distance / pathLength;
       this.advanceMovementTimers(contact.time - elapsed);
@@ -322,11 +341,13 @@ export class EnemyController {
 
   private getMovementPauseSec(): number {
     const liftAtRelease = Math.min(1, this.cannonLift + this.cannonHoldRemainingSec / CANNON_LIFT_RISE_SEC);
-    return Math.max(this.stunRemaining, this.cannonHoldRemainingSec + liftAtRelease * CANNON_LIFT_FALL_SEC);
+    return Math.max(this.stunRemaining, this.freezeRemaining,
+      this.cannonHoldRemainingSec + liftAtRelease * CANNON_LIFT_FALL_SEC);
   }
 
   private advanceMovementTimers(dt: number): void {
     this.stunRemaining = Math.max(0, this.stunRemaining - dt);
+    this.freezeRemaining = Math.max(0, this.freezeRemaining - dt);
     if (this.cannonHoldRemainingSec === 0 && this.cannonLift === 0) return;
     const held = Math.min(dt, this.cannonHoldRemainingSec);
     this.cannonHoldRemainingSec -= held;
@@ -384,8 +405,8 @@ export class EnemyController {
     this.onDamageApplied?.(absorbed + healthDamage, absorbed > 0 && this.armorHp === 0);
   }
 
-  private effectiveSpeedTilesPerSec(): number {
-    const slow = this.clamp(1 - this.auraSlowFrac, 0, 1);
+  private effectiveSpeedTilesPerSec(groundSlow = 0): number {
+    const slow = this.clamp(1 - Math.max(this.auraSlowFrac, groundSlow), 0, 1);
     const enrageMult = this.isEnraged() ? ENRAGED_ENEMY_SPEED_MULT : 1;
     return (
       ENEMY_BASE_SPEED_TILES_PER_SEC[this.enemyType] *

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { applySpawnShaftMask } from "./spawn-shaft.js";
 
 const OUTLINE_PIXELS = 1.8;
 const MAX_OUTLINE_WIDTH = 0.075;
@@ -65,11 +66,13 @@ export class CartoonOutline {
   private readonly hull = new THREE.ShaderMaterial({
     name: "Cartoon outline",
     side: THREE.BackSide,
+    clipping: true,
     uniforms: { outlineViewportHeight: this.viewportHeight },
     vertexShader: /* glsl */ `
       #include <common>
       #include <morphtarget_pars_vertex>
       #include <skinning_pars_vertex>
+      #include <clipping_planes_pars_vertex>
       ${outlineWidth}
       attribute vec3 outlineNormal;
 
@@ -81,17 +84,27 @@ export class CartoonOutline {
         #include <begin_vertex>
         #include <morphtarget_vertex>
         #include <skinning_vertex>
-        vec4 viewPosition = modelViewMatrix * vec4(transformed, 1.0);
-        viewPosition.xyz += normalize(normalMatrix * objectNormal) * outlineWidth(viewPosition);
-        gl_Position = projectionMatrix * viewPosition;
+        vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+        mvPosition.xyz += normalize(normalMatrix * objectNormal) * outlineWidth(mvPosition);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <clipping_planes_vertex>
       }
     `,
     fragmentShader: /* glsl */ `
+      #include <clipping_planes_pars_fragment>
       void main() {
+        #include <clipping_planes_fragment>
         gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
       }
     `,
   });
+  private readonly spawnHull = this.hull.clone();
+  private readonly shaft = new THREE.Vector4();
+
+  constructor() {
+    this.spawnHull.uniforms.outlineViewportHeight = this.viewportHeight;
+    applySpawnShaftMask(this.spawnHull, this.shaft);
+  }
 
   apply(root: THREE.Object3D): void {
     root.traverse((object) => {
@@ -108,7 +121,14 @@ export class CartoonOutline {
           if (!hasSolidDepth(material)) return;
           // Three passes a geometry draw group here, although the callback type declares Object3D.Group.
           const drawGroup = group as unknown as THREE.GeometryGroup;
-          renderer.renderBufferDirect(camera, scene, geometry, this.hull, object, drawGroup);
+          const shaft = material.userData.spawnShaft as THREE.Vector4 | undefined;
+          const hull = shaft ? this.spawnHull : this.hull;
+          if (shaft) {
+            this.shaft.copy(shaft);
+            hull.uniformsNeedUpdate = true;
+          }
+          hull.clippingPlanes = material.clippingPlanes;
+          renderer.renderBufferDirect(camera, scene, geometry, hull, object, drawGroup);
         };
       }
     });
@@ -121,6 +141,7 @@ export class CartoonOutline {
 
   dispose(): void {
     this.hull.dispose();
+    this.spawnHull.dispose();
   }
 
   private applySprite(material: THREE.SpriteMaterial): void {

@@ -1,19 +1,22 @@
 import { ARMOR_TRIAL_MAP } from "../game/armor-trial-map.js";
-import { MINIMAL_MAP_DOCUMENT } from "../game/minimal-map-document.js";
 import { CRACA_DEMO_MAP } from "../game/craca-demo-map.js";
 import { validateMapDocument } from "../game/map-validation.js";
 import type { MapDocument } from "../game/map-types.js";
+import { SUPPLY_CARD_IDS, type SupplyCardId } from "../game/supply-cards.js";
 import { GameApp, type MissionEndNavigation } from "./GameApp.js";
 import { loadSceneAssets } from "./scene-assets.js";
-import { LEVELS, type LevelEntry } from "./levels.js";
+import { CAMPAIGNS, NIGHTMARE_LEVELS, campaignForDifficulty } from "./levels.js";
 import {
   hasCompletedTutorial,
   hasSeenTutorialArmorLesson,
   markTutorialArmorLessonSeen,
   TUTORIAL_LEVELS,
 } from "./tutorial-levels.js";
-import { DescentMenu } from "./descent-menu.js";
-import { markMissionCleared } from "./campaign-progress.js";
+import { DescentMenu, type DescentMenuOptions } from "./descent-menu.js";
+import { hasClearedTrail, loadClearedMissions, markMissionCleared } from "./campaign-progress.js";
+import { CampaignShop } from "./campaign-shop.js";
+import { CampaignSupplies, SHOP_SHELLS_PARAM, createShopTestSupplies, parseShopShells } from "./campaign-supplies.js";
+import { loadLocalMap, loadMapPlaytest, submitMapPlaytestVictory } from "./map-builder-storage.js";
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
 import { shouldMountCannonDnaHelixLeva } from "./cannon-dna-helix-tuning.js";
 import { shouldMountInkVeilLeva } from "./ink-veil-tuning.js";
@@ -37,16 +40,64 @@ if (shouldMountCannonDnaHelixLeva()) {
 }
 
 const PLAYTEST_SESSION_KEY = "deepSeaPlaytestMap";
-const tutorial = ["/tutorial", "/tutorial/", "/tutorial/index.html"].includes(location.pathname);
-const campaignLocked = !tutorial && !hasCompletedTutorial();
+const TUTORIAL_HREF = "/tutorial/";
+const params = new URLSearchParams(location.search);
+const shopShells = parseShopShells(params.get(SHOP_SHELLS_PARAM));
+const clearedAtLoad = loadClearedMissions();
+const tutorialComplete = hasCompletedTutorial(clearedAtLoad);
+const mapPlaytestId = params.get("mapPlaytest");
+const localMapId = params.get("customMap");
+const standalone = mapPlaytestId !== null || localMapId !== null ||
+  ["playtest", "armor", "craca"].some((key) => params.get(key) === "1");
+const tutorial = ["/tutorial", "/tutorial/", "/tutorial/index.html"].includes(location.pathname) ||
+  (!params.has("difficulty") && !tutorialComplete && !standalone);
+const selectedCampaign = campaignForDifficulty(params.get("difficulty"));
+const activeTrail = tutorial ? "tutorial" : selectedCampaign.difficulty;
+const trails = [
+  { difficulty: "tutorial", label: "Tutorial", href: TUTORIAL_HREF, levels: TUTORIAL_LEVELS },
+  ...CAMPAIGNS,
+].map((trail) => ({ ...trail, href: withShopShells(trail.href) }));
+
+function withShopShells(href: string): string {
+  if (shopShells === undefined) return href;
+  const url = new URL(href, location.origin);
+  url.searchParams.set(SHOP_SHELLS_PARAM, String(shopShells));
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+function trailPrerequisites(cleared: ReadonlySet<string>) {
+  const prerequisites = new Map<string, NonNullable<DescentMenuOptions["prerequisite"]>>();
+  let firstIncomplete: (typeof trails)[number] | undefined;
+  let previousTrail: (typeof trails)[number] = trails[0];
+  for (const trail of trails) {
+    if (firstIncomplete) {
+      prerequisites.set(trail.difficulty, {
+        href: firstIncomplete.href,
+        label: firstIncomplete.label,
+        message: `Complete ${previousTrail.label} to unlock.`,
+      });
+    } else if (!hasClearedTrail(trail.levels, cleared)) {
+      firstIncomplete = trail;
+    }
+    previousTrail = trail;
+  }
+  return prerequisites;
+}
+
+const prerequisite = trailPrerequisites(clearedAtLoad).get(activeTrail);
 
 /** Captured on first load so playtest return survives any later `history` tweaks. */
 const MAP_BUILDER_PLAYTEST_RETURN =
-  !tutorial && new URLSearchParams(location.search).get("mapBuilderReturn") === "1";
+  !tutorial && params.get("mapBuilderReturn") === "1";
+
+type BuilderMission = { playtestId?: string };
+
+function returnToBuilder(result?: "volta" | "vitoria" | "erro"): void {
+  window.location.assign(result ? `/map-builder.html?teste=${result}` : "/map-builder.html");
+}
 
 function takePlaytestDocument(): MapDocument | null {
   try {
-    const params = new URLSearchParams(location.search);
     if (params.get("playtest") !== "1") return null;
     const raw = localStorage.getItem(PLAYTEST_SESSION_KEY);
     if (!raw) return null;
@@ -60,6 +111,9 @@ function takePlaytestDocument(): MapDocument | null {
 }
 
 const mainMenu = document.getElementById("mainMenu");
+const supplies = shopShells === undefined ? new CampaignSupplies() : createShopTestSupplies(shopShells);
+const shop = mainMenu ? new CampaignShop(supplies) : null;
+document.querySelector<HTMLAnchorElement>("#overlayLinkCampaign")?.setAttribute("href", withShopShells("/"));
 const gameScreen = document.getElementById("gameScreen");
 const gameMount = document.getElementById("gameMount");
 const btnMainMenu = document.getElementById("btnMainMenu");
@@ -71,9 +125,9 @@ const skipToContent = document.getElementById(
   "skipToContent",
 ) as HTMLAnchorElement | null;
 
+mainMenu?.setAttribute("data-trail", activeTrail);
 if (tutorial) {
   document.title = "Tutorial · Deep Abyss";
-  mainMenu?.setAttribute("data-trail", "tutorial");
   for (const [id, text] of Object.entries({
     mainMenuEyebrow: "Deep Abyss · Training",
     mainMenuTitle: "Tutorial",
@@ -83,15 +137,42 @@ if (tutorial) {
     const element = document.getElementById(id);
     if (element) element.textContent = text;
   }
-  const trailLink = document.querySelector<HTMLAnchorElement>("#descentTrailLink");
-  if (trailLink) {
-    trailLink.href = "/";
-    trailLink.textContent = "Back to campaign";
-  }
-} else if (campaignLocked) {
+} else {
   const tagline = document.getElementById("mainMenuTagline");
-  if (tagline) tagline.textContent = "Complete the tutorial to unlock the campaign.";
+  if (tagline && prerequisite) tagline.textContent = prerequisite.message;
+  const trailName = document.getElementById("descentTrailName");
+  if (trailName) trailName.textContent = selectedCampaign.label;
 }
+
+function updateTrailLinks(cleared: ReadonlySet<string>): void {
+  const prerequisites = trailPrerequisites(cleared);
+  for (const { difficulty, href, levels } of trails) {
+    const link = mainMenu?.querySelector<HTMLAnchorElement>(`[data-trail-link="${difficulty}"]`);
+    if (!link) continue;
+    const lock = prerequisites.get(difficulty);
+    const completed = hasClearedTrail(levels, cleared);
+    if (difficulty === activeTrail) link.setAttribute("aria-current", "page");
+    const icon = link.querySelector(".descent__trail-badge use");
+    if (lock) {
+      icon?.setAttribute("href", "#trailLocked");
+      link.removeAttribute("href");
+      link.setAttribute("aria-disabled", "true");
+      link.setAttribute("aria-description", lock.message);
+      link.title = lock.message;
+      link.tabIndex = 0;
+    } else {
+      icon?.setAttribute("href", completed ? "#trailCheck" : "#trailUnlocked");
+      link.href = href;
+      link.removeAttribute("aria-disabled");
+      link.setAttribute("aria-description", completed ? "Completed." : "Unlocked.");
+      link.removeAttribute("title");
+      link.removeAttribute("tabindex");
+    }
+    link.classList.toggle("is-completed", completed && !lock);
+  }
+}
+
+updateTrailLinks(clearedAtLoad);
 
 function syncSkipLinkTarget(): void {
   if (!skipToContent) return;
@@ -122,27 +203,19 @@ let missionRequest = 0;
 let winningMissionId: string | undefined;
 /** Map for the active run (retry / nav); set whenever a mission starts. */
 let activeMissionDoc: MapDocument | null = null;
+let activeBuilderMission: BuilderMission | undefined;
 
-/** Campaign shown on the Descent trail (placeholder map when no levels are bundled). */
-const CAMPAIGN: readonly LevelEntry[] =
-  LEVELS.length > 0
-    ? LEVELS
-    : [
-        {
-          id: MINIMAL_MAP_DOCUMENT.id,
-          name: MINIMAL_MAP_DOCUMENT.name,
-          document: MINIMAL_MAP_DOCUMENT,
-        },
-      ];
-
-const trailLevels = tutorial ? TUTORIAL_LEVELS : CAMPAIGN;
+const trailLevels = tutorial ? TUTORIAL_LEVELS : selectedCampaign.levels;
 const descent = mainMenu
   ? new DescentMenu({
       root: mainMenu,
       levels: trailLevels,
       tutorial,
-      tutorialToUnlock: campaignLocked ? "/tutorial/" : undefined,
-      onDive: (doc) => startMission(doc, { campaign: true, keepMenu: true }),
+      sequential: tutorial || selectedCampaign.sequential,
+      zones: tutorial ? 1 : selectedCampaign.zones,
+      prerequisite,
+      onDive: (doc, card) => startMission(doc, { campaign: true, keepMenu: true, card }),
+      getOwnedCards: tutorial ? undefined : () => supplies.getSnapshot()?.cards,
       onReveal: () => app?.start({ showMissionTip: tutorial }),
       onHidden: () => {
         if (gameScreen) gameScreen.inert = false;
@@ -154,7 +227,7 @@ const descent = mainMenu
 
 syncSkipLinkTarget();
 
-function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
+function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: SupplyCardId): MissionEndNavigation {
   const doc = activeMissionDoc;
   if (!doc) {
     return {
@@ -164,12 +237,17 @@ function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
       hasNextMap: false,
     };
   }
-  const levels = campaign ? trailLevels : LEVELS;
-  const idx = levels.findIndex((level) => level.id === doc.id);
+  const levels = campaign ? trailLevels : NIGHTMARE_LEVELS;
+  const idx = builder ? -1 : levels.findIndex((level) => level.id === doc.id);
   const hasNext = idx >= 0 && idx < levels.length - 1;
+  const playtestId = builder?.playtestId;
   return {
     retry: () => {
-      void startMission(doc, { campaign });
+      const inventory = supplies.getSnapshot()?.cards;
+      if (campaign && !tutorial && descent && SUPPLY_CARD_IDS.some((id) => (inventory?.get(id) ?? 0) > 0)) {
+        showMainMenu();
+        descent.openMission(doc.id);
+      } else void startMission(doc, { campaign, builder });
     },
     nextMap: () => {
       if (!gameMount || idx < 0) return;
@@ -179,27 +257,41 @@ function buildMissionEndNav(campaign: boolean): MissionEndNavigation {
     },
     menu: () => showMainMenu(),
     hasNextMap: hasNext,
-    onVictory: campaign ? () => {
+    onVictory: campaign ? (shellsLeft) => {
       markMissionCleared(doc.id);
+      updateTrailLinks(loadClearedMissions());
       winningMissionId = doc.id;
-      if (tutorial && idx === TUTORIAL_LEVELS.length - 1 && hasCompletedTutorial()) {
-        return "tutorial-complete";
-      }
+      return {
+        tutorialComplete: tutorial && idx === TUTORIAL_LEVELS.length - 1 && hasCompletedTutorial(),
+        reward: supplies.recordVictory(doc.id, shellsLeft).then((reward) => {
+          shop?.refresh();
+          return reward;
+        }),
+      };
     } : undefined,
+    openShop: campaign && shop ? () => showMainMenu(true) : undefined,
+    supplyCard: campaign && !tutorial && card ? { id: card, supplies } : undefined,
     returnToDescent: campaign,
-    fixedCombatStep: campaign,
+    fixedCombatStep: campaign || Boolean(builder),
     onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialArmorLesson()
       ? markTutorialArmorLessonSeen
       : undefined,
-    returnToMapBuilder: MAP_BUILDER_PLAYTEST_RETURN
+    returnToMapBuilder: builder || MAP_BUILDER_PLAYTEST_RETURN
+      ? () => returnToBuilder(playtestId ? "volta" : undefined)
+      : undefined,
+    submitPlaytestVictory: playtestId
       ? () => {
-          window.location.assign("/map-builder.html?restore=1");
+          try {
+            returnToBuilder(submitMapPlaytestVictory(sessionStorage, playtestId, doc) ? "vitoria" : "erro");
+          } catch {
+            returnToBuilder("erro");
+          }
         }
       : undefined,
   };
 }
 
-function showMainMenu(): void {
+function showMainMenu(openShop = false): void {
   missionRequest++;
   const completedMission = winningMissionId;
   winningMissionId = undefined;
@@ -209,6 +301,7 @@ function showMainMenu(): void {
     app = null;
   }
   activeMissionDoc = null;
+  activeBuilderMission = undefined;
   gameScreen?.removeAttribute("data-active-map");
   gameScreen?.setAttribute("hidden", "");
   if (gameScreen) gameScreen.inert = false;
@@ -216,6 +309,8 @@ function showMainMenu(): void {
   if (descent) descent.show(completedMission);
   else mainMenu?.classList.add("visible");
   syncSkipLinkTarget();
+  shop?.refresh();
+  if (openShop) shop?.open();
 }
 
 function hideQuitDialog(): void {
@@ -223,6 +318,9 @@ function hideQuitDialog(): void {
 }
 
 function showQuitDialog(): void {
+  const title = document.getElementById("quitDialogTitle");
+  if (title) title.textContent = activeBuilderMission ? "Voltar ao criador de mapas?" : "Return to main menu?";
+  if (quitConfirmYes) quitConfirmYes.textContent = activeBuilderMission ? "Voltar ao criador" : "Return to menu";
   quitDialog?.classList.add("visible");
   quitConfirmNo?.focus();
 }
@@ -233,9 +331,9 @@ function showQuitDialog(): void {
  */
 async function startMission(
   doc: MapDocument,
-  opts: { keepMenu?: boolean; campaign?: boolean } = {},
+  opts: { keepMenu?: boolean; campaign?: boolean; builder?: BuilderMission; card?: SupplyCardId } = {},
 ): Promise<boolean> {
-  if (!gameMount || (opts.campaign && campaignLocked)) return false;
+  if (!gameMount || (opts.campaign && prerequisite)) return false;
   const campaignMission = opts.campaign && !tutorial;
   const playableDoc = campaignMission && doc.tutorialObjectives
     ? { ...doc, tutorialObjectives: undefined }
@@ -244,6 +342,7 @@ async function startMission(
   hideQuitDialog();
   winningMissionId = undefined;
   activeMissionDoc = doc;
+  activeBuilderMission = opts.builder;
   if (!opts.keepMenu) {
     if (descent) descent.hide();
     else mainMenu?.classList.remove("visible");
@@ -251,14 +350,15 @@ async function startMission(
   gameScreen?.removeAttribute("hidden");
   gameScreen?.setAttribute("data-active-map", doc.id);
   if (gameScreen) gameScreen.inert = Boolean(opts.keepMenu);
-  cracaDemoControls?.toggleAttribute("hidden", doc.id !== CRACA_DEMO_MAP.id);
+  cracaDemoControls?.toggleAttribute("hidden", Boolean(opts.builder) || doc.id !== CRACA_DEMO_MAP.id);
   syncSkipLinkTarget();
   app?.dispose();
   app = null;
   try {
-    const assets = await loadSceneAssets(doc.waves);
+    const assets = await loadSceneAssets(doc.waves, [], playableDoc.decorations);
     if (request !== missionRequest) return false;
-    const mission = new GameApp(playableDoc, gameMount, buildMissionEndNav(Boolean(opts.campaign)), ...assets);
+    const mission = new GameApp(playableDoc, gameMount,
+      buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.card), ...assets);
     app = mission;
     if (opts.keepMenu) await mission.prepareReveal();
     else mission.start({ showMissionTip: !campaignMission });
@@ -293,7 +393,8 @@ quitConfirmNo?.addEventListener("click", () => {
 
 quitConfirmYes?.addEventListener("click", () => {
   hideQuitDialog();
-  showMainMenu();
+  if (activeBuilderMission) returnToBuilder(activeBuilderMission.playtestId ? "volta" : undefined);
+  else showMainMenu();
 });
 
 window.addEventListener(
@@ -311,8 +412,19 @@ window.addEventListener(
 
 if (!tutorial) {
   const playtestDocument = takePlaytestDocument();
-  const params = new URLSearchParams(location.search);
-  if (playtestDocument) {
+  if (mapPlaytestId !== null || localMapId !== null) {
+    try {
+      const doc = mapPlaytestId !== null ? loadMapPlaytest(sessionStorage, mapPlaytestId) :
+        loadLocalMap(localStorage, localMapId!);
+      if (doc) {
+        void startMission(doc, { builder: { playtestId: mapPlaytestId ?? undefined } }).then((started) => {
+          if (!started) returnToBuilder("erro");
+        });
+      } else returnToBuilder("erro");
+    } catch {
+      returnToBuilder("erro");
+    }
+  } else if (playtestDocument) {
     void startMission(playtestDocument);
   } else if (params.get("armor") === "1") {
     void startMission(ARMOR_TRIAL_MAP);

@@ -262,6 +262,7 @@
       ],
       "rotation": 180,
       "scale": 0.91
-    }
+    },
+    { "type": "submarine_wreck", "position": [1, 0, 8], "rotation": 195, "scale": 0.97, "size": 2 }
   ]
 }

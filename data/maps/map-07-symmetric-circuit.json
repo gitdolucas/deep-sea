@@ -2302,6 +2302,11 @@
       ],
       "rotation": 180,
       "scale": 0.94
-    }
+    },
+    { "type": "submarine_wreck", "position": [25, 0, 3], "rotation": 350, "scale": 1, "size": 3 },
+    { "type": "plane_wreck", "position": [3, 0, 1], "rotation": 355, "scale": 1, "size": 2 },
+    { "type": "sunken_treasures", "position": [0, 0, 12], "rotation": 260, "scale": 1, "size": 2 },
+    { "type": "shipwreck", "position": [22, 0, 16], "rotation": 180, "scale": 0.97, "size": 3 },
+    { "type": "whale_fall", "position": [14, 0, 18], "rotation": 195, "scale": 0.97, "size": 2 }
   ]
 }

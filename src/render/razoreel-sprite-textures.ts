@@ -165,7 +165,7 @@ export function updateRazoreelWalkSprite(
   const mat = sprite.material as THREE.SpriteMaterial;
   const tex = mat.map;
   if (!tex) return;
-  const frame = Math.floor(elapsedSec * ud.fps) % ud.frameCount;
+  const frame = THREE.MathUtils.euclideanModulo(Math.floor(elapsedSec * ud.fps), ud.frameCount);
   const flipU = !razoreelSpriteFlipX(
     dirGrid.dx,
     dirGrid.dz,

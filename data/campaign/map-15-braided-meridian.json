@@ -348,6 +348,11 @@
     {"type":"skull","position":[22,0,20],"rotation":62.76,"scale":1.12},
     {"type":"kelp_cluster","position":[0,0,21],"rotation":87.14,"scale":1.22},
     {"type":"rock_small","position":[7,0,21],"rotation":162.23,"scale":1.12},
-    {"type":"coral_branch","position":[12,0,21],"rotation":45.59,"scale":0.93}
+    {"type":"coral_branch","position":[12,0,21],"rotation":45.59,"scale":0.93},
+    { "type": "subsea_christmas_tree", "position": [0, 0, 13], "rotation": 325, "scale": 1, "size": 3 },
+    { "type": "shipwreck", "position": [21, 0, 18], "rotation": 290, "scale": 1, "size": 2 },
+    { "type": "submarine_wreck", "position": [8, 0, 1], "rotation": 205, "scale": 0.97, "size": 2 },
+    { "type": "plane_wreck", "position": [0, 0, 4], "rotation": 330, "scale": 1, "size": 3 },
+    { "type": "coral_reef", "position": [10, 0, 21], "rotation": 325, "scale": 1, "size": 2 }
   ]
 }

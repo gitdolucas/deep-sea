@@ -299,6 +299,11 @@
     {"type":"kelp_cluster","position":[14,0,21],"rotation":36.1,"scale":1},
     {"type":"rock_large","position":[7,0,22],"rotation":311.28,"scale":1.23},
     {"type":"kelp_cluster","position":[17,0,22],"rotation":41.52,"scale":1.25},
-    {"type":"rock_small","position":[18,0,22],"rotation":195.89,"scale":1}
+    {"type":"rock_small","position":[18,0,22],"rotation":195.89,"scale":1},
+    { "type": "submarine_wreck", "position": [4, 0, 20], "rotation": 145, "scale": 0.97, "size": 3 },
+    { "type": "shipwreck", "position": [0, 0, 15], "rotation": 190, "scale": 0.97, "size": 2 },
+    { "type": "subsea_christmas_tree", "position": [1, 0, 7], "rotation": 305, "scale": 1, "size": 2 },
+    { "type": "whale_fall", "position": [7, 0, 2], "rotation": 235, "scale": 0.97, "size": 3 },
+    { "type": "coral_reef", "position": [21, 0, 15], "rotation": 250, "scale": 1, "size": 2 }
   ]
 }

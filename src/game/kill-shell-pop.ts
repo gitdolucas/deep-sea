@@ -11,6 +11,7 @@ export type KillShellPop = {
 /** Render event for a fatal hit, including kills before an enemy's first draw. */
 export type EnemyKill = KillShellPop & {
   enemyId: string;
+  entranceId?: string;
   enemyType: EnemyTypeKey;
   variant?: EnemyVariantKey;
   armored?: boolean;

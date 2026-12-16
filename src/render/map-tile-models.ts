@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { MapCellSurface } from "../game/map-cell-surface.js";
 import { pathNeighborOffsetsTextureKey } from "../game/map-cell-surface.js";
+import { decorationSide } from "../game/map-decorations.js";
 import type { DecorationDefinition, DecorationTypeKey } from "../game/map-types.js";
 import type { GridPos } from "../game/types.js";
 
@@ -32,6 +33,11 @@ const embeddedDecorations: Partial<Record<DecorationTypeKey, string>> = {
   coral_branch: "decoration-a",
   anemone: "decoration-b",
 };
+
+function largePropModelName(decoration: DecorationDefinition): string | undefined {
+  const side = decorationSide(decoration);
+  if (side > 1) return `prop-${decoration.type}-${side}x${side}`;
+}
 
 function pathRotations(connections: readonly string[]): Map<string, number> {
   let offsets: GridPos[] = connections.map((value) => {
@@ -97,9 +103,11 @@ async function loadMapTileModel(url: string): Promise<MapTileModel> {
   return readModel(scene);
 }
 
-export async function loadMapTileModels(): Promise<MapTileModels> {
+export async function loadMapTileModels(decorations?: readonly DecorationDefinition[]): Promise<MapTileModels> {
+  const needed = decorations && new Set(decorations.map(largePropModelName));
   const entries = await Promise.all(Object.entries(urls).map(async ([path, url]) => {
     const name = path.slice(path.lastIndexOf("/") + 1, -4);
+    if (needed && /-(2x2|3x3)$/.test(name) && !needed.has(name)) return [name, undefined] as const;
     let load = loads.get(name);
     if (!load) {
       load = loadMapTileModel(url)
@@ -155,9 +163,12 @@ export function createMapTileDecoration(
   if (!models) return;
   const { type, position: [x, , z] } = decoration;
   const embedded = embeddedDecorations[type];
+  const largeModel = largePropModelName(decoration);
   const model = embedded
     ? models.get(embedded)
-    : modelVariant(models, `prop-${type}`, cellHash(Math.trunc(x), Math.trunc(z)));
+    : largeModel
+      ? models.get(largeModel)
+      : modelVariant(models, `prop-${type}`, cellHash(Math.trunc(x), Math.trunc(z)));
   if (!model?.props.length) return;
 
   const group = new THREE.Group();

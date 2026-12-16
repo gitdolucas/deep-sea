@@ -2,7 +2,7 @@
   "id": "map_04_siege_meridian",
   "name": "Siege Meridian",
   "description": "Four approaches surround the meridian. The Colossi come with escorts on both flanks.",
-  "difficulty": "hard",
+  "difficulty": "nightmare",
   "startingShells": 156,
   "gridSize": [
     23,
@@ -249,6 +249,10 @@
     {"type":"coral_branch","position":[22,0,18],"rotation":195.63,"scale":1.18},
     {"type":"skull","position":[0,0,19],"rotation":4.98,"scale":0.86},
     {"type":"rock_large","position":[4,0,19],"rotation":348.03,"scale":0.91},
-    {"type":"anemone","position":[13,0,20],"rotation":232.62,"scale":1.23}
+    {"type":"anemone","position":[13,0,20],"rotation":232.62,"scale":1.23},
+    { "type": "subsea_christmas_tree", "position": [5, 0, 16], "rotation": 355, "scale": 1, "size": 3 },
+    { "type": "whale_fall", "position": [18, 0, 1], "rotation": 250, "scale": 1, "size": 2 },
+    { "type": "plane_wreck", "position": [6, 0, 0], "rotation": 295, "scale": 1, "size": 2 },
+    { "type": "sunken_treasures", "position": [13, 0, 3], "rotation": 260, "scale": 1, "size": 3 }
   ]
 }

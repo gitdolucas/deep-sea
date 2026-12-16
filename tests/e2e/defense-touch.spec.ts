@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import touchMap from "../../data/maps/map-01-tutorial.json" with { type: "json" };
-import { seedTutorialProgress } from "./tutorial-progress.js";
+import { seedHardProgress } from "./tutorial-progress.js";
 
 for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }]) {
   const portrait = viewport.width < viewport.height;
@@ -8,14 +8,14 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
     test.use({ viewport, isMobile: true, hasTouch: true });
 
     test("taps a placed defense while the placement dock is open", async ({ page }) => {
-      await seedTutorialProgress(page);
+      await seedHardProgress(page);
       await page.route(/\/data\/campaign\/map-01-tutorial\.json(?:\?.*)?$/, (route) =>
         route.fulfill({
           contentType: "text/javascript",
           body: `export default ${JSON.stringify(touchMap)}`,
         }),
       );
-      await page.goto("/");
+      await page.goto("/?difficulty=nightmare");
       await page.locator("#btnQuickDive").tap();
       await page.locator("#btnPlay").tap();
       await expect(page.locator(".defense-cell-ui")).toBeVisible({ timeout: 20_000 });

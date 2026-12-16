@@ -1,4 +1,5 @@
 import type { MapDocument } from "../game/map-types.js";
+import { SUPPLY_CARD_IDS, SUPPLY_CARDS, type SupplyCardId } from "../game/supply-cards.js";
 import type { EnemyStatRange } from "../game/enemy-variant-counts.js";
 import type { LevelEntry } from "./levels.js";
 import { loadClearedMissions } from "./campaign-progress.js";
@@ -32,12 +33,16 @@ type Phase = "trail" | "cloud" | "brief" | "descending" | "reveal";
 export interface DescentMenuOptions {
   root: HTMLElement;
   levels: readonly LevelEntry[];
-  /** Shallow training trail with missions unlocked by victory in order. */
+  /** Shallow training trail. */
   tutorial?: boolean;
-  /** Tutorial destination while the campaign is locked. */
-  tutorialToUnlock?: string;
+  /** Unlock each mission after the previous win. */
+  sequential: boolean;
+  /** Number of depth zones reached by this trail. */
+  zones?: number;
+  prerequisite?: { href: string; label: string; message: string };
   /** Prepare the mission behind the cloud. Resolve `true` once it can be revealed. */
-  onDive: (doc: MapDocument) => Promise<boolean>;
+  onDive: (doc: MapDocument, card?: SupplyCardId) => Promise<boolean>;
+  getOwnedCards?: () => ReadonlyMap<string, number> | undefined;
   /** Start the board intro on the first visible frame of the reveal. */
   onReveal?: () => void;
   /** Called after the menu finished dissolving and is hidden. */
@@ -199,8 +204,10 @@ export class DescentMenu {
   private readonly root: HTMLElement;
   private readonly levels: readonly LevelEntry[];
   private readonly tutorial: boolean;
-  private readonly tutorialToUnlock?: string;
+  private readonly sequential: boolean;
+  private readonly prerequisite?: DescentMenuOptions["prerequisite"];
   private readonly onDive: DescentMenuOptions["onDive"];
+  private readonly getOwnedCards?: DescentMenuOptions["getOwnedCards"];
   private readonly onReveal?: () => void;
   private readonly onHidden?: () => void;
 
@@ -229,6 +236,7 @@ export class DescentMenu {
   private readonly skipLink = document.querySelector<HTMLElement>("#skipToContent");
   private readonly btnDive: HTMLButtonElement;
   private readonly btnQuick: HTMLButtonElement;
+  private readonly supplyCard: HTMLSelectElement;
 
   private readonly nodeItems: HTMLLIElement[] = [];
   private readonly nodeButtons: HTMLButtonElement[] = [];
@@ -252,11 +260,13 @@ export class DescentMenu {
     this.root = opts.root;
     this.levels = opts.levels;
     this.tutorial = opts.tutorial ?? false;
-    this.tutorialToUnlock = opts.tutorialToUnlock;
+    this.sequential = opts.sequential;
+    this.prerequisite = opts.prerequisite;
     this.onDive = opts.onDive;
+    this.getOwnedCards = opts.getOwnedCards;
     this.onReveal = opts.onReveal;
     this.onHidden = opts.onHidden;
-    this.depths = missionDepths(this.levels.length, this.tutorial ? 1 : undefined);
+    this.depths = missionDepths(this.levels.length, opts.zones);
     this.geos = this.levels.map((l) => mapPreviewGeometry(l.document));
 
     const q = <T extends Element>(sel: string): T => {
@@ -285,6 +295,7 @@ export class DescentMenu {
     this.zoneLabel = q("#descentZone");
     this.btnDive = q("#btnPlay");
     this.btnQuick = q("#btnQuickDive");
+    this.supplyCard = q("#descentSupplyCard");
 
     this.buildTrail();
     this.buildCloud();
@@ -337,6 +348,13 @@ export class DescentMenu {
 
   isVisible(): boolean {
     return this.root.classList.contains("visible");
+  }
+
+  openMission(id: string): void {
+    const index = this.levels.findIndex((level) => level.id === id);
+    if (index < 0) return;
+    this.scrollToMission(index);
+    void this.open(index, this.nodeButtons[index]!);
   }
 
   /* ——— Build ——— */
@@ -431,8 +449,8 @@ export class DescentMenu {
     });
     this.btnQuick.addEventListener("click", () => {
       if (this.phase !== "trail") return;
-      if (this.tutorialToUnlock) {
-        window.location.assign(this.tutorialToUnlock);
+      if (this.prerequisite) {
+        window.location.assign(this.prerequisite.href);
         return;
       }
       const index = this.quickIndex();
@@ -440,6 +458,7 @@ export class DescentMenu {
       void this.open(index, this.btnQuick);
     });
     this.btnDive.addEventListener("click", () => void this.dive());
+    this.supplyCard.addEventListener("change", () => this.updateSupplyCardEffect());
     this.root.querySelector("#descentBriefClose")?.addEventListener("click", () => this.closeBrief());
     this.root.querySelector("#descentBriefBack")?.addEventListener("click", () => this.closeBrief());
     this.root.addEventListener("keydown", (ev) => {
@@ -489,16 +508,16 @@ export class DescentMenu {
     }
     this.nextIndex = this.levels.findIndex((l) => !this.cleared.has(l.id));
     const clearedCount = this.cleared.size;
-    const campaignLocked = this.tutorialToUnlock !== undefined;
+    const campaignLocked = this.prerequisite !== undefined;
 
     this.levels.forEach((level, i) => {
       const item = this.nodeItems[i]!;
       const button = this.nodeButtons[i]!;
       const isCleared = this.cleared.has(level.id);
       const isNext = !campaignLocked && i === this.nextIndex && !isCleared;
-      const locked = campaignLocked || (this.tutorial && !isCleared && !isNext);
-      const lockMessage = campaignLocked ? "Complete the tutorial to unlock."
-        : locked ? `Clear ${this.levels[i - 1]!.name} to unlock.` : "";
+      const locked = campaignLocked || (this.sequential && !isCleared && !isNext);
+      const lockMessage = this.prerequisite?.message ??
+        (locked ? `Clear ${this.levels[i - 1]!.name} to unlock.` : "");
       item.classList.toggle("is-cleared", isCleared);
       item.classList.toggle("is-next", isNext);
       item.classList.toggle("is-locked", locked);
@@ -519,14 +538,12 @@ export class DescentMenu {
     const target = this.quickIndex();
     const next = this.levels[target];
     const verb = clearedCount === 0 ? "Begin" : clearedCount === this.levels.length ? "Replay" : "Continue";
+    const targetLabel = this.prerequisite?.label ?? (next ? `${String(target + 1).padStart(2, "0")} · ${next.name}` : "");
     this.btnQuick.replaceChildren(
-      el("span", "descent__quick-verb", campaignLocked ? "Begin" : verb),
-      el(
-        "span",
-        "descent__quick-target",
-        campaignLocked ? "Tutorial" : next ? `${String(target + 1).padStart(2, "0")} · ${next.name}` : "",
-      ),
+      el("span", "descent__quick-verb", campaignLocked ? "Go to" : verb),
+      el("span", "descent__quick-target", targetLabel),
     );
+    this.btnQuick.title = targetLabel;
     this.btnQuick.hidden = !campaignLocked && !next;
     if (campaignLocked) this.btnQuick.removeAttribute("aria-haspopup");
     else this.btnQuick.setAttribute("aria-haspopup", "dialog");
@@ -782,7 +799,7 @@ export class DescentMenu {
     };
     set("#descentBriefKicker", `Mission ${num} · ${zone.name} · ${formatDepth(depth.depth)}`);
     set("#descentBriefTitle", level.name);
-    set("#descentBriefDesc", this.tutorial ? doc.description ?? "" : "");
+    set("#descentBriefDesc", this.tutorial || doc.difficulty !== "nightmare" ? doc.description ?? "" : "");
     set("#descentBriefError", "");
     this.brief.dataset.difficulty = doc.difficulty;
 
@@ -805,6 +822,15 @@ export class DescentMenu {
       stat("Shells", String(info.startingShells), "descent__stat--shells"),
       stat("Citadel HP", String(info.citadelHp)),
     );
+
+    const inventory = this.getOwnedCards?.();
+    const options = SUPPLY_CARD_IDS.flatMap((id) => {
+      const count = inventory?.get(id) ?? 0;
+      return count > 0 ? [new Option(`${SUPPLY_CARDS[id].name} · ${count} owned`, id)] : [];
+    });
+    this.supplyCard.replaceChildren(new Option("No card", ""), ...options);
+    this.supplyCard.closest<HTMLElement>("#descentSupplyCardField")!.hidden = options.length === 0;
+    this.updateSupplyCardEffect();
 
     const threats = this.brief.querySelector("#descentBriefThreats");
     threats?.replaceChildren(
@@ -874,6 +900,15 @@ export class DescentMenu {
     this.layoutPuffs("bloom");
     this.placeLens(w / 2, h / 2, Math.min(360, Math.min(w, h) * 0.42), 1);
     this.later(CLOUD_TO_BRIEF_MS, () => this.showBrief());
+  }
+
+  private selectedSupplyCard(): SupplyCardId | undefined {
+    return SUPPLY_CARD_IDS.find((id) => id === this.supplyCard.value);
+  }
+
+  private updateSupplyCardEffect(): void {
+    const card = this.selectedSupplyCard();
+    this.brief.querySelector("#descentSupplyEffect")!.textContent = card ? SUPPLY_CARDS[card].description : "Choose one card for this mission.";
   }
 
   private showBrief(): void {
@@ -948,7 +983,7 @@ export class DescentMenu {
 
     let started = false;
     try {
-      started = await this.onDive(level.document);
+      started = await this.onDive(level.document, this.selectedSupplyCard());
     } catch (err) {
       console.error(err);
     }

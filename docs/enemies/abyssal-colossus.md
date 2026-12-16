@@ -2,6 +2,7 @@
 
 **Role:** Very Slow / Extreme Tank
 **Class:** Boss / Tank
+**Enemy type** `abyssal_colossus`
 
 ## Lore
 
@@ -11,70 +12,101 @@ The Murk found the deep-trench octopuses and grew them. The Abyssal Colossus str
 
 ## Stats
 
-| Stat       | Value         |
-|------------|---------------|
-| HP         | Extreme       |
-| Speed      | Very Slow     |
-| Damage     | High          |
-| Armor      | Heavy         |
+| Stat | Value |
+|------|-------|
+| Base HP / standard spawn HP | 600 / 1,800 |
+| Base movement | 0.35 tiles/s |
+| Citadel damage | 15 unarmored / 22 spawned with armor |
+| Flat damage reduction | 0 |
 
-## Shell Drop
+Spawn HP assumes a `1×` wave HP multiplier. Damage assumes no Citadel damage modifiers. [Enemy stats](../../src/game/enemy-stats.ts)
+
+## Shell Drop (design)
 
 | Shell Type  | Value   | Drop Behavior                                    |
 |-------------|---------|--------------------------------------------------|
 | Void Pearl  | 80-150  | Large glowing orb, pulses violet before collecting |
 
-## Sprite — walking (runtime)
+In game, a kill credits a share of the wave's shell budget or the default 8 shells. [Economy controller](../../src/game/economy-controller.ts)
 
-**Files (ship under `public/textures/abyssal-colossus/`):**
+## 3D Model
 
-| Asset | Role |
-|-------|------|
-| `sprite-abyssal-walking-bottom.png` | “Forward” = walking toward **screen bottom–right** (isometric) |
-| `sprite-abyssal-walking-top.png` | “Forward” = walking toward **screen top–right** |
+- [Body GLB](../../assets/enemies/abyssal-colossus/abyssal-colossus.glb) · [Editable Blender file](../../assets/enemies/abyssal-colossus/abyssal-colossus.blend)
+- Low-poly biped with a violet core, luminous Murk fissures, heavy forearms, and eight tentacles. One skinned mesh, one material, 1,552 triangles, 43 joints. The hands articulate at the wrists, thumbs, and knuckles. Each tentacle has a three-joint chain.
+- Standard size spans 1.95 tiles along its longest horizontal axis. The rig leads with `+Z`. `strideMeters` is `0.92` and `enragedStrideMeters` is `0.68` before board scaling. [Model loader](../../src/render/enemy-models.ts)
 
-**Layout:** each PNG is a **2×4 grid = 8 frames** in row-major order: frames **1–4** = top row (left to right), **5–8** = bottom row. UV selection cycles those frames for a single walk loop.
+### Armor comparison
 
-**Four diagonal directions (two art directions + one flip each):**
+Studio renders use the materials from the exported GLBs.
 
-| On-screen walk | Sheet | Horizontal flip |
-|----------------|--------|-----------------|
-| Bottom–right | `sprite-abyssal-walking-bottom` | no |
-| Bottom–left | `sprite-abyssal-walking-bottom` | yes (mirror) |
-| Top–right | `sprite-abyssal-walking-top` | no |
-| Top–left | `sprite-abyssal-walking-top` | yes (mirror) |
+| Unarmored | Armored |
+|-----------|---------|
+| ![Abyssal Colossus without armor](media/abyssal-colossus/unarmored.webp) | ![Abyssal Colossus wearing breakable armor](media/abyssal-colossus/armored.webp) |
 
-**Implementation (render):** use path **tangent in grid XZ** and the **camera orientation** to decide top vs bottom sheet, then set **negative sprite scale X** when the lateral screen component is left. See `colossusWalkTopSheetAndFlipX` in `src/render/abyssal-colossus-sprite-textures.ts`. If a quarter feels inverted relative to the map, swap the `useTopSheet` condition there (or rotate the camera basis) — art assumes “right” in the unflipped sheet matches **camera-right** on the board.
+### Sprite fallback
 
-**Death** remains `character_death.webp` (separate strip), not the walking grids.
+Each walking sheet has 8 frames in two rows of four, played left to right at 9 fps. The path tangent in grid XZ and the camera orientation select the sheet and horizontal mirror. [Sprite loader](../../src/render/abyssal-colossus-sprite-textures.ts)
 
-## Sprite Specs (style targets)
+| On-screen walk | Sheet | Horizontal mirror |
+|----------------|-------|-------------------|
+| Bottom right | [Bottom sheet](../../public/textures/abyssal-colossus/sprite-abyssal-walking-bottom.png) | Off |
+| Bottom left | Bottom sheet | On |
+| Top right | [Top sheet](../../public/textures/abyssal-colossus/sprite-abyssal-walking-top.png) | Off |
+| Top left | Top sheet | On |
 
-- **Read size on board:** scales with single-frame height in the 2×4 sheet (larger than standard units; see `worldSizeForAbyssalColossusSprite`).
-- **Perspective:** 3/4 (diagonal walk toward bottom-right or top-right per sheet, above)
-- **Outline:** 1px dark border
-- **Palette:** 4-6 colors max
-  - Body: `#2a0a4a` (deep purple)
-  - Murk veins: `#ff3366` (hot pink-red)
-
-## Ground base (board read)
-
-A **wide murk puddle** with a **broken violet vein ring** and subtle **crushed coral** at the inner edge — larger and heavier than small-unit bases so the boss reads as **dominant on the board**, but still a **single miniature’s plinth**, not a separate building or multi-tile defense. The base sells **The Murk** and weight; gameplay footprint remains whatever combat/map define, not an art-expanded hitbox. See **Grid miniatures and totem bases** in `docs/style-bible.md`.
+The [death sheet](../../public/textures/abyssal-colossus/character_death.webp) is reserved. The final fallback uses a primitive core and ring. [Fallback renderer](../../src/render/enemy-visuals.ts)
 
 ## Animation States
 
-| State    | Description                                                   |
-|----------|---------------------------------------------------------------|
-| Idle     | Tentacles drift and sway, Murk veins pulse rhythmically      |
-| Walk     | Slow, heavy drag forward, tentacles pulling along the ground  |
-| Attack   | Tentacle slam, ground ripple effect                           |
-| Damaged  | Murk veins flash brighter, ink burst from wound               |
-| K.O.     | Collapses inward, tentacles go limp, void pearl rises slowly  |
+| GLB clip | Duration | Motion |
+|----------|----------|--------|
+| `Spawn` | 4.50 s | Grips the shaft rim one hand at a time, pulls up, kneels, then stamps a foot and raises both arms. |
+| `Idle` | 2.50 s | Rocks subtly while the mantle and tentacles sway. |
+| `Walk` | 1.50 s | Shifts weight onto the planted foot and rolls through the step. |
+| `Float` | 2.50 s | Reaches and kicks while the tentacles sweep behind it. |
+| `Enraged` | 1.00 s | Leans farther forward with shorter steps and wider arm and tentacle swings. |
+| `Death` | 2.00 s | Reaches to catch its balance, folds its tentacles, and falls onto its back. |
+
+Durations are exported clip lengths. `Float` is the usual travel pose. Path distance drives the stride phase during gait blends, including reverse motion on ice. [Rig script](../../scripts/rig-enemy-models.py) · [Model motion](../../src/render/enemy-models.ts)
+
+### Animation previews
+
+GIFs show isolated clips from the body GLB. `Spawn` and `Death` hold the final pose before replaying.
+
+| Spawn | Idle |
+| --- | --- |
+| ![Abyssal Colossus Spawn animation](media/abyssal-colossus/spawn.gif) | ![Abyssal Colossus Idle animation](media/abyssal-colossus/idle.gif) |
+
+| Walk | Float |
+| --- | --- |
+| ![Abyssal Colossus Walk animation](media/abyssal-colossus/walk.gif) | ![Abyssal Colossus Float animation](media/abyssal-colossus/float.gif) |
+
+| Enraged | Death |
+| --- | --- |
+| ![Abyssal Colossus Enraged animation](media/abyssal-colossus/enraged.gif) | ![Abyssal Colossus Death animation](media/abyssal-colossus/death.gif) |
+
+## Armor
+
+- [Armor GLB](../../assets/enemies/armor/medieval/abyssal-colossus-armor.glb) · [Editable armor set](../../assets/enemies/armor/medieval/medieval-enemy-armor.blend) · [Front preview](../../assets/enemies/armor/medieval/medieval-armor-preview.jpg) · [Rear preview](../../assets/enemies/armor/medieval/boss-back-preview.jpg)
+- Riveted breastplate, split backplate, pauldrons, bracers, hip plates, and knee and shin guards. The 2,888-triangle mesh binds to the body joints by name and follows their clips. Gaps around the mantle and backplate keep the tentacles and Murk fissures visible.
+- Armor HP absorbs damage before body HP. The breaking hit carries excess damage into body HP. At zero armor HP, the plate mesh shatters into up to 18 fragments and movement speed gains `1.005×`. [Damage and movement](../../src/game/enemy-controller.ts) · [Break effect](../../src/render/enemy-armor-break-fx.ts)
+- The HUD gives armor its own bar. The Armor Break supply card clears current armor HP within 2 tiles of the target. [HUD](../../src/render/GameApp.ts) · [Supply card](../../src/game/supply-cards.ts)
+- Wave override `armored: true` sets armor HP to 100% of spawn HP, rounded up. `armored: false` sets 0%. Omitting the flag uses the variant defaults below. A mob spawned with armor deals `1.5×` Citadel damage before rounding, even after the plates break. [Spawn rules](../../src/game/enemy-variants.ts) · [Citadel damage](../../src/game/game-session.ts)
+
+| Variant | Name | HP | Armor HP | Speed | Visual scale | Body tint |
+|---------|------|---:|---------:|------:|-------------:|-----------|
+| `standard` | Abyssal Colossus | 1.00× | 0% | 1.00× | 1.00× | Base palette |
+| `swift` | Rift Strider | 0.80× | 20% | 1.20× | 0.93× | `#15e4cb` |
+| `guard` | Obsidian Bulwark | 0.97× | 84% | 0.84× | 1.03× | `#454952` |
+| `heavy` | Murk Leviathan | 1.25× | 43% | 0.92× | 1.09× | `#ff222d` |
+
+## Ground base (board read)
+
+Art direction for the ground treatment calls for a wide Murk puddle with a broken violet vein ring and crushed coral along the inner edge. [Style bible](../style-bible.md#enemy-miniature)
 
 ## Behavior
 
 - Moves extremely slowly but absorbs massive damage
-- Tentacles can absorb hits meant for the main body
 - Requires sustained, coordinated fire from multiple towers
 - The Pressure Nautilus suspends it while the circular field stays active and releases it when the field ends
 - Drains tower ammo/cooldowns, leaving gaps for follow-up waves

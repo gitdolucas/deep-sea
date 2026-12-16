@@ -4,6 +4,7 @@ import type {
   DecorationTypeKey,
   MapDocument,
 } from "../game/map-types.js";
+import { decorationSide, isLargeDecorationType } from "../game/map-decorations.js";
 import { MAP_TILE_SURFACE_Y, worldFromGrid } from "./board.js";
 import { COLORS } from "./constants.js";
 import { createMapTileDecoration, type MapTileModels } from "./map-tile-models.js";
@@ -28,6 +29,7 @@ function stdMat(
 
 /** Local-space placeholder (origin at ground contact). */
 function placeholderFor(type: DecorationTypeKey): THREE.Object3D {
+  if (isLargeDecorationType(type)) return placeholderFor("rock_large");
   const root = new THREE.Group();
 
   switch (type) {
@@ -226,8 +228,10 @@ function placeDecoration(obj: THREE.Object3D, def: DecorationDefinition, doc: Ma
   const fx = gx - ix;
   const fz = gz - iz;
   const EPS = 1e-5;
-  const dx = Math.abs(fx) < EPS ? 0 : fx - 0.5;
-  const dz = Math.abs(fz) < EPS ? 0 : fz - 0.5;
+  const side = decorationSide(def);
+  const center = (side - 1) / 2;
+  const dx = side > 1 ? center : Math.abs(fx) < EPS ? 0 : fx - 0.5;
+  const dz = side > 1 ? center : Math.abs(fz) < EPS ? 0 : fz - 0.5;
   const base = worldFromGrid(ix, iz, doc, hy + MAP_TILE_SURFACE_Y);
   obj.position.set(base.x + dx, base.y, base.z + dz);
   obj.rotation.y = THREE.MathUtils.degToRad(def.rotation);

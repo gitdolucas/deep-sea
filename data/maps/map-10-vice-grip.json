@@ -1310,6 +1310,10 @@
       ],
       "rotation": 0,
       "scale": 0.99
-    }
+    },
+    { "type": "sunken_barrel_cluster", "position": [13, 0, 0], "rotation": 180, "scale": 0.97, "size": 3 },
+    { "type": "submarine_wreck", "position": [7, 0, 14], "rotation": 140, "scale": 0.97, "size": 2 },
+    { "type": "shipwreck", "position": [5, 0, 4], "rotation": 205, "scale": 0.97, "size": 2 },
+    { "type": "subsea_christmas_tree", "position": [15, 0, 17], "rotation": 320, "scale": 1, "size": 3 }
   ]
 }

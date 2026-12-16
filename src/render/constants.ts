@@ -70,6 +70,40 @@ export const TUTORIAL_ARMOR_LESSON = {
   centerHeightRatio: 0.45,
 } as const;
 
+export const ENEMY_FLOAT = {
+  phaseStep: Math.PI * (3 - Math.sqrt(5)),
+  rollRateRatio: 0.73,
+  // Distances in tile units, rates in radians per second, angles in radians.
+  enemy: {
+    stoneclaw: { rate: 3.2, lift: 0.21, bob: 0.085, drift: 0.08, pitch: 0.16, roll: 0.23, hpBarPadding: 0.13 },
+    razoreel: { rate: 3.9, lift: 0.28, bob: 0.095, drift: 0.10, pitch: 0.13, roll: 0.26, hpBarPadding: 0.20 },
+    abyssal_colossus: { rate: 2.45, lift: 0.30, bob: 0.11, drift: 0.09, pitch: 0.13, roll: 0.18, hpBarPadding: 0.17 },
+    skeleton_corsair: { rate: 2.8, lift: 0.038, bob: 0.024, drift: 0.019, pitch: 0.015, roll: 0.022, hpBarPadding: 0 },
+    abyssal_captain: { rate: 2.15, lift: 0.035, bob: 0.02, drift: 0.015, pitch: 0.013, roll: 0.018, hpBarPadding: 0 },
+  },
+} as const;
+
+export const ENEMY_DAZE_FX = {
+  initialCapacity: 64,
+  stars: 3,
+  orbitRate: 4.1,
+  trailSegments: 10,
+  trailArc: 1.32,
+  trailWidthRatio: 0.11,
+  fallbackHeadY: 0.73,
+  starColor: 0xffeda3,
+  coreColor: 0xfffae3,
+  trailColor: 0xffca72,
+  trailEdge: 0x9f602b,
+  enemy: {
+    stoneclaw: { joint: "Shell", offset: [0, 0.30, 0.66], radius: 0.33, starSize: 0.115, height: 0.075 },
+    razoreel: { joint: "Head", offset: [0, 0.22, 0.06], radius: 0.29, starSize: 0.115, height: 0.085 },
+    abyssal_colossus: { joint: "Mantle", offset: [0, 0.60, 0.16], radius: 0.48, starSize: 0.155, height: 0.09 },
+    skeleton_corsair: { joint: "Head", offset: [0, 0.48, 0], radius: 0.27, starSize: 0.115, height: 0.075 },
+    abyssal_captain: { joint: "Head", offset: [0, 0.66, 0], radius: 0.34, starSize: 0.13, height: 0.08 },
+  },
+} as const;
+
 export const ENEMY_TRAIL_FX = {
   capacity: 512,
   sampleSpacing: 0.14,
@@ -80,6 +114,8 @@ export const ENEMY_TRAIL_FX = {
     stoneclaw: { length: 1.16, size: 1 },
     razoreel: { length: 1.35, size: 0.9 },
     abyssal_colossus: { length: 2.2, size: 1.45 },
+    skeleton_corsair: { length: 1.42, size: 1 },
+    abyssal_captain: { length: 1.68, size: 1.15 },
   },
 } as const;
 

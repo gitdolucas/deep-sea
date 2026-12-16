@@ -1,0 +1,62 @@
+{
+  "id": "normal_01_lantern_bend",
+  "name": "Lantern Bend",
+  "description": "Place Arc Spine inside the first bend to keep Stoneclaws in range. Add Bubble Shotgun at the lower turn before Razoreels join the final wave.",
+  "difficulty": "normal",
+  "startingShells": 65,
+  "gridSize": [13, 11],
+  "castle": { "position": [10, 9], "hp": 26, "size": [1, 1] },
+  "spawnPoints": [
+    { "id": "trench", "position": [0, 2], "pathIds": ["bend"] }
+  ],
+  "paths": [
+    { "id": "bend", "waypoints": [[0, 2], [5, 2], [5, 7], [10, 7], [10, 9]] }
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 30,
+      "isBoss": false,
+      "shellBudget": 30,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 5, "spawnId": "trench", "pathId": "bend", "interval": 1.2, "delay": 0, "hpMultiplier": 0.9, "speedMultiplier": 0.9 }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 23,
+      "isBoss": false,
+      "shellBudget": 40,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 9, "spawnId": "trench", "pathId": "bend", "interval": 0.75, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 1 }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 23,
+      "isBoss": false,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 8, "spawnId": "trench", "pathId": "bend", "interval": 0.72, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 1 },
+        { "enemyType": "razoreel", "count": 4, "spawnId": "trench", "pathId": "bend", "interval": 1.35, "delay": 5, "hpMultiplier": 0.68, "speedMultiplier": 1 }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "coral_fan", "position": [1.5, 0, 0.5], "rotation": 38, "scale": 0.85 },
+    { "type": "kelp_cluster", "position": [4.5, 0, 0.5], "rotation": 94, "scale": 0.95 },
+    { "type": "rock_small", "position": [8.5, 0, 1.5], "rotation": 12, "scale": 0.8 },
+    { "type": "coral_branch", "position": [11.5, 0, 0.5], "rotation": 125, "scale": 0.9 },
+    { "type": "anemone", "position": [1.5, 0, 3.5], "rotation": 23, "scale": 0.85 },
+    { "type": "rock_large", "position": [2.5, 0, 5.5], "rotation": 161, "scale": 0.8 },
+    { "type": "kelp_cluster", "position": [8.5, 0, 4.5], "rotation": 84, "scale": 1 },
+    { "type": "shell_pile", "position": [11.5, 0, 3.5], "rotation": 47, "scale": 0.85 },
+    { "type": "coral_fan", "position": [12.5, 0, 6.5], "rotation": 212, "scale": 0.85 },
+    { "type": "kelp_cluster", "position": [0.5, 0, 8.5], "rotation": 159, "scale": 0.92 },
+    { "type": "shell_pile", "position": [3.5, 0, 9.5], "rotation": 66, "scale": 0.8 },
+    { "type": "coral_branch", "position": [6.5, 0, 10.5], "rotation": 193, "scale": 0.92 },
+    { "type": "rock_small", "position": [8.5, 0, 9.5], "rotation": 91, "scale": 0.85 },
+    { "type": "anemone", "position": [12.5, 0, 10.5], "rotation": 30, "scale": 1 },
+    { "type": "subsea_christmas_tree", "position": [11, 0, 4], "rotation": 330, "scale": 1, "size": 2 }
+  ]
+}

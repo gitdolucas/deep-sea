@@ -1,0 +1,88 @@
+{
+  "id": "normal_03_kelp_bypass",
+  "name": "Kelp Bypass",
+  "description": "Hold the kelp bends with Arc Spine. Add a defense inside the shorter reef path before the first Razoreels arrive in wave 2.",
+  "difficulty": "normal",
+  "startingShells": 118,
+  "gridSize": [17, 13],
+  "castle": {"position": [12, 10], "hp": 32, "size": [1, 1]},
+  "spawnPoints": [
+    {"id": "first_trench", "position": [0, 2], "pathIds": ["first_channel"]},
+    {"id": "second_trench", "position": [16, 1], "pathIds": ["second_channel"]}
+  ],
+  "paths": [
+    {"id": "first_channel", "waypoints": [[0, 2], [5, 2], [5, 7], [9, 7], [9, 10], [12, 10]]},
+    {"id": "second_channel", "waypoints": [[16, 1], [13, 1], [13, 5], [11, 5], [11, 8], [12, 8], [12, 10]]}
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 32,
+      "isBoss": false,
+      "shellBudget": 39,
+      "groups": [
+        {"enemyType": "stoneclaw", "count": 9, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.76, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 1}
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 22,
+      "isBoss": false,
+      "shellBudget": 53,
+      "groups": [
+        {"enemyType": "stoneclaw", "count": 9, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.72, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 1},
+        {"enemyType": "razoreel", "count": 5, "spawnId": "second_trench", "pathId": "second_channel", "interval": 1.24, "delay": 2, "hpMultiplier": 0.66, "speedMultiplier": 1}
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 22,
+      "isBoss": false,
+      "shellBudget": 62,
+      "groups": [
+        {"enemyType": "razoreel", "count": 6, "spawnId": "second_trench", "pathId": "second_channel", "interval": 1.18, "delay": 0, "hpMultiplier": 0.73, "speedMultiplier": 1},
+        {"enemyType": "stoneclaw", "count": 11, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.67, "delay": 2, "hpMultiplier": 1.04, "speedMultiplier": 1}
+      ]
+    },
+    {
+      "wave": 4,
+      "prepTime": 22,
+      "isBoss": false,
+      "groups": [
+        {"enemyType": "stoneclaw", "count": 13, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.64, "delay": 0, "hpMultiplier": 1.05, "speedMultiplier": 1},
+        {"enemyType": "razoreel", "count": 8, "spawnId": "second_trench", "pathId": "second_channel", "interval": 1.02, "delay": 2.5, "hpMultiplier": 0.78, "speedMultiplier": 1}
+      ]
+    }
+  ],
+  "decorations": [
+    {"type": "rock_large", "position": [0.5, 0, 0.5], "rotation": 95, "scale": 0.85},
+    {"type": "rock_small", "position": [3.5, 0, 0.5], "rotation": 266, "scale": 0.8},
+    {"type": "anemone", "position": [8.5, 0, 2.5], "rotation": 314, "scale": 0.9},
+    {"type": "vent_bubble", "position": [10.5, 0, 2.5], "rotation": 79, "scale": 0.8},
+    {"type": "kelp_cluster", "position": [12.5, 0, 0.5], "rotation": 32, "scale": 0.8},
+    {"type": "coral_branch", "position": [0.5, 0, 4.5], "rotation": 18, "scale": 1},
+    {"type": "vent_bubble", "position": [3.5, 0, 4.5], "rotation": 151, "scale": 0.9},
+    {"type": "kelp_cluster", "position": [7.5, 0, 4.5], "rotation": 327, "scale": 0.95},
+    {"type": "rock_small", "position": [9.5, 0, 3.5], "rotation": 314, "scale": 0.95},
+    {"type": "coral_branch", "position": [15.5, 0, 3.5], "rotation": 9, "scale": 0.85},
+    {"type": "kelp_cluster", "position": [1.5, 0, 6.5], "rotation": 208, "scale": 0.9},
+    {"type": "shell_pile", "position": [3.5, 0, 7.5], "rotation": 165, "scale": 0.85},
+    {"type": "rock_large", "position": [14.5, 0, 6.5], "rotation": 351, "scale": 0.95},
+    {"type": "kelp_cluster", "position": [15.5, 0, 8.5], "rotation": 267, "scale": 0.95},
+    {"type": "coral_fan", "position": [2.5, 0, 11.5], "rotation": 62, "scale": 0.95},
+    {"type": "anemone", "position": [3.5, 0, 11.5], "rotation": 123, "scale": 0.9},
+    {"type": "rock_small", "position": [7.5, 0, 11.5], "rotation": 115, "scale": 0.85},
+    {"type": "vent_bubble", "position": [14.5, 0, 9.5], "rotation": 137, "scale": 0.85},
+    {"type": "coral_fan", "position": [16.5, 0, 9.5], "rotation": 109, "scale": 0.85},
+    {"type": "rock_small", "position": [0.5, 0, 12.5], "rotation": 345, "scale": 0.95},
+    {"type": "rock_large", "position": [3.5, 0, 12.5], "rotation": 276, "scale": 0.95},
+    {"type": "coral_fan", "position": [6.5, 0, 12.5], "rotation": 36, "scale": 1},
+    {"type": "coral_branch", "position": [9.5, 0, 12.5], "rotation": 241, "scale": 0.8},
+    {"type": "shell_pile", "position": [12.5, 0, 12.5], "rotation": 294, "scale": 0.85},
+    {"type": "rock_small", "position": [16.5, 0, 12.5], "rotation": 226, "scale": 0.95},
+    { "type": "whale_fall", "position": [4, 0, 11], "rotation": 160, "scale": 0.97, "size": 2 },
+    { "type": "subsea_christmas_tree", "position": [8, 0, 0], "rotation": 150, "scale": 0.97, "size": 2 },
+    { "type": "coral_reef", "position": [15, 0, 10], "rotation": 230, "scale": 0.97, "size": 2 }
+  ]
+}

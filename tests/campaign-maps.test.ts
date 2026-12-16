@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { ENEMY_VARIANTS, ENEMY_VARIANT_KEYS } from "../src/game/enemy-variants.js";
+import { ENEMY_VARIANT_KEYS } from "../src/game/enemy-variants.js";
 import { GameSession } from "../src/game/game-session.js";
 import { analyzeMapStrategyHints } from "../src/game/map-strategy-hints.js";
 import type { MapDocument } from "../src/game/map-types.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
 import type { DefenseLevel, DefenseTypeKey, GridPos, TargetMode } from "../src/game/types.js";
-import { LEVELS } from "../src/render/levels.js";
+import { missionDepths } from "../src/render/descent-data.js";
+import { CAMPAIGNS, HARD_LEVELS, NIGHTMARE_LEVELS, NORMAL_LEVELS, campaignForDifficulty } from "../src/render/levels.js";
+import { TUTORIAL_LEVELS } from "../src/render/tutorial-levels.js";
 import builds from "./fixtures/campaign-builds.json" with { type: "json" };
+import normalBuilds from "./fixtures/normal-builds.json" with { type: "json" };
+import hardBuilds from "./fixtures/hard-builds.json" with { type: "json" };
 
 type Build = readonly [DefenseTypeKey, number, number, DefenseLevel, TargetMode?];
 const referenceBuilds = builds as unknown as Readonly<Record<string, readonly (readonly Build[])[]>>;
+const normalReferenceBuilds = normalBuilds as unknown as typeof referenceBuilds;
+const hardReferenceBuilds = hardBuilds as unknown as typeof referenceBuilds;
 const STEP_SEC = 1 / 30;
 
 function replay(doc: MapDocument, plan: readonly (readonly Build[])[], startEarly: boolean) {
@@ -43,21 +49,22 @@ function replay(doc: MapDocument, plan: readonly (readonly Build[])[], startEarl
   return session.getOutcome();
 }
 
-describe("campaign maps", () => {
-  it("ships 17 distinct layouts and uses all four variants of each enemy", () => {
-    expect(LEVELS).toHaveLength(17);
-    const layouts = LEVELS.map(({ document }) => JSON.stringify(document.paths.map((p) => p.waypoints)));
+describe("Nightmare campaign maps", () => {
+  it("ships 17 distinct layouts and uses all four variants of each campaign enemy", () => {
+    expect(NIGHTMARE_LEVELS).toHaveLength(17);
+    const layouts = NIGHTMARE_LEVELS.map(({ document }) => JSON.stringify(document.paths.map((p) => p.waypoints)));
     expect(new Set(layouts).size).toBe(17);
-    const roster = LEVELS.flatMap(({ document }) => document.waves.flatMap((wave) => wave.groups));
-    for (const type of Object.keys(ENEMY_VARIANTS)) {
+    const roster = NIGHTMARE_LEVELS.flatMap(({ document }) => document.waves.flatMap((wave) => wave.groups));
+    for (const type of ["stoneclaw", "razoreel", "abyssal_colossus"] as const) {
       const used = roster.filter((g) => g.enemyType === type).map((g) => g.variant ?? "standard");
       expect(new Set(used)).toEqual(new Set(ENEMY_VARIANT_KEYS));
     }
   });
 
-  it.each(LEVELS)("balances $name for both wave start modes", ({ id, document }) => {
+  it.each(NIGHTMARE_LEVELS)("balances $name for both wave start modes", ({ id, document }) => {
     expect(validateMapDocument(document)).toEqual([]);
     expect(analyzeMapStrategyHints(document)).toEqual([]);
+    expect(document.difficulty).toBe("nightmare");
     expect(document.tutorialObjectives).toBeUndefined();
     expect(document.defenses).toHaveLength(0);
     expect(document.paths.length).toBeGreaterThanOrEqual(3);
@@ -67,6 +74,67 @@ describe("campaign maps", () => {
     expect(document.waves.every((wave) => (wave.shellBudget ?? 0) > 0)).toBe(true);
 
     const plan = referenceBuilds[id]!;
+    expect(plan).toHaveLength(document.waves.length);
+    expect(replay(document, [plan[0]!], true)).toBe("lose");
+    expect(replay(document, plan, true)).toBe("win");
+    expect(replay(document, plan, false)).toBe("win");
+  }, 15_000);
+});
+
+describe("Normal campaign maps", () => {
+  it("ships five distinct layouts per zone across three zones", () => {
+    const campaign = campaignForDifficulty(null);
+    expect(campaign.levels).toHaveLength(15);
+    const depths = missionDepths(campaign.levels.length, campaign.zones);
+    expect(depths.map(({ zoneIndex }) => zoneIndex)).toEqual([
+      0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2,
+    ]);
+    const layouts = NORMAL_LEVELS.map(({ document }) => JSON.stringify(document.paths.map((path) => path.waypoints)));
+    expect(new Set(layouts).size).toBe(15);
+    const ids = [...CAMPAIGNS.flatMap(({ levels }) => levels), ...TUTORIAL_LEVELS].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it.each(NORMAL_LEVELS)("gives $name a viable opening in both wave start modes", ({ id, document }) => {
+    expect(validateMapDocument(document)).toEqual([]);
+    expect(analyzeMapStrategyHints(document)).toEqual([]);
+    expect(document.difficulty).toBe("normal");
+    const plan = normalReferenceBuilds[id]!;
+    expect(plan).toHaveLength(document.waves.length);
+    expect(replay(document, plan, true)).toBe("win");
+    expect(replay(document, plan, false)).toBe("win");
+  });
+
+  it("leaves time to recover after covering only the inlet in Lantern Bend", () => {
+    const { document } = NORMAL_LEVELS[0]!;
+    expect(replay(document, [], false)).toBe("lose");
+    expect(replay(document, [
+      [["arc_spine", 2, 3, 1]],
+      [["arc_spine", 4, 4, 1], ["arc_spine", 6, 6, 1]],
+      [["bubble_shotgun", 9, 6, 1]],
+    ], false)).toBe("win");
+  });
+});
+
+describe("Hard campaign maps", () => {
+  it("ships 15 new layouts across three zones with five maps each", () => {
+    const campaign = campaignForDifficulty("hard");
+    expect(campaign.levels).toHaveLength(15);
+    expect(missionDepths(campaign.levels.length, campaign.zones).map(({ zoneIndex }) => zoneIndex))
+      .toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2]);
+    const levels = CAMPAIGNS.flatMap(({ levels }) => levels);
+    const layouts = levels.map(({ document }) => JSON.stringify(document.paths.map((path) => path.waypoints)));
+    expect(new Set(layouts).size).toBe(levels.length);
+  });
+
+  it.each(HARD_LEVELS)("requires reinforcements to beat $name", ({ id, document }) => {
+    expect(validateMapDocument(document)).toEqual([]);
+    expect(analyzeMapStrategyHints(document)).toEqual([]);
+    expect(document.difficulty).toBe("hard");
+    expect(document.paths.length).toBeGreaterThanOrEqual(3);
+    expect(document.waves.length).toBeGreaterThanOrEqual(7);
+    expect(document.waves.some(({ isBoss }) => isBoss)).toBe(true);
+    const plan = hardReferenceBuilds[id]!;
     expect(plan).toHaveLength(document.waves.length);
     expect(replay(document, [plan[0]!], true)).toBe("lose");
     expect(replay(document, plan, true)).toBe("win");

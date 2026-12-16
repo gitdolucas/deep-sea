@@ -10,6 +10,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#040a12" />
     <title>Deep Abyss TD</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="%BASE_URL%" />
+    <meta property="og:title" content="Deep Abyss TD" />
+    <meta property="og:description" content="Defend the Poseidon Citadel from waves of corrupted sea creatures in an underwater tower defense game." />
+    <meta property="og:image" content="%BASE_URL%assets/splash/deep-abyss-og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Abyssal Colossus advances on the Poseidon Citadel through a bioluminescent reef." />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -44,7 +54,7 @@
         --inventory-key: #5a8caf;
         --inventory-cyan: #00f0ff;
         --inventory-cyan-glow: rgba(0, 240, 255, 0.45);
-        --radius: 10px;
+        --radius: 4px;
         --focus-ring: 0 0 0 2px var(--abyss), 0 0 0 4px var(--biolume);
         /* Raised when mobile bottom armory dock is shown (see max-width:720px HUD block) */
         --hud-bottom-stack-h: 0px;
@@ -74,7 +84,7 @@
         z-index: 60;
         transform: translateY(-120%);
         padding: 10px 14px;
-        border-radius: 8px;
+        border-radius: var(--radius);
         border: 1px solid var(--panel-edge);
         background: var(--panel);
         color: var(--biolume);
@@ -228,11 +238,13 @@
       }
 
       .defense-cell-actions {
+        --cell-action-width: 88px;
+        --cell-action-safe-offset: calc(1.5 * var(--cell-action-width) + 12px);
         position: absolute;
         left: clamp(
-          calc(112px + env(safe-area-inset-left, 0px)),
+          calc(var(--cell-action-safe-offset) + env(safe-area-inset-left, 0px)),
           var(--cell-x),
-          calc(100% - 112px - env(safe-area-inset-right, 0px))
+          calc(100% - var(--cell-action-safe-offset) - env(safe-area-inset-right, 0px))
         );
         top: clamp(
           max(8px, env(safe-area-inset-top, 0px)),
@@ -244,25 +256,27 @@
         gap: 3px;
         padding: 4px;
         border: 1px solid #386177;
-        border-radius: 10px;
+        border-radius: var(--radius);
         background: #061328f5;
         box-shadow: 0 5px 18px #000a;
         pointer-events: auto;
       }
 
       .defense-cell-action {
-        display: grid;
-        justify-items: center;
-        align-content: center;
-        gap: 2px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 5px;
         min-height: 52px;
-        width: 62px;
+        width: var(--cell-action-width);
         padding: 4px;
         border: 1px solid transparent;
-        border-radius: 6px;
+        border-radius: var(--radius);
         background: transparent;
         color: #bde7f7;
         font: 650 0.69rem/1.1 var(--font-ui);
+        text-align: start;
+        white-space: nowrap;
         touch-action: manipulation;
         cursor: pointer;
       }
@@ -270,27 +284,25 @@
       .defense-cell-action svg {
         width: 19px;
         height: 19px;
+        flex-shrink: 0;
       }
 
       .defense-cell-action--upgrade {
-        grid-template-columns: auto auto;
-        align-items: center;
-        justify-content: center;
-        gap: 2px 4px;
-        width: 72px;
         background: #133324;
         color: var(--defense-upgrade-green);
       }
 
-      .defense-cell-action--upgrade svg {
-        grid-column: 1 / -1;
-      }
-
       .defense-cell-action__cost {
+        position: absolute;
+        inset: 2px 3px auto auto;
         display: flex;
         align-items: center;
         gap: 2px;
+        padding: 1px 3px;
+        border-radius: var(--radius);
+        background: #1a5037;
         color: #daf9e9;
+        font-size: 0.6rem;
       }
 
       .defense-cell-action__cost::before {
@@ -341,7 +353,7 @@
         padding: 10px 10px 12px;
         background: var(--panel);
         border: 1px solid var(--panel-edge);
-        border-radius: 0 12px 12px 0;
+        border-radius: var(--radius);
         box-shadow: 8px 0 32px rgba(0, 0, 0, 0.35);
         flex-shrink: 0;
       }
@@ -392,6 +404,10 @@
         display: none;
       }
 
+      .btn-leave-mission__label--short {
+        display: none;
+      }
+
       .hud-right-rail {
         --hud-rail-max: min(300px, 42vw);
         position: fixed;
@@ -418,7 +434,7 @@
         padding: 10px 10px 12px;
         background: var(--panel);
         border: 1px solid var(--panel-edge);
-        border-radius: 12px 0 0 12px;
+        border-radius: var(--radius);
         box-shadow: -8px 0 32px rgba(0, 0, 0, 0.35);
       }
 
@@ -457,7 +473,7 @@
         pointer-events: auto;
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        justify-content: flex-start;
         gap: 10px;
         width: 100%;
         margin-top: 4px;
@@ -470,9 +486,14 @@
         color: var(--biolume);
         background: rgba(8, 22, 42, 0.55);
         border: 1px solid rgba(62, 232, 255, 0.35);
-        border-radius: 8px;
+        border-radius: var(--radius);
         cursor: pointer;
         transition: border-color 0.15s ease, background 0.15s ease;
+      }
+
+      .hud-defenses-toggle__chev,
+      .hud-mission-bar-toggle__chev {
+        order: -1;
       }
 
       .hud-defenses-toggle__label {
@@ -548,7 +569,6 @@
 
         .hud-mission-rail__panel {
           width: 100%;
-          border-radius: 0 0 12px 12px;
           box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
           padding: 6px 8px 6px;
           gap: 0;
@@ -565,9 +585,8 @@
         .hud-mission-bar-toggle {
           display: flex;
           align-items: center;
-          justify-content: center;
+          justify-content: flex-start;
           gap: 8px;
-          flex-wrap: wrap;
           width: 100%;
           min-height: 44px;
           margin: 0;
@@ -582,7 +601,7 @@
           color: var(--biolume);
           background: rgba(8, 22, 42, 0.5);
           border: 1px solid rgba(62, 232, 255, 0.32);
-          border-radius: 8px;
+          border-radius: var(--radius);
           cursor: pointer;
           transition: border-color 0.15s ease, background 0.15s ease;
         }
@@ -636,9 +655,9 @@
         }
 
         .hud-mission-rail__mgmt {
-          flex-direction: row;
-          flex-wrap: wrap;
-          align-items: center;
+          display: grid;
+          grid-template-columns: repeat(3, calc((100% - 12px) / 3));
+          align-items: start;
           gap: 4px 6px;
         }
 
@@ -659,8 +678,8 @@
           flex-wrap: wrap;
           align-items: center;
           gap: 4px 6px;
-          flex: 1 1 auto;
           min-width: 0;
+          grid-column: 1 / -1;
           order: 1;
         }
 
@@ -689,23 +708,15 @@
 
         .hud-mission-rail__mgmt #hudSpeed {
           order: 2;
-          flex: 0 1 100px;
-          min-width: 88px;
           min-height: 44px;
-          width: auto;
-          max-width: none;
-          align-self: center;
-          padding: 8px 28px 8px 28px;
+          padding: 8px 26px 8px 10px;
           font-size: 0.65rem;
+          text-align: start;
+          text-align-last: start;
         }
 
         .hud-mission-rail__mgmt .hud-send-cluster {
           order: 3;
-          flex: 1 1 100px;
-          min-width: min(100%, 120px);
-          width: auto;
-          max-width: none;
-          align-self: stretch;
         }
 
         .hud-mission-rail__mgmt .hud-send-cluster #sendWave {
@@ -713,6 +724,7 @@
           padding: 10px 10px;
           font-size: 0.7rem;
           gap: 8px;
+          justify-content: flex-start;
         }
 
         .send-wave-btn__label--full {
@@ -725,31 +737,23 @@
 
         .hud-mission-rail__mgmt #btnMainMenu {
           order: 4;
-          flex: 0 0 auto;
-          width: auto;
-          max-width: none;
-          min-width: 44px;
           min-height: 44px;
-          padding: 10px 12px;
-          align-self: center;
+          padding: 10px 8px;
+          justify-content: flex-start;
+          white-space: nowrap;
         }
 
         .hud-mission-rail__mgmt .btn-leave-mission__label {
-          position: absolute;
-          width: 1px;
-          height: 1px;
-          padding: 0;
-          margin: -1px;
-          overflow: hidden;
-          clip: rect(0, 0, 0, 0);
-          white-space: nowrap;
-          border: 0;
+          display: none;
+        }
+
+        .hud-mission-rail__mgmt .btn-leave-mission__label--short {
+          display: inline;
         }
 
         .hud-mission-rail__mgmt .wave-progress {
           order: 10;
-          flex: 1 1 100%;
-          width: 100%;
+          grid-column: 1 / -1;
           margin: 0;
           padding: 6px 8px 4px;
         }
@@ -800,7 +804,6 @@
         }
 
         .hud-right-rail__panel {
-          border-radius: 12px 12px 0 0;
           box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.38);
         }
 
@@ -885,7 +888,6 @@
             90dvh,
             calc(100dvh - env(safe-area-inset-top, 0px) - 16px)
           );
-          border-radius: 16px 16px 0 0;
           border-left: 1px solid var(--dfc-edge, rgba(74, 107, 124, 0.85));
           border-right: 1px solid var(--dfc-edge, rgba(74, 107, 124, 0.85));
           border-top: 1px solid var(--dfc-edge, rgba(74, 107, 124, 0.85));
@@ -921,7 +923,7 @@
         gap: 10px;
         padding: 7px 9px 7px 7px;
         text-align: left;
-        border-radius: 8px;
+        border-radius: var(--radius);
         border: 1px solid var(--inventory-slot-border);
         background: rgba(2, 16, 36, 0.92);
         color: var(--inventory-cyan);
@@ -956,8 +958,8 @@
 
       .defense-inventory__key {
         position: absolute;
-        top: 11px;
-        left: 11px;
+        top: 3px;
+        right: 3px;
         z-index: 1;
         display: grid;
         place-items: center;
@@ -969,7 +971,7 @@
         color: #b6d4e5;
         background: var(--abyss);
         border: 1px solid var(--panel-edge);
-        border-radius: 4px;
+        border-radius: var(--radius);
       }
 
       .defense-inventory__thumb {
@@ -979,7 +981,7 @@
         align-items: center;
         justify-content: center;
         overflow: hidden;
-        border-radius: 5px;
+        border-radius: var(--radius);
         background: radial-gradient(ellipse at 50% 55%, #12344b, var(--depth) 75%);
         box-shadow: inset 0 0 0 1px var(--panel-edge);
         color: var(--inventory-cyan);
@@ -1011,7 +1013,7 @@
         box-sizing: border-box;
         padding: 4px;
         overflow: hidden;
-        border-radius: 6px;
+        border-radius: var(--radius);
         background-color: #fff;
       }
 
@@ -1028,10 +1030,14 @@
       }
 
       .defense-inventory__title {
+        padding-inline-end: 15px;
         font-size: 0.875rem;
         font-weight: 700;
         color: #e8f8ff;
         line-height: 1.2;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .defense-inventory__perk {
@@ -1228,7 +1234,7 @@
         pointer-events: none;
         padding: 8px 10px;
         border: 1px solid rgba(122, 248, 210, 0.25);
-        border-radius: 8px;
+        border-radius: var(--radius);
       }
 
       .placement-dock__hint-block.visible {
@@ -1350,7 +1356,7 @@
         color: var(--mist);
         border: 1px solid rgba(138, 164, 184, 0.4);
         padding: 9px 12px;
-        border-radius: 8px;
+        border-radius: var(--radius);
         align-self: center;
       }
 
@@ -1407,7 +1413,7 @@
         padding: 14px 14px 20px;
         background: var(--dfc-bg, rgba(11, 22, 34, 0.96));
         border: 1px solid var(--dfc-edge, rgba(74, 107, 124, 0.85));
-        border-radius: 0 14px 14px 0;
+        border-radius: var(--radius);
         box-shadow: 8px 0 40px rgba(0, 0, 0, 0.45);
         scrollbar-width: thin;
         overscroll-behavior: contain;
@@ -1437,7 +1443,7 @@
       .defense-detail-drawer__dismiss:focus-visible {
         outline: none;
         box-shadow: var(--focus-ring);
-        border-radius: 4px;
+        border-radius: var(--radius);
       }
 
       .defense-detail-drawer__title {
@@ -1459,7 +1465,7 @@
         position: relative;
         width: 56px;
         height: 56px;
-        border-radius: 12px;
+        border-radius: var(--radius);
         border: 1px solid rgba(125, 249, 255, 0.35);
         background: rgba(6, 14, 28, 0.92);
         display: flex;
@@ -1480,7 +1486,7 @@
         box-sizing: border-box;
         padding: 4px;
         overflow: hidden;
-        border-radius: 10px;
+        border-radius: var(--radius);
         background-color: #fff;
       }
 
@@ -1547,7 +1553,7 @@
         font-weight: 600;
         letter-spacing: 0.06em;
         text-transform: uppercase;
-        border-radius: 10px;
+        border-radius: var(--radius);
         cursor: pointer;
         border: 1px solid rgba(138, 164, 184, 0.4);
         background: rgba(12, 28, 48, 0.65);
@@ -1614,7 +1620,7 @@
       .defense-detail-drawer__upgrade-panel {
         margin-bottom: 10px;
         padding: 12px 12px 14px;
-        border-radius: 12px;
+        border-radius: var(--radius);
         border: 1px solid rgba(125, 249, 255, 0.42);
         background: linear-gradient(
           165deg,
@@ -1838,7 +1844,7 @@
           right 12px center;
         background-size: auto, 12px 12px;
         border: 1px solid rgba(62, 232, 255, 0.45);
-        border-radius: 8px;
+        border-radius: var(--radius);
         transition: filter 0.15s ease, box-shadow 0.15s ease;
         appearance: none;
         -webkit-appearance: none;
@@ -1898,7 +1904,7 @@
         font-family: var(--inventory-font);
         background: var(--inventory-bg);
         border: 1px solid var(--inventory-frame);
-        border-radius: 4px;
+        border-radius: var(--radius);
         box-shadow: 0 0 24px rgba(0, 40, 80, 0.35),
           inset 0 1px 0 rgba(0, 240, 255, 0.06);
       }
@@ -1932,7 +1938,7 @@
         flex-direction: column;
         align-items: stretch;
         gap: 0;
-        border-radius: 6px;
+        border-radius: var(--radius);
         background: transparent;
         border: none !important;
         box-shadow: none !important;
@@ -1981,7 +1987,7 @@
         align-items: center;
         justify-content: flex-start;
         gap: 4px;
-        border-radius: 6px;
+        border-radius: var(--radius);
         border: 1px solid var(--inventory-slot-border);
         background: rgba(2, 16, 36, 0.92);
         cursor: pointer;
@@ -2066,7 +2072,7 @@
         align-items: center;
         justify-content: flex-start;
         gap: 8px;
-        border-radius: 8px;
+        border-radius: var(--radius);
         border: 1px solid var(--inventory-slot-border);
         background: rgba(2, 16, 36, 0.92);
         color: var(--inventory-cyan);
@@ -2405,7 +2411,7 @@
         justify-content: center;
         width: 36px;
         height: 36px;
-        border-radius: 8px;
+        border-radius: var(--radius);
         background: rgba(62, 232, 255, 0.1);
         color: var(--biolume);
         flex-shrink: 0;
@@ -2450,7 +2456,7 @@
         line-height: 1.4;
         color: var(--pulse);
         background: rgba(62, 232, 255, 0.06);
-        border-radius: 6px;
+        border-radius: var(--radius);
         border: 1px solid rgba(62, 232, 255, 0.12);
       }
 
@@ -2479,7 +2485,7 @@
         color: var(--biolume);
         border: 1px solid var(--biolume);
         padding: 10px 12px;
-        border-radius: 8px;
+        border-radius: var(--radius);
         transition: background 0.15s ease, transform 0.12s ease;
       }
 
@@ -2515,7 +2521,7 @@
         background: rgba(2, 16, 36, 0.92) !important;
         border: 1px solid var(--inventory-slot-border);
         padding: 26px 6px 8px;
-        border-radius: 6px;
+        border-radius: var(--radius);
         box-shadow: inset 0 0 12px rgba(0, 60, 120, 0.15);
       }
 
@@ -2594,7 +2600,7 @@
         color: var(--biolume);
         border: 1px solid var(--biolume);
         padding: 10px 12px;
-        border-radius: 8px;
+        border-radius: var(--radius);
       }
 
       .selected-defense-panel__upgrade:focus-visible {
@@ -2620,7 +2626,7 @@
         color: var(--mist);
         border: 1px solid rgba(138, 164, 184, 0.35);
         padding: 8px 10px;
-        border-radius: 8px;
+        border-radius: var(--radius);
       }
 
       .selected-defense-panel__dismiss:focus-visible {
@@ -2667,7 +2673,7 @@
         max-width: 380px;
         background: var(--dfc-bg);
         border: 1px solid var(--dfc-edge);
-        border-radius: 14px;
+        border-radius: var(--radius);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45),
           0 0 0 1px rgba(125, 249, 255, 0.06) inset;
         padding: 14px 16px 16px;
@@ -2698,7 +2704,7 @@
       .defense-focus-card__back:focus-visible {
         outline: none;
         box-shadow: var(--focus-ring);
-        border-radius: 4px;
+        border-radius: var(--radius);
       }
 
       .defense-focus-card__header {
@@ -2750,7 +2756,7 @@
         flex-shrink: 0;
         width: 56px;
         height: 56px;
-        border-radius: 12px;
+        border-radius: var(--radius);
         border: 1px solid rgba(125, 249, 255, 0.35);
         background: rgba(6, 14, 28, 0.92);
         display: flex;
@@ -2799,7 +2805,7 @@
         color: #f0f8ff;
         background: rgba(15, 40, 62, 0.75);
         border: 1px solid rgba(125, 249, 255, 0.32);
-        border-radius: 10px;
+        border-radius: var(--radius);
         cursor: pointer;
       }
 
@@ -2858,7 +2864,7 @@
         font-weight: 600;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        border-radius: 10px;
+        border-radius: var(--radius);
         cursor: pointer;
         border: 1px solid rgba(138, 164, 184, 0.4);
         background: rgba(12, 28, 48, 0.65);
@@ -2936,7 +2942,7 @@
         padding: 0;
         font-size: 1rem;
         line-height: 1;
-        border-radius: 8px;
+        border-radius: var(--radius);
         border: 1px solid rgba(62, 232, 255, 0.22);
         background: rgba(6, 18, 36, 0.85);
         color: var(--biolume);
@@ -2973,7 +2979,7 @@
         pointer-events: none;
         margin: 0 0 14px;
         padding: 10px 12px 2px;
-        border-radius: 8px;
+        border-radius: var(--radius);
         border: 1px solid transparent;
         background: transparent;
         transition: border-color 0.25s ease, background 0.25s ease;
@@ -3098,7 +3104,7 @@
         width: 100%;
         flex: 0 0 auto;
         height: 7px;
-        border-radius: 4px;
+        border-radius: var(--radius);
         background: rgba(4, 12, 24, 0.65);
         border: 1px solid rgba(62, 232, 255, 0.22);
         overflow: hidden;
@@ -3108,7 +3114,7 @@
         height: 100%;
         width: 0%;
         min-width: 0;
-        border-radius: 3px;
+        border-radius: var(--radius);
         background: linear-gradient(90deg, var(--biolume) 0%, #5ae0f0 100%);
         transition: width 0.18s ease-out, box-shadow 0.25s ease,
           background 0.25s ease;
@@ -3140,7 +3146,7 @@
         flex: 1 1 0;
         min-width: 4px;
         height: 9px;
-        border-radius: 3px;
+        border-radius: var(--radius);
         border: 1px solid rgba(62, 232, 255, 0.38);
         background: rgba(4, 12, 24, 0.45);
         box-sizing: border-box;
@@ -3526,40 +3532,102 @@
         text-wrap: pretty;
       }
 
+      .descent__trail-nav {
+        width: min(100%, 550px);
+        display: grid;
+        grid-template-columns: repeat(4, calc((100% - 24px) / 4));
+        gap: 8px;
+      }
+
       .descent__trail-link {
+        position: relative;
         min-height: 44px;
-        padding: 0 14px;
+        padding: 8px;
         display: inline-flex;
         align-items: center;
+        justify-content: flex-start;
+        gap: 7px;
         border: 1px solid var(--d-line);
-        border-radius: 12px;
+        border-radius: var(--radius);
         background: var(--d-panel);
         color: var(--d-glow);
         font-size: 14px;
         font-weight: 600;
         text-decoration: none;
+        white-space: nowrap;
       }
 
-      .descent__trail-link:hover,
+      .descent__trail-link:not([aria-disabled="true"]):hover,
       .descent__trail-link:focus-visible {
         border-color: var(--d-glow);
         color: #fff;
       }
 
+      .descent__trail-link[aria-current="page"] {
+        border-color: var(--d-glow);
+        background: var(--d-cyan);
+        color: #050d1a;
+      }
+
+      .descent__trail-link[aria-disabled="true"] {
+        background: #0a1b30;
+        color: #a9bad0;
+        cursor: not-allowed;
+      }
+
+      .descent__trail-icons {
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .descent__trail-icons svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .descent__trail-icons .descent__trail-badge {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        width: 15px;
+        height: 15px;
+        box-sizing: border-box;
+        padding: 2px;
+        border: 1px solid var(--d-glow);
+        border-radius: 50%;
+        background: #0a1b30;
+        color: var(--d-glow);
+        pointer-events: none;
+      }
+
+      .descent__trail-link[aria-disabled="true"] .descent__trail-badge {
+        border-color: var(--d-line);
+        color: #a9bad0;
+      }
+
+      .descent__trail-link.is-completed .descent__trail-badge {
+        border-color: #2fd3c0;
+        background: #2fd3c0;
+        color: #082d38;
+      }
+
       .descent__quick {
         min-height: 46px;
-        max-width: min(210px, 48vw);
-        padding: 6px 14px;
+        padding: 6px 12px;
         display: inline-flex;
-        flex-direction: column;
-        align-items: flex-start;
-        justify-content: center;
-        gap: 2px;
+        align-items: center;
+        gap: 6px;
         border: 0;
-        border-radius: 14px;
+        border-radius: var(--radius);
         background: var(--d-cyan);
         color: #050d1a;
         text-align: left;
+        white-space: nowrap;
         cursor: pointer;
         touch-action: manipulation;
         box-shadow: 0 0 20px rgba(0, 212, 255, 0.25);
@@ -3583,14 +3651,18 @@
       }
 
       .descent__quick-verb {
-        font-size: 19px;
+        flex-shrink: 0;
+        font-size: 15px;
         font-weight: 700;
       }
 
       .descent__quick-target {
+        min-width: 0;
         font-family: var(--d-mono);
         font-size: 12px;
         font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       .descent__track {
@@ -3869,7 +3941,7 @@
         color: #ff9a9a;
       }
 
-      #mainMenu[data-trail="tutorial"] .descent__floor {
+      #mainMenu:is([data-trail="tutorial"], [data-trail="normal"], [data-trail="hard"]) .descent__floor {
         display: none;
       }
 
@@ -3907,6 +3979,7 @@
         left: 0;
         right: 0;
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 16px;
@@ -3932,10 +4005,47 @@
       }
 
       .descent__topbar-end {
-        display: flex;
-        align-items: center;
+        --action-width: min(7.25rem, calc((100vw - 44px) / 3));
+        display: grid;
+        grid-template-columns: auto repeat(3, var(--action-width));
+        align-items: stretch;
         gap: 16px;
+        min-width: 0;
         pointer-events: auto;
+      }
+
+      @media (min-width: 1024px) {
+        .descent__topbar-end {
+          --action-width: 10rem;
+        }
+      }
+
+      #descentProgress {
+        align-self: center;
+      }
+
+      .descent__map-builder {
+        display: inline-flex;
+        align-items: center;
+        min-height: 46px;
+        padding: 5px 12px;
+        border: 1px solid var(--d-line);
+        border-radius: var(--radius);
+        background: #122232;
+        color: var(--d-ink);
+        font: 700 0.84rem / 1.1 var(--font-ui);
+        text-decoration: none;
+        white-space: nowrap;
+        touch-action: manipulation;
+      }
+
+      .descent__map-builder:hover {
+        border-color: var(--d-cyan);
+      }
+
+      .descent__map-builder:focus-visible {
+        outline: 2px solid var(--d-ink);
+        outline-offset: 2px;
       }
 
       .descent__victory {
@@ -4346,7 +4456,7 @@
         min-width: 0;
         padding: 12px 14px;
         border: 1px solid #1c3352;
-        border-radius: 12px;
+        border-radius: var(--radius);
         background: var(--d-panel);
         display: flex;
         flex-direction: column;
@@ -4388,7 +4498,7 @@
       .descent__threat {
         padding: 10px;
         border: 1px solid #1c3352;
-        border-radius: 12px;
+        border-radius: var(--radius);
         background: var(--d-panel);
         display: grid;
         grid-template-columns: 60px minmax(0, 1fr);
@@ -4435,7 +4545,7 @@
 
       .descent__threat-armor {
         padding: 3px 6px;
-        border-radius: 4px;
+        border-radius: var(--radius);
         background: #142d47;
         color: #a5e4ff;
         font: 600 10px/1.2 var(--d-mono);
@@ -4469,18 +4579,22 @@
       }
 
       .descent__actions {
-        margin-top: 24px;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
+        display: grid;
+        grid-template-columns: repeat(2, calc((100% - 12px) / 2));
+        width: min(100%, 24rem);
         gap: 12px;
+      }
+
+      .descent__actions > button {
+        text-align: start;
+        white-space: nowrap;
       }
 
       #btnPlay.descent__dive {
         min-height: 60px;
         padding: 0 28px;
         border: 0;
-        border-radius: 14px;
+        border-radius: var(--radius);
         background: var(--d-cyan);
         color: #050d1a;
         font: 700 19px var(--d-font);
@@ -4507,7 +4621,6 @@
 
       .descent__brief-footer .descent__actions {
         grid-column: 2;
-        margin-top: 0;
       }
 
       #btnPlay.descent__dive:hover:not(:disabled) {
@@ -4534,7 +4647,7 @@
       .descent__ghost {
         min-height: 48px;
         padding: 0 20px;
-        border-radius: 12px;
+        border-radius: var(--radius);
         font: 500 15px var(--d-font);
       }
 
@@ -4596,12 +4709,11 @@
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
         #btnPlay.descent__dive {
-          flex: 1;
-          justify-content: center;
+          padding-inline: 12px;
+          gap: 8px;
         }
         .descent__ghost {
           padding: 0 16px;
-          white-space: nowrap;
         }
         .descent__brief-footer {
           display: block;
@@ -4610,21 +4722,43 @@
           border-top: 1px solid #203a53;
           background: #071324;
         }
-        .descent__brief-footer .descent__actions {
-          flex-wrap: nowrap;
-        }
       }
 
       @media (max-width: 720px) {
         .descent__hero {
           width: calc(100% - 40px);
         }
+        .descent__trail-nav {
+          grid-template-columns: repeat(4, max(5.5rem, calc((100% - 24px) / 4)));
+          overflow-x: auto;
+          scrollbar-width: thin;
+        }
+        .descent__trail-link {
+          gap: 4px;
+          padding-inline: 5px 12px;
+          font-size: 0.7rem;
+        }
+        .descent__trail-link:focus-visible {
+          outline-offset: -2px;
+        }
+        .descent__trail-icons svg:not(.descent__trail-badge) {
+          width: 14px;
+          height: 14px;
+        }
+        .descent__hero > .descent__trail-link {
+          padding-inline: 12px;
+        }
         .descent__topbar {
           gap: 8px;
           padding-inline: 16px;
         }
         .descent__topbar-end {
+          grid-template-columns: repeat(3, var(--action-width));
           gap: 6px;
+        }
+        .descent__map-builder,
+        .descent__quick {
+          padding-inline: 8px;
         }
         .descent__where,
         .descent__where > span {
@@ -4648,8 +4782,17 @@
         .descent-node__name {
           font-size: 18px;
         }
+        #mainMenu:is([data-trail="normal"], [data-trail="hard"]) .descent__zone {
+          transform: translateY(-50%);
+        }
         .descent__zone-name {
           font-size: 22px;
+        }
+      }
+
+      @media (max-width: 540px) {
+        .descent__topbar-end {
+          flex-basis: 100%;
         }
       }
 
@@ -4761,7 +4904,7 @@
         letter-spacing: 0.08em;
         text-transform: uppercase;
         padding: 12px 16px;
-        border-radius: 8px;
+        border-radius: var(--radius);
         border: 1px solid rgba(138, 164, 184, 0.45);
         color: var(--mist);
         background: rgba(8, 22, 42, 0.55);
@@ -4836,21 +4979,22 @@
       }
 
       .quit-dialog__actions {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: repeat(2, calc((100% - 10px) / 2));
         gap: 10px;
-        justify-content: flex-end;
       }
 
       .quit-dialog__actions button {
         cursor: pointer;
         font-family: var(--font-ui);
-        font-size: 0.75rem;
+        font-size: clamp(0.625rem, 2.7vw, 0.75rem);
         font-weight: 600;
         letter-spacing: 0.06em;
         text-transform: uppercase;
-        padding: 11px 18px;
-        border-radius: 8px;
+        text-align: start;
+        padding: 11px 7px;
+        white-space: nowrap;
+        border-radius: var(--radius);
         border: 1px solid transparent;
         transition: filter 0.15s ease, transform 0.12s ease;
       }
@@ -4901,7 +5045,7 @@
         gap: 12px;
         padding: 12px 16px 14px;
         font-family: var(--font-ui);
-        border-radius: calc(var(--radius) + 2px);
+        border-radius: var(--radius);
         background: linear-gradient(
           165deg,
           rgba(4, 14, 28, 0.92) 0%,
@@ -4955,7 +5099,7 @@
         flex-shrink: 0;
         margin-top: 2px;
         padding: 3px 8px;
-        border-radius: 6px;
+        border-radius: var(--radius);
         font-size: 0.55rem;
         font-weight: 700;
         letter-spacing: 0.2em;
@@ -5010,7 +5154,7 @@
         width: 34px;
         height: 30px;
         padding: 0;
-        border-radius: 8px;
+        border-radius: var(--radius);
         border: 1px solid rgba(62, 232, 255, 0.35);
         background: rgba(8, 24, 48, 0.72);
         color: var(--biolume);
@@ -5039,11 +5183,13 @@
       .craca-demo-controls button,
       .craca-demo-controls a {
         border: 1px solid rgba(117, 220, 238, 0.7);
-        border-radius: 6px;
+        border-radius: var(--radius);
         padding: 7px 10px;
         background: #0a2035;
         color: #d9f6ff;
         font: 600 0.8rem var(--font-ui);
+        text-align: start;
+        white-space: nowrap;
         text-decoration: none;
         cursor: pointer;
       }
@@ -5058,10 +5204,15 @@
         position: fixed;
         z-index: 400;
         top: max(14px, env(safe-area-inset-top));
-        left: 50%;
-        transform: translateX(-50%);
-        display: flex;
+        left: max(12px, env(safe-area-inset-left));
+        right: max(12px, env(safe-area-inset-right));
+        max-width: 38rem;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 6rem;
         gap: 5px;
+        overflow-x: auto;
+        scrollbar-width: thin;
       }
 
       .craca-demo-controls .craca-video-link {
@@ -5074,7 +5225,7 @@
       .craca-video-link img {
         width: 42px;
         height: 24px;
-        border-radius: 3px;
+        border-radius: var(--radius);
         object-fit: cover;
       }
 
@@ -5087,6 +5238,32 @@
     </style>
   </head>
   <body>
+    <svg aria-hidden="true" focusable="false" width="0" height="0" style="position: absolute">
+      <symbol id="trailCompass" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
+      </symbol>
+      <symbol id="trailShield" viewBox="0 0 24 24">
+        <path d="M12 21s7-3.2 7-9V6l-7-3-7 3v6c0 5.8 7 9 7 9Z M9 12l2 2 4-4" />
+      </symbol>
+      <symbol id="trailChevrons" viewBox="0 0 24 24">
+        <path d="m4 11 8-7 8 7-3 2.5-5-4.5-5 4.5L4 11Z m0 7 8-7 8 7-3 2.5-5-4.5-5 4.5L4 18Z" />
+      </symbol>
+      <symbol id="trailSkull" viewBox="0 0 24 24">
+        <path d="M8.5 18.5H7v-3a7 7 0 1 1 10 0v3h-1.5v2h-7v-2Z M8.5 11h1m5 0h1m-4 5h1" />
+      </symbol>
+      <symbol id="trailLocked" viewBox="0 0 16 16">
+        <rect x="3.5" y="7" width="9" height="7" rx="1.5" />
+        <path d="M5.5 7V4.5a2.5 2.5 0 1 1 5 0V7 M8 10v1" />
+      </symbol>
+      <symbol id="trailUnlocked" viewBox="0 0 16 16">
+        <rect x="3.5" y="7" width="9" height="7" rx="1.5" />
+        <path d="M5.5 7V4.5a2.5 2.5 0 0 1 4.7-1.2 M8 10v1" />
+      </symbol>
+      <symbol id="trailCheck" viewBox="0 0 16 16">
+        <path d="m3 8 3.3 3.3L13 4.7" />
+      </symbol>
+    </svg>
     <a id="skipToContent" class="skip-link" href="#mainMenu">Skip to main menu</a>
     <main
       id="mainMenu"
@@ -5112,7 +5289,36 @@
             <button type="button" id="btnReplayLore" class="descent__lore-replay" lang="pt-BR" aria-haspopup="dialog" hidden>
               Rever lore
             </button>
-            <a id="descentTrailLink" class="descent__trail-link" href="/tutorial">Tutorial</a>
+            <nav class="descent__trail-nav" aria-label="Campaign navigation">
+              <a class="descent__trail-link" data-trail-link="tutorial" href="/tutorial/">
+                <span class="descent__trail-icons" aria-hidden="true">
+                  <svg focusable="false"><use href="#trailCompass"></use></svg>
+                  <svg class="descent__trail-badge" focusable="false"><use href="#trailUnlocked"></use></svg>
+                </span>
+                <span>Tutorial</span>
+              </a>
+              <a class="descent__trail-link" data-trail-link="normal" role="link" aria-disabled="true">
+                <span class="descent__trail-icons" aria-hidden="true">
+                  <svg focusable="false"><use href="#trailShield"></use></svg>
+                  <svg class="descent__trail-badge" focusable="false"><use href="#trailLocked"></use></svg>
+                </span>
+                <span>Normal</span>
+              </a>
+              <a class="descent__trail-link" data-trail-link="hard" role="link" aria-disabled="true">
+                <span class="descent__trail-icons" aria-hidden="true">
+                  <svg focusable="false"><use href="#trailChevrons"></use></svg>
+                  <svg class="descent__trail-badge" focusable="false"><use href="#trailLocked"></use></svg>
+                </span>
+                <span>Hard</span>
+              </a>
+              <a class="descent__trail-link" data-trail-link="nightmare" role="link" aria-disabled="true">
+                <span class="descent__trail-icons" aria-hidden="true">
+                  <svg focusable="false"><use href="#trailSkull"></use></svg>
+                  <svg class="descent__trail-badge" focusable="false"><use href="#trailLocked"></use></svg>
+                </span>
+                <span>Nightmare</span>
+              </a>
+            </nav>
           </header>
           <div class="descent__track" id="descentTrack">
             <svg class="descent__path" id="descentPath" aria-hidden="true" focusable="false">
@@ -5157,6 +5363,12 @@
           </p>
           <div class="descent__topbar-end">
             <span class="descent__eyebrow" id="descentProgress"></span>
+            <a class="descent__map-builder" href="/map-builder.html" lang="pt-BR">Criar mapa</a>
+            <button type="button" id="btnCampaignShop" class="campaign-shop-trigger" aria-haspopup="dialog">
+              <span class="campaign-shell-icon" aria-hidden="true"></span>
+              <span>Shop</span>
+              <span id="campaignShopMenuBalance" class="campaign-shop-trigger__balance">0</span>
+            </button>
             <button type="button" id="btnQuickDive" class="descent__quick" aria-haspopup="dialog">
               <span class="descent__quick-verb">Begin</span>
             </button>
@@ -5201,6 +5413,11 @@
             <p class="descent__brief-desc" id="descentBriefDesc"></p>
             <ul class="descent__chips" id="descentBriefChips" aria-label="Conditions"></ul>
             <dl class="descent__stats" id="descentBriefStats"></dl>
+            <div class="descent-supply-card" id="descentSupplyCardField" hidden>
+              <label for="descentSupplyCard">Supply card</label>
+              <select id="descentSupplyCard" aria-describedby="descentSupplyEffect"></select>
+              <p id="descentSupplyEffect"></p>
+            </div>
             <div class="descent__threats-block">
               <p class="descent__eyebrow" id="descentThreatsLabel">Enemy variants</p>
               <ul class="descent__threats" id="descentBriefThreats" role="list" aria-labelledby="descentThreatsLabel"></ul>
@@ -5212,12 +5429,45 @@
         <footer class="descent__brief-footer">
           <div class="descent__actions">
             <button type="button" id="btnPlay" class="descent__dive" autofocus>
-              <span class="descent__dive-label">Dive</span>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>
+              <span class="descent__dive-label">Dive</span>
             </button>
             <button type="button" class="descent__ghost" id="descentBriefBack" aria-label="Back to the descent">Back</button>
           </div>
         </footer>
+      </dialog>
+      <dialog id="campaignShop" class="campaign-shop" aria-labelledby="campaignShopTitle">
+        <header class="campaign-shop__header">
+          <h2 id="campaignShopTitle">Shell Shop</h2>
+          <form method="dialog">
+            <button class="campaign-shop__close" aria-label="Close shop" autofocus>×</button>
+          </form>
+          <dl class="campaign-shop__wallet">
+            <dt>Saved shells</dt>
+            <dd><span class="campaign-shell-icon" aria-hidden="true"></span><span id="campaignShopBalance">0</span></dd>
+          </dl>
+        </header>
+        <div class="campaign-shop__body">
+          <div id="campaignShopCards" class="campaign-shop__catalog"></div>
+          <template id="campaignShopCardTemplate">
+            <article class="campaign-shop__card">
+              <button class="campaign-shop__preview" type="button" aria-pressed="false">
+                <img alt="" width="320" height="180" loading="lazy" decoding="async">
+                <span class="campaign-shop__preview-control" aria-hidden="true"></span>
+              </button>
+              <span class="campaign-shop__card-mark" aria-hidden="true"></span>
+              <div>
+                <h3></h3>
+                <p data-card-effect></p>
+                <p class="campaign-shop__card-stock">Single use <span aria-hidden="true">·</span> <span data-card-owned></span></p>
+              </div>
+              <button type="button" class="campaign-shop__buy"></button>
+            </article>
+          </template>
+          <p id="campaignShopHint" class="campaign-shop__hint"></p>
+          <p id="campaignShopStatus" class="campaign-shop__status" role="status"></p>
+          <p class="campaign-shop__rule">Win to save leftover shells. Beat your best on a replay to save the difference.</p>
+        </div>
       </dialog>
 
       <div class="descent-lens descent__flying-lens" id="descentFlyingLens" aria-hidden="true"></div>
@@ -5269,6 +5519,10 @@
                 class="citadel-hp-track"
                 aria-hidden="true"
               ></div>
+            </div>
+            <div id="supplyCards" class="supply-cards" hidden>
+              <button id="btnUseSupplyCard" class="supply-cards__use" type="button"></button>
+              <p id="supplyCardStatus" class="supply-cards__status" role="status"></p>
             </div>
             <div class="wave-progress" id="waveProgressHost" data-wave-state="not_started" hidden>
               <div class="wave-progress__label">
@@ -5368,6 +5622,7 @@
                 <path d="M21 12H9" />
               </svg>
               <span class="btn-leave-mission__label">Leave mission</span>
+              <span class="btn-leave-mission__label--short" aria-hidden="true">Leave</span>
             </button>
           </div>
           </div>
@@ -5653,9 +5908,14 @@
             <dt>Citadel HP</dt>
             <dd id="overlayCitadel"></dd>
           </div>
+          <div>
+            <dt>Shells left</dt>
+            <dd id="overlayShellsLeft"></dd>
+          </div>
         </dl>
       </div>
       <section class="match-result__body" aria-labelledby="overlayStatsTitle">
+        <p id="overlaySavings" class="match-result__savings" role="status" hidden></p>
         <h3 id="overlayStatsTitle">Match stats</h3>
         <dl class="match-result__stats">
           <div class="match-result__highlight">
@@ -5748,6 +6008,7 @@
         <a id="overlayLinkCampaign" class="overlay-btn overlay-btn--primary" href="/" hidden>Enter the campaign</a>
         <button type="button" id="overlayBtnNext" class="overlay-btn overlay-btn--primary" hidden>Next mission</button>
         <button type="button" id="overlayBtnRetry" class="overlay-btn">Retry mission</button>
+        <button type="button" id="overlayBtnShop" class="overlay-btn" aria-haspopup="dialog" hidden>Shell Shop</button>
         <button type="button" id="overlayBtnMenu" class="overlay-btn">Main menu</button>
         <button type="button" id="overlayBtnMapBuilder" class="overlay-btn" hidden>Map builder</button>
       </div>

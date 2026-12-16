@@ -1321,6 +1321,10 @@
       ],
       "rotation": 0,
       "scale": 1.11
-    }
+    },
+    { "type": "coral_reef", "position": [6, 0, 0], "rotation": 170, "scale": 0.97, "size": 3 },
+    { "type": "sunken_barrel_cluster", "position": [1, 0, 20], "rotation": 265, "scale": 1, "size": 2 },
+    { "type": "plane_wreck", "position": [15, 0, 1], "rotation": 330, "scale": 1, "size": 2 },
+    { "type": "submarine_wreck", "position": [0, 0, 7], "rotation": 5, "scale": 0.94, "size": 3 }
   ]
 }

@@ -9,7 +9,7 @@
   padding: 0;
   overflow: auto;
   border: 1px solid color-mix(in srgb, var(--result-accent) 28%, #13273a);
-  border-radius: 1.15rem;
+  border-radius: var(--radius);
   background: #091625;
   color: var(--result-ink);
   box-shadow: 0 1.5rem 6rem #010409db;
@@ -148,6 +148,16 @@
   padding: clamp(1rem, 4vw, 1.75rem);
 }
 
+.match-result__savings {
+  margin: 0 0 .35rem;
+  padding: .65rem .8rem;
+  border: 1px solid #aa865566;
+  border-radius: var(--radius);
+  background: #252633;
+  color: #f6d089;
+  font-size: .88rem;
+}
+
 .match-result__stats {
   --stat-icon-size: 2.5rem;
   display: grid;
@@ -164,7 +174,7 @@
   padding: .58rem .78rem;
   padding-inline-end: calc(var(--stat-icon-size) + 1.3rem);
   border: 1px solid #8ab5ce26;
-  border-radius: .55rem;
+  border-radius: var(--radius);
   background: #0d1d30;
 }
 
@@ -177,7 +187,7 @@
   padding: .39rem;
   transform: translateY(-50%);
   border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
-  border-radius: .58rem;
+  border-radius: var(--radius);
   background: color-mix(in srgb, currentColor 8%, transparent);
   color: #a4c7e2;
   fill: none;
@@ -211,7 +221,6 @@
   bottom: 0;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: .55rem;
   padding: .8rem clamp(1rem, 4vw, 1.75rem);
   border-top: 1px solid #8ab5ce26;
@@ -220,17 +229,20 @@
 
 .match-result .overlay-btn {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  min-width: 0;
   min-height: 2.75rem;
-  padding: .45rem 1rem;
+  padding: .45rem .7rem;
   border: 1px solid #597a90;
-  border-radius: .48rem;
+  border-radius: var(--radius);
   background: #102235;
   color: var(--result-ink);
   cursor: pointer;
   font: 700 .88rem / 1.2 var(--font-ui);
-  text-align: center;
+  text-align: start;
+  overflow-wrap: anywhere;
   text-decoration: none;
   touch-action: manipulation;
 }
@@ -268,7 +280,7 @@
 
   .match-result__status {
     grid-column: 1 / -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     padding: .65rem 0 0;
     border: 0;
     border-top: 1px solid #8ab5ce40;
@@ -285,11 +297,6 @@
     margin-block-end: .35rem;
     padding: .16rem;
     transform: none;
-    border-radius: .38rem;
-  }
-
-  .match-result__actions .overlay-btn {
-    flex: 1 1 auto;
   }
 }
 

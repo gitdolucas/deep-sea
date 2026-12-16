@@ -288,6 +288,10 @@
     {"type":"rock_small","position":[7,0,17],"rotation":29.93,"scale":1.2},
     {"type":"skull","position":[0,0,18],"rotation":168.33,"scale":0.84},
     {"type":"skull","position":[2,0,18],"rotation":246.27,"scale":1.1},
-    {"type":"anemone","position":[16,0,18],"rotation":280.98,"scale":1.07}
+    {"type":"anemone","position":[16,0,18],"rotation":280.98,"scale":1.07},
+    { "type": "sunken_barrel_cluster", "position": [21, 0, 5], "rotation": 115, "scale": 0.94, "size": 3 },
+    { "type": "whale_fall", "position": [3, 0, 13], "rotation": 320, "scale": 1, "size": 2 },
+    { "type": "submarine_wreck", "position": [9, 0, 1], "rotation": 325, "scale": 1, "size": 2 },
+    { "type": "subsea_christmas_tree", "position": [21, 0, 16], "rotation": 65, "scale": 0.94, "size": 3 }
   ]
 }

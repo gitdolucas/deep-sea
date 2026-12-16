@@ -2,7 +2,7 @@
   "id": "map_03_twin_reef",
   "name": "Twin Trench Merge",
   "description": "Twin reefs meet upstream of the Citadel while two shallower trenches converge below.",
-  "difficulty": "hard",
+  "difficulty": "nightmare",
   "startingShells": 156,
   "gridSize": [
     21,
@@ -195,7 +195,6 @@
     {"type":"kelp_cluster","position":[12,0,4],"rotation":295.61,"scale":0.85},
     {"type":"skull","position":[16,0,4],"rotation":286.13,"scale":0.78},
     {"type":"skull","position":[20,0,5],"rotation":338.38,"scale":0.94},
-    {"type":"shell_pile","position":[9,0,7],"rotation":335.03,"scale":0.75},
     {"type":"vent_bubble","position":[15,0,7],"rotation":201.66,"scale":0.9},
     {"type":"coral_fan","position":[18,0,7],"rotation":55.85,"scale":1},
     {"type":"anemone","position":[19,0,7],"rotation":170.88,"scale":0.91},
@@ -221,6 +220,10 @@
     {"type":"kelp_cluster","position":[12,0,17],"rotation":110.2,"scale":1.16},
     {"type":"skull","position":[10,0,18],"rotation":208.3,"scale":1.15},
     {"type":"rock_large","position":[11,0,18],"rotation":140.79,"scale":0.81},
-    {"type":"shell_pile","position":[13,0,18],"rotation":256.03,"scale":1.2}
+    {"type":"shell_pile","position":[13,0,18],"rotation":256.03,"scale":1.2},
+    { "type": "coral_reef", "position": [18, 0, 9], "rotation": 325, "scale": 1, "size": 3 },
+    { "type": "shipwreck", "position": [0, 0, 8], "rotation": 350, "scale": 1, "size": 2 },
+    { "type": "subsea_christmas_tree", "position": [12, 0, 1], "rotation": 305, "scale": 1, "size": 2 },
+    { "type": "whale_fall", "position": [9, 0, 6], "rotation": 125, "scale": 0.97, "size": 3 }
   ]
 }

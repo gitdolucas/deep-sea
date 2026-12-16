@@ -1308,6 +1308,9 @@
       ],
       "rotation": 180,
       "scale": 1.05
-    }
+    },
+    { "type": "shipwreck", "position": [0, 0, 15], "rotation": 245, "scale": 1, "size": 3 },
+    { "type": "subsea_christmas_tree", "position": [10, 0, 3], "rotation": 305, "scale": 1, "size": 2 },
+    { "type": "submarine_wreck", "position": [3, 0, 1], "rotation": 265, "scale": 1, "size": 2 }
   ]
 }

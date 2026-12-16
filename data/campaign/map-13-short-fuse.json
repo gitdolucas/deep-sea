@@ -304,6 +304,10 @@
     {"type":"anemone","position":[6,0,20],"rotation":24.1,"scale":1.27},
     {"type":"vent_bubble","position":[9,0,20],"rotation":17.58,"scale":0.77},
     {"type":"rock_large","position":[11,0,20],"rotation":103.37,"scale":1.23},
-    {"type":"kelp_cluster","position":[18,0,20],"rotation":175.57,"scale":0.8}
+    {"type":"kelp_cluster","position":[18,0,20],"rotation":175.57,"scale":0.8},
+    { "type": "shipwreck", "position": [1, 0, 11], "rotation": 335, "scale": 1, "size": 3 },
+    { "type": "sunken_treasures", "position": [16, 0, 1], "rotation": 260, "scale": 1, "size": 2 },
+    { "type": "whale_fall", "position": [19, 0, 10], "rotation": 305, "scale": 1, "size": 2 },
+    { "type": "subsea_christmas_tree", "position": [10, 0, 17], "rotation": 100, "scale": 0.94, "size": 3 }
   ]
 }

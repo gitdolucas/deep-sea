@@ -146,7 +146,7 @@ export function updateAbyssalColossusWalkSprite(
     mat.needsUpdate = true;
   }
 
-  const frame = Math.floor(elapsedSec * WALK_FPS) % ABYSSAL_COLOSSUS_WALK_FRAME_COUNT;
+  const frame = THREE.MathUtils.euclideanModulo(Math.floor(elapsedSec * WALK_FPS), ABYSSAL_COLOSSUS_WALK_FRAME_COUNT);
   applyAbyssalColossusWalkFrame(inst, frame);
 
   const { width, height } = worldSizeForAbyssalColossusSprite(cfg.frameH);

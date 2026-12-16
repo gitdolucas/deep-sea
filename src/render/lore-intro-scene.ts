@@ -19,7 +19,7 @@ export async function playLoreScene(
   onEnd: () => void,
   onFailure: () => void,
 ): Promise<(() => void) | undefined> {
-  const assets = await loadSceneAssets(LORE_MAP.waves);
+  const assets = await loadSceneAssets(LORE_MAP.waves, [], LORE_MAP.decorations);
   if (signal.aborted) return;
   const app = new GameApp({ ...LORE_MAP, defenses: [] }, mount, null, ...assets, { width: 1, height: 1 });
   const camera = new THREE.PerspectiveCamera(50, 1, .045, 145);

@@ -1,5 +1,5 @@
 import { enemyShieldRatio } from "../game/enemy-variants.js";
-import type { WaveDefinition } from "../game/map-types.js";
+import type { DecorationDefinition, WaveDefinition } from "../game/map-types.js";
 import type { EnemyTypeKey } from "../game/types.js";
 import { loadAbyssalColossusSpriteTextures } from "./abyssal-colossus-sprite-textures.js";
 import { loadArcSpineModels } from "./arc-spine-models.js";
@@ -27,18 +27,24 @@ async function loadSpriteFallback<T>(
   }
 }
 
-export async function loadSceneAssets(waves: readonly WaveDefinition[] = []) {
+export async function loadSceneAssets(
+  waves: readonly WaveDefinition[] = [],
+  previewTypes: readonly EnemyTypeKey[] = [],
+  decorations: readonly DecorationDefinition[] = [],
+) {
+  const enemyTypes = new Set<EnemyTypeKey>(["stoneclaw", "razoreel", "abyssal_colossus", ...previewTypes]);
   const armoredTypes = new Set<EnemyTypeKey>();
   for (const wave of waves) {
     for (const group of wave.groups) {
+      enemyTypes.add(group.enemyType);
       if (enemyShieldRatio(group) > 0) armoredTypes.add(group.enemyType);
     }
   }
   const [atlas, enemyModels, arcSpineModels, mapTileModels, bubbleShotgunModels, citadelModels, tideheartLaserModels, vibrationZoneModels, currentCannonModels] = await Promise.all([
     loadSpriteFallback(loadEntitySpriteAtlas, "the tower and Stoneclaw atlas"),
-    loadEnemyModels(armoredTypes),
+    loadEnemyModels(armoredTypes, [...enemyTypes]),
     loadArcSpineModels(),
-    loadMapTileModels(),
+    loadMapTileModels(decorations),
     loadBubbleShotgunModels(),
     loadCitadelModels(),
     loadTideheartLaserModels(),

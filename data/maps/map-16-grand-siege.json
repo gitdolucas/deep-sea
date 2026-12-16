@@ -1126,16 +1126,6 @@
       "scale": 0.82
     },
     {
-      "type": "rock_large",
-      "position": [
-        4.34,
-        0,
-        1.31
-      ],
-      "rotation": 180,
-      "scale": 1.01
-    },
-    {
       "type": "kelp_cluster",
       "position": [
         17.27,
@@ -1514,6 +1504,10 @@
       ],
       "rotation": 270,
       "scale": 0.99
-    }
+    },
+    { "type": "whale_fall", "position": [9, 0, 2], "rotation": 270, "scale": 1, "size": 3 },
+    { "type": "sunken_barrel_cluster", "position": [18, 0, 22], "rotation": 170, "scale": 0.97, "size": 2 },
+    { "type": "sunken_treasures", "position": [2, 0, 10], "rotation": 270, "scale": 1, "size": 2 },
+    { "type": "plane_wreck", "position": [2, 0, 0], "rotation": 180, "scale": 0.97, "size": 3 }
   ]
 }

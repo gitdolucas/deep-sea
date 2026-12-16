@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MapController } from "../src/game/map-controller.js";
 import { WaveDirector } from "../src/game/wave-director.js";
+import { ENEMY_ENTRANCE_SECONDS } from "../src/game/enemy-stats.js";
 import type { MapDocument } from "../src/game/map-types.js";
 import type { EnemyController } from "../src/game/enemy-controller.js";
 
@@ -67,7 +68,7 @@ describe("WaveDirector", () => {
     const wd = new WaveDirector(map, {
       spawnEnemy: (e) => spawned.push(e),
       assignEnemyId: () => `e_${++id}`,
-    });
+    }, {});
 
     expect(wd.getPhase()).toBe("prep");
     expect(wd.getPrepRemaining()).toBe(2);
@@ -95,7 +96,7 @@ describe("WaveDirector", () => {
     const wd = new WaveDirector(map, {
       spawnEnemy: (e) => spawned.push(e),
       assignEnemyId: () => `e_${++id}`,
-    });
+    }, {});
     wd.tick(2);
     expect(wd.getWaveSpawnReleaseFraction()).toBe(0);
     wd.tick(0.5);
@@ -123,7 +124,7 @@ describe("WaveDirector", () => {
     const wd = new WaveDirector(new MapController(doc), {
       spawnEnemy: (e) => spawned.push(e),
       assignEnemyId: () => String(spawned.length),
-    });
+    }, {});
 
     wd.skipPrep();
     wd.tick(0.125);
@@ -143,6 +144,33 @@ describe("WaveDirector", () => {
     wd.tryAdvanceWaveIfCleared(0);
     wd.tick(1);
     expect(wd.getFirstSpawnDelayRemaining("s1")).toBe(0);
+  });
+
+  it("keeps mixed clip lengths on the same authored arrival clock", () => {
+    const doc = sessionMap();
+    const wave = doc.waves[0]!;
+    const crab = { ...wave.groups[0]!, delay: 0 };
+    const bossDelay = 0.5;
+    doc.waves[0] = {
+      ...wave, groups: [crab, { ...crab, enemyType: "abyssal_colossus", delay: bossDelay, count: 1 }],
+    };
+    const spawned: EnemyController[] = [];
+    const wd = new WaveDirector(new MapController(doc), {
+      spawnEnemy: (enemy) => spawned.push(enemy),
+      assignEnemyId: () => String(spawned.length),
+    });
+    wd.skipPrep();
+    wd.tick(1e-9);
+    expect([...wd.getEnemyEntrances().values()].map(({ enemy }) => enemy.enemyType)).toEqual(["abyssal_colossus"]);
+    wd.tick(ENEMY_ENTRANCE_SECONDS.abyssal_colossus - bossDelay - 0.01);
+    expect(spawned).toHaveLength(0);
+    wd.tick(0.01);
+    expect(spawned.map(({ enemyType }) => enemyType)).toEqual(["stoneclaw"]);
+    wd.tick(0.5);
+    expect(spawned.map(({ enemyType }) => enemyType)).toEqual(["stoneclaw", "abyssal_colossus"]);
+    wd.tick(0.5);
+    expect(spawned.map(({ enemyType }) => enemyType)).toEqual(["stoneclaw", "abyssal_colossus", "stoneclaw"]);
+    expect(wd.isWaveSpawnComplete()).toBe(true);
   });
 
   it("advances to next prep when wave is clear", () => {

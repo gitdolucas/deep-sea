@@ -1,4 +1,5 @@
 import type { MapDocument } from "./map-types.js";
+import { decorationCellKeys } from "./map-decorations.js";
 import {
   gridCellKey,
   pathCellKeySetUnion,
@@ -42,12 +43,7 @@ export function createMapCellSurfaceContext(
 ): MapCellSurfaceContext {
   const pathKeys =
     doc.paths.length > 0 ? pathCellKeySetUnion(doc.paths) : new Set<string>();
-  const decorationKeys = new Set<string>();
-  for (const d of doc.decorations) {
-    const gx = Math.trunc(d.position[0]);
-    const gz = Math.trunc(d.position[2]);
-    decorationKeys.add(gridCellKey(gx, gz));
-  }
+  const decorationKeys = decorationCellKeys(doc.decorations);
   const spawnKeys = new Set(
     doc.spawnPoints.map((sp) =>
       gridCellKey(sp.position[0], sp.position[1]),

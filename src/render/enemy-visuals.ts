@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { ENEMY_VARIANTS, type EnemyVariantKey, type EnemyVariantSkin } from "../game/enemy-variants.js";
 import type { EnemyTypeKey } from "../game/types.js";
-import { COLORS } from "./constants.js";
+import { COLORS, ENEMY_DAZE_FX, ENEMY_FLOAT } from "./constants.js";
 import {
   createEnemyModel,
   type EnemyModelMotion,
@@ -31,14 +31,68 @@ import {
 
 export interface EnemyVisualBuild {
   root: THREE.Group;
+  /** Carries the silhouette and its armor independently of the path anchor. */
+  body: THREE.Group;
   /** Local Y for the HP bar (above the silhouette). */
   hpBarY: number;
   /** Model instance uses geometry and materials shared with the loaded asset. */
   model?: THREE.Group;
+  headAnchor?: THREE.Object3D;
   motion?: EnemyModelMotion;
   armor?: THREE.SkinnedMesh;
   /** Fallback billboard faces the camera automatically. */
   spriteBillboard?: THREE.Sprite;
+  iceStun?: { elapsedSec: number; recoverySec?: number };
+}
+
+const ICE_STUN_BLEND_IN_SEC = 0.12;
+const ICE_STUN_RECOVERY_SEC = 0.24;
+const ICE_STUN_WOBBLE_RAD_PER_SEC = 2.2 * 2 * Math.PI;
+
+export function poseEnemyFloat(visual: EnemyVisualBuild, type: EnemyTypeKey, seconds: number, weight = 1): void {
+  const profile = ENEMY_FLOAT.enemy[type];
+  const phase = seconds * profile.rate + visual.root.id * ENEMY_FLOAT.phaseStep;
+  const bob = Math.sin(phase);
+  const roll = Math.cos(phase * ENEMY_FLOAT.rollRateRatio) * profile.roll * weight;
+  visual.body.position.set(Math.cos(phase) * profile.drift, profile.lift + bob * profile.bob, 0).multiplyScalar(weight);
+  visual.body.rotation.set(bob * profile.pitch * weight, 0, roll);
+  if (visual.spriteBillboard) visual.spriteBillboard.material.rotation = roll;
+}
+
+/** Layer a stagger over the body during the backward gait. */
+export function poseEnemyIceStun(
+  visual: EnemyVisualBuild, elapsedSec: number | undefined, yaw: number, simDt: number,
+): number {
+  if (elapsedSec !== undefined) {
+    const stun = visual.iceStun ??= { elapsedSec };
+    stun.elapsedSec = elapsedSec;
+    stun.recoverySec = undefined;
+  }
+  const stun = visual.iceStun;
+  if (!stun) return 0;
+  if (elapsedSec === undefined) {
+    stun.recoverySec = stun.recoverySec === undefined ? 0 : stun.recoverySec + simDt;
+    if (stun.recoverySec >= ICE_STUN_RECOVERY_SEC) {
+      visual.iceStun = undefined;
+      return 0;
+    }
+  }
+
+  const recovery = stun.recoverySec ?? 0;
+  const weight = THREE.MathUtils.smoothstep(stun.elapsedSec, 0, ICE_STUN_BLEND_IN_SEC) *
+    (1 - THREE.MathUtils.smoothstep(recovery, 0, ICE_STUN_RECOVERY_SEC));
+  const phase = stun.elapsedSec * ICE_STUN_WOBBLE_RAD_PER_SEC;
+  const pitch = -0.20 + 0.12 * Math.sin(phase * 2);
+  const roll = 0.48 * Math.cos(phase);
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  visual.body.rotation.x = THREE.MathUtils.lerp(visual.body.rotation.x, c * pitch + s * roll, weight);
+  visual.body.rotation.z = THREE.MathUtils.lerp(visual.body.rotation.z, c * roll - s * pitch, weight);
+  if (visual.spriteBillboard) {
+    const material = visual.spriteBillboard.material;
+    material.rotation = THREE.MathUtils.lerp(material.rotation, roll, weight);
+  }
+  return weight;
 }
 
 function stdMat(
@@ -149,6 +203,9 @@ export function createEnemyVisual(
   variant: EnemyVariantKey = "standard",
 ): EnemyVisualBuild {
   const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const visual = { root, body };
   const { skin, visualScale = 1 } = ENEMY_VARIANTS[enemyType][variant];
   const { color, accent, glow } = skin ?? {};
   root.scale.setScalar(visualScale);
@@ -156,7 +213,14 @@ export function createEnemyVisual(
   if (asset) {
     const instance = createEnemyModel(asset, armored);
     if (skin || armored) applyEnemyVariantSkin(instance.model, enemyType, skin);
-    root.add(instance.model);
+    body.add(instance.model);
+    const head = ENEMY_DAZE_FX.enemy[enemyType];
+    const joint = instance.model.getObjectByName(head.joint);
+    const headAnchor = joint && new THREE.Object3D();
+    if (joint && headAnchor) {
+      headAnchor.position.fromArray(head.offset);
+      joint.add(headAnchor);
+    }
     let armor: THREE.SkinnedMesh | undefined;
     if (armored) {
       instance.model.traverse((object) => {
@@ -165,7 +229,7 @@ export function createEnemyVisual(
         }
       });
     }
-    return { root, ...instance, armor };
+    return { ...visual, ...instance, headAnchor, armor };
   }
 
   switch (enemyType) {
@@ -173,38 +237,36 @@ export function createEnemyVisual(
       const tex = getEntitySpriteTextureForEnemy(spriteAtlas, enemyType);
       if (tex) {
         const { sprite, hpBarY } = makeStoneclawSprite(tex, skin);
-        root.add(sprite);
-        return { root, hpBarY, spriteBillboard: sprite };
+        body.add(sprite);
+        return { ...visual, hpBarY, spriteBillboard: sprite };
       }
-      const body = new THREE.Mesh(
+      const torso = new THREE.Mesh(
         new THREE.BoxGeometry(0.45, 0.35, 0.45),
         stdMat(color ?? COLORS.stoneclaw),
       );
-      body.position.y = 0.175;
-      root.add(body);
+      torso.position.y = 0.175;
       const shell = new THREE.Mesh(
         new THREE.BoxGeometry(0.3, 0.12, 0.34),
         stdMat(accent ?? COLORS.stoneclawShell),
       );
       shell.position.set(0, 0.35 + 0.06, -0.04);
-      root.add(shell);
-      return { root, hpBarY: 0.52 };
+      body.add(torso, shell);
+      return { ...visual, hpBarY: 0.52 };
     }
     case "razoreel": {
       if (razoreelTextures) {
         const { sprite, hpBarY } = makeRazoreelWalkSprite(razoreelTextures.walk, skin);
-        root.add(sprite);
-        return { root, hpBarY, spriteBillboard: sprite };
+        body.add(sprite);
+        return { ...visual, hpBarY, spriteBillboard: sprite };
       }
-      const body = new THREE.Mesh(
+      const torso = new THREE.Mesh(
         new THREE.BoxGeometry(0.22, 0.16, 0.78),
         stdMat(color ?? COLORS.razoreelBody, {
           emissive: glow ?? COLORS.razoreelAccent,
           emissiveIntensity: 0.45,
         }),
       );
-      body.position.set(0, 0.1, 0);
-      root.add(body);
+      torso.position.set(0, 0.1, 0);
       const head = new THREE.Mesh(
         new THREE.BoxGeometry(0.2, 0.14, 0.18),
         stdMat(accent ?? COLORS.razoreelAccent, {
@@ -213,16 +275,16 @@ export function createEnemyVisual(
         }),
       );
       head.position.set(0, 0.1, 0.44);
-      root.add(head);
-      return { root, hpBarY: 0.36 };
+      body.add(torso, head);
+      return { ...visual, hpBarY: 0.36 };
     }
     case "abyssal_colossus": {
       if (abyssalColossusTextures) {
         const { sprite, hpBarY } = makeAbyssalColossusWalkSprite(
           abyssalColossusTextures, skin,
         );
-        root.add(sprite);
-        return { root, hpBarY, spriteBillboard: sprite };
+        body.add(sprite);
+        return { ...visual, hpBarY, spriteBillboard: sprite };
       }
       const core = new THREE.Mesh(
         new THREE.BoxGeometry(0.88, 0.68, 0.88),
@@ -232,7 +294,6 @@ export function createEnemyVisual(
         }),
       );
       core.position.y = 0.34;
-      root.add(core);
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(0.38, 0.035, 8, 20),
         stdMat(accent ?? COLORS.abyssalColossusVein, {
@@ -242,8 +303,23 @@ export function createEnemyVisual(
       );
       ring.rotation.x = Math.PI / 2;
       ring.position.y = 0.55;
-      root.add(ring);
-      return { root, hpBarY: 0.74 };
+      body.add(core, ring);
+      return { ...visual, hpBarY: 0.74 };
+    }
+    case "skeleton_corsair":
+    case "abyssal_captain": {
+      const captain = enemyType === "abyssal_captain";
+      const skull = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.33, 0.28), stdMat(0xe1caa2));
+      skull.position.y = 0.98;
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.39, 0.22), stdMat(0xb99b76));
+      torso.position.y = 0.58;
+      const hat = new THREE.Mesh(
+        new THREE.BoxGeometry(captain ? 0.49 : 0.34, 0.13, 0.32),
+        stdMat(captain ? 0x353f58 : 0xb03f34),
+      );
+      hat.position.y = 1.17;
+      body.add(skull, torso, hat);
+      return { ...visual, hpBarY: 1.35 };
     }
   }
 }

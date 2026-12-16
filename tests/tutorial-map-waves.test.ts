@@ -172,6 +172,9 @@ describe("Resonant Bend", () => {
       waves: [{ ...eelWave, wave: 1, groups: [{ ...eelWave.groups[0]!, count: 1 }] }],
     });
     session.startWaveEarly();
+    for (let frame = 0; frame < 180 && session.getEnemies().size === 0; frame++) {
+      session.tick(1 / 60);
+    }
     const eel = [...session.getEnemies().values()][0]!;
     const healthAtShot: [armor: number, hp: number][] = [];
     for (let frame = 0; frame < 900 && session.getOutcome() === "playing"; frame++) {

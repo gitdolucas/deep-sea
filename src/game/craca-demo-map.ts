@@ -45,5 +45,8 @@ export const CRACA_DEMO_MAP: MapDocument = {
       speedMultiplier: 1.65,
     })),
   }],
-  decorations: [],
+  decorations: [
+    { type: "coral_reef", position: [0, 0, 6], rotation: 35, scale: 0.97, size: 2 },
+    { type: "sunken_barrel_cluster", position: [11, 0, 2], rotation: 215, scale: 0.94, size: 2 },
+  ],
 };
