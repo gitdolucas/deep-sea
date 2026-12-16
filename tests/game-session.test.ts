@@ -338,6 +338,10 @@ describe("GameSession", () => {
     expect(session.tryUpgradeDefense("t1")).toBe(true);
     expect(session.trySalvageDefense("t1")).toBe(true);
     expect(session.getMatchStats()).toMatchObject({ shellsSpent: 75, defensesBuilt: 1, upgrades: 1 });
+    expect(session.getDefenseActions()).toEqual([
+      { action: "place", type: "arc_spine", position: [2, 2], level: 1 },
+      { action: "upgrade", type: "arc_spine", position: [2, 2], level: 2 },
+    ]);
     expect(combatSession(doc).getMatchStats()).toMatchObject({ shellsSpent: 0, defensesBuilt: 0, upgrades: 0 });
   });
 

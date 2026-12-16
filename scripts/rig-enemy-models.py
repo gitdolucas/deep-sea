@@ -21,6 +21,9 @@ import bmesh
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from colossus_detail import color_rig, replace_body, tentacle_mesh
+
 
 X = Vector((1, 0, 0))
 Y = Vector((0, 1, 0))
@@ -43,7 +46,7 @@ EEL_SPAWN_CURVE_SAMPLES = 360
 SPECS = {
     "stoneclaw": ("STONECLAW", 700, "Walk", 24, .83, "side"),
     "razoreel": ("RAZOREEL", 700, "Swim", 30, 2.08, "forward"),
-    "abyssal-colossus": ("ABYSSAL COLOSSUS", 1552, "Walk", 36, .92, "forward"),
+    "abyssal-colossus": ("ABYSSAL COLOSSUS", 9000, "Walk", 36, .92, "forward"),
 }
 ENRAGED_GAITS = {
     "stoneclaw": (18, .52),
@@ -192,7 +195,10 @@ class EnemyRig:
             groups = {}
             for vert in obj.data.vertices:
                 point = world @ vert.co
-                weights = binding(point) if callable(binding) else {binding: 1}
+                if isinstance(binding, list):
+                    weights = binding[vert.index]
+                else:
+                    weights = binding(point) if callable(binding) else {binding: 1}
                 assert abs(sum(weights.values()) - 1) < 1e-5, name
                 self.skin_points.append((point, weights))
                 for bone, weight in weights.items():
@@ -583,7 +589,9 @@ def rock_foot(heel, toe, pitch):
 
 
 def boss_sole(boot, ankle):
-    sole = [(boot.matrix_world @ v.co) - ankle for v in list(boot.data.vertices)[:6]]
+    points = [(boot.matrix_world @ v.co) - ankle for v in boot.data.vertices]
+    floor = min(point.z for point in points)
+    sole = [point for point in points if point.z - floor < 1e-5]
     return max(sole, key=lambda point: point.y), min(sole, key=lambda point: point.y)
 
 
@@ -618,6 +626,7 @@ def colossus(rig, stride, enraged_stride):
     rig.part(core.name, "Chest")
     head = rig.meshes["Head | fractured mantle"]
     rig.part(head.name, rig.bone("Mantle", pivot(head), pivot(head) + .46*Z, "Chest"))
+    rig.bone("Jaw", (0, -.285, 2.232), (0, -.548, 2.126), "Mantle")
     legs, arms, tentacles = [], [], []
     if "Leg.L" in rig.meshes:
         hip_center_y = sum(rings(rig.meshes[f"Leg.{side}"], 6)[0].y for side in ("L","R")) / 2
@@ -625,20 +634,17 @@ def colossus(rig, stride, enraged_stride):
         hip_center_y = 0
     for side in ("L", "R"):
         hip_name, knee_name, hip, knee, ankle = split_boss_leg(rig, side, hip_center_y)
-        boot = rig.meshes[f"Foot.{side}"]
         thigh = rig.bone(f"Hip.{side}", hip, knee, "Pelvis")
         shin = rig.bone(f"Knee.{side}", knee, ankle, thigh)
         foot = rig.bone(f"Foot.{side}", ankle, ankle - .26 * Y, shin)
         rig.part(hip_name, thigh)
         rig.part(knee_name, shin)
-        rig.part(boot.name, foot)
-        rig.part(f"Knee | armor.{side}", shin)
-        heel, toe = boss_sole(boot, ankle)
-        legs.append(((thigh, shin, foot), ankle, heel, toe, 0 if side == "L" else .5))
+        rig.part(foot, foot)
 
         upper = rig.meshes[f"Upper arm.{side}"]
         lower = rig.meshes[f"Forearm.{side}"]
-        wrist = rings(lower, 6)[-1]
+        wrist = Vector(lower["wristRest"]) if "wristRest" in lower else rings(lower, 6)[-1]
+        lower["wristRest"] = list(wrist)
         shoulder = rig.bone(f"Shoulder.{side}", pivot(upper), pivot(lower), "Chest")
         elbow = rig.bone(f"Elbow.{side}", pivot(lower), wrist, shoulder)
         rig.part(upper.name, shoulder)
@@ -652,35 +658,20 @@ def colossus(rig, stride, enraged_stride):
             rig.part(piece.name, rig.bone(f"{joint}.{side}", hinge, hinge + .12 * hand_axis, hand))
         arms.append((shoulder, elbow, 1 if side == "L" else -1))
 
-    for name, obj in rig.meshes.items():
-        if "curl." not in name:
-            continue
-        path = rings(obj, 5)
-        joints = [0, 2, 4, len(path) - 1]
-        names = []
-        for index, (a, b) in enumerate(zip(joints, joints[1:])):
-            names.append(rig.bone(f"{name} {index+1}", path[a], path[b],
-                                  names[-1] if names else "Chest"))
-        rig.part(name, chain_weights(path, joints, names))
-        tentacles.append(names)
+    replace_body(rig)
+    for side in ("L", "R"):
+        foot = f"Foot.{side}"
+        ankle = rig.bones[foot][0]
+        heel, toe = boss_sole(rig.meshes[foot], ankle)
+        legs.append(((f"Hip.{side}", f"Knee.{side}", foot), ankle, heel, toe, 0 if side == "L" else .5))
+
+    for index, obj in enumerate(obj for name, obj in list(rig.meshes.items()) if "curl." in name):
+        tentacles.append(tentacle_mesh(rig, obj, index))
 
     rig.finish_binding("Chest")
-
-    def move_tentacles(beat, strength_scale):
-        for i, chain in enumerate(tentacles):
-            for j, name in enumerate(chain):
-                strength = (.030 + .052*j) * strength_scale
-                angle = strength * math.sin(beat - .62*j + .81*i)
-                axis = Z if j == 0 else X
-                if j == 0 and name.startswith("Lower curl"):
-                    base = rig.base(name)
-                    rest = base.to_quaternion()
-                    lift_axis = (rest @ Y).cross(Z).normalized()
-                    rear_sweep = Quaternion(Z, .035 if ".R" in name else -.035)
-                    rotation = rear_sweep @ Quaternion(lift_axis, angle + .14) @ rest
-                    rig.set_pose(name, pose_at(base.translation, rotation))
-                else:
-                    rig.rotate(name, axis, angle)
+    color_rig(rig.armature, tentacles)
+    rig.armature["rigWorkflow"] = "Measured body joints with spline-driven tentacles baked to FK"
+    rig.tentacles = tentacles
 
     def motion(phase, moving, enraged=False):
         beat = math.tau * phase
@@ -706,6 +697,7 @@ def colossus(rig, stride, enraged_stride):
         lean = Quaternion(Y, support_lean) @ Quaternion(X, forward_lean) @ Quaternion(Z, chest_turn)
         rig.set_pose("Chest", pose_at(chest.translation, lean @ chest.to_quaternion()))
         rig.rotate("Mantle", X, .029 * math.sin(beat - .6))
+        rig.rotate("Jaw", X, (.21 if enraged else .028) + (.070 if enraged else .015)*math.sin(beat - .4))
         gait_stride = enraged_stride if enraged else stride
         for bones, center, heel, toe, offset in legs:
             u = (phase + offset) % 1
@@ -715,25 +707,32 @@ def colossus(rig, stride, enraged_stride):
             swing = .52 if enraged else (.24 if moving else .054)
             rig.rotate(shoulder, X, side * swing * math.cos(beat + .45))
             rig.rotate(elbow, X, (.25 if enraged else .055) + .075 * math.sin(beat * 2 + side))
-        move_tentacles(beat, 1.4 if enraged else (1 if moving else .75))
+            suffix = shoulder[-2:]
+            rig.rotate(f"Hand{suffix}", X, swing*.26*side*math.sin(beat - .5))
+        for chain in tentacles:
+            chain.pose(rig, "Walk" if moving else "Idle", beat,
+                       .20 if enraged else (.13 if moving else .050), 0)
 
     def float_pose(phase):
         beat = math.tau * phase
         rig.rotate("Pelvis", X, -.37 + .055 * math.cos(beat))
         rig.rotate("Chest", Y, .11 * math.sin(beat))
         rig.rotate("Mantle", X, .06 + .065 * math.sin(beat - .6))
+        rig.rotate("Jaw", X, .065 + .033*math.sin(beat - .7))
         for shoulder, elbow, side in arms:
             reach = math.sin(beat + side * .72)
             rig.rotate(shoulder, X, -1.38 - .39 * reach)
             outward = math.copysign(1, rig.bones[shoulder][0].x)
             rig.rotate_posed(shoulder, Quaternion(Z, outward * .25))
             rig.rotate(elbow, X, -.43 + .22 * reach)
+            rig.rotate(f"Hand{shoulder[-2:]}", X, .15 - .18*reach)
         for (hip, knee, foot), _, _, _, offset in legs:
             kick = beat + math.tau * offset
             rig.rotate(hip, X, .22 + .42 * math.sin(kick))
             rig.rotate(knee, X, .43 + .32 * math.sin(kick - .8))
             rig.rotate(foot, X, -.12 + .18 * math.sin(kick - 1.5))
-        move_tentacles(beat, 1.3)
+        for chain in tentacles:
+            chain.pose(rig, "Float", beat, .24, 0)
 
     return motion, float_pose
 
@@ -877,6 +876,7 @@ def boss_spawn_pose(rig, phase):
     rig.rotate("Pelvis", X, .10 * pull * (1 - stand), pelvis)
     rig.rotate("Chest", X, (.35 + .53 * pull) * (1 - stand) + .19 * impact - .20 * salute)
     rig.rotate("Mantle", X, .35 * (1 - peek) - .24 * peek * (1 - stand) - .13 * salute)
+    rig.rotate("Jaw", X, .34 * salute + .07 * pull * (1 - stand))
 
     for side, sign in (("L", -1), ("R", 1)):
         shoulder, elbow = f"Shoulder.{side}", f"Elbow.{side}"
@@ -923,13 +923,8 @@ def boss_spawn_pose(rig, phase):
             pitch = .66 * knee_on_rim * (1 - rear_step)
         plant_boss_leg(rig, (hip, knee, foot), target + rock_foot(heel, toe, pitch), pitch)
 
-    for index, name in enumerate(n for n in rig.bones if "curl." in n):
-        base = rig.base(name)
-        axis = base.to_quaternion() @ Y
-        drag = Vector((axis.x * .34, .20, -1))
-        drag.x += .075 * math.sin(phase * math.tau * 1.5 - index * .42)
-        start = base.translation
-        rig.aim(name, start, start + axis.lerp(drag.normalized(), .94 * (1 - stand)))
+    for chain in rig.tentacles:
+        chain.pose(rig, "Spawn", phase*math.tau*1.35, .065, .76*(1 - stand))
 
 
 def blend_spawn_pose(rig, idle_pose, blend):
@@ -965,23 +960,11 @@ def boss_death_pose(rig, phase):
     rig.rotate_posed("Chest", Quaternion(Y, .14 * brace - .17 * transfer)
                      @ Quaternion(X, .18 * brace - .08 * fall + .06 * impact))
     rig.rotate_posed("Mantle", Quaternion(X, .16 * fall - .17 * impact))
+    rig.rotate_posed("Jaw", Quaternion(X, .26 * fall + .073 * impact))
     rig.rotate_posed("Shoulder.R", Quaternion(X, -1.43 * reach + .12 * impact))
     rig.rotate_posed("Elbow.R", Quaternion(X, -.39 * reach))
     rig.rotate_posed("Shoulder.L", Quaternion(Y, .43 * fall) @ Quaternion(X, .21 * brace))
     rig.rotate_posed("Elbow.L", Quaternion(X, -.25 * fall + .12 * impact))
-
-    # Pull the hanging tentacles clear of the step, then fold the rest around
-    # the sides so the back plate can take the impact.
-    directions = {
-        name: rig.world(name).to_quaternion() @ Y
-        for name in rig.bones if "curl." in name
-    }
-    for name, direction in directions.items():
-        hangs_low = name.startswith(("Lower curl", "Rear mantle curl"))
-        tuck = ease(phase, .08 if hangs_low else .31, .40 if hangs_low else .66)
-        folded = Vector((direction.x, -.62, max(.16, direction.z) if hangs_low else direction.z))
-        start = rig.base(name).translation
-        rig.aim(name, start, start + direction.lerp(folded.normalized(), tuck))
 
     center = rig.world(root).translation
     rotation = Quaternion(X, -.25 * step - 1.28 * fall + .043 * impact)
@@ -1011,6 +994,11 @@ def boss_death_pose(rig, phase):
         plant_boss_leg(rig, (f"Hip.{side}", f"Knee.{side}", foot),
                        goal, foot_pitch, rotation @ -Y)
 
+    # Lower arms curl away from the feet first. The crown follows at impact.
+    for chain in rig.tentacles:
+        hangs_low = chain.names[0].startswith(("Lower curl", "Rear mantle curl"))
+        tuck = ease(phase, .08 if hangs_low else .31, .40 if hangs_low else .70)
+        chain.pose(rig, "Death", phase*math.tau*.75, .050*(1 - tuck), .80*tuck)
     rig.land(root, .003, only_if_below=True)
 
 
@@ -1048,10 +1036,9 @@ def death_pose(rig, slug, idle, phase):
     rig.land(root, clearance)
 
 
-def build(source, target, slug):
-    title, expected, move, frames, stride, axis = SPECS[slug]
+def build_loaded_scene(target, slug):
+    title, budget, move, frames, stride, axis = SPECS[slug]
     enraged_frames, enraged_stride = ENRAGED_GAITS[slug]
-    bpy.ops.wm.open_mainfile(filepath=str(source))
     scene = bpy.context.scene
     collection = bpy.data.collections[f"{title} | Model"]
     rig = EnemyRig(collection, title.title(), stride, axis)
@@ -1078,7 +1065,8 @@ def build(source, target, slug):
     else:
         entrance = lambda u: spawn_pose(rig, slug, animate, u, idle_pose)
     rig.bake("Spawn", SPAWN_FRAMES[slug], entrance)
-    assert triangle_count(rig.meshes.values()) == expected
+    triangles = triangle_count(rig.meshes.values())
+    assert (triangles <= budget if slug == "abyssal-colossus" else triangles == budget), triangles
     assert all(obj in collection.objects[:] for obj in scene.objects if obj.type == "MESH")
     assert len({slot.material for obj in rig.meshes.values() for slot in obj.material_slots}) == 1
     animation = armature.animation_data
@@ -1105,7 +1093,7 @@ def build(source, target, slug):
     bpy.ops.object.join()
     export = bpy.context.view_layer.objects.active
     export.name = f"{title.title()} skin"
-    assert triangle_count([export]) == expected
+    assert triangle_count([export]) == triangles
     armature.select_set(True)
     bpy.ops.export_scene.gltf(
         filepath=str(target / f"{slug}.glb"), export_format="GLB",
@@ -1120,7 +1108,7 @@ def build(source, target, slug):
     bpy.context.view_layer.objects.active = armature
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(target / f"{slug}.blend"), compress=True)
-    print(json.dumps({"enemy": slug, "triangles": expected, "bones": len(rig.bones),
+    print(json.dumps({"enemy": slug, "triangles": triangles, "bones": len(rig.bones),
                       "clips": [move, "Enraged", "Idle", "Death", "Float", "Spawn"], "max_foot_error_m": round(max_foot_error, 5)}))
 
 
@@ -1133,7 +1121,8 @@ def main():
     for slug in [args.enemy] if args.enemy else SPECS:
         target = args.output.resolve() / slug
         target.mkdir(parents=True, exist_ok=True)
-        build(assets / slug / f"{slug}.blend", target, slug)
+        bpy.ops.wm.open_mainfile(filepath=str(assets / slug / f"{slug}.blend"))
+        build_loaded_scene(target, slug)
 
 
 if __name__ == "__main__":

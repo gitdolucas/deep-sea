@@ -1,3 +1,4 @@
+import "../analytics.js";
 import { catalog, supplyCardMedia, type CatalogEntry } from "./catalog.js";
 import { enemyDossier } from "./enemy-dossier.js";
 

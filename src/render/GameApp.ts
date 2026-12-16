@@ -5,7 +5,7 @@ import { ENEMY_VARIANTS, type EnemyVariantKey } from "../game/enemy-variants.js"
 import type { MapDocument } from "../game/map-types.js";
 import type { TutorialObjective } from "../game/tutorial-objectives.js";
 import type { EnemyKill, KillShellPop } from "../game/kill-shell-pop.js";
-import { GameSession, type GameOutcome, type MatchStats } from "../game/game-session.js";
+import { GameSession, type DefenseAction, type GameOutcome, type MatchStats } from "../game/game-session.js";
 import { AREA_SUPPLY_RADIUS_TILES, isInSupplyArea, type AreaSupplyCardId, type SupplyCardId, type SupplyCardImpact } from "../game/supply-cards.js";
 import type { CampaignSupplies, MissionShellReward } from "./campaign-supplies.js";
 import { SupplyCardsUi } from "./supply-cards-ui.js";
@@ -378,6 +378,7 @@ export type MissionEndNavigation = {
     tutorialComplete: boolean;
     reward: Promise<MissionShellReward | null>;
   };
+  onResult?: (outcome: Exclude<GameOutcome, "playing">, defenseActions: readonly DefenseAction[]) => void;
   openShop?: () => void;
   supplyCard?: { id: SupplyCardId; supplies: CampaignSupplies };
   returnToDescent?: boolean;
@@ -445,6 +446,7 @@ export class GameApp {
   private readonly mapBoardIntroScratchB = new THREE.Vector3();
   /** Previous session outcome for one-shot lose SFX in {@link updateUiState}. */
   private lastUiOutcome: GameOutcome | null = null;
+  private missionResultReported = false;
   private readonly rangePreviewGroup = new THREE.Group();
   /** Semi-transparent tile tint while placing (blue = legal + affordable, red = blocked or broke). */
   private readonly placementFootprintGroup = new THREE.Group();
@@ -4763,6 +4765,10 @@ export class GameApp {
 
   private updateUiState(): void {
     const out = this.session.getOutcome();
+    if (out !== "playing" && !this.missionResultReported && this.missionEndNav?.onResult) {
+      this.missionResultReported = true;
+      this.missionEndNav.onResult(out, this.session.getDefenseActions());
+    }
     if (out === "win" && !this.victory && this.missionEndNav?.onVictory) {
       this.victory = this.missionEndNav.onVictory(this.session.economy.getShells());
     }

@@ -1,3 +1,4 @@
+import { logLevelResult } from "../analytics.js";
 import { ARMOR_TRIAL_MAP } from "../game/armor-trial-map.js";
 import { CRACA_DEMO_MAP } from "../game/craca-demo-map.js";
 import { validateMapDocument } from "../game/map-validation.js";
@@ -257,6 +258,9 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: 
     },
     menu: () => showMainMenu(),
     hasNextMap: hasNext,
+    onResult: campaign ? (outcome, defenseActions) => {
+      logLevelResult(doc.id, activeTrail, outcome, defenseActions);
+    } : undefined,
     onVictory: campaign ? (shellsLeft) => {
       markMissionCleared(doc.id);
       updateTrailLinks(loadClearedMissions());

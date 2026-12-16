@@ -19,8 +19,9 @@ import {
 } from "../game/enemy-stats.js";
 import { ENEMY_VARIANTS } from "../game/enemy-variants.js";
 import { AREA_SUPPLY_RADIUS_TILES, SUPPLY_CARDS, SUPPLY_CARD_IDS, type SupplyCardId } from "../game/supply-cards.js";
-import { ENEMY_TYPE_KEYS, type DefenseLevel, type DefenseTypeKey, type EnemyTypeKey } from "../game/types.js";
+import type { DefenseLevel, DefenseTypeKey } from "../game/types.js";
 import { enemyPortraitSrc } from "../render/enemy-portraits.js";
+import { previewEnemyTypes, type PreviewEnemyType } from "./preview-enemies.js";
 
 import arcSpine from "../../assets/defenses/arc-spine/halo/arc-spine-halo-inventory.png";
 import bubbleShotgun from "../../assets/defenses/bubble-shotgun/craca/bubble-shotgun-craca-inventory.png";
@@ -34,7 +35,7 @@ export type PreviewDefenseType = Exclude<DefenseTypeKey, "ink_veil">;
 
 export type CatalogEntry = {
   name: string;
-  enemyType?: EnemyTypeKey;
+  enemyType?: PreviewEnemyType;
   defenseType?: PreviewDefenseType;
   supplyCard?: { id: SupplyCardId; instructions: string };
   role: string;
@@ -54,15 +55,13 @@ const percent = (value: number) => `${number(value * 100)}%`;
 const shells = (value: number) => `${number(value)} ${value === 1 ? "shell" : "shells"}`;
 export const supplyCardMedia = `${import.meta.env.BASE_URL}assets/supply-cards/`;
 
-const enemyCopy: Record<EnemyTypeKey, [role: string, description: string]> = {
+const enemyCopy: Record<PreviewEnemyType, [role: string, description: string]> = {
   stoneclaw: ["Swarm", "Rock-shelled crabs advance in groups. Hit several at once with bubbles or chain lightning."],
   razoreel: ["Fast attacker", "This fast eel crosses undefended stretches in seconds. Slow it down and concentrate your fire."],
   abyssal_colossus: ["Boss", "A giant made of corrupted stone. Keep up steady fire before it reaches the Citadel."],
-  skeleton_corsair: ["Pirate", "An undead member of the sunken crew. Place defenses where it will stay in range the longest."],
-  abyssal_captain: ["Pirate", "The captain rose from the wreck. It moves slowly and has enough health to withstand isolated defenses."],
 };
 
-const enemies = ENEMY_TYPE_KEYS.map((type): CatalogEntry => {
+const enemies = previewEnemyTypes.map((type): CatalogEntry => {
   const [role, description] = enemyCopy[type];
   return {
     name: ENEMY_VARIANTS[type].standard.name,

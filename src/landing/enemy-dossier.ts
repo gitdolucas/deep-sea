@@ -1,8 +1,8 @@
 import { ENEMY_BASE_SPEED_TILES_PER_SEC, ENEMY_ENTRANCE_SECONDS } from "../game/enemy-stats.js";
 import { ENEMY_VARIANT_KEYS, ENEMY_VARIANTS, enemySpawnStats } from "../game/enemy-variants.js";
-import type { EnemyTypeKey } from "../game/types.js";
+import type { PreviewEnemyType } from "./preview-enemies.js";
 
-const media = import.meta.glob<string>("../../docs/enemies/media/*/*.{gif,webp}", {
+const media = import.meta.glob<string>("../../docs/enemies/media/{stoneclaw,razoreel,abyssal-colossus}/*.{gif,webp}", {
   eager: true,
   query: "?url",
   import: "default",
@@ -19,16 +19,14 @@ const clips = {
 } as const;
 type Clip = keyof typeof clips;
 
-const durations: Record<EnemyTypeKey, Partial<Record<Exclude<Clip, "spawn">, number>>> = {
+const durations: Record<PreviewEnemyType, Partial<Record<Exclude<Clip, "spawn">, number>>> = {
   stoneclaw: { idle: 2.5, walk: 1, float: 1.75, enraged: 0.75, death: 1.167 },
   razoreel: { idle: 2.5, swim: 1.25, float: 2, enraged: 0.833, death: 1.25 },
   abyssal_colossus: { idle: 2.5, walk: 1.5, float: 2.5, enraged: 1, death: 2 },
-  skeleton_corsair: { idle: 2.333, walk: 1.083, enraged: 1, death: 1.583 },
-  abyssal_captain: { idle: 2.333, walk: 1.25, enraged: 1, death: 1.583 },
 };
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
 
-function asset(type: EnemyTypeKey, file: string): string | undefined {
+function asset(type: PreviewEnemyType, file: string): string | undefined {
   return media[`../../docs/enemies/media/${type.replaceAll("_", "-")}/${file}`];
 }
 
@@ -42,7 +40,7 @@ function section(title: string): HTMLElement {
   return root;
 }
 
-function variantTable(type: EnemyTypeKey): HTMLTableElement {
+function variantTable(type: PreviewEnemyType): HTMLTableElement {
   const table = document.createElement("table");
   table.className = "detail__tiers enemy-dossier__variants";
   table.createCaption().textContent = "Stats with 1× wave multipliers.";
@@ -79,7 +77,7 @@ function variantTable(type: EnemyTypeKey): HTMLTableElement {
   return table;
 }
 
-function armorSection(type: EnemyTypeKey): HTMLElement {
+function armorSection(type: PreviewEnemyType): HTMLElement {
   const root = section("Armor");
   const text = document.createElement("p");
   text.textContent = "Armor absorbs damage before health. The hit that breaks the armor deals any leftover damage to the enemy and enrages it.";
@@ -103,7 +101,7 @@ function armorSection(type: EnemyTypeKey): HTMLElement {
   return root;
 }
 
-function animationSection(type: EnemyTypeKey, poster: string): HTMLElement {
+function animationSection(type: PreviewEnemyType, poster: string): HTMLElement {
   const root = section("Animations");
   const controls = document.createElement("div");
   controls.className = "enemy-dossier__controls";
@@ -145,7 +143,7 @@ function animationSection(type: EnemyTypeKey, poster: string): HTMLElement {
   return root;
 }
 
-export function enemyDossier(type: EnemyTypeKey, poster: string): HTMLElement[] {
+export function enemyDossier(type: PreviewEnemyType, poster: string): HTMLElement[] {
   const variants = section("Variants");
   variants.append(variantTable(type));
   return [variants, armorSection(type), animationSection(type, poster)];

@@ -58,8 +58,8 @@ test("each supply sheet applies its card on the 3D board and releases the canvas
 
   const cards = [
     ["Citadel Repair", "5 HP", /\+5 HP · 15\/20 HP/],
-    ["Armor Break", "100% of remaining armor", /5 enemies lost their armor/],
-    ["Freeze", "50%", /8 enemies frozen/],
+    ["Armor Break", "100% of remaining armor", /3 enemies lost their armor/],
+    ["Freeze", "50%", /5 enemies frozen/],
     ["Defense Boost", "+1 level", /2 defenses upgraded/],
   ] as const;
   for (const [name, stat, afterCast] of cards) {
@@ -115,24 +115,10 @@ test("the Razoreel preview responds to the pointer and releases its canvas on cl
   await expect(page.locator("#enemy-preview canvas")).toHaveCount(0);
 });
 
-test("pirate spawn GIFs report the full in-game entrance time", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("the enemy catalog shows only Stoneclaw, Razoreel and Abyssal Colossus", async ({ page }) => {
   await page.goto("/");
-  for (const [name, duration] of [["Skeleton Corsair", "2 s"], ["Abyssal Captain", "2.5 s"]]) {
-    await page.getByRole("button", { name: new RegExp(name) }).click();
-    const sheet = page.getByRole("dialog", { name });
-    await sheet.getByRole("combobox", { name: "Enemy animation" }).selectOption("spawn");
-    await sheet.getByRole("button", { name: "Play GIF" }).click();
-    const image = sheet.getByRole("img", { name: `${name} — Spawn` });
-    await expect(image).toHaveAttribute("src", /spawn.*\.gif/);
-    expect(await image.evaluate(async (gif: HTMLImageElement) => {
-      await gif.decode();
-      return [gif.naturalWidth, gif.naturalHeight];
-    })).toEqual([352, 264]);
-    await expect(sheet.getByText(`Spawn · ${duration}`, { exact: true })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
-  }
+  const enemies = page.getByRole("region", { name: "Enemies" });
+  await expect(enemies.getByRole("listitem")).toHaveText([/Stoneclaw/, /Razoreel/, /Abyssal Colossus/]);
 });
 
 test("defense previews idle, then attack on the card and in the technical sheet", async ({ page }) => {

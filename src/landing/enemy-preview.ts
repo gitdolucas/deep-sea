@@ -4,7 +4,6 @@ import { ENEMY_VARIANT_KEYS, ENEMY_VARIANTS } from "../game/enemy-variants.js";
 import { classifyMapCellSurface, createMapCellSurfaceContext } from "../game/map-cell-surface.js";
 import { MINIMAL_MAP_DOCUMENT } from "../game/minimal-map-document.js";
 import type { MapDocument } from "../game/map-types.js";
-import type { EnemyTypeKey } from "../game/types.js";
 import { MAP_TILE_SURFACE_Y, mapGridOrigin } from "../render/board.js";
 import {
   createEnemyModel,
@@ -25,6 +24,7 @@ import {
 import { createPreviewEel } from "../render/preview-eel.js";
 import { createModelHull, pickupTouchesCollider, previewCollision, type PreviewCollider } from "./preview-collisions.js";
 import { ARMOR_DURATION_SEC, createArmorPickups, PICKUP_RADIUS } from "./preview-armor.js";
+import type { PreviewEnemyType } from "./preview-enemies.js";
 
 const TERRAIN: MapDocument = {
   ...MINIMAL_MAP_DOCUMENT,
@@ -209,7 +209,7 @@ function contactMaterial(): THREE.MeshBasicMaterial {
 
 export async function mountEnemyPreview(
   host: HTMLElement,
-  type: EnemyTypeKey,
+  type: PreviewEnemyType,
   signal: AbortSignal,
   onContextLost: () => void,
 ): Promise<boolean> {
@@ -245,7 +245,7 @@ export async function mountEnemyPreview(
   const pack = variants.length > 1
     ? variants.flatMap((variant) => [variant, variant])
     : Array.from({ length: 10 }, () => variants[0] ?? "standard");
-  const displayScale = type === "abyssal_colossus" ? 0.86 : type === "abyssal_captain" ? 1.22 : 1;
+  const displayScale = type === "abyssal_colossus" ? 0.86 : 1;
   const followers = pack.map((variant, i): Follower => {
     const profile = ENEMY_VARIANTS[type][variant];
     const { model, motion } = createEnemyModel(asset, true);

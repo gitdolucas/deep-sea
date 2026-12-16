@@ -1,7 +1,8 @@
 import { ENEMY_ENTRANCE_SECONDS } from "../game/enemy-stats.js";
 import type { MapDocument, PathDefinition, WaveGroupDefinition } from "../game/map-types.js";
 import type { SupplyCardId } from "../game/supply-cards.js";
-import { ENEMY_TYPE_KEYS, type GridPos } from "../game/types.js";
+import type { GridPos } from "../game/types.js";
+import { previewEnemyTypes } from "./preview-enemies.js";
 
 export const SUPPLY_PREVIEW_CENTER: GridPos = [4, 3];
 export const SUPPLY_PREVIEW_ORBIT_RADIUS = 1.92;
@@ -13,14 +14,14 @@ export function supplyPreviewMap(card: SupplyCardId): MapDocument {
   const castle: GridPos = repair ? SUPPLY_PREVIEW_CENTER : [7, 5];
   const entry: GridPos = [0, 5];
   const route: PathDefinition = { id: "channel", waypoints: [entry, [2, 5], [2, 4], [6, 4], [6, 5], castle] };
-  const groups: WaveGroupDefinition[] = hasMobs ? ENEMY_TYPE_KEYS.map((enemyType) => ({
+  const groups: WaveGroupDefinition[] = hasMobs ? previewEnemyTypes.map((enemyType) => ({
     enemyType,
     armored: armor,
     spawnId: route.id,
     pathId: route.id,
     interval: 0,
     delay: 0,
-    count: !armor && (enemyType === "stoneclaw" || enemyType === "razoreel" || enemyType === "skeleton_corsair") ? 2 : 1,
+    count: !armor && (enemyType === "stoneclaw" || enemyType === "razoreel") ? 2 : 1,
     hpMultiplier: 1,
     // Scripted movement keeps enemies on the interactive stage after spawning.
     speedMultiplier: 0,

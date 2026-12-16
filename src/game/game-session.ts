@@ -61,6 +61,10 @@ import {
 
 export type GameOutcome = "playing" | "win" | "lose";
 
+export type DefenseAction = Pick<DefenseSnapshot, "type" | "position" | "level"> & {
+  action: "place" | "upgrade";
+};
+
 export type MatchStats = {
   damageDealt: number;
   shellsSpent: number;
@@ -100,6 +104,7 @@ export class GameSession {
   private defenseCooldowns = new Map<string, number>();
   private nextEnemyId = 1;
   private outcome: GameOutcome = "playing";
+  private readonly defenseActions: DefenseAction[] = [];
   private supplyCardImpacts: SupplyCardImpact[] = [];
   private frozenGround?: FrozenGround;
   private readonly matchStats: MatchStats = {
@@ -190,6 +195,10 @@ export class GameSession {
 
   getMatchStats(): Readonly<MatchStats> {
     return { ...this.matchStats };
+  }
+
+  getDefenseActions(): readonly DefenseAction[] {
+    return this.defenseActions;
   }
 
   hasFailedTutorial(): boolean {
@@ -466,6 +475,7 @@ export class GameSession {
     }
     this.matchStats.shellsSpent += cost;
     this.matchStats.defensesBuilt++;
+    this.defenseActions.push({ action: "place", type, position: [...position], level: 1 });
     this.recordDefenseCredit(defense, buildCostL1(type) - cost);
     this.tutorial?.record("build", defense);
     return true;
@@ -496,6 +506,7 @@ export class GameSession {
     this.matchStats.shellsSpent += cost;
     this.matchStats.upgrades++;
     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
+    this.defenseActions.push({ action: "upgrade", type: after.type, position: [...after.position], level: after.level });
     this.recordDefenseCredit(after, normalCost - cost);
     this.defenseCooldowns.set(
       defenseId,
