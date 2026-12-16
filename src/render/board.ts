@@ -97,6 +97,19 @@ export function createMapGroundFog(doc: MapDocument): THREE.Fog {
 const CELL_BOX = new THREE.BoxGeometry(1, 0.055, 1);
 const TOP_CAP_OFFSET = 0.002;
 const TOP_PLANE = new THREE.PlaneGeometry(1, 1);
+const PILLAR_TOP = (() => {
+  const geometry = TOP_PLANE.clone();
+  const uv = geometry.getAttribute("uv");
+  // Match the sand-a GLB's top UVs so the atlas's other surfaces stay off the cap.
+  const atlasSize = 512;
+  const inset = 8.5 / atlasSize;
+  const sandEnd = 335.5 / atlasSize;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, THREE.MathUtils.lerp(inset, 1 - inset, uv.getX(i)),
+      THREE.MathUtils.lerp(sandEnd, inset, uv.getY(i)));
+  }
+  return geometry;
+})();
 export const MAP_TILE_SURFACE_Y = CELL_BOX.parameters.height + TOP_CAP_OFFSET;
 export const MAP_SAND_SURFACE_Y = MAP_TILE_SURFACE_Y - MAP_SAND_BORDER.drop;
 const PICK_ONLY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
@@ -338,8 +351,9 @@ export function buildMapBoard(
         }
         modelTiles.set(cell, tile);
       } else if (!ramp) {
-        const topMaterial = rock && pillarTopMaterial ? pillarTopMaterial : topMaterialFor(floor);
-        const topCap = new THREE.Mesh(spawn ? SPAWN_CAP : TOP_PLANE, topMaterial);
+        const pillarArt = rock && pillarTopMaterial;
+        const capGeometry = spawn ? SPAWN_CAP : pillarArt ? PILLAR_TOP : TOP_PLANE;
+        const topCap = new THREE.Mesh(capGeometry, pillarArt || topMaterialFor(floor));
         topCap.name = "cell_top_cap";
         topCap.rotation.x = -Math.PI / 2;
         topCap.position.y = halfLift + TOP_CAP_OFFSET;
