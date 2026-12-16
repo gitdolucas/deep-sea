@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { GameApp } from "./GameApp.js";
 import { mapGridOrigin } from "./board.js";
+import { LoreIntroBattle } from "./lore-intro-battle.js";
 import { sampleLoreCamera } from "./lore-intro-camera.js";
-import { createLoreMurk, createLoreOcean } from "./lore-intro-ocean.js";
+import { createLoreOcean } from "./lore-intro-ocean.js";
 import { LORE_MAP } from "./lore-intro-scenario.js";
 import { createLoreStaging } from "./lore-intro-staging.js";
 import { LORE_BEATS, LORE_END, LORE_SURFACE_START, LORE_WAVE_START } from "./lore-intro-timeline.js";
@@ -21,23 +22,29 @@ export async function playLoreScene(
 ): Promise<(() => void) | undefined> {
   const assets = await loadSceneAssets(LORE_MAP.waves, [], LORE_MAP.decorations);
   if (signal.aborted) return;
-  const app = new GameApp({ ...LORE_MAP, defenses: [] }, mount, null, ...assets, { width: 1, height: 1 });
+  const battle = new LoreIntroBattle();
+  const app = new GameApp({ ...LORE_MAP, defenses: [] }, mount, null, ...assets, {
+    width: 1,
+    height: 1,
+    gameplayEffects: true,
+  });
   const camera = new THREE.PerspectiveCamera(50, 1, .045, 145);
   const origin = mapGridOrigin(LORE_MAP);
   const [, , , , , tileModels] = assets;
   const staging = createLoreStaging(tileModels);
-  const murk = createLoreMurk();
   const ocean = createLoreOcean();
-  const pollution = new THREE.Color(0x244943);
+  const shallows = new THREE.Color(0x263f4e);
   const deep = new THREE.Color(0x071d2c);
   const trench = new THREE.Color(0x081827);
-  const fog = new THREE.Fog(pollution, .3, 8);
+  const fog = new THREE.Fog(shallows, .8, 10);
   const skyColor = new THREE.Color();
   const listeners = new AbortController();
   const canvas = mount.querySelector("canvas")!;
   let viewportWidth = 0;
   let viewportHeight = 0;
+  // The camera rail can pause while combat and scene effects keep running.
   let time = 0;
+  let elapsed = 0;
   let lastFrame: number | undefined;
   let frame = 0;
   let disposed = false;
@@ -54,27 +61,22 @@ export async function playLoreScene(
     app.resizeCapture(Math.max(1, Math.round(width * pixelScale)), Math.max(1, Math.round(height * pixelScale)));
   }
 
-  function aimCamera(): void {
-    sampleLoreCamera(camera, origin, time);
-  }
-
   function stage(scene: THREE.Scene, defenses: ReadonlyMap<string, { root: THREE.Group }>): void {
     if (!installed) {
-      scene.add(staging.root, ocean.mesh, murk.mesh);
+      scene.add(staging.root, ocean.mesh);
       scene.background = skyColor;
       scene.fog = fog;
       installed = true;
     }
     const clear = smoothstep01(time / 6.2);
     const approachToSurface = smoothstep01((time - LORE_SURFACE_START) / 2.2);
-    const battle = smoothstep01((time - LORE_WAVE_START) / 2);
-    fog.near = THREE.MathUtils.lerp(.35, 6.5, clear);
-    fog.far = THREE.MathUtils.lerp(7, 42, clear);
-    fog.color.copy(pollution).lerp(deep, clear).lerp(trench, battle);
+    const battleLight = smoothstep01((time - LORE_WAVE_START) / 2);
+    fog.near = THREE.MathUtils.lerp(.8, 6.5, clear);
+    fog.far = THREE.MathUtils.lerp(10, 42, clear);
+    fog.color.copy(shallows).lerp(deep, clear).lerp(trench, battleLight);
     skyColor.copy(fog.color);
-    ocean.update(camera, time, approachToSurface, skyColor);
-    murk.update(time);
-    staging.update(time, defenses);
+    ocean.update(camera, elapsed, approachToSurface, skyColor);
+    staging.update(elapsed, defenses);
   }
 
   function dispose(): void {
@@ -83,7 +85,6 @@ export async function playLoreScene(
     cancelAnimationFrame(frame);
     listeners.abort();
     staging.dispose();
-    murk.dispose();
     ocean.dispose();
     app.dispose();
   }
@@ -98,12 +99,17 @@ export async function playLoreScene(
     if (signal.aborted) return;
     const dt = lastFrame === undefined ? 0 : Math.min((now - lastFrame) / 1000, MAX_FRAME_SEC);
     lastFrame = now;
-    time = Math.min(time + dt, LORE_END);
+    elapsed += dt;
     try {
       sizeCamera();
-      staging.placeDefenses(time, app.session.map);
-      app.captureFrame(dt, camera, aimCamera, stage);
-      onFrame(time, LORE_BEATS.find(({ end }) => time < end)!.id);
+      staging.placeDefenses(elapsed, app.session.map);
+      app.captureFrame(dt, camera, () => {
+        battle.update(app.session, elapsed);
+        const holdTime = time <= LORE_SURFACE_START && app.session.getOutcome() === "playing" ? battle.cameraHoldTime() : undefined;
+        time = Math.min(time + dt, holdTime ?? LORE_END);
+        sampleLoreCamera(camera, origin, time);
+      }, stage);
+      onFrame(time, LORE_BEATS.find(({ end }) => time <= end)!.id);
     } catch (error) {
       fail(error);
       return;

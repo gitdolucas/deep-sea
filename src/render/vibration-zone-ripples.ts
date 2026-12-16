@@ -117,6 +117,7 @@ export class VibrationZoneRipples {
   private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private count = 0;
   private dirty = false;
+  private lastVisiblePulse = -1;
 
   constructor(scene: THREE.Scene) {
     const material = new THREE.ShaderMaterial({
@@ -165,11 +166,16 @@ export class VibrationZoneRipples {
     }
   }
 
-  update(elapsedSec: number, visible = true): void {
+  update(elapsedSec: number, visible = true): boolean {
     const sinceFirstStomp = elapsedSec - VIBRATION_GONG_STOMP_SEC;
     const age = sinceFirstStomp % VIBRATION_GONG_IDLE_SEC;
     this.age.value = age;
     this.mesh.visible = visible && this.count > 0 && age > 0 && age < TRAVEL_SEC + ECHO_DELAY_SEC;
+    if (!this.mesh.visible) return false;
+    const pulse = Math.floor(sinceFirstStomp / VIBRATION_GONG_IDLE_SEC);
+    if (pulse === this.lastVisiblePulse) return false;
+    this.lastVisiblePulse = pulse;
+    return true;
   }
 
   dispose(): void {

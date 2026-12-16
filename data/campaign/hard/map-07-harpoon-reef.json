@@ -174,7 +174,7 @@
     {"type": "shell_pile", "position": [20.5, 0, 18.5], "rotation": 20, "scale": 1.1},
     {"type": "kelp_cluster", "position": [23.5, 0, 19.5], "rotation": 284, "scale": 0.98},
     { "type": "subsea_christmas_tree", "position": [3, 0, 1], "rotation": 310, "scale": 1, "size": 3 },
-    { "type": "whale_fall", "position": [16, 0, 17], "rotation": 350, "scale": 1, "size": 2 },
+    { "type": "lost_toys", "position": [16, 0, 17], "rotation": 350, "scale": 1, "size": 2 },
     { "type": "sunken_treasures", "position": [0, 0, 11], "rotation": 330, "scale": 1, "size": 2 },
     { "type": "coral_reef", "position": [18, 0, 1], "rotation": 335, "scale": 1, "size": 3 }
   ]

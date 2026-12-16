@@ -550,7 +550,7 @@
       "rotation": 90,
       "scale": 1
     },
-    { "type": "shipwreck", "position": [0, 0, 13], "rotation": 175, "scale": 0.97, "size": 2 },
+    { "type": "black_garbage_bags", "position": [0, 0, 13], "rotation": 175, "scale": 0.97, "size": 2 },
     { "type": "coral_reef", "position": [3, 0, 1], "rotation": 335, "scale": 1, "size": 2 }
   ]
 }

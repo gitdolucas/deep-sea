@@ -137,62 +137,67 @@ export function createLoreOcean() {
 }
 
 const MURK_VERTEX = /* glsl */ `
-varying vec2 vGround;
+varying vec2 vUv;
 
 void main() {
-  vec4 world = modelMatrix * vec4(position, 1.);
-  vGround = world.xz;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }
 `;
 
 const MURK_FRAGMENT = /* glsl */ `
 uniform float uTime;
-uniform float uGate;
-uniform float uWave;
-varying vec2 vGround;
+uniform float uOpacity;
+varying vec2 vUv;
 
 void main() {
-  vec2 p = vGround;
-  vec2 turbulence = vec2(sin(p.y * 2.7 + uTime * 1.2) * .19, sin(p.x * 2.2 - uTime * .8) * .31);
-  p += turbulence;
-  vec2 gate = (p - vec2(-.28, 6.65)) / vec2(2.8, 1.45);
-  float wash = (1. - smoothstep(.29, 1.12, length(gate))) * uGate;
-  vec2 left = (p - vec2(-5.1 + uWave * .36, -.55 + uWave * .38)) / vec2(2.3 + uWave * .33, 1.23 + uWave * .26);
-  vec2 right = (p - vec2(5.55 - uWave * .28, -1.4 + uWave * .36)) / vec2(1.8 + uWave * .27, 1.36 + uWave * .22);
-  float seep = (1. - smoothstep(.27, 1.1, min(length(left), length(right)))) * smoothstep(0., 2.1, uWave);
-  float eddies = .5 + .5 * sin(3.1 * p.x + 2. * p.y + sin(3.5 * p.y + uTime));
-  vec3 color = mix(vec3(.023, .06, .033), vec3(.14, .23, .053), eddies);
-  gl_FragColor = vec4(color, max(wash * .63, seep * .78) * (.7 + .3 * eddies));
+  vec2 p = vUv * 2. - 1.;
+  float edge = length(p);
+  float drift = sin(3. * p.y + uTime * .7) + .5 * sin(4. * p.x - uTime * .55);
+  float wisps = .5 + .5 * sin(4. * p.x + 3. * p.y + drift);
+  float coverage = 1. - smoothstep(.14, .96, edge + .09 * drift);
+  coverage *= 1. - smoothstep(.77, 1., edge);
+  vec3 color = mix(vec3(.043, .077, .052), vec3(.15, .25, .085), wisps);
+  gl_FragColor = vec4(color, uOpacity * coverage * (.6 + .4 * wisps));
   #include <colorspace_fragment>
 }
 `;
 
-export function createLoreMurk() {
-  const geometry = new THREE.PlaneGeometry(18, 20);
-  const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uGate: { value: 0 }, uWave: { value: 0 } },
-    vertexShader: MURK_VERTEX,
-    fragmentShader: MURK_FRAGMENT,
-    transparent: true,
-    depthWrite: false,
+export function createLoreSpawnMurk(spawns: readonly { position: THREE.Vector3; start: number }[]) {
+  const root = new THREE.Group();
+  root.name = "lore_spawn_murk";
+  const geometry = new THREE.PlaneGeometry(3.25, 2.55);
+  const plumes = spawns.map(({ position, start }) => {
+    const material = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
+      vertexShader: MURK_VERTEX,
+      fragmentShader: MURK_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.copy(position).y += .07;
+    mesh.renderOrder = 2;
+    mesh.visible = false;
+    root.add(mesh);
+    return { mesh, start };
   });
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = .124;
-  mesh.renderOrder = 2;
   return {
-    mesh,
+    root,
     update(time: number) {
-      material.uniforms.uTime.value = time;
-      material.uniforms.uGate.value = 1 - THREE.MathUtils.smoothstep(time, 6, 9);
-      material.uniforms.uWave.value = Math.max(0, time - LORE_WAVE_START);
-      mesh.visible = time < 9 || time >= LORE_WAVE_START;
+      const wave = THREE.MathUtils.smoothstep(time, LORE_WAVE_START, LORE_WAVE_START + 2.1);
+      for (const { mesh, start } of plumes) {
+        const reveal = THREE.MathUtils.smoothstep(time, start, start + 1.5);
+        mesh.visible = reveal > 0;
+        mesh.material.uniforms.uTime.value = time - start;
+        mesh.material.uniforms.uOpacity.value = reveal * (.17 + .11 * wave);
+      }
     },
     dispose() {
-      mesh.removeFromParent();
+      root.removeFromParent();
       geometry.dispose();
-      material.dispose();
+      for (const { mesh } of plumes) mesh.material.dispose();
     },
   };
 }

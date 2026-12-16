@@ -353,6 +353,6 @@
     { "type": "shipwreck", "position": [21, 0, 18], "rotation": 290, "scale": 1, "size": 2 },
     { "type": "submarine_wreck", "position": [8, 0, 1], "rotation": 205, "scale": 0.97, "size": 2 },
     { "type": "plane_wreck", "position": [0, 0, 4], "rotation": 330, "scale": 1, "size": 3 },
-    { "type": "coral_reef", "position": [10, 0, 21], "rotation": 325, "scale": 1, "size": 2 }
+    { "type": "buried_shipping_container", "position": [10, 0, 21], "rotation": 325, "scale": 1, "size": 2 }
   ]
 }

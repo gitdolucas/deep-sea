@@ -249,7 +249,7 @@
     {"type": "anemone", "position": [25.5, 0, 23.5], "rotation": 304, "scale": 0.9},
     {"type": "anemone", "position": [27.5, 0, 23.5], "rotation": 194, "scale": 0.94},
     { "type": "submarine_wreck", "position": [14, 0, 20], "rotation": 315, "scale": 1, "size": 3 },
-    { "type": "sunken_barrel_cluster", "position": [3, 0, 2], "rotation": 350, "scale": 1, "size": 2 },
+    { "type": "discarded_bottles", "position": [3, 0, 2], "rotation": 350, "scale": 1, "size": 2 },
     { "type": "shipwreck", "position": [3, 0, 15], "rotation": 330, "scale": 1, "size": 2 },
     { "type": "whale_fall", "position": [17, 0, 7], "rotation": 45, "scale": 0.94, "size": 3 },
     { "type": "subsea_christmas_tree", "position": [24, 0, 0], "rotation": 285, "scale": 1, "size": 2 }

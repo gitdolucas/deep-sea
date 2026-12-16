@@ -160,7 +160,7 @@
     {"type": "kelp_cluster", "position": [24.5, 0, 18.5], "rotation": 333, "scale": 0.85},
     { "type": "coral_reef", "position": [1, 0, 14], "rotation": 300, "scale": 1, "size": 3 },
     { "type": "shipwreck", "position": [14, 0, 1], "rotation": 355, "scale": 1, "size": 2 },
-    { "type": "submarine_wreck", "position": [22, 0, 18], "rotation": 325, "scale": 1, "size": 2 },
+    { "type": "old_bicycles", "position": [22, 0, 18], "rotation": 325, "scale": 1, "size": 2 },
     { "type": "whale_fall", "position": [0, 0, 2], "rotation": 185, "scale": 0.97, "size": 3 },
     { "type": "sunken_treasures", "position": [6, 0, 18], "rotation": 345, "scale": 1, "size": 2 }
   ]

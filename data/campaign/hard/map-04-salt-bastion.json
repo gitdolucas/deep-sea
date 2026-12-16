@@ -165,7 +165,7 @@
     {"type": "coral_branch", "position": [21.5, 0, 18.5], "rotation": 182, "scale": 0.82},
     { "type": "coral_reef", "position": [1, 0, 8], "rotation": 215, "scale": 0.97, "size": 3 },
     { "type": "subsea_christmas_tree", "position": [18, 0, 15], "rotation": 315, "scale": 1, "size": 2 },
-    { "type": "sunken_barrel_cluster", "position": [16, 0, 2], "rotation": 180, "scale": 0.97, "size": 2 },
+    { "type": "metal_trash_cans", "position": [16, 0, 2], "rotation": 180, "scale": 0.97, "size": 2 },
     { "type": "shipwreck", "position": [13, 0, 15], "rotation": 330, "scale": 1, "size": 3 }
   ]
 }

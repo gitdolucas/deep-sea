@@ -232,7 +232,7 @@
     {"type": "rock_large", "position": [18.5, 0, 22.5], "rotation": 165, "scale": 0.86},
     {"type": "kelp_cluster", "position": [22.5, 0, 21.5], "rotation": 325, "scale": 0.94},
     {"type": "shell_pile", "position": [24.5, 0, 22.5], "rotation": 318, "scale": 0.94},
-    { "type": "coral_reef", "position": [21, 0, 1], "rotation": 290, "scale": 1, "size": 3 },
+    { "type": "black_garbage_bags", "position": [21, 0, 1], "rotation": 290, "scale": 1, "size": 3 },
     { "type": "plane_wreck", "position": [23, 0, 15], "rotation": 340, "scale": 1, "size": 2 },
     { "type": "sunken_treasures", "position": [11, 0, 22], "rotation": 315, "scale": 1, "size": 2 },
     { "type": "sunken_barrel_cluster", "position": [1, 0, 1], "rotation": 305, "scale": 1, "size": 3 },

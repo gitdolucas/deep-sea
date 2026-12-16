@@ -112,6 +112,6 @@
     {"type": "kelp_cluster", "position": [18.5, 0, 15.5], "rotation": 227, "scale": 0.8},
     { "type": "shipwreck", "position": [16, 0, 10], "rotation": 220, "scale": 0.97, "size": 3 },
     { "type": "sunken_barrel_cluster", "position": [7, 0, 0], "rotation": 355, "scale": 1, "size": 2 },
-    { "type": "sunken_treasures", "position": [0, 0, 14], "rotation": 290, "scale": 1, "size": 2 }
+    { "type": "black_garbage_bags", "position": [0, 0, 14], "rotation": 290, "scale": 1, "size": 2 }
   ]
 }

@@ -10,6 +10,12 @@ const LARGE_DECORATION_LABELS = {
   coral_reef: "Recife de corais",
   sunken_treasures: "Tesouros submersos",
   sunken_barrel_cluster: "Barris afundados",
+  black_garbage_bags: "Sacos pretos de lixo",
+  old_bicycles: "Bicicletas velhas",
+  lost_toys: "Brinquedos perdidos",
+  discarded_bottles: "Garrafas descartadas",
+  metal_trash_cans: "Lixeiras metálicas com tampas",
+  buried_shipping_container: "Contêiner soterrado",
 };
 
 export const DECORATION_LABELS = {

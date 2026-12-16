@@ -205,7 +205,7 @@
     {"type": "coral_branch", "position": [22.5, 0, 22.5], "rotation": 22, "scale": 0.86},
     {"type": "shell_pile", "position": [24.5, 0, 21.5], "rotation": 69, "scale": 1.02},
     { "type": "whale_fall", "position": [8, 0, 1], "rotation": 155, "scale": 0.97, "size": 3 },
-    { "type": "sunken_treasures", "position": [1, 0, 7], "rotation": 355, "scale": 1, "size": 2 },
+    { "type": "black_garbage_bags", "position": [1, 0, 7], "rotation": 355, "scale": 1, "size": 2 },
     { "type": "shipwreck", "position": [16, 0, 20], "rotation": 300, "scale": 1, "size": 2 },
     { "type": "coral_reef", "position": [0, 0, 16], "rotation": 335, "scale": 1, "size": 3 },
     { "type": "submarine_wreck", "position": [22, 0, 4], "rotation": 350, "scale": 1, "size": 2 }

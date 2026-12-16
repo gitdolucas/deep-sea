@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { sampleLoreCamera } from "../src/render/lore-intro-camera.js";
 import { LORE_MAP } from "../src/render/lore-intro-scenario.js";
 import {
-  LORE_BEATS, LORE_CAMERA_KEYS, LORE_DEFENSE_CUES, LORE_DEFENSE_DIVE_START,
-  LORE_DEFENSE_RISE_SEC, LORE_END, LORE_WAVE_START,
+  LORE_BATTLE_OVERVIEW_START, LORE_BEATS, LORE_CAMERA_KEYS, LORE_DEFENSE_CUES, LORE_DEFENSE_DIVE_START,
+  LORE_DEFENSE_RISE_SEC, LORE_DIZZY_HOLD_START, LORE_DIZZY_ZOOM_END, LORE_DIZZY_ZOOM_START, LORE_END,
+  LORE_FREEZE_CUE, LORE_SURFACE_START, LORE_WAVE_START,
 } from "../src/render/lore-intro-timeline.js";
 
 const STEP = .0001;
@@ -16,6 +17,37 @@ const junctions = new Set([
 ]);
 
 describe("lore camera rail", () => {
+  it.each([16 / 9, 390 / 844])("magnifies the Colossus without changing camera height during dizzy (aspect %f)", (aspect) => {
+    const camera = new PerspectiveCamera(50, aspect);
+    const boss = new Vector3(4, 1.5, 9.4).sub(origin);
+    const shoulder = boss.clone().add(new Vector3(0, .55, 0));
+    const projectedSize = () => boss.clone().project(camera).distanceTo(shoulder.clone().project(camera));
+    sampleLoreCamera(camera, origin, LORE_DIZZY_ZOOM_START);
+    const startSize = projectedSize();
+    const startHeight = camera.position.y;
+    const startZoom = camera.zoom;
+    sampleLoreCamera(camera, origin, (LORE_DIZZY_ZOOM_START + LORE_DIZZY_ZOOM_END) / 2);
+    const midpointZoom = camera.zoom;
+    expect(midpointZoom).toBeGreaterThan(startZoom);
+    sampleLoreCamera(camera, origin, LORE_SURFACE_START);
+    expect(camera.zoom).toBeGreaterThan(midpointZoom);
+    expect(projectedSize()).toBeGreaterThan(startSize * 1.05);
+    expect(camera.position.y).toBe(startHeight);
+  });
+
+  it("rises gradually after the spawn closeups", () => {
+    const camera = new PerspectiveCamera(50, 16 / 9);
+    const step = 1 / 60;
+    const start = LORE_WAVE_START + 9.15;
+    sampleLoreCamera(camera, origin, start);
+    let previousY = camera.position.y;
+    for (let time = start + step; time <= LORE_DIZZY_HOLD_START; time += step) {
+      sampleLoreCamera(camera, origin, time);
+      expect((camera.position.y - previousY) / step).toBeLessThan(5.4);
+      previousY = camera.position.y;
+    }
+  });
+
   it.each([16 / 9, 390 / 844])("preserves camera and lens velocity at junctions (aspect %f)", (aspect) => {
     const sample = (time: number) => {
       const camera = new PerspectiveCamera(50, aspect);
@@ -75,5 +107,32 @@ describe("lore camera rail", () => {
       }
     }
     expect([...visited]).toEqual(["promo-vibration", "promo-bubble", "promo-laser", "promo-cannon", "promo-arc"]);
+  });
+
+  it.each([16 / 9, 390 / 844, 360 / 900])("keeps both battlefronts in frame during the sweep (aspect %f)", (aspect) => {
+    const camera = new PerspectiveCamera(50, aspect);
+    const landmarks = [
+      ...LORE_MAP.spawnPoints.map(({ position }) => position),
+      ...LORE_MAP.defenses.map(({ position }) => position),
+      LORE_MAP.castle.position,
+    ];
+    const point = new Vector3();
+    sampleLoreCamera(camera, origin, LORE_FREEZE_CUE.time);
+    point.set(LORE_FREEZE_CUE.center[0], .08, LORE_FREEZE_CUE.center[1]).sub(origin).project(camera);
+    expect(Math.abs(point.x)).toBeLessThan(.65);
+    expect(Math.abs(point.y)).toBeLessThan(.5);
+
+    sampleLoreCamera(camera, origin, LORE_BATTLE_OVERVIEW_START);
+    const overviewX = camera.position.x;
+    for (let time = LORE_BATTLE_OVERVIEW_START; time <= LORE_SURFACE_START; time += 1 / 30) {
+      sampleLoreCamera(camera, origin, time);
+      for (const [x, z] of landmarks) {
+        point.set(x, .6, z).sub(origin).project(camera);
+        expect(Math.abs(point.x), `battle landmark ${x},${z} at ${time}s`).toBeLessThan(.93);
+        expect(Math.abs(point.y), `battle landmark ${x},${z} at ${time}s`).toBeLessThan(.84);
+      }
+    }
+    sampleLoreCamera(camera, origin, LORE_SURFACE_START);
+    expect(camera.position.x - overviewX).toBeGreaterThan(4);
   });
 });

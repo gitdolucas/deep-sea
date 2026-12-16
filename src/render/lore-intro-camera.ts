@@ -30,6 +30,7 @@ const y = makeChannel(LORE_CAMERA_KEYS.map(({ position }) => position[1]));
 const z = makeChannel(LORE_CAMERA_KEYS.map(({ position }) => position[2]));
 const fov = makeChannel(LORE_CAMERA_KEYS.map((key) => key.fov));
 const zoom = makeChannel(LORE_CAMERA_KEYS.map((key) => key.zoom));
+const shotZoom = makeChannel(LORE_CAMERA_KEYS.map((key) => key.shotZoom ?? 1));
 const roll = makeChannel(LORE_CAMERA_KEYS.map((key) => key.roll));
 
 const headings = LORE_CAMERA_KEYS.map(({ position, target }) => {
@@ -56,18 +57,21 @@ export function sampleLoreCamera(camera: PerspectiveCamera, origin: Vector3, sec
 
   camera.position.set(x(i, u, duration), y(i, u, duration), z(i, u, duration)).sub(origin);
   camera.rotation.set(pitch(i, u, duration), yaw(i, u, duration), roll(i, u, duration), "YXZ");
-  camera.zoom = zoom(i, u, duration);
+  const baseZoom = zoom(i, u, duration);
 
   const lens = fov(i, u, duration);
-  const halfHeight = Math.tan(MathUtils.degToRad(lens / 2)) / camera.zoom;
+  const halfHeight = Math.tan(MathUtils.degToRad(lens / 2)) / baseZoom;
   const expanded = halfHeight / camera.aspect;
-  const limit = Math.tan(MathUtils.degToRad(46));
+  const limit = Math.tan(MathUtils.degToRad(46)) * Math.max(1, .46 / camera.aspect);
   const shoulder = .16;
   const lower = limit - shoulder;
   const blend = MathUtils.clamp((expanded - lower) / (2 * shoulder), 0, 1);
   const portraitHeight = Math.min(expanded, lower) + shoulder * blend * (2 - blend);
-  const portraitLens = MathUtils.radToDeg(2 * Math.atan(camera.zoom * portraitHeight));
+  const portraitLens = MathUtils.radToDeg(2 * Math.atan(baseZoom * portraitHeight));
   camera.fov = MathUtils.lerp(lens, portraitLens, 1 - MathUtils.smoothstep(camera.aspect, .56, 1.1));
+  // Apply the final zoom after adapting the lens so the push is visible in portrait as well.
+  const zoomStrength = MathUtils.lerp(.45, 1, MathUtils.smoothstep(camera.aspect, .5, 1.1));
+  camera.zoom = baseZoom * MathUtils.lerp(1, shotZoom(i, u, duration), zoomStrength);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld(true);
 }

@@ -63,6 +63,24 @@ function combatSession(doc: MapDocument): GameSession {
 }
 
 describe("GameSession", () => {
+  it("reports intact armor hits and a single break before removing a defeated enemy", () => {
+    const doc = combatMap();
+    doc.waves[0]!.groups[0]!.armored = true;
+    const session = combatSession({ ...doc, defenses: [] });
+    session.startWaveEarly();
+    session.tick(0.01);
+    const [enemy] = session.getEnemies().values();
+
+    enemy!.applyDamage(1);
+    expect(session.consumeArmorFeedback()).toEqual({ hits: 1, breaks: 0 });
+    enemy!.applyDamage(enemy!.armorHp + enemy!.hp);
+    session.tick(0.01);
+    expect(session.getEnemies().size).toBe(0);
+    expect(session.consumeArmorFeedback()).toEqual({ hits: 0, breaks: 1 });
+    expect(session.consumeArmorFeedback()).toBeUndefined();
+    expect(session.getMatchStats().armorBroken).toBe(1);
+  });
+
   it.each(Object.entries(ENEMY_ENTRANCE_SECONDS) as [keyof typeof ENEMY_ENTRANCE_SECONDS, number][])(
     "keeps %s out of combat for the full entrance",
     (enemyType, duration) => {

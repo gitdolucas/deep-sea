@@ -136,7 +136,7 @@
     {"type": "rock_small", "position": [18.5, 0, 18.5], "rotation": 260, "scale": 0.9},
     {"type": "rock_large", "position": [21.5, 0, 18.5], "rotation": 289, "scale": 1},
     { "type": "sunken_barrel_cluster", "position": [0, 0, 5], "rotation": 295, "scale": 1, "size": 3 },
-    { "type": "plane_wreck", "position": [10, 0, 0], "rotation": 290, "scale": 1, "size": 2 },
+    { "type": "discarded_bottles", "position": [10, 0, 0], "rotation": 290, "scale": 1, "size": 2 },
     { "type": "whale_fall", "position": [17, 0, 15], "rotation": 345, "scale": 1, "size": 2 },
     { "type": "subsea_christmas_tree", "position": [5, 0, 8], "rotation": 285, "scale": 1, "size": 3 }
   ]

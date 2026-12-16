@@ -170,6 +170,11 @@ describe("EnemyController", () => {
       e.tickMovement(0.2);
       expect(e.getInterpolatedPathProgress(0)).toBe(e.getPathProgress());
       expect(e.getInterpolatedPathProgress(0.5)).toBe(e.getPathProgress());
+      expect(e.getStunElapsedSec()).toBeCloseTo(0.2);
+      e.addStun(1);
+      expect(e.getStunElapsedSec()).toBeCloseTo(0.2);
+      e.tickMovement(1);
+      expect(e.getStunElapsedSec()).toBeUndefined();
     });
   });
 });

@@ -42,7 +42,7 @@ export class EnemyController {
   armorHp: number;
   readonly maxArmorHp: number;
   speedMultiplier: number;
-  onDamageApplied?: (damage: number, armorBroken: boolean) => void;
+  onDamageApplied?: (damage: number, armorBroken: boolean, armorAbsorbed: number) => void;
 
   private auraSlowFrac = 0;
   private inInkCloud = false;
@@ -54,6 +54,7 @@ export class EnemyController {
   private wasInInkLastFrame = false;
 
   private stunRemaining = 0;
+  private stunDuration = 0;
   private freezeRemaining = 0;
   private cannonHoldRemainingSec = 0;
   private cannonLift = 0;
@@ -203,7 +204,13 @@ export class EnemyController {
   }
 
   addStun(seconds: number): void {
-    this.stunRemaining = Math.max(this.stunRemaining, seconds);
+    if (seconds <= this.stunRemaining) return;
+    this.stunDuration = (this.getStunElapsedSec() ?? 0) + seconds;
+    this.stunRemaining = seconds;
+  }
+
+  getStunElapsedSec(): number | undefined {
+    return this.stunRemaining > 1e-8 ? this.stunDuration - this.stunRemaining : undefined;
   }
 
   freeze(seconds: number): void {
@@ -223,11 +230,19 @@ export class EnemyController {
     this.cannonHoldRemainingSec = Math.max(this.cannonHoldRemainingSec, seconds);
   }
 
+  getCannonLiftElapsedSec(): number | undefined {
+    return this.cannonHoldRemainingSec > 1e-8 || this.cannonLift > 1e-8 ? this.cannonLiftElapsedSec : undefined;
+  }
+
+  getCannonLiftWeight(): number {
+    return easeInOutCubic(this.cannonLift);
+  }
+
   /** World-space Y offset for sprite lift during cannon hit (render only). */
   getCannonLiftYOffset(): number {
     const { peakWorldY } = getCannonLiftFxTuning();
     const weight = this.enemyType === "abyssal_colossus" ? 0.82 : 1;
-    return peakWorldY * weight * easeInOutCubic(this.cannonLift);
+    return peakWorldY * weight * this.getCannonLiftWeight();
   }
 
   /**
@@ -238,7 +253,7 @@ export class EnemyController {
       return { x: 0, y: 0, z: 0 };
     }
     const t = getCannonLiftFxTuning();
-    const env = easeInOutCubic(this.cannonLift);
+    const env = this.getCannonLiftWeight();
     const seed = this.cannonLiftTwistSeed;
     const el = this.cannonLiftElapsedSec;
     return {
@@ -402,7 +417,7 @@ export class EnemyController {
     const healthDamage = Math.min(this.hp, amount - absorbed);
     this.armorHp -= absorbed;
     this.hp -= healthDamage;
-    this.onDamageApplied?.(absorbed + healthDamage, absorbed > 0 && this.armorHp === 0);
+    this.onDamageApplied?.(absorbed + healthDamage, absorbed > 0 && this.armorHp === 0, absorbed);
   }
 
   private effectiveSpeedTilesPerSec(groundSlow = 0): number {

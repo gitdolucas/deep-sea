@@ -148,7 +148,7 @@
     {"type": "rock_large", "position": [18.5, 0, 17.5], "rotation": 316, "scale": 1.06},
     {"type": "kelp_cluster", "position": [21.5, 0, 17.5], "rotation": 172, "scale": 0.82},
     { "type": "sunken_treasures", "position": [4, 0, 14], "rotation": 345, "scale": 1, "size": 3 },
-    { "type": "whale_fall", "position": [21, 0, 10], "rotation": 335, "scale": 1, "size": 2 },
+    { "type": "buried_shipping_container", "position": [21, 0, 10], "rotation": 335, "scale": 1, "size": 2 },
     { "type": "submarine_wreck", "position": [12, 0, 2], "rotation": 330, "scale": 1, "size": 2 },
     { "type": "sunken_barrel_cluster", "position": [0, 0, 10], "rotation": 230, "scale": 0.97, "size": 3 }
   ]

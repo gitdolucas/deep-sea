@@ -31,6 +31,7 @@ it("tints only the supplied instance and restores shared materials on cancellati
   const fx = new SupplyCardFx(scene, null);
   const geometry = new THREE.BoxGeometry();
   const shared = new THREE.MeshStandardMaterial({ color: 0x8b6241 });
+  shared.emissiveMap = new THREE.Texture();
   const target = new THREE.Mesh(geometry, shared);
   const outside = new THREE.Mesh(geometry, shared);
   target.scale.set(0.8, 1.2, 0.9);
@@ -49,6 +50,10 @@ it("tints only the supplied instance and restores shared materials on cancellati
   expect(target.material.emissive.b).toBeGreaterThan(target.material.emissive.r);
   expect(target.scale.equals(originalScale)).toBe(true);
   expect(target.geometry).toBe(outside.geometry);
+  fx.tintFrozen(target, 0.36);
+  expect(target.material.emissiveMap).toBeNull();
+  expect(target.material.emissiveIntensity).toBe(0.36);
+  expect(outside.material.emissiveMap).toBe(shared.emissiveMap);
   fx.clearTint(target);
   expect(target.material).toBe(shared);
 

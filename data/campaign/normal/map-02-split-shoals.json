@@ -75,7 +75,7 @@
     { "type": "coral_fan", "position": [4.5, 0, 11.5], "rotation": 160, "scale": 0.92 },
     { "type": "shell_pile", "position": [9.5, 0, 11.5], "rotation": 48, "scale": 0.92 },
     { "type": "kelp_cluster", "position": [12.5, 0, 12.5], "rotation": 270, "scale": 1 },
-    { "type": "shipwreck", "position": [12, 0, 9], "rotation": 350, "scale": 1, "size": 2 },
+    { "type": "metal_trash_cans", "position": [12, 0, 9], "rotation": 350, "scale": 1, "size": 2 },
     { "type": "sunken_treasures", "position": [2, 0, 10], "rotation": 275, "scale": 1, "size": 2 }
   ]
 }

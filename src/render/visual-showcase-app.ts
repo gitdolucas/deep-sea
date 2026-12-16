@@ -15,12 +15,12 @@ import { validateMapDocument } from "../game/map-validation.js";
 import {
   buildMapBoard,
   createMapGroundFog,
+  createMapGroundGrid,
   createPathCellMesh,
   MAP_TILE_SURFACE_Y,
   type MapBoard,
   type PathCellMaterialKey,
   worldFromGrid,
-  worldGroundGridSpan,
 } from "./board.js";
 import { buildDecorationsGroup } from "./decorations.js";
 import { CartoonOutline } from "./cartoon-outline.js";
@@ -74,8 +74,6 @@ import { VibrationZoneTower, type VibrationZoneModels } from "./vibration-zone-m
 import { VibrationZoneRipples } from "./vibration-zone-ripples.js";
 import { registerVisualShowcaseRuntime } from "./visual-showcase-runtime.js";
 import { getShowcaseFxLoopSeconds } from "./visual-showcase-tuning.js";
-
-const SCENE_GRID_VISUAL_Y = 0.02;
 
 type BarBillboard = {
   group: THREE.Group;
@@ -276,15 +274,7 @@ export class VisualShowcaseApp {
     this.scene.add(decorations);
     this.decorationMotion = createDecorationMotion(decorations);
 
-    const gridSpan = worldGroundGridSpan(doc);
-    const grid = new THREE.GridHelper(
-      gridSpan,
-      gridSpan,
-      COLORS.gridMajor,
-      COLORS.gridMinor,
-    );
-    grid.position.y = SCENE_GRID_VISUAL_Y;
-    this.scene.add(grid);
+    this.scene.add(createMapGroundGrid(doc));
 
     const seabed = createSeabedOverlay(doc);
     this.seabedMat = seabed.material;

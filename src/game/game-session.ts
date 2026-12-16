@@ -114,6 +114,7 @@ export class GameSession {
     enemiesLeaked: 0,
   };
   private pendingCombat: TowerAttackResult[] = [];
+  private armorFeedback = { hits: 0, breaks: 0 };
   private readonly laserBeamAccum = new Map<string, number>();
   private readonly tideheartHits = new Map<string, WeakMap<EnemyController, number>>();
   private bubbleProjectiles: BubbleProjectileState[] = [];
@@ -319,10 +320,22 @@ export class GameSession {
     return Math.max(0, this.defenseCooldowns.get(defenseId) ?? 0);
   }
 
+  delayDefenseFire(defenseId: string, seconds: number): void {
+    this.defenseCooldowns.set(defenseId, Math.max(this.getDefenseCooldownRemaining(defenseId), seconds));
+  }
+
   consumeCombatEvents(): TowerAttackResult[] {
     const out = this.pendingCombat;
     this.pendingCombat = [];
     return out;
+  }
+
+  /** Separate hits on intact armor from the blow that breaks it. */
+  consumeArmorFeedback(): { hits: number; breaks: number } | undefined {
+    const feedback = this.armorFeedback;
+    if (!feedback.hits && !feedback.breaks) return;
+    this.armorFeedback = { hits: 0, breaks: 0 };
+    return feedback;
   }
 
   /** Simulated bubble positions for 3D visuals (read-only; mutated next tick). */
@@ -371,9 +384,14 @@ export class GameSession {
     return out;
   }
 
-  private readonly recordDamage = (damage: number, armorBroken: boolean): void => {
+  private readonly recordDamage = (damage: number, armorBroken: boolean, armorAbsorbed: number): void => {
     this.matchStats.damageDealt += damage;
-    if (armorBroken) this.matchStats.armorBroken++;
+    if (armorBroken) {
+      this.matchStats.armorBroken++;
+      this.armorFeedback.breaks++;
+    } else if (armorAbsorbed > 0) {
+      this.armorFeedback.hits++;
+    }
   };
 
   private recordKill(pop: KillShellPop, enemy: EnemyController): void {

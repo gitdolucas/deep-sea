@@ -48,10 +48,11 @@ import type { WaveFeedbackUiState } from "../game/wave-types.js";
 import {
   buildMapBoard,
   createMapGroundFog,
+  createMapGroundGrid,
+  MAP_SAND_SURFACE_Y,
   MAP_TILE_SURFACE_Y,
   type MapBoard,
   worldFromGrid,
-  worldGroundGridSpan,
 } from "./board.js";
 import {
   buildMapBoardIntro,
@@ -60,6 +61,7 @@ import {
 } from "./map-board-intro.js";
 import {
   playCitadelDestroyedSfx,
+  playCombatSfx,
   playDefenseBuySfx,
   playDefenseDetailCloseSfx,
   playDefenseDetailOpenSfx,
@@ -69,6 +71,7 @@ import {
   playWaveReleaseSfx,
   prefetchGameSfx,
   shouldPlayCitadelDestroyedSfx,
+  type CombatSfxId,
 } from "./game-sfx.js";
 import { placementCinematicPivotForCellWorld } from "./placement-camera-math.js";
 import { TutorialArmorLesson } from "./tutorial-armor-lesson.js";
@@ -82,6 +85,8 @@ import { createSeabedOverlay } from "./seabed-overlay.js";
 import {
   COLORS,
   MAP_CAMERA_OFFSET,
+  MAP_BOARD_BORDER_WIDTH,
+  MAP_STONE_BORDER_WIDTH,
   ARC_SPINE_TIER_FX,
   DAMAGE_POP_DURATION_SEC,
   SHELL_EARN_POP_DURATION_SEC,
@@ -111,7 +116,7 @@ import {
   type EnemyModelMotion,
   type EnemyModels,
 } from "./enemy-models.js";
-import { createEnemyVisual, poseEnemyIceStun, type EnemyVisualBuild } from "./enemy-visuals.js";
+import { createEnemyVisual, enemyAnimationState, poseEnemyCannonDaze, poseEnemyIceStun, type EnemyVisualBuild } from "./enemy-visuals.js";
 import { startEnemyEntranceVisual, type EnemyEntranceVisual } from "./enemy-entrance-visual.js";
 import { SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
 import { EnemyArmorBreakFx } from "./enemy-armor-break-fx.js";
@@ -299,10 +304,12 @@ const MATCH_STAT_FORMAT = new Intl.NumberFormat("en", { maximumFractionDigits: 1
 /** NDC margin for map-fit probe (1 = use full view width/height). */
 const ORTHO_MAP_FIT_NDC_MARGIN = 0.9;
 
-/** Tiles padding beyond grid edge when fitting the map in frame. */
+/** Clearance from the outermost cell center when fitting the map in frame. */
 const ORTHO_MAP_FIT_GRID_PAD = 0.72;
+/** Show the playable grid and nearby sand at the start of a mission. */
+const ORTHO_MAP_START_BORDER_PAD = 5;
 
-const ORTHO_MAP_FIT_Z_LO = -0.08;
+const ORTHO_MAP_FIT_Z_LO = MAP_SAND_SURFACE_Y;
 const ORTHO_MAP_FIT_Z_HI = 2.08;
 
 /** Lowest zoom tried in binary search (wider view numerically in three.js). */
@@ -397,9 +404,6 @@ function makeRangeRingMesh(
   mesh.renderOrder = 8;
   return mesh;
 }
-
-/** Slightly above floor meshes; origin matches {@link buildMapBoard} (map centered at world origin). */
-const SCENE_GRID_VISUAL_Y = 0.02;
 
 export class GameApp {
   readonly session: GameSession;
@@ -511,6 +515,7 @@ export class GameApp {
       bar: BarBillboard;
       inkVeilAura?: THREE.Group;
       inkVeilAuraKey?: string;
+      inkVeilSoundPlayed?: boolean;
     }
   >();
   private chainLines: {
@@ -522,6 +527,7 @@ export class GameApp {
   private arcSpineHitSparkles: ArcSpineHitSparkleBurst[] = [];
   private readonly tideheartVolleys = new Map<string, {
     firedAt: number;
+    audioFiredAt: number;
     beamCount: number;
     fallbackStart: THREE.Vector3;
     beams: { mesh: TideheartLaserBeam; enemyId: string; end: THREE.Vector3 }[];
@@ -578,7 +584,7 @@ export class GameApp {
   private mapPanPointerCaptureId: number | null = null;
   /**
    * Maximum zoom (three.js ortho: larger = tighter) that still keeps the full map in frame
-   * at the rest pivot. Used as initial zoom, minimum zoom, and zoom-out snap target.
+   * at the rest pivot. Used as the minimum zoom and zoom-out snap target.
    */
   private mapFullFrameZoom = 1;
   private readonly mapFitCornerPool: THREE.Vector3[] = Array.from(
@@ -643,11 +649,15 @@ export class GameApp {
     private readonly tideheartLaserModels?: TideheartLaserModels,
     private readonly vibrationZoneModels?: VibrationZoneModels,
     private readonly currentCannonModels?: CurrentCannonModels,
-    private readonly captureSize?: { width: number; height: number },
+    private readonly captureSize?: {
+      width: number;
+      height: number;
+      gameplayEffects?: boolean;
+    },
   ) {
     this.doc = doc;
-    // The promo camera uses a pre-timed capture timeline.
-    this.session = new GameSession(doc, undefined, captureSize ? {} : undefined);
+    // Older promo rails are timed to immediate spawns. Gameplay captures use the authored lead-in.
+    this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined);
     if (this.session.tutorial && !captureSize) {
       this.tutorialUi = new TutorialObjectivesUi(
         this.session.tutorial,
@@ -664,7 +674,8 @@ export class GameApp {
     });
     this.mount = mount ?? document.body;
     this.missionEndNav = missionEndNav ?? null;
-    this.fixedCombatStep = this.session.tutorial !== undefined || missionEndNav?.fixedCombatStep === true;
+    this.fixedCombatStep = this.session.tutorial !== undefined || missionEndNav?.fixedCombatStep === true ||
+      captureSize?.gameplayEffects === true;
     this.entitySpriteAtlas = entitySpriteAtlas ?? null;
     this.razoreelTextures = razoreelTextures ?? null;
     this.abyssalColossusTextures = abyssalColossusTextures ?? null;
@@ -693,7 +704,9 @@ export class GameApp {
     this.stats.dom.style.zIndex = "19";
 
     this.scene.background = new THREE.Color(COLORS.background);
-    this.scene.fog = createMapGroundFog(doc);
+    const fog = createMapGroundFog(doc);
+    if (!captureSize) this.clearBoardNearPlane(fog);
+    this.scene.fog = fog;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const room = new RoomEnvironment();
     this.environmentTarget = pmrem.fromScene(room, 0);
@@ -749,14 +762,7 @@ export class GameApp {
     this.selectionRangeGroup.visible = false;
     this.scene.add(this.selectionRangeGroup);
 
-    const gridSpan = worldGroundGridSpan(doc);
-    this.sceneGridHelper = new THREE.GridHelper(
-      gridSpan,
-      gridSpan,
-      COLORS.gridMajor,
-      COLORS.gridMinor,
-    );
-    this.sceneGridHelper.position.y = SCENE_GRID_VISUAL_Y;
+    this.sceneGridHelper = createMapGroundGrid(doc);
     this.sceneGridHelper.visible = !captureSize;
     this.scene.add(this.sceneGridHelper);
 
@@ -782,8 +788,8 @@ export class GameApp {
         this.camera, this.mount, this.reduceMotion, missionEndNav.onTutorialArmorLessonContinue,
       );
     }
-    this.recomputeMapFullFrameZoom(w0, h0);
-    this.camera.zoom = this.mapFullFrameZoom;
+    this.camera.zoom = this.recomputeMapFraming(w0, h0);
+    this.camera.updateProjectionMatrix();
     this.mapPanOffset.set(0, 0, 0);
     this.applyCameraFromPivot();
     this.syncOrbitWithPlacement();
@@ -791,7 +797,10 @@ export class GameApp {
     if (this.reduceMotion || captureSize) this.finishMapBoardIntro();
     else this.beginMapBoardIntro();
 
-    if (captureSize) return;
+    if (captureSize) {
+      if (captureSize.gameplayEffects) this.supplyCardFx = new SupplyCardFx(this.scene, null);
+      return;
+    }
     const ac = { signal: this.abortController.signal };
     this.renderer.domElement.addEventListener(
       "contextmenu",
@@ -1042,6 +1051,7 @@ export class GameApp {
     this.clock.elapsedTime += dt;
     this.stepScene(dt, camera, positionCamera);
     this.updateTideheartBeamFx(camera);
+    this.supplyCardFx?.update(Math.min(dt, MAX_COMBAT_FRAME_SEC), camera);
     this.updateSceneAtmosphere();
     if (positionCamera) {
       stage?.(this.scene, this.defenseObjects);
@@ -1202,9 +1212,10 @@ export class GameApp {
       this.applyCitadelDefeatCamera();
       return;
     }
-    this.recomputeMapFullFrameZoom(w, h);
+    const wasFullyZoomedOut = this.camera.zoom <= this.mapFullFrameZoom + 1e-5;
+    const startZoom = this.recomputeMapFraming(w, h);
     if (this.tutorialArmorLesson?.stepCamera(0)) return;
-    this.camera.zoom = Math.max(this.camera.zoom, this.mapFullFrameZoom);
+    this.camera.zoom = wasFullyZoomedOut ? this.mapFullFrameZoom : startZoom;
     this.camera.updateProjectionMatrix();
     this.applyCameraFromPivot();
   }
@@ -1220,6 +1231,20 @@ export class GameApp {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Shift along the viewing axis to clear the front edge of the sand at wide zoom. */
+  private clearBoardNearPlane(fog: THREE.Fog): void {
+    const [gw, gd] = this.doc.gridSize;
+    const axis = this.pivotToCameraOffset;
+    const distance = axis.length();
+    const pad = MAP_BOARD_BORDER_WIDTH + ORTHO_MAP_FIT_GRID_PAD;
+    const cornerDepth = (axis.x * ((gw - 1) * 0.5 + pad) +
+      axis.y * ORTHO_MAP_FIT_Z_HI + axis.z * ((gd - 1) * 0.5 + pad)) / distance;
+    const retreat = Math.max(0, cornerDepth + 2 * ORTHO_CAMERA_NEAR - distance);
+    axis.setLength(distance + retreat);
+    fog.near += retreat;
+    fog.far += retreat;
+  }
+
   /** Camera pose for map-fit probe: rest pivot, no user pan. */
   private syncCameraForMapFitProbe(pivot: THREE.Vector3): void {
     this.tmpCameraPivotWorld.copy(pivot);
@@ -1230,9 +1255,8 @@ export class GameApp {
     this.camera.updateMatrixWorld(true);
   }
 
-  private fillMapFitCornerPool(): void {
+  private fillMapFitCornerPool(pad: number): void {
     const [gw, gd] = this.doc.gridSize;
-    const pad = ORTHO_MAP_FIT_GRID_PAD;
     const xMin = -(gw - 1) * 0.5 - pad;
     const xMax = (gw - 1) * 0.5 + pad;
     const zMin = -(gd - 1) * 0.5 - pad;
@@ -1323,21 +1347,22 @@ export class GameApp {
     }
   }
 
-  /**
-   * Largest ortho zoom that still keeps padded map bounds in frame (rest pivot, no pan).
-   * Updates {@link GameApp.mapFullFrameZoom}.
-   */
-  private recomputeMapFullFrameZoom(width: number, height: number): void {
+  private recomputeMapFraming(width: number, height: number): number {
     this.updateOrthoFrustum(width, height);
-    this.fillMapFitCornerPool();
-    const pivot = this.orbitRestTarget;
+    this.syncCameraForMapFitProbe(this.orbitRestTarget);
+    this.mapFullFrameZoom = this.zoomToFitMap(ORTHO_MAP_FIT_GRID_PAD + MAP_BOARD_BORDER_WIDTH);
+    return this.zoomToFitMap(ORTHO_MAP_FIT_GRID_PAD + MAP_STONE_BORDER_WIDTH + ORTHO_MAP_START_BORDER_PAD);
+  }
+
+  /** Largest orthographic zoom that keeps the padded map bounds in frame. */
+  private zoomToFitMap(pad: number): number {
+    this.fillMapFitCornerPool(pad);
     let lo = ORTHO_ZOOM_SEARCH_LO;
     let hi = ORTHO_ZOOM_SEARCH_HI;
     for (let s = 0; s < ORTHO_ZOOM_SEARCH_STEPS; s++) {
       const mid = (lo + hi) * 0.5;
       this.camera.zoom = mid;
       this.camera.updateProjectionMatrix();
-      this.syncCameraForMapFitProbe(pivot);
       if (this.mapBoundsFitAtCurrentProjection(ORTHO_MAP_FIT_NDC_MARGIN)) {
         lo = mid;
       } else {
@@ -1347,7 +1372,7 @@ export class GameApp {
     let fit = lo * ORTHO_MAP_FIT_ZOOM_SAFETY;
     fit = Math.min(fit, ORTHO_MAX_ZOOM);
     fit = Math.max(fit, ORTHO_MAP_FIT_ABSOLUTE_FLOOR);
-    this.mapFullFrameZoom = fit;
+    return fit;
   }
 
   private applyCameraFromPivot(): void {
@@ -1734,7 +1759,7 @@ export class GameApp {
       cell.gx,
       cell.gz,
       this.doc,
-      SCENE_GRID_VISUAL_Y + 0.038,
+      MAP_TILE_SURFACE_Y + 0.001,
     );
     this.placementFootprintGroup.position.set(wf.x, wf.y, wf.z);
     this.placementFootprintGroup.visible = true;
@@ -3440,6 +3465,12 @@ export class GameApp {
       }
     }
     this.syncBubbleAttackFx();
+    const armor = this.session.consumeArmorFeedback();
+    if (armor) {
+      if (armor.breaks) this.playBattleSfx("armor-break");
+      if (armor.breaks > 1) this.playBattleSfx("armor-break", 0.035);
+      if (armor.hits) this.playBattleSfx("armor-hit");
+    }
     this.applyCombatVfx();
     if (!this.captureSize) this.applyKillShellFloats(kills);
     this.syncCannonAttackFx(combatVisualDt);
@@ -3818,9 +3849,22 @@ export class GameApp {
     for (const id of [...entrances.keys(), ...enemies.keys()]) {
       const entrance = entrances.get(id);
       const e = entrance?.enemy ?? enemies.get(id)!;
-      if (!e.isAlive()) continue;
-      const frozen = this.supplyCardFx !== undefined && e.isFrozen();
-      const combatProgress = frozen || aimingAtEnemies ? e.getPathProgress() : e.getInterpolatedPathProgress(movementAlpha);
+      const onIce = frozenGround !== undefined && isInSupplyArea(frozenGround.center, e.getGridPosition());
+      const cannonElapsed = playing ? e.getCannonLiftElapsedSec() : undefined;
+      const stunElapsed = playing ? e.getStunElapsedSec() : undefined;
+      const enraged = e.isEnraged();
+      const animation = enemyAnimationState({
+        spawning: entrance !== undefined,
+        dying: !e.isAlive(),
+        frost: playing && e.isFrozen(),
+        dizzy: onIce || cannonElapsed !== undefined || stunElapsed !== undefined,
+        enraged,
+      });
+      if (animation === "dying") continue;
+      const frozen = animation === "frost";
+      const cannonDaze = animation === "dizzy" ? cannonElapsed : undefined;
+      const combatProgress = frozen || cannonDaze !== undefined || stunElapsed !== undefined || aimingAtEnemies
+        ? e.getPathProgress() : e.getInterpolatedPathProgress(movementAlpha);
       let vis = this.enemyObjects.get(id);
       if (!vis && e.entranceId) {
         vis = this.enemyObjects.get(e.entranceId);
@@ -3906,7 +3950,10 @@ export class GameApp {
       const pathYaw = Math.atan2(heading.dx, heading.dz);
       const hadIceTurn = vis.iceSlip !== undefined || vis.iceRecoveryYaw !== undefined;
       let slipDt = 0;
-      if (!frozen && frozenGround && isInSupplyArea(frozenGround.center, e.getGridPosition())) {
+      if (frozen || cannonDaze !== undefined) {
+        vis.iceSlip = undefined;
+        vis.iceRecoveryYaw = undefined;
+      } else if (onIce) {
         const timeLeft = frozenGround.remainingSec;
         const slip = vis.iceSlip ??= {
           startedAt: timeLeft, timeLeft, angle: 0, pathYaw,
@@ -3935,9 +3982,9 @@ export class GameApp {
         MAP_TILE_SURFACE_Y,
       );
       const slowed = e.isVibrationSlowed();
-      const enraged = e.isEnraged();
-      if (!this.mapBoardIntroActive && (slowed || enraged)) {
-        const effect = slowed && enraged ? "both" : (enraged ? "enrage" : "slow");
+      const showEnrage = animation === "enraged";
+      if (!this.mapBoardIntroActive && !frozen && (slowed || showEnrage)) {
+        const effect = slowed && showEnrage ? "both" : (showEnrage ? "enrage" : "slow");
         this.enemyTrails.record(id, w, heading, e.enemyType, progress * vis.pathLength, effect);
       }
       if (vis.frozen && !frozen) {
@@ -3945,18 +3992,26 @@ export class GameApp {
         const ground = vis.root.position.clone().setY(MAP_TILE_SURFACE_Y);
         this.supplyCardFx?.iceCrack(ground);
       }
-      vis.root.position.set(
-        w.x,
-        w.y + e.getCannonLiftYOffset(),
-        w.z,
-      );
-      const twist = e.getCannonLiftTwistEuler();
-      vis.root.rotation.set(twist.x, twist.y, twist.z);
-      vis.body.position.set(0, 0, 0);
-      vis.body.rotation.set(0, 0, 0);
-      if (vis.spriteBillboard) vis.spriteBillboard.material.rotation = 0;
-      if (!playing) vis.iceStun = undefined;
-      const stunWeight = playing ? poseEnemyIceStun(vis, slipElapsed, pathYaw + slipAngle, simDt) : 0;
+      const featuredBoss = this.captureSize?.gameplayEffects && e.enemyType === "abyssal_colossus";
+      if (!frozen || !vis.frozen) {
+        vis.root.position.set(w.x, w.y + e.getCannonLiftYOffset(), w.z);
+      }
+      if (!frozen) {
+        const twist = e.getCannonLiftTwistEuler();
+        vis.root.rotation.set(twist.x, twist.y, twist.z);
+        vis.body.position.set(0, 0, 0);
+        vis.body.rotation.set(0, 0, 0);
+        if (vis.spriteBillboard) vis.spriteBillboard.material.rotation = 0;
+      }
+      const groundedDaze = animation === "dizzy" && cannonDaze === undefined ? slipElapsed ?? stunElapsed : undefined;
+      let dazeWeight = 0;
+      if (cannonDaze !== undefined) {
+        poseEnemyCannonDaze(vis, cannonDaze, e.getCannonLiftWeight());
+        dazeWeight = 1;
+      } else if (playing && !frozen) {
+        dazeWeight = poseEnemyIceStun(vis, groundedDaze, pathYaw + slipAngle, simDt);
+      }
+      if (frozen || cannonDaze !== undefined || !playing) vis.iceStun = undefined;
       const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 0;
       vis.bar.setFillRatio(hpRatio);
       vis.bar.group.position.copy(vis.body.position).y += vis.hpBarY;
@@ -3977,18 +4032,22 @@ export class GameApp {
         vis.armorBar.setFillRatio(ratio);
       }
       if (vis.model) {
-        faceEnemyModel(vis.model, heading);
-        vis.model.rotation.y += slipAngle;
         if (enraged && vis.armor?.visible) {
           this.clearEnemySupplyTint(vis);
           this.enemyArmorBreakFx.shatter(vis.root, vis.armor, e.enemyType, MAP_TILE_SURFACE_Y, cardArmorIds?.has(id));
         }
-        if (vis.motion && !frozen) {
-          const distance = Math.max(0, progress - vis.pathProgress) * vis.pathLength;
-          stepEnemyModelMotion(vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, enraged, Boolean(slip));
+        if (!frozen) {
+          faceEnemyModel(vis.model, heading);
+          vis.model.rotation.y += slipAngle;
+          if (vis.motion) {
+            const distance = cannonDaze !== undefined ? 0 : Math.max(0, progress - vis.pathProgress) * vis.pathLength;
+            const dizzy = cannonDaze !== undefined ? "cannon" : groundedDaze !== undefined ? "ground" : undefined;
+            stepEnemyModelMotion(vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, showEnrage, Boolean(slip), dizzy);
+          }
         }
-      } else {
-        if (!frozen) vis.spriteTime += slip ? -slipDt : spriteDt;
+      } else if (!frozen) {
+        if (slip) vis.spriteTime -= slipDt;
+        else if (animation !== "dizzy") vis.spriteTime += spriteDt;
         const c = Math.cos(slipAngle);
         const s = Math.sin(slipAngle);
         const facing = { dx: heading.dx * c + heading.dz * s, dz: heading.dz * c - heading.dx * s };
@@ -3998,10 +4057,11 @@ export class GameApp {
           for (const part of vis.body.children) part.rotation.y = slipAngle;
         }
       }
-      if (slipElapsed !== undefined && !this.mapBoardIntroActive) {
-        this.enemyDaze.record(vis, e.enemyType, slipElapsed, stunWeight);
+      const dazeElapsed = cannonDaze ?? groundedDaze;
+      if (dazeElapsed !== undefined && !this.mapBoardIntroActive) {
+        this.enemyDaze.record(vis, e.enemyType, dazeElapsed, dazeWeight);
       }
-      if (frozen) this.supplyCardFx?.tintFrozen(vis.model ?? vis.spriteBillboard ?? vis.root);
+      if (frozen) this.supplyCardFx?.tintFrozen(vis.model ?? vis.spriteBillboard ?? vis.root, featuredBoss ? .36 : 0);
       vis.frozen = frozen;
       if (id === armorBreakEnemyId) this.startTutorialArmorLesson(vis);
       vis.pathProgress = progress;
@@ -4136,9 +4196,14 @@ export class GameApp {
         disposeObject3DTree,
         this.clock.elapsedTime,
       );
+      if (vis.inkVeilAura && !vis.inkVeilSoundPlayed && !this.mapBoardIntroActive &&
+        this.session.getOutcome() === "playing") {
+        vis.inkVeilSoundPlayed = this.playBattleSfx("ink-veil-release");
+      }
     }
     this.vibrationRipples.commitEmitters();
-    this.vibrationRipples.update(this.clock.elapsedTime, !this.mapBoardIntroActive);
+    const gongStomp = this.vibrationRipples.update(this.clock.elapsedTime, !this.mapBoardIntroActive);
+    if (gongStomp && this.session.getOutcome() === "playing") this.playBattleSfx("vibration-zone-pulse");
     for (const [id, vis] of [...this.defenseObjects]) {
       if (!wanted.has(id)) {
         this.disposeTideheartVolley(id);
@@ -4176,12 +4241,17 @@ export class GameApp {
     if (!selectedFound) this.defenseCellUi.hideActions();
   }
 
+  private playBattleSfx(id: CombatSfxId, delaySeconds = 0): boolean {
+    return !this.captureSize && playCombatSfx(id, delaySeconds);
+  }
+
   private syncBubbleAttackFx(): void {
     const now = this.clock.elapsedTime;
     const events = this.session.consumeBubbleColumnFxEvents();
     let shots: Map<number, { center: THREE.Vector3; spread: THREE.Vector3[]; index: number }> | undefined;
     for (const event of events) {
       if (!event.defenseId || !event.to) continue;
+      if (event.preset === "bubble_shotgun_muzzle") this.playBattleSfx("bubble-shotgun-fire");
       const tower = this.defenseObjects.get(event.defenseId)?.tower;
       if (tower instanceof BubbleShotgunTower) {
         const muzzle = tower.attack(now, event.from, event.to);
@@ -4199,7 +4269,9 @@ export class GameApp {
       }
     }
     this.bubbleFx.syncProjectiles(projs, now, this.bubbleMuzzleOrigins);
-    this.bubbleFx.spawnPops(this.session.consumeBubblePopFx(), now);
+    const pops = this.session.consumeBubblePopFx();
+    if (pops.length) this.playBattleSfx("bubble-shotgun-impact");
+    this.bubbleFx.spawnPops(pops, now);
     this.bubbleFx.spawnColumns(events, now, shots ? event => shots.get(event.seed)?.center : undefined);
     this.bubbleFx.update(now);
   }
@@ -4209,6 +4281,7 @@ export class GameApp {
     for (const projectile of projs) {
       if (this.renderedCannonShots.has(projectile)) continue;
       this.renderedCannonShots.add(projectile);
+      if (projectile.flightLengthProgress < 1) this.playBattleSfx("current-cannon-fire");
       const tower = this.defenseObjects.get(projectile.defenseId)?.tower;
       if (tower instanceof CurrentCannonTower && projectile.flightLengthProgress < 1) {
         tower.aimAt(projectile.origin, projectile.landing);
@@ -4220,6 +4293,7 @@ export class GameApp {
 
   private applyCombatVfx(): void {
     for (const evt of this.session.consumeCombatEvents()) {
+      if (evt.cannonBlast) this.playBattleSfx("current-cannon-impact");
       const snap = this.session.map
         .getDefenses()
         .find((d) => d.id === evt.defenseId);
@@ -4231,6 +4305,10 @@ export class GameApp {
         0.6,
       );
       if (evt.chainLightningVfx === true && evt.hits.length > 0) {
+        if (this.playBattleSfx("arc-spine-fire")) {
+          const hops = Math.min(2, evt.hits.length - 1);
+          for (let hop = 1; hop <= hops; hop++) this.playBattleSfx("arc-spine-chain", hop * 0.035);
+        }
         const tower = this.defenseObjects.get(snap.id)?.tower;
         if (tower instanceof ArcSpineTower) {
           tower.attack(this.clock.elapsedTime, start);
@@ -4299,9 +4377,10 @@ export class GameApp {
     const now = this.clock.elapsedTime;
     let volley = this.tideheartVolleys.get(snap.id);
     if (!volley) {
-      volley = { firedAt: now, beamCount: 0, fallbackStart: start, beams: [] };
+      volley = { firedAt: now, audioFiredAt: -Infinity, beamCount: 0, fallbackStart: start, beams: [] };
       this.tideheartVolleys.set(snap.id, volley);
     }
+    if (now - volley.audioFiredAt >= 0.24 && this.playBattleSfx("tideheart-laser-fire")) volley.audioFiredAt = now;
     volley.firedAt = now;
     volley.beamCount = hits.length;
     for (const [index, hit] of hits.entries()) {

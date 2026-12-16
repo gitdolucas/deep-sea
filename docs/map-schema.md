@@ -266,6 +266,12 @@ Large props are available in both 2×2 and 3×3 sizes.
 | `coral_reef` | Branching and tubular coral colonies |
 | `sunken_treasures` | Treasure chests, spilled coins, and gems |
 | `sunken_barrel_cluster` | Cluster of sunken barrels |
+| `black_garbage_bags` | Torn black garbage bags and loose rubbish |
+| `old_bicycles` | Rusted bicycles and scattered parts |
+| `lost_toys` | Abandoned plush toy, toy truck, and blocks |
+| `discarded_bottles` | Discarded bottles and loose glass |
+| `metal_trash_cans` | Dented metal trash cans with loose lids |
+| `buried_shipping_container` | Partly buried cargo container with a torn door |
 
 ---
 

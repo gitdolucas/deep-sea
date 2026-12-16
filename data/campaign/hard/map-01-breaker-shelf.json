@@ -141,6 +141,6 @@
     {"type": "rock_small", "position": [18.5, 0, 16.5], "rotation": 183, "scale": 0.98},
     { "type": "submarine_wreck", "position": [1, 0, 1], "rotation": 125, "scale": 0.97, "size": 3 },
     { "type": "plane_wreck", "position": [14, 0, 1], "rotation": 315, "scale": 1, "size": 2 },
-    { "type": "shipwreck", "position": [19, 0, 12], "rotation": 265, "scale": 1, "size": 2 }
+    { "type": "lost_toys", "position": [19, 0, 12], "rotation": 265, "scale": 1, "size": 2 }
   ]
 }

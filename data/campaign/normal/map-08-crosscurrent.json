@@ -118,7 +118,7 @@
     {"type": "shell_pile", "position": [14.5, 0, 15.5], "rotation": 227, "scale": 0.9},
     {"type": "rock_small", "position": [16.5, 0, 16.5], "rotation": 247, "scale": 1},
     {"type": "vent_bubble", "position": [20.5, 0, 15.5], "rotation": 164, "scale": 0.9},
-    { "type": "coral_reef", "position": [17, 0, 14], "rotation": 290, "scale": 1, "size": 3 },
+    { "type": "buried_shipping_container", "position": [17, 0, 14], "rotation": 290, "scale": 1, "size": 3 },
     { "type": "plane_wreck", "position": [17, 0, 1], "rotation": 280, "scale": 1, "size": 2 },
     { "type": "whale_fall", "position": [2, 0, 11], "rotation": 270, "scale": 1, "size": 2 }
   ]

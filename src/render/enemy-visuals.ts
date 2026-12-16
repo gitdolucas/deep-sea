@@ -45,9 +45,26 @@ export interface EnemyVisualBuild {
   iceStun?: { elapsedSec: number; recoverySec?: number };
 }
 
+type EnemyAnimationState = "spawning" | "dying" | "frost" | "dizzy" | "enraged" | "walking";
+
+export function enemyAnimationState(flags: {
+  spawning: boolean;
+  dying: boolean;
+  frost: boolean;
+  dizzy: boolean;
+  enraged: boolean;
+}): EnemyAnimationState {
+  if (flags.spawning) return "spawning";
+  if (flags.dying) return "dying";
+  if (flags.frost) return "frost";
+  if (flags.dizzy) return "dizzy";
+  return flags.enraged ? "enraged" : "walking";
+}
+
 const ICE_STUN_BLEND_IN_SEC = 0.12;
 const ICE_STUN_RECOVERY_SEC = 0.24;
 const ICE_STUN_WOBBLE_RAD_PER_SEC = 2.2 * 2 * Math.PI;
+const CANNON_DAZE_WOBBLE_RAD_PER_SEC = 1.5 * 2 * Math.PI;
 
 export function poseEnemyFloat(visual: EnemyVisualBuild, type: EnemyTypeKey, seconds: number, weight = 1): void {
   const profile = ENEMY_FLOAT.enemy[type];
@@ -56,6 +73,20 @@ export function poseEnemyFloat(visual: EnemyVisualBuild, type: EnemyTypeKey, sec
   const roll = Math.cos(phase * ENEMY_FLOAT.rollRateRatio) * profile.roll * weight;
   visual.body.position.set(Math.cos(phase) * profile.drift, profile.lift + bob * profile.bob, 0).multiplyScalar(weight);
   visual.body.rotation.set(bob * profile.pitch * weight, 0, roll);
+  if (visual.spriteBillboard) visual.spriteBillboard.material.rotation = roll;
+}
+
+/** Rock the silhouette around its center while the Float clip animates the limbs. */
+export function poseEnemyCannonDaze(visual: EnemyVisualBuild, elapsedSec: number, liftWeight: number): void {
+  const phase = elapsedSec * CANNON_DAZE_WOBBLE_RAD_PER_SEC + visual.root.id * ENEMY_FLOAT.phaseStep;
+  const roll = .48 * Math.sin(phase) * liftWeight;
+  const pitch = .24 * Math.cos(phase - .3) * liftWeight;
+  visual.body.rotation.set(pitch, 0, roll);
+  const pivotY = visual.hpBarY * .4;
+  const bob = visual.hpBarY * .09 * Math.sin(phase * 2 + .6) * liftWeight;
+  // Cancel the orbit around the feet so roll and pitch stay centered in the air.
+  visual.body.position.set(0, pivotY, 0).applyQuaternion(visual.body.quaternion).negate();
+  visual.body.position.y += pivotY + bob;
   if (visual.spriteBillboard) visual.spriteBillboard.material.rotation = roll;
 }
 

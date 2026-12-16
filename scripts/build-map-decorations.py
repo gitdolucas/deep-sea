@@ -17,6 +17,11 @@ PALETTE = {
     "orange": 0xD89954, "red": 0xBF6050, "turquoise": 0x6BBFAD, "pink": 0xD88C9F,
     "lavender": 0x9989CA, "purple": 0x63558D, "bone": 0xC2B393, "ivory": 0xE7D8B5,
     "ruby": 0xCA6D78,
+    "bag_black": 0x202629, "bag_fold": 0x333C40, "bag_crease": 0x49545B,
+    "rubber": 0x292C2C, "dull_metal": 0x92958A,
+    "olive_glass": 0x698351, "aqua_glass": 0x6E9F99, "amber_glass": 0xA67546,
+    "tin": 0x8C9B98, "tin_dark": 0x687E7D, "tin_highlight": 0xA6AD9E,
+    "container_red": 0xA65749, "container_ridge": 0xBD7560, "burial_sand": 0x6D7060,
 }
 TRIANGLE_BUDGET = 2400
 
@@ -135,7 +140,7 @@ class Prop:
         with self.tilt(angles, shift=at):
             self.prism(outline, -.013, .03, color)
 
-    def drift(self, at, length, width, height, yaw=0):
+    def drift(self, at, length, width, height, yaw=0, color="sediment"):
         """Low, irregular sediment bank that can cover the downhill side of a wreck."""
         frame = Euler((0, 0, yaw)).to_matrix()
         shape = [(.54, -.16), (.39, .36), (.12, .48), (-.31, .41),
@@ -144,7 +149,7 @@ class Prop:
         self.rings([
             [Vector(at) + frame @ Vector(((r*x + dx)*length, r*y*width, z)) for x, y in shape]
             for r, dx, z in face_levels
-        ], "sediment")
+        ], color)
 
     def rubble(self, spots):
         for x, y in spots:
@@ -487,6 +492,270 @@ def sunken_barrel_cluster(p):
     p.rubble([(.466, -.221), (-.40, .46), (.351, .438)])
 
 
+def garbage_bag(p, at, radius, height, yaw, torn=False):
+    with p.tilt((.06, -.13, yaw), shift=at):
+        ribs = [1.08, .93, 1.03, .91, 1.11, .97, 1.04, .90, 1.03, .94]
+        ticks = [i * math.tau / len(ribs) for i in range(len(ribs))]
+        levels = [(.70, -.038), (.99, .17), (.88, .49), (.53, .74), (.17, .90)]
+        rings = [
+            [(radius*r*fold*math.cos(a) + radius*.15*t, radius*r*fold*math.sin(a),
+              height*(t + (fold-1)*(.47 if row else .14)))
+             for a, fold in zip(ticks, ribs)]
+            for row, (r, t) in enumerate(levels)
+        ]
+        if torn:
+            ragged_lip = [(x*1.20, y*1.10, height*(.66 + .09*math.sin(i*2.15)))
+                          for i, (x, y, _) in enumerate(rings[-2])]
+            rings = rings[:-2] + [ragged_lip]
+        width = len(ribs)
+        faces, colors = [], []
+        for row in range(len(rings)-1):
+            for i in range(width):
+                j = (i+1) % width
+                a, b = row*width, (row+1)*width
+                faces.extend(((a+i,a+j,b+j), (a+i,b+j,b+i)))
+                colors.extend(("bag_black" if i % 3 else "bag_fold", "bag_fold" if i % 2 else "bag_crease"))
+        if not torn:
+            faces.append(tuple(range((len(rings)-1)*width, len(rings)*width)))
+            colors.append("bag_black")
+        p.mesh([point for ring in rings for point in ring], faces, colors)
+        if torn:
+            p.shard((radius*.28, 0, height*.54), radius*1.15, radius*.62, "paint", (.25, -.23, -.3))
+            p.shard((radius*.71, -.05, height*.42), radius*.86, radius*.70, "aqua_glass", (-.37, .23, .5))
+        else:
+            tie = (radius*.135, 0, height*.91)
+            p.lathe([(radius*.157, 0), (radius*.16, .017)], tie, "bag_crease", sides=7)
+            p.shard((tie[0]-.03, .018, tie[2]+.019), radius*.61, radius*.29, "bag_black", (.38, .21, .1))
+            p.shard((tie[0]+.039, -.015, tie[2]+.028), radius*.62, radius*.31, "bag_fold", (-.30, -.44, 1.15))
+
+
+def black_garbage_bags(p):
+    garbage_bag(p, (-.25, -.14, .016), .245, .29, -.29)
+    garbage_bag(p, (.18, .135, .013), .251, .34, .71)
+    garbage_bag(p, (.21, -.29, .017), .211, .23, .33, torn=True)
+    p.shard((.465, -.38, .026), .15, .122, "bag_black", (.22, -.16, .84))
+    p.shard((-.17, .31, .025), .21, .16, "bag_fold", (-.10, .19, -.49))
+    p.shard((.51, -.133, .033), .165, .106, "paint", (.29, -.23, .52))
+    p.lathe([(.054, -.015), (.062, .04), (.048, .095)], (.425, -.41, .065), "iron",
+            sides=7, angles=(1.12, -.36, .53))
+    if p.large:
+        garbage_bag(p, (-.28, .31, .013), .22, .23, -1.38)
+        garbage_bag(p, (.48, .26, .018), .145, .19, 1.16, torn=True)
+        p.shard((-.50, -.34, .031), .227, .175, "bag_black", (-.21, .19, -.67))
+        p.shard((.47, .47, .02), .22, .12, "aqua_glass", (.21, .18, -.26))
+    p.drift((-.28, -.26, 0), .42, .29, .082, -.58)
+    p.rubble([(-.52,.17), (.06,-.42)])
+
+
+def bicycle_wheel(p, center, radius, spokes, bent=False):
+    tire = [(radius-.048,-.016), (radius-.014,-.027), (radius+.01,-.012),
+            (radius+.012,.012), (radius-.014,.028), (radius-.047,.018)]
+    if bent:
+        with p.tilt((.18, -.17, .13), pivot=center):
+            p.lathe(tire, center, "rubber", sides=13, closed=True)
+    else:
+        p.lathe(tire, center, "rubber", sides=13, closed=True)
+    rim = [(radius-.055,-.012), (radius-.041,-.012), (radius-.041,.018), (radius-.055,.018)]
+    p.lathe(rim, center, "dull_metal", sides=13, closed=True)
+    x, y, z = center
+    for i in range(spokes):
+        a = (i+.12)*math.tau/spokes
+        if bent and i == 1:
+            continue
+        point = (x+math.cos(a)*(radius-.049), y+math.sin(a)*(radius-.049), z+.008)
+        p.tube([(x, y, z+.004), point], [.006, .006], "dull_metal", sides=4)
+    p.lathe([(.028,-.027), (.029,.029)], center, "rust", sides=7)
+
+
+def old_bicycles(p):
+    with p.tilt((.14, -.24, -.34), shift=(-.03, .002, .119)):
+        rear, front = (-.455,-.153,0), (.452,-.165,.026)
+        crank, seat, tube_head = (-.023,-.151,.029), (-.177,.197,.05), (.277,.19,.048)
+        bicycle_wheel(p,rear,.248,8, True)
+        bicycle_wheel(p,front,.251,9)
+        for points, width, color in [
+            ((rear,seat), .019, "rust"), ((rear,crank), .020, "rust"),
+            ((crank,seat), .025, "teal"), ((seat,tube_head), .026, "teal"),
+            ((crank,(.25,.073,.050),tube_head), .027, "rust"),
+            ((front,(.379,-.02,.039),(.267,.287,.077)), .022, "teal"),
+        ]:
+            p.tube(points,[width]*len(points),color,sides=6)
+        p.tube([seat,(-.21,.297,.073)], [.018,.018], "iron")
+        p.prism([(-.314,.3), (-.24,.345), (-.151,.328), (-.113,.303), (-.225,.281), (-.298,.268)],
+                .067,.103,"rubber")
+        p.tube([(.267,.267,.065),(.294,.392,.087),(.387,.392,.093),
+                (.401,.345,.115)], [.019,.019,.018,.021], "iron")
+        p.tube([(.275,.382,.092),(.206,.423,.125)], [.020,.025], "rubber")
+        p.lathe([(.082,-.004),(.08,.023),(.069,.025),(.067,.004)], crank,"bronze",sides=9,closed=True)
+        p.tube([crank,(.045,-.207,.054)], [.014,.014], "rust")
+        p.box((.047,-.211,.060),(.082,.039,.03),"rubber")
+    if p.large:
+        with p.tilt((-.11,.12,.29),shift=(.16,.422,.064)):
+            bicycle_wheel(p,(.177,.02,0),.174,6, True)
+            p.tube([(.158,.026,0),(-.012,.164,.052),(-.23,.055,.036)], [.015,.018,.018], "rust")
+            p.tube([(-.012,.164,.052),(-.19,.252,.023)], [.016,.017], "paint")
+        p.shard((-.434,.328,.023),.19,.073,"teal",(.11,.28,.77))
+    p.drift((-.53,-.025,0),.38,.22,.085,-.48)
+    p.drift((.541,-.20,0),.38,.29,.10,.42)
+    p.rubble([(-.488,.337),(.399,-.42)])
+
+
+def lost_toys(p):
+    with p.tilt((.20, -.19, .29), shift=(-.23, -.06, -.021)):
+        p.blob((0,-.10,.131),(.228,.291,.226),"wood")
+        p.blob((-.016,.155,.133),(.24,.227,.235),"orange")
+        for x,y in [(-.112,.230),(.089,.227)]:
+            p.blob((x,y,.137),(.083,.09,.088),"wood")
+            p.blob((x,y-.003,.179),(.055,.055,.027),"dark_wood")
+        p.blob((-.014,.124,.239),(.112,.099,.057),"ivory")
+        p.blob((-.022,.142,.272),(.047,.031,.024),"dark_wood")
+        for x in (-.07,.038):
+            p.blob((x,.177,.243),(.023,.029,.023),"rubber")
+        p.tube([(-.082,-.004,.146),(-.154,-.044,.123),(-.181,-.092,.089)], [.043,.046,.039], "wood")
+        for x in (-.089,.075):
+            p.tube([(x,-.202,.104),(x*1.45,-.298,.080),(x*1.5,-.341,.071)], [.051,.053,.052], "wood")
+        p.shard((.018,-.008,.228),.078,.139,"red",(.02,.07,-.29))
+    p.tube([(-.019,-.042,.040),(.070,-.073,.045),(.099,-.118,.035)], [.040,.050,.037], "wood")
+    with p.tilt((-.18, .29, -.56), shift=(.259,.208,.028)):
+        p.box((0,0,.064),(.234,.35,.086),"red")
+        p.box((0,-.073,.120),(.21,.148,.136),"orange",(.04,.06,0))
+        p.box((0,-.138,.143),(.151,.016,.065),"navy")
+        p.shard((.0,.096,.114),.165,.205,"teal",(.11,.14,-.13))
+        for x,y in [(-.125,-.101),(.124,-.10),(-.13,.105)]:
+            p.lathe([(.053,-.015),(.054,.024)],(x,y,.038),"rubber",
+                    sides=8,angles=(0,math.pi/2,0))
+    p.lathe([(.051,-.015),(.055,.022)],(.468,.083,.040),"rubber",sides=8,angles=(.26,.61,.15))
+    p.box((.176,-.284,.07),(.118,.117,.113),"lavender",(.12,-.21,.28))
+    if p.large:
+        p.blob((-.39,.36,.075),(.261,.17,.113),"gold",.23)
+        p.blob((-.301,.372,.152),(.129,.127,.128),"gold")
+        p.shard((-.232,.377,.132),.071,.097,"orange",(-.22,.12,1.57))
+        p.blob((-.293,.399,.201),(.021,.021,.027),"rubber")
+        p.box((.129,-.456,.046),(.121,.122,.103),"teal",(-.15,.16,.61))
+        p.shard((.355,-.218,.023),.192,.108,"red",(.15,-.27,-.53))
+    p.drift((-.36,-.24,0),.43,.27,.079,.63)
+    p.rubble([(.0,.41),(.448,-.28)])
+
+
+def hollow_bottle(p, at, length, radius, color, label, angles, plastic=False):
+    with p.tilt(angles, shift=at):
+        profile = [(radius*.80,0),(radius,.072*length),(radius,.47*length),
+                   (radius*.94,.62*length),(radius*.44,.78*length),(radius*.38,.932*length),
+                   (radius*.47,.946*length),(radius*.45,length),(radius*.28,length),
+                   (radius*.265,.916*length),(radius*.31,.78*length),
+                   (radius*.77,.604*length),(radius*.82,.425*length),(radius*.77,.090*length)]
+        if plastic:
+            profile[2:3] = [(radius*.84,.24*length),(radius,.32*length),
+                            (radius*.84,.39*length),(radius,.48*length)]
+        p.lathe(profile,(0,0,0),color,sides=9,closed=True)
+        if plastic:
+            p.shard((.066,0,.39*length),.17,.18,label,(.17,1.15,.44))
+            p.lathe([(radius*.47,.947*length),(radius*.47,length+.025)],(0,0,0),"teal",sides=8)
+        else:
+            p.lathe([(radius*1.008,.19*length),(radius*1.013,.389*length),
+                     (radius*.982,.384*length),(radius*.982,.187*length)],(0,0,0),label,sides=9,closed=True)
+
+
+def discarded_bottles(p):
+    hollow_bottle(p,(-.42,.22,.060),.681,.102,"olive_glass","wood",(1.30,.16,1.38))
+    hollow_bottle(p,(.21,.338,.073),.612,.112,"aqua_glass","paint",(1.61,.14,-.34),plastic=True)
+    hollow_bottle(p,(.40,-.28,.061),.495,.087,"amber_glass","ivory",(1.42,-.09,-1.81))
+    p.lathe([(.086,-.013),(.105,.037),(.098,.079),(.073,.065),(.068,.019)],
+            (-.216,-.219,.049),"olive_glass",sides=8,angles=(.48,.62,.49),closed=True)
+    for x,y,l,w,color in [(-.34,-.31,.158,.09,"olive_glass"),(-.13,-.28,.116,.079,"amber_glass"),
+                           (.043,-.431,.12,.065,"aqua_glass"),(.17,-.193,.093,.066,"amber_glass")]:
+        p.shard((x,y,.023),l,w,color,(.30,.28,x*6))
+    p.lathe([(.048,-.011),(.050,.014)],(.390,.21,.016),"red",sides=8)
+    if p.large:
+        hollow_bottle(p,(-.49,-.16,.060),.53,.079,"aqua_glass","paint",(-1.46,.13,-.31))
+        hollow_bottle(p,(.502,.13,.042),.394,.072,"olive_glass","teal",(-1.32,.1,-.25))
+        p.shard((-.19,.446,.031),.158,.121,"wood",(.19,.28,1.5))
+    p.drift((.16,-.28,0),.45,.32,.066,-.61)
+    p.rubble([(-.48,.02),(.446,.42)])
+
+
+def trash_can_body(p, height, radius, color):
+    p.lathe([(radius*.78, -.029), (radius*.91, .044), (radius*.95, height*.82), (radius, height),
+             (radius*.83, height), (radius*.79, height*.80), (radius*.72, .072),
+             (radius*.66, .033)], (0,0,0),color,sides=10,closed=True)
+    for i in range(10):
+        a = i*math.tau/10
+        p.tube([(.85*radius*math.cos(a),.85*radius*math.sin(a),.045),
+                (.966*radius*math.cos(a),.966*radius*math.sin(a),height*.91)],
+               [.009,.010],"dull_metal",sides=4)
+    p.lathe([(radius*1.012,height*.93),(radius*1.012,height+.014),(radius*.86,height+.014),
+             (radius*.86,height*.94)], (0,0,0),"tin_highlight",sides=10,closed=True)
+    p.lathe([(radius*.87,.026),(radius*.89,.060),(radius*.79,.060),(radius*.79,.025)],
+            (0,0,0),"rust",sides=10,closed=True)
+    for side in (-1,1):
+        x = side*radius*.93
+        p.tube([(x,-.049,height*.72),(x+side*.034,-.056,height*.70),
+                (x+side*.034,.052,height*.70),(x,.05,height*.72)], [.010]*4,"iron",sides=5)
+
+
+def trash_can_lid(p, radius, color):
+    p.lathe([(radius*1.07,-.027),(radius*1.075,.008),(radius*.94,.027),(radius*.70,.058),
+             (radius*.36,.05)], (0,0,0),color,sides=10)
+    p.lathe([(radius*1.075,-.023),(radius*1.09,.004),(radius*1.026,.005),(radius*1.018,-.023)],
+            (0,0,0),"tin_highlight",sides=10,closed=True)
+    p.tube([(-.044,0,.051),(-.045,0,.104),(.049,.003,.102),(.046,.003,.051)], [.014]*4,"iron",sides=5)
+
+
+def metal_trash_cans(p):
+    with p.tilt((.30,-.18,-.29),shift=(-.24,.16,.004)):
+        trash_can_body(p,.405,.177,"tin")
+        with p.tilt((.12,.09,.10),shift=(.028,.004,.409)):
+            trash_can_lid(p,.174,"tin")
+    with p.tilt((1.25,-.27,-.58),shift=(.203,.287,.127)):
+        trash_can_body(p,.378,.187,"tin_dark")
+    with p.tilt((.24,-.43,.81),shift=(.277,-.305,.049)):
+        trash_can_lid(p,.166,"tin")
+    if p.large:
+        with p.tilt((.72,.58,.62),shift=(-.312,-.08,.072)):
+            trash_can_body(p,.301,.153,"tin")
+        with p.tilt((.69,.16,-.35),shift=(-.432,-.355,.077)):
+            trash_can_lid(p,.143,"tin_dark")
+        p.shard((.48,-.16,.029),.204,.17,"tin_dark",(-.1,.14,.79))
+    p.drift((-.26,.22,0),.45,.33,.101,.22)
+    p.drift((.043,.28,0),.38,.24,.091,-.20)
+    p.rubble([(-.462,-.211),(.506,.186)])
+
+
+def buried_shipping_container(p):
+    with p.tilt((.23,-.33,.16),pivot=(0,0,.15),shift=(0,-.046,-.11)):
+        p.box((0,-.017,.07),(.53,1.39,.12),"iron")
+        p.box((0,-.686,.30),(.52,.059,.52),"container_red")
+        for x in (-.262,.262):
+            p.box((x,-.027,.326),(.035,1.33,.535),"container_red")
+            for y in (-.695,.619):
+                p.box((x,y,.32),(.080,.065,.56),"rust")
+            for z in (.104,.572):
+                p.box((x,-.031,z),(.075,1.345,.058),"iron")
+            for rib in range(11):
+                y=-.575+rib*.111
+                p.box((x*1.078,y,.325),(.042,.048,.440),"container_ridge")
+        p.prism([(-.267,-.684),(.277,-.683),(.277,.415),(.177,.593),(.053,.537),
+                 (-.095,.626),(-.211,.478),(-.268,.534)], .551,.578,"container_red")
+        for offset in range(10):
+            y=-.56+offset*.1
+            p.box((.004,y,.585),(.461,.043,.030),"container_ridge")
+        with p.tilt((-.20,.10,-.51),pivot=(.24,.625,.09)):
+            p.shard((.119,.638,.323),.464,.226,"container_red",(math.pi/2,.19,.03))
+            p.tube([(.109,.656,.117),(.107,.668,.432),(.092,.63,.501)], [.013]*3,"dull_metal",sides=5)
+        p.shard((-.186,.577,.579),.243,.19,"rust",(-.58,.27,.62))
+    with p.tilt((.20,-.27,.58),shift=(-.33,.477,.056)):
+        p.shard((0,0,0),.36,.229,"container_ridge")
+        p.tube([(.022,-.134,.037),(.019,.118,.035)], [.018,.016],"dull_metal",sides=5)
+    p.drift((-.043,-.513,0),.94,.72,.381,.17,"burial_sand")
+    p.drift((-.324,-.303,0),.53,.68,.196,-.36,"burial_sand")
+    p.drift((.292,-.287,0),.449,.49,.103,.72)
+    if p.large:
+        p.shard((.413,.27,.071),.322,.234,"container_red",(.31,-.18,-.82))
+        p.tube([(.248,.551,.076),(.423,.537,.090),(.504,.393,.055)], [.021,.020,.019],"iron",sides=5)
+        p.shard((-.40,.048,.032),.251,.16,"rust",(-.07,.24,.84))
+    p.rubble([(-.49,-.407),(.37,.516),(.402,-.335)])
+
+
 def build_mesh(prop, name, size, material):
     # A circular horizontal bound leaves clearance at any grid rotation.
     radius = max(math.hypot(v.x, v.y) for v in prop.vertices)
@@ -547,7 +816,8 @@ def main():
     material.node_tree.links.new(palette.outputs["Color"], shader.inputs["Base Color"])
 
     builders = [shipwreck, plane_wreck, submarine_wreck, whale_fall, subsea_christmas_tree,
-                coral_reef, sunken_treasures, sunken_barrel_cluster]
+                coral_reef, sunken_treasures, sunken_barrel_cluster, black_garbage_bags,
+                old_bicycles, lost_toys, discarded_bottles, metal_trash_cans, buried_shipping_container]
     for seed, builder in enumerate(builders):
         for size in (2, 3):
             prop = Prop(size == 3, seed)

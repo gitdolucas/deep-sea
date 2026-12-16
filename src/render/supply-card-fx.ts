@@ -45,6 +45,7 @@ class InstanceTint {
   private readonly slots = new Map<THREE.Material, TintSlot>();
   private previousColor?: number;
   private previousStrength?: number;
+  private previousFrostGlow?: number;
   private readonly color = new THREE.Color();
 
   constructor(root: THREE.Object3D) {
@@ -67,17 +68,27 @@ class InstanceTint {
     });
   }
 
-  apply(color: number, strength: number): void {
-    if (color === this.previousColor && strength === this.previousStrength) return;
+  apply(color: number, strength: number, frostGlow: number): void {
+    if (color === this.previousColor && strength === this.previousStrength && frostGlow === this.previousFrostGlow) return;
     this.previousColor = color;
     this.previousStrength = strength;
+    this.previousFrostGlow = frostGlow;
     this.color.setHex(color);
     for (const { source, tinted } of this.slots.values()) {
       tinted.color.copy(source.color).lerp(this.color, strength);
       if (tinted instanceof THREE.MeshStandardMaterial && source instanceof THREE.MeshStandardMaterial) {
+        const emissiveMap = frostGlow > 0 ? null : source.emissiveMap;
+        if (tinted.emissiveMap !== emissiveMap) {
+          tinted.emissiveMap = emissiveMap;
+          tinted.needsUpdate = true;
+        }
         tinted.emissive.copy(source.emissive).lerp(this.color, strength);
         tinted.emissiveIntensity = Math.max(source.emissiveIntensity, 0.52) * strength +
           source.emissiveIntensity * (1 - strength);
+        if (frostGlow > 0) {
+          tinted.emissive.copy(this.color);
+          tinted.emissiveIntensity = frostGlow;
+        }
       }
     }
   }
@@ -142,8 +153,8 @@ export class SupplyCardFx {
     for (const root of this.aim) this.clearTint(root);
   }
 
-  tintFrozen(root: THREE.Object3D): void {
-    this.tint(root, SUPPLY_FX_COLORS.freeze, FROZEN_TINT);
+  tintFrozen(root: THREE.Object3D, frostGlow = 0): void {
+    this.tint(root, SUPPLY_FX_COLORS.freeze, FROZEN_TINT, frostGlow);
   }
 
   clearTint(root: THREE.Object3D): void {
@@ -202,13 +213,13 @@ export class SupplyCardFx {
     this.float(label, `+${after - before}`, "repair");
   }
 
-  private tint(root: THREE.Object3D, color: number, strength: number): void {
+  private tint(root: THREE.Object3D, color: number, strength: number, frostGlow = 0): void {
     let tint = this.tints.get(root);
     if (!tint) {
       tint = new InstanceTint(root);
       this.tints.set(root, tint);
     }
-    tint.apply(color, strength);
+    tint.apply(color, strength, frostGlow);
   }
 
   private pulseRing(origin: THREE.Vector3, color: number, radius: number, duration: number, delay: number): void {

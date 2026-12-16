@@ -125,6 +125,19 @@ export const ENEMY_TRAIL_FX = {
  */
 export const WORLD_GROUND_GRID_EXTENT = 256;
 
+export const MAP_SAND_BORDER = {
+  bands: 10,
+  bandWidth: 2,
+  drop: 0.25,
+  innerColor: 0x857451,
+  outerColor: 0x465653,
+} as const;
+
+/** Total sand border thickness per side, in tiles. */
+export const MAP_SAND_BORDER_WIDTH = MAP_SAND_BORDER.bands * MAP_SAND_BORDER.bandWidth;
+export const MAP_STONE_BORDER_WIDTH = 1;
+export const MAP_BOARD_BORDER_WIDTH = MAP_STONE_BORDER_WIDTH + MAP_SAND_BORDER_WIDTH;
+
 export const CHAIN_FX_DURATION = 0.15;
 export const ARC_SPINE_MOTION = {
   groundOffset: 0.024,

@@ -82,7 +82,7 @@
     {"type": "shell_pile", "position": [12.5, 0, 12.5], "rotation": 294, "scale": 0.85},
     {"type": "rock_small", "position": [16.5, 0, 12.5], "rotation": 226, "scale": 0.95},
     { "type": "whale_fall", "position": [4, 0, 11], "rotation": 160, "scale": 0.97, "size": 2 },
-    { "type": "subsea_christmas_tree", "position": [8, 0, 0], "rotation": 150, "scale": 0.97, "size": 2 },
+    { "type": "buried_shipping_container", "position": [8, 0, 0], "rotation": 150, "scale": 0.97, "size": 2 },
     { "type": "coral_reef", "position": [15, 0, 10], "rotation": 230, "scale": 0.97, "size": 2 }
   ]
 }

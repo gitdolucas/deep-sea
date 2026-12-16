@@ -16,13 +16,22 @@ import {
 } from "../src/render/enemy-models.js";
 import { EnemyArmorBreakFx } from "../src/render/enemy-armor-break-fx.js";
 import { EnemyDazeFx } from "../src/render/enemy-daze-fx.js";
-import { createEnemyVisual, poseEnemyFloat, poseEnemyIceStun } from "../src/render/enemy-visuals.js";
+import { createEnemyVisual, enemyAnimationState, poseEnemyCannonDaze, poseEnemyFloat, poseEnemyIceStun } from "../src/render/enemy-visuals.js";
 
 const ALL_ENEMY_TYPES: EnemyTypeKey[] = [
   "stoneclaw",
   "razoreel",
   "abyssal_colossus",
 ];
+
+it("keeps the highest-priority enemy animation active when states overlap", () => {
+  const flags = { spawning: true, dying: true, frost: true, dizzy: true, enraged: true };
+  for (const state of ["spawning", "dying", "frost", "dizzy", "enraged"] as const) {
+    expect(enemyAnimationState(flags)).toBe(state);
+    flags[state] = false;
+  }
+  expect(enemyAnimationState(flags)).toBe("walking");
+});
 
 describe("EnemyArmorBreakFx", () => {
   it("drops posed armor parts once and releases the debris after it settles", () => {
@@ -149,6 +158,21 @@ describe("createEnemyVisual", () => {
     expect(sprite.material.rotation).not.toBe(firstRoll);
   });
 
+  it("rocks the cannon-dazed silhouette in place and eases to neutral as the lift ends", () => {
+    const visual = createEnemyVisual("abyssal_colossus");
+    const rolls = Array.from({ length: 18 }, (_, frame) => {
+      poseEnemyCannonDaze(visual, frame / 24, 1);
+      return visual.body.rotation.z;
+    });
+    expect(Math.max(...rolls) - Math.min(...rolls)).toBeGreaterThan(.9);
+    expect(visual.root.position.lengthSq()).toBe(0);
+    expect(visual.root.quaternion.angleTo(new THREE.Quaternion())).toBe(0);
+
+    poseEnemyCannonDaze(visual, .8, 0);
+    expect(visual.body.position.lengthSq()).toBe(0);
+    expect(visual.body.quaternion.angleTo(new THREE.Quaternion())).toBe(0);
+  });
+
   it("layers the sliding stagger over the body and settles in simulation time", () => {
     const textures = { walk: new THREE.Texture(), death: new THREE.Texture(), dispose() {} };
     const visual = createEnemyVisual("razoreel", null, textures);
@@ -265,6 +289,15 @@ describe("createEnemyVisual", () => {
     expect(bone.position.y).toBeCloseTo(0.1);
     stepEnemyModelMotion(motion!, 0, 0.125, false);
     expect(bone.position.y).toBeCloseTo(0);
+    stepEnemyModelMotion(motion!, 0, 0.125, false, false, "cannon");
+    expect(motion!.float!.action.getEffectiveWeight()).toBe(1);
+    expect(motion!.move.getEffectiveWeight()).toBe(0);
+    expect(motion!.idle.getEffectiveWeight()).toBe(0);
+    const floatingHeight = bone.position.y;
+    stepEnemyModelMotion(motion!, 0, 0.125, false, false, "cannon");
+    expect(bone.position.y - floatingHeight).toBeCloseTo(0.125);
+    stepEnemyModelMotion(motion!, 0, 0.25, false);
+    expect(motion!.float!.action.getEffectiveWeight()).toBe(0);
 
     const death = startEnemyModelDeath(motion!)!;
     stepEnemyModelDeath(motion!, death, 0.05);

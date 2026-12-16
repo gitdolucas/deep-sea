@@ -10,7 +10,7 @@ import { loadCitadelModels, type CitadelModels } from "./citadel-models.js";
 import { buildDecorationsGroup } from "./decorations.js";
 import { loadMapTileModels, type MapTileModels } from "./map-tile-models.js";
 import { button, element } from "./map-builder-fields.js";
-import { MAP_CAMERA_OFFSET } from "./constants.js";
+import { MAP_BOARD_BORDER_WIDTH, MAP_CAMERA_OFFSET, MAP_SAND_BORDER, MAP_STONE_BORDER_WIDTH } from "./constants.js";
 
 const CELL_NAMES = {
   castle: "Citadela", spawn: "Entrada", path: "Rota", decoration: "Decoração", sand: "Areia",
@@ -23,6 +23,7 @@ export class MapBuilderPreview {
   private readonly host = element("div", "editor-preview-host");
   private readonly surface = element("div", "editor-preview-surface");
   private readonly frame = element("div", "editor-preview-frame");
+  private readonly playable = element("div", "editor-preview-playable");
   private readonly grid = element("div", "editor-preview-grid");
   private readonly vectors = element("canvas", "editor-preview-vectors");
   private readonly modeInfo = element("p", "editor-preview-instruction");
@@ -69,7 +70,8 @@ export class MapBuilderPreview {
     this.grid.setAttribute("role", "group");
     this.grid.setAttribute("aria-label", "Células do mapa");
     this.vectors.setAttribute("aria-hidden", "true");
-    this.frame.append(this.vectors, this.grid);
+    this.playable.append(this.vectors, this.grid);
+    this.frame.append(this.playable);
     this.surface.append(this.frame);
     this.host.append(this.surface);
     this.root.append(heading, this.host, this.modeInfo, legend);
@@ -102,6 +104,7 @@ export class MapBuilderPreview {
         this.tiles = tiles;
         this.citadel = citadel;
         this.rebuildScene();
+        this.requestDraw();
       });
     } catch {
       this.angleButton.disabled = true;
@@ -236,20 +239,25 @@ export class MapBuilderPreview {
     const availableHeight = this.host.clientHeight;
     if (!doc || !availableWidth || !availableHeight) return;
     const [w, d] = doc.gridSize;
-    const aspect = this.angled ? availableWidth / availableHeight : w / d;
+    const renderer = this.renderer && !this.renderer.getContext().isContextLost() ? this.renderer : undefined;
+    const borderWidth = this.angled ? MAP_BOARD_BORDER_WIDTH : MAP_STONE_BORDER_WIDTH + MAP_SAND_BORDER.bandWidth;
+    const padding = renderer ? borderWidth * 2 : 0;
+    const boardWidth = w + padding;
+    const boardDepth = d + padding;
+    const aspect = this.angled ? availableWidth / availableHeight : boardWidth / boardDepth;
     const fitWidth = Math.min(availableWidth - 24, (availableHeight - 24) * aspect);
-    const width = this.zoomed && !this.angled ? Math.max(fitWidth, w * 52) : fitWidth;
+    const width = this.zoomed && !this.angled ? Math.max(fitWidth, boardWidth * 52) : fitWidth;
     const height = width / aspect;
     this.frame.style.width = `${width}px`;
     this.frame.style.height = `${height}px`;
     this.surface.style.width = `${Math.max(width + 24, availableWidth)}px`;
     this.surface.style.height = `${Math.max(height + 24, availableHeight)}px`;
 
-    if (this.renderer && !this.renderer.getContext().isContextLost()) {
-      const size = Math.max(w, d);
-      const angleSpan = Math.max(w * 0.9 + d * 0.6, (w * 0.5 + d * 0.7) * aspect) + 2;
-      const cameraWidth = this.angled ? angleSpan : w;
-      const cameraDepth = this.angled ? angleSpan / aspect : d;
+    if (renderer) {
+      const size = Math.max(boardWidth, boardDepth);
+      const angleSpan = Math.max(boardWidth * 0.9 + boardDepth * 0.6, (boardWidth * 0.5 + boardDepth * 0.7) * aspect) + 2;
+      const cameraWidth = this.angled ? angleSpan : boardWidth;
+      const cameraDepth = this.angled ? angleSpan / aspect : boardDepth;
       this.camera.left = -cameraWidth / 2;
       this.camera.right = cameraWidth / 2;
       this.camera.top = cameraDepth / 2;
@@ -260,16 +268,22 @@ export class MapBuilderPreview {
       else this.camera.position.set(0, size * 2, 0);
       this.camera.lookAt(0, 0, 0);
       this.camera.updateProjectionMatrix();
-      const canvas = this.renderer.domElement;
-      const ratio = Math.min(window.devicePixelRatio, 2, this.renderer.capabilities.maxTextureSize / Math.max(width, height));
-      if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
+      const canvas = renderer.domElement;
+      const ratio = Math.min(window.devicePixelRatio, 2, renderer.capabilities.maxTextureSize / Math.max(width, height));
+      if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
       if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) {
-        this.renderer.setSize(width, height, false);
+        renderer.setSize(width, height, false);
       }
-      this.renderer.render(this.scene, this.camera);
+      renderer.render(this.scene, this.camera);
       this.frame.dataset.rendered = "true";
     }
-    if (!this.angled) this.drawRoutes(doc, width, height);
+    if (!this.angled) {
+      const playableWidth = width * w / boardWidth;
+      const playableHeight = height * d / boardDepth;
+      this.playable.style.width = `${playableWidth}px`;
+      this.playable.style.height = `${playableHeight}px`;
+      this.drawRoutes(doc, playableWidth, playableHeight);
+    }
   }
 
   private drawRoutes(doc: MapDocument, width: number, height: number): void {

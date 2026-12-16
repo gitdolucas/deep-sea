@@ -1,3 +1,5 @@
+import { SUPPLY_CARDS } from "../game/supply-cards.js";
+
 type Point = readonly [x: number, y: number, z: number];
 
 export type LoreCameraKey = {
@@ -7,10 +9,16 @@ export type LoreCameraKey = {
   fov: number;
   zoom: number;
   roll: number;
+  shotZoom?: number;
 };
 
 export const LORE_WAVE_START = 34.2;
-export const LORE_SURFACE_START = LORE_WAVE_START + 7.6;
+export const LORE_FREEZE_CUE = { time: LORE_WAVE_START + 11.6, center: [3, 8] } as const;
+export const LORE_BATTLE_OVERVIEW_START = LORE_FREEZE_CUE.time + .35;
+export const LORE_DIZZY_HOLD_START = LORE_FREEZE_CUE.time + 1.95;
+export const LORE_DIZZY_ZOOM_START = LORE_FREEZE_CUE.time + SUPPLY_CARDS.freeze.seconds;
+export const LORE_DIZZY_ZOOM_END = LORE_DIZZY_ZOOM_START + 1.2;
+export const LORE_SURFACE_START = LORE_DIZZY_ZOOM_END + .2;
 export const LORE_FADE_START = LORE_SURFACE_START + 7.2;
 export const LORE_END = LORE_FADE_START + 1.5;
 export const LORE_WATER_LEVEL = 22;
@@ -24,7 +32,7 @@ export const LORE_CAPTIONS = [
   { start: 1.5, end: 8.2, text: "A poluição chegou à cidadela. Atrás dos portões, o Coração da Maré mantém vivo o último recife." },
   { start: 9.7, end: 16.5, text: "A maré tóxica expulsou as criaturas das fendas. Agora elas seguem as correntes em busca de água limpa." },
   { start: 16.65, end: 21.1, text: "As defesas sobem. Se os portões cederem, o veneno entra junto com o cardume." },
-  { start: LORE_WAVE_START + .6, end: LORE_WAVE_START + 5.6, text: "O Colosso vinha na frente. Atrás dele, vinha o veneno." },
+  { start: LORE_WAVE_START + .6, end: LORE_WAVE_START + 4.7, text: "O Colosso vinha na frente. Atrás dele, vinha o veneno." },
 ] as const;
 
 // Story beats set the overlay treatment. The camera uses the same rail through every beat.
@@ -32,12 +40,15 @@ export const LORE_BEATS = [
   { id: "gates", end: 7.35 },
   { id: "routes", end: 16.5 },
   { id: "defenses", end: LORE_WAVE_START },
-  { id: "wave", end: LORE_WAVE_START + 3.5 },
+  { id: "wave", end: LORE_FREEZE_CUE.time },
   { id: "battle", end: LORE_SURFACE_START },
   { id: "surface", end: Infinity },
 ] as const;
 
 // Position and target use tile coordinates, with Y in world units. FOV is in degrees, roll in radians.
+const RIGHT_FLANK_WIDE = { position: [11.05, 15.7, 16.2], target: [6.99, .45, 11.55], fov: 62, zoom: .89, roll: -.035 } as const;
+const COLOSSUS_WIDE = { ...RIGHT_FLANK_WIDE, target: [7.2, 1.35, 10.7], shotZoom: 1.19 } as const;
+
 export const LORE_CAMERA_KEYS: readonly LoreCameraKey[] = [
   { time: 0, position: [5.45, 1.05, 9.4], target: [6, .62, 17], fov: 42, zoom: .96, roll: 0 },
   { time: 3.05, position: [5.64, .89, 12.4], target: [6, .63, 17], fov: 40, zoom: 1.03, roll: .025 },
@@ -63,14 +74,29 @@ export const LORE_CAMERA_KEYS: readonly LoreCameraKey[] = [
   { time: 31.04, position: [5.15, 1.63, 13.47], target: [3.75, .58, 12.23], fov: 56, zoom: .98, roll: -.015 },
   { time: 32.2, position: [4.24, 1.81, 12.67], target: [3.03, .66, 12.01], fov: 53, zoom: 1.03, roll: -.045 },
   { time: 33.53, position: [3.73, 2.04, 11.95], target: [1.47, .65, 8.75], fov: 52, zoom: 1.01, roll: .035 },
-  { time: LORE_WAVE_START, position: [3.62, 2.19, 11.74], target: [.87, .62, 8.05], fov: 51, zoom: 1.03, roll: .065 },
-  { time: LORE_WAVE_START + 1.2, position: [3.6, 2.3, 11.64], target: [1.48, .65, 8.06], fov: 50, zoom: 1.04, roll: .075 },
-  { time: LORE_WAVE_START + 2.45, position: [3.45, 2.05, 11.42], target: [2.75, .79, 8.21], fov: 49, zoom: 1.06, roll: .025 },
-  { time: LORE_WAVE_START + 3.55, position: [3.94, 2.72, 12.5], target: [3.83, .73, 8.95], fov: 53, zoom: 1, roll: -.035 },
-  { time: LORE_WAVE_START + 5.35, position: [5.15, 3.19, 13.76], target: [4.6, .86, 10.2], fov: 56, zoom: .98, roll: -.075 },
-  { time: LORE_SURFACE_START, position: [6.72, 4.07, 14.42], target: [5.34, 2.2, 10.75], fov: 55, zoom: 1.03, roll: -.04 },
-  { time: LORE_SURFACE_START + 1.4, position: [7, 6.95, 13.01], target: [7.92, 11.8, 5.9], fov: 58, zoom: .97, roll: .055 },
-  { time: LORE_SURFACE_START + 2.95, position: [7.21, 13.85, 10.2], target: [9.31, 20.1, -1.4], fov: 57, zoom: .98, roll: .04 },
+  // Hold the mouth through the authored 4.5 s emergence before tracking the front line.
+  { time: LORE_WAVE_START, position: [3.62, 2.19, 11.74], target: [.37, .52, 8.02], fov: 52, zoom: 1, roll: .055 },
+  { time: LORE_WAVE_START + 1.55, position: [2.46, 1.95, 10.92], target: [.25, .38, 8.06], fov: 51, zoom: 1.02, roll: .05 },
+  { time: LORE_WAVE_START + 3.1, position: [2.1, 1.85, 10.54], target: [.25, .66, 8.14], fov: 52, zoom: 1.03, roll: .02 },
+  { time: LORE_WAVE_START + 4.55, position: [2.05, 2.08, 10.76], target: [.7, .83, 8.07], fov: 54, zoom: 1, roll: -.02 },
+  // Drop to the lip for the Stoneclaw, then widen and tilt up to follow the Razoreel.
+  { time: LORE_WAVE_START + 5.15, position: [1.22, 1.17, 9.77], target: [.16, .31, 8.05], fov: 48, zoom: 1.06, roll: -.04 },
+  { time: LORE_WAVE_START + 6.14, position: [1.02, 1.09, 9.65], target: [.30, .39, 8.10], fov: 47, zoom: 1.08, roll: -.025 },
+  { time: LORE_WAVE_START + 6.72, position: [.79, 1.33, 9.68], target: [.09, .49, 8.05], fov: 51, zoom: 1.01, roll: .015 },
+  { time: LORE_WAVE_START + 8.05, position: [.12, 1.54, 9.84], target: [.10, .74, 8.08], fov: 55, zoom: 1.01, roll: .025 },
+  { time: LORE_WAVE_START + 9.15, position: [-.26, 1.47, 9.87], target: [-.43, .68, 8.1], fov: 50, zoom: 1.02, roll: .015 },
+  { time: LORE_WAVE_START + 10.12, position: [.46, 3.50, 10.1], target: [1.19, .63, 8.07], fov: 54, zoom: .98, roll: -.018 },
+  // Pull back from the shaft and cross behind the defenses with both routes in view.
+  { time: LORE_WAVE_START + 10.94, position: [2.45, 7.25, 12.8], target: [4.65, .42, 10.35], fov: 61, zoom: .92, roll: .035 },
+  { time: LORE_FREEZE_CUE.time, position: [4.75, 10.62, 14.8], target: [5.62, .42, 10.65], fov: 64, zoom: .9, roll: .025 },
+  { time: LORE_BATTLE_OVERVIEW_START, position: [5.9, 12.25, 15.45], target: [5.93, .42, 10.5], fov: 67, zoom: .88, roll: .015 },
+  { time: LORE_FREEZE_CUE.time + 1.12, position: [7.76, 14.48, 16.33], target: [6.58, .44, 11.05], fov: 64, zoom: .9, roll: 0 },
+  { time: LORE_DIZZY_HOLD_START, ...RIGHT_FLANK_WIDE },
+  { time: LORE_DIZZY_ZOOM_START, ...RIGHT_FLANK_WIDE },
+  { time: LORE_DIZZY_ZOOM_END, ...COLOSSUS_WIDE },
+  { time: LORE_SURFACE_START, ...COLOSSUS_WIDE },
+  { time: LORE_SURFACE_START + 1.4, position: [10.04, 17.3, 13.1], target: [8.7, 15.6, 4.8], fov: 59, zoom: .94, roll: .025 },
+  { time: LORE_SURFACE_START + 2.95, position: [8.7, 19.4, 10.05], target: [10.45, 23.8, -1.85], fov: 57, zoom: .97, roll: .04 },
   { time: LORE_SURFACE_START + 4.7, position: [7.58, 22.28, 7.65], target: [9.34, 24.21, -4.2], fov: 54, zoom: .99, roll: -.02 },
   { time: LORE_SURFACE_START + 6.42, position: [7.82, 24.41, 5.65], target: [10.4, 27.1, -9.5], fov: 52, zoom: 1.04, roll: 0 },
   { time: LORE_END, position: [8.3, 25.07, 3.85], target: [10.8, 27.5, -10.4], fov: 51, zoom: 1.08, roll: 0 },

@@ -306,6 +306,6 @@
     { "type": "vent_bubble", "position": [8.5, 0, 11.5], "rotation": 15, "scale": 0.82 },
     { "type": "shell_pile", "position": [10.5, 0, 12.5], "rotation": 70, "scale": 0.91 },
     { "type": "anemone", "position": [14.5, 0, 10.5], "rotation": 112, "scale": 0.86 },
-    { "type": "sunken_treasures", "position": [0, 0, 7], "rotation": 330, "scale": 1, "size": 2 }
+    { "type": "lost_toys", "position": [0, 0, 7], "rotation": 330, "scale": 1, "size": 2 }
   ]
 }

@@ -6,6 +6,7 @@ import type { GridPos } from "../game/types.js";
 import { MAP_TILE_SURFACE_Y, worldFromGrid } from "./board.js";
 import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
 import { COLORS } from "./constants.js";
+import { createLoreSpawnMurk } from "./lore-intro-ocean.js";
 import { LORE_MAP } from "./lore-intro-scenario.js";
 import { LORE_DEFENSE_CUES, LORE_DEFENSE_DIVE_START, LORE_DEFENSE_RISE_SEC, LORE_ROUTE_CELL_DELAY, LORE_ROUTE_START, LORE_WAVE_START } from "./lore-intro-timeline.js";
 import { smoothstep01 } from "./map-board-intro.js";
@@ -94,6 +95,8 @@ export function createLoreStaging(models: MapTileModels) {
       cell[0] === position[0] && cell[1] === position[1]);
     return { ring: createRing(position, 0xff8b64), start: (cover?.start ?? LORE_ROUTE_START) + .52 };
   });
+  const murk = createLoreSpawnMurk(portals.map(({ ring, start }) => ({ position: ring.position, start })));
+  root.add(murk.root);
   const towers = LORE_DEFENSE_CUES.flatMap(({ id, start }) => {
     const defense = LORE_MAP.defenses.find((entry) => entry.id === id);
     return defense ? [{ defense, start, ring: createRing(defense.position, 0x81ffcc) }] : [];
@@ -117,6 +120,7 @@ export function createLoreStaging(models: MapTileModels) {
       }
     },
     update(time: number, defenses: ReadonlyMap<string, { root: THREE.Group }>) {
+      murk.update(time);
       drift.points.position.set(time * .037, Math.sin(time * .26) * .36, time * .016);
       const heartReveal = smoothstep01((time - 2) / 1.2) * (1 - smoothstep01((time - 8) / 2));
       heart.intensity = heartReveal * (.9 + .9 * Math.pow(.5 + .5 * Math.sin(time * 3.1), 3));
@@ -157,6 +161,7 @@ export function createLoreStaging(models: MapTileModels) {
     },
     dispose() {
       root.removeFromParent();
+      murk.dispose();
       coverBox.dispose();
       coverMaterial.dispose();
       ringGeo.dispose();

@@ -435,7 +435,7 @@
     {"type":"coral_fan","position":[19,0,24],"rotation":320.99,"scale":1.23},
     {"type":"anemone","position":[20,0,24],"rotation":87.65,"scale":0.8},
     {"type":"rock_small","position":[24,0,24],"rotation":350.28,"scale":0.76},
-    { "type": "whale_fall", "position": [1, 0, 14], "rotation": 240, "scale": 1, "size": 3 },
+    { "type": "metal_trash_cans", "position": [1, 0, 14], "rotation": 240, "scale": 1, "size": 3 },
     { "type": "shipwreck", "position": [24, 0, 17], "rotation": 175, "scale": 0.97, "size": 2 },
     { "type": "sunken_barrel_cluster", "position": [17, 0, 23], "rotation": 275, "scale": 1, "size": 2 },
     { "type": "sunken_treasures", "position": [0, 0, 4], "rotation": 5, "scale": 0.94, "size": 3 },

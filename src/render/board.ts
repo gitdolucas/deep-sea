@@ -8,9 +8,11 @@ import {
   type MapCellSurfaceKind,
 } from "../game/map-cell-surface.js";
 import type { PathCellVisualKind } from "../game/path-cells.js";
-import { COLORS, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
+import { COLORS, MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
 import { createCellTopCapTexture, createLabelSpriteTexture } from "./cell-surface-visuals.js";
 import { buildCitadelVisual, type CitadelModels, type CitadelVisual } from "./citadel-models.js";
+import { createMapSandBorder } from "./map-sand-border.js";
+import { createMapStoneBorder } from "./map-stone-border.js";
 import { selectMapTileModel, type MapTileModels, type MapTilePart } from "./map-tile-models.js";
 import { SPAWN_SHAFT_DEPTH, SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
 
@@ -58,7 +60,15 @@ export function mapGridOrigin(doc: MapDocument): THREE.Vector3 {
  */
 export function worldGroundGridSpan(doc: MapDocument): number {
   const [gw, gd] = doc.gridSize;
-  return Math.max(Math.max(gw, gd), WORLD_GROUND_GRID_EXTENT);
+  return Math.max(Math.max(gw, gd) + MAP_BOARD_BORDER_WIDTH * 2, WORLD_GROUND_GRID_EXTENT);
+}
+
+export function createMapGroundGrid(doc: MapDocument): THREE.GridHelper {
+  const span = worldGroundGridSpan(doc);
+  const grid = new THREE.GridHelper(span, span, COLORS.gridMajor, COLORS.gridMinor);
+  grid.position.y = MAP_SAND_SURFACE_Y - 0.02;
+  grid.material.depthWrite = false;
+  return grid;
 }
 
 /**
@@ -83,6 +93,7 @@ const CELL_BOX = new THREE.BoxGeometry(1, 0.055, 1);
 const TOP_CAP_OFFSET = 0.002;
 const TOP_PLANE = new THREE.PlaneGeometry(1, 1);
 export const MAP_TILE_SURFACE_Y = CELL_BOX.parameters.height + TOP_CAP_OFFSET;
+export const MAP_SAND_SURFACE_Y = MAP_TILE_SURFACE_Y - MAP_SAND_BORDER.drop;
 const PICK_ONLY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
 
 const SPAWN_FLOOR_RADIUS = 0.35;
@@ -199,6 +210,9 @@ export function buildMapBoard(
   const root = new THREE.Group();
   const [gw, gd] = doc.gridSize;
   const origin = gridXZ(gw, gd);
+  const sandBorder = createMapSandBorder(doc.gridSize, MAP_SAND_SURFACE_Y);
+  const stoneBorder = createMapStoneBorder(doc.gridSize, MAP_TILE_SURFACE_Y, options?.tileModels);
+  root.add(sandBorder, stoneBorder);
 
   const surfaceCtx = createMapCellSurfaceContext(doc);
   const topTextureCache = new Map<string, THREE.CanvasTexture>();
@@ -371,6 +385,11 @@ export function buildMapBoard(
   }
 
   function disposeTileVisuals(): void {
+    sandBorder.removeFromParent();
+    sandBorder.geometry.dispose();
+    sandBorder.material.dispose();
+    for (const stoneBatch of stoneBorder.children) (stoneBatch as THREE.InstancedMesh).dispose();
+    stoneBorder.removeFromParent();
     for (const tile of modelTiles.values()) disposeIntroVisual(tile);
     modelTiles.clear();
     for (const batch of instances.values()) batch.dispose();

@@ -94,7 +94,7 @@
     { "type": "coral_fan", "position": [14.5, 0, 14.5], "rotation": 143, "scale": 0.94 },
     { "type": "anemone", "position": [17.5, 0, 12.5], "rotation": 100, "scale": 0.89 },
     { "type": "kelp_cluster", "position": [18.5, 0, 14.5], "rotation": 159, "scale": 0.91 },
-    { "type": "sunken_treasures", "position": [2, 0, 0], "rotation": 340, "scale": 1, "size": 3 },
+    { "type": "old_bicycles", "position": [2, 0, 0], "rotation": 340, "scale": 1, "size": 3 },
     { "type": "coral_reef", "position": [12, 0, 1], "rotation": 335, "scale": 1, "size": 2 },
     { "type": "subsea_christmas_tree", "position": [2, 0, 13], "rotation": 220, "scale": 0.97, "size": 2 }
   ]

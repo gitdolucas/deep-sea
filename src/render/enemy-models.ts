@@ -272,18 +272,19 @@ export function stepEnemyModelMotion(
   dt: number,
   isEnraged: boolean,
   backwards = false,
+  dizzy?: "ground" | "cannon",
 ): void {
   const blendDelta = MOTION_BLEND_PER_SEC * dt;
   const { enraged, float } = motion;
   let stride = motion.stride;
   if (enraged) {
-    enraged.blend = THREE.MathUtils.clamp(enraged.blend + (isEnraged ? blendDelta : -blendDelta), 0, 1);
+    enraged.blend = dizzy ? 0 : THREE.MathUtils.clamp(enraged.blend + (isEnraged ? blendDelta : -blendDelta), 0, 1);
     stride = THREE.MathUtils.lerp(stride, enraged.stride, enraged.blend);
   }
-  if (float && float.blend > 0) {
+  if (float && (float.blend > 0 || dizzy === "cannon")) {
     const rate = motion.stride / stride;
     float.action.time = (float.action.time + dt * rate) % float.action.getClip().duration;
-    float.blend = Math.max(0, float.blend - blendDelta);
+    float.blend = dizzy === "cannon" ? 1 : Math.max(0, float.blend - blendDelta);
   }
 
   // Keep both gaits on the same stride phase during the crossfade.
@@ -295,6 +296,7 @@ export function stepEnemyModelMotion(
   motion.idle.time = (motion.idle.time + dt) % motion.idle.getClip().duration;
   const blend = distance > 1e-6 ? blendDelta : -blendDelta;
   motion.weight = THREE.MathUtils.clamp(motion.weight + blend, 0, 1);
+  if (float && dizzy === "ground") float.blend = 0;
   setLocomotionWeights(motion, 1);
   motion.mixer.update(0);
 }

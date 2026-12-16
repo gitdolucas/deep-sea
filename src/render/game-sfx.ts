@@ -46,14 +46,43 @@ const GAINS: Record<SfxId, number> = {
   waveRelease: 0.14,
 };
 
-let audioContext: AudioContext | null = null;
-const buffers: Partial<Record<SfxId, AudioBuffer>> = {};
-const decodePromises: Partial<Record<SfxId, Promise<AudioBuffer>>> = {};
-let prefetchAllPromise: Promise<void> | null = null;
-let pointerUnlockRegistered = false;
+type CombatSfxSettings = {
+  gain: number;
+  voices: number;
+  gap?: number;
+};
 
-let bgmBuffer: AudioBuffer | null = null;
-let bgmDecodePromise: Promise<AudioBuffer> | null = null;
+const COMBAT_SFX = {
+  "arc-spine-fire": { gain: 0.085, voices: 3 },
+  "arc-spine-chain": { gain: 0.049, voices: 2 },
+  "bubble-shotgun-fire": { gain: 0.080, voices: 3 },
+  "bubble-shotgun-impact": { gain: 0.051, voices: 2, gap: 0.065 },
+  "vibration-zone-pulse": { gain: 0.069, voices: 1 },
+  "current-cannon-fire": { gain: 0.093, voices: 2 },
+  "current-cannon-impact": { gain: 0.083, voices: 2 },
+  "ink-veil-release": { gain: 0.067, voices: 2 },
+  "tideheart-laser-fire": { gain: 0.081, voices: 2 },
+  "armor-hit": { gain: 0.105, voices: 3, gap: 0.065 },
+  "armor-break": { gain: 0.158, voices: 2 },
+} satisfies Record<string, CombatSfxSettings>;
+
+export type CombatSfxId = keyof typeof COMBAT_SFX;
+const COMBAT_TAKES = ["01", "02", "03"] as const;
+const COMBAT_PATHS = (Object.keys(COMBAT_SFX) as CombatSfxId[]).flatMap(id =>
+  COMBAT_TAKES.map(take => combatSfxPath(id, take)),
+);
+const combatPlayback = new Map<CombatSfxId, { voices: number; nextTake: number; lastPlayed: number }>();
+let activeCombatVoices = 0;
+
+function combatSfxPath(id: CombatSfxId, take: (typeof COMBAT_TAKES)[number]): string {
+  return `/assets/audios/combat/${id}-${take}.ogg`;
+}
+
+let audioContext: AudioContext | null = null;
+const buffers = new Map<string, AudioBuffer>();
+const decodePromises = new Map<string, Promise<AudioBuffer>>();
+let prefetchAllPromise: Promise<void> | null = null;
+let unlockRegistered = false;
 let bgmStarted = false;
 
 function getOrCreateContext(): AudioContext {
@@ -65,8 +94,8 @@ function getOrCreateContext(): AudioContext {
 
 function tryStartBackgroundMusic(): void {
   const ctx = audioContext;
-  if (!ctx || ctx.state !== "running") return;
-  if (bgmStarted || !bgmBuffer) return;
+  const bgmBuffer = buffers.get(BGM_PATH);
+  if (!ctx || ctx.state !== "running" || bgmStarted || !bgmBuffer) return;
 
   const src = ctx.createBufferSource();
   src.buffer = bgmBuffer;
@@ -83,118 +112,147 @@ function tryStartBackgroundMusic(): void {
   bgmStarted = true;
 }
 
-async function ensureBackgroundMusicDecoded(): Promise<AudioBuffer | null> {
-  if (bgmBuffer) return bgmBuffer;
-  if (!bgmDecodePromise) {
-    bgmDecodePromise = (async () => {
-      const ctx = getOrCreateContext();
-      const res = await fetch(BGM_PATH);
-      if (!res.ok) {
-        throw new Error(`game bgm fetch failed: ${res.status}`);
-      }
-      const raw = await res.arrayBuffer();
-      return ctx.decodeAudioData(raw.slice(0));
-    })();
-  }
-  try {
-    const buf = await bgmDecodePromise;
-    bgmBuffer = buf;
-    return buf;
-  } catch {
-    bgmDecodePromise = null;
-    return null;
-  }
+function startMusicWhenReady(): void {
+  void ensureDecoded(BGM_PATH).then(tryStartBackgroundMusic, () => {});
 }
 
-function registerPointerUnlockOnce(): void {
-  if (pointerUnlockRegistered) return;
-  pointerUnlockRegistered = true;
-  if (typeof document === "undefined") return;
+function registerAudioUnlock(): void {
+  if (unlockRegistered || typeof document === "undefined") return;
+  unlockRegistered = true;
   const unlock = (): void => {
-    void getOrCreateContext()
-      .resume()
-      .then(() =>
-        void ensureBackgroundMusicDecoded().then(() => {
-          tryStartBackgroundMusic();
-        }),
-      );
+    void getOrCreateContext().resume().then(() => {
+      document.removeEventListener("pointerup", unlock, true);
+      document.removeEventListener("keydown", unlock, true);
+      startMusicWhenReady();
+    }, () => {});
   };
-  document.body.addEventListener("pointerdown", unlock, {
-    once: true,
-    passive: true,
-  });
+  document.addEventListener("pointerup", unlock, { capture: true, passive: true });
+  document.addEventListener("keydown", unlock, true);
 }
 
-async function decodeOne(id: SfxId): Promise<AudioBuffer> {
+async function decodeOne(path: string): Promise<AudioBuffer> {
   const ctx = getOrCreateContext();
-  const path = PATHS[id];
   const res = await fetch(path);
   if (!res.ok) {
-    throw new Error(`game sfx fetch failed (${id}): ${res.status}`);
+    throw new Error(`Game audio fetch failed (${path}): ${res.status}`);
   }
-  const raw = await res.arrayBuffer();
-  return ctx.decodeAudioData(raw.slice(0));
+  return ctx.decodeAudioData(await res.arrayBuffer());
 }
 
-function ensureDecoded(id: SfxId): Promise<AudioBuffer> {
-  const cached = buffers[id];
+function ensureDecoded(path: string): Promise<AudioBuffer> {
+  const cached = buffers.get(path);
   if (cached) return Promise.resolve(cached);
 
-  let p = decodePromises[id];
+  let p = decodePromises.get(path);
   if (!p) {
-    p = decodeOne(id).then((buf) => {
-      buffers[id] = buf;
-      return buf;
-    });
-    decodePromises[id] = p;
+    p = decodeOne(path)
+      .then((buf) => {
+        buffers.set(path, buf);
+        return buf;
+      })
+      .finally(() => decodePromises.delete(path));
+    decodePromises.set(path, p);
   }
   return p;
 }
 
 /** Decode every clip in parallel; call once from game bootstrap. */
 export function prefetchGameSfx(): Promise<void> {
-  registerPointerUnlockOnce();
+  registerAudioUnlock();
+  startMusicWhenReady();
   if (prefetchAllPromise) return prefetchAllPromise;
-  void ensureBackgroundMusicDecoded().catch(() => {
-    /* optional track */
+  prefetchAllPromise = Promise.allSettled(
+    [...Object.values(PATHS), ...COMBAT_PATHS].map(ensureDecoded),
+  ).then(results => {
+    if (results.some(result => result.status === "rejected")) prefetchAllPromise = null;
   });
-  prefetchAllPromise = Promise.all(
-    (Object.keys(PATHS) as SfxId[]).map((id) => ensureDecoded(id)),
-  ).then(() => {});
   return prefetchAllPromise;
 }
 
-function playSfx(
-  id: SfxId,
-  opts?: { rateJitter?: number },
-): void {
-  const buf = buffers[id];
-  if (!buf) return;
-
-  const ctx = getOrCreateContext();
-  void ctx.resume();
-
+function playBuffer(
+  ctx: AudioContext,
+  buffer: AudioBuffer,
+  volume: number,
+  options: { rate?: number; startAt?: number; onEnd?: () => void } = {},
+): boolean {
   const src = ctx.createBufferSource();
-  src.buffer = buf;
-  const jitter = opts?.rateJitter ?? 0;
-  if (jitter > 0) {
-    src.playbackRate.value = 1 + (Math.random() * 2 - 1) * jitter;
-  }
-
+  src.buffer = buffer;
+  if (options.rate !== undefined) src.playbackRate.value = options.rate;
   const gain = ctx.createGain();
-  gain.gain.value = GAINS[id];
-
+  gain.gain.value = volume;
   src.connect(gain);
   gain.connect(ctx.destination);
+  const disconnect = (): void => {
+    src.disconnect();
+    gain.disconnect();
+  };
   try {
-    src.start();
+    src.start(options.startAt);
   } catch {
-    /* suspended / invalid */
+    disconnect();
+    return false;
+  }
+  src.addEventListener("ended", () => {
+    disconnect();
+    options.onEnd?.();
+  }, { once: true });
+  return true;
+}
+
+function playSfx(id: SfxId, rateJitter = 0): void {
+  const buffer = buffers.get(PATHS[id]);
+  const ctx = audioContext;
+  if (!buffer || !ctx) return;
+  const play = (): void => {
+    playBuffer(ctx, buffer, GAINS[id], {
+      rate: rateJitter ? 1 + (Math.random() * 2 - 1) * rateJitter : undefined,
+    });
+  };
+  if (ctx.state === "running") play();
+  else if (typeof navigator !== "undefined" && navigator.userActivation?.isActive) {
+    void ctx.resume().then(play, () => {});
   }
 }
 
+export function playCombatSfx(id: CombatSfxId, delaySeconds = 0): boolean {
+  const ctx = audioContext;
+  if (!ctx || ctx.state !== "running") return false;
+  // Reserve two slots for ordinary armor hits and two more for armor breaks.
+  const totalLimit = id === "armor-break" ? 14 : id === "armor-hit" ? 12 : 10;
+  if (activeCombatVoices >= totalLimit) return false;
+
+  const cue: CombatSfxSettings = COMBAT_SFX[id];
+  let state = combatPlayback.get(id);
+  if (!state) {
+    state = { voices: 0, nextTake: 0, lastPlayed: -Infinity };
+    combatPlayback.set(id, state);
+  }
+  const startAt = ctx.currentTime + delaySeconds;
+  if (state.voices >= cue.voices || (cue.gap && startAt - state.lastPlayed < cue.gap)) return false;
+
+  for (let offset = 0; offset < COMBAT_TAKES.length; offset++) {
+    const take = (state.nextTake + offset) % COMBAT_TAKES.length;
+    const buffer = buffers.get(combatSfxPath(id, COMBAT_TAKES[take]!));
+    if (!buffer) continue;
+    const playback = state;
+    if (!playBuffer(ctx, buffer, cue.gain, {
+      startAt,
+      onEnd: () => {
+        playback.voices--;
+        activeCombatVoices--;
+      },
+    })) return false;
+    playback.voices++;
+    activeCombatVoices++;
+    playback.lastPlayed = startAt;
+    playback.nextTake = (take + 1) % COMBAT_TAKES.length;
+    return true;
+  }
+  return false;
+}
+
 export function playTileLandSubtle(): void {
-  playSfx("tilePlacement", { rateJitter: 0.04 });
+  playSfx("tilePlacement", 0.04);
 }
 
 export function playDefenseDetailOpenSfx(): void {
@@ -214,7 +272,7 @@ export function playDefenseUpgradeSfx(): void {
 }
 
 export function playMobDieSfx(): void {
-  playSfx("mobDie", { rateJitter: 0.03 });
+  playSfx("mobDie", 0.03);
 }
 
 export function playCitadelDestroyedSfx(): void {

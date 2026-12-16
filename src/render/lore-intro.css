@@ -35,8 +35,8 @@
 }
 
 .lore-intro__mist {
-  background: radial-gradient(ellipse at 20% 68%, #709d8d86, transparent 62%),
-    radial-gradient(ellipse at 75% 42%, #325a50d4, transparent 66%);
+  background: radial-gradient(ellipse at 20% 68%, #7198af46, transparent 62%),
+    radial-gradient(ellipse at 75% 42%, #36627c72, transparent 66%);
   transform: scale(1.15);
   animation: lore-intro-mist 6s ease-out both;
 }

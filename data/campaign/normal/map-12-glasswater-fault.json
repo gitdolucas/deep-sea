@@ -145,6 +145,6 @@
     { "type": "shipwreck", "position": [1, 0, 1], "rotation": 305, "scale": 1, "size": 3 },
     { "type": "sunken_barrel_cluster", "position": [18, 0, 16], "rotation": 315, "scale": 1, "size": 2 },
     { "type": "submarine_wreck", "position": [21, 0, 6], "rotation": 305, "scale": 1, "size": 2 },
-    { "type": "plane_wreck", "position": [18, 0, 2], "rotation": 340, "scale": 1, "size": 3 }
+    { "type": "lost_toys", "position": [18, 0, 2], "rotation": 340, "scale": 1, "size": 3 }
   ]
 }

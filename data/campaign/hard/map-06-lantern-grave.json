@@ -171,7 +171,7 @@
     {"type": "kelp_cluster", "position": [14.5, 0, 19.5], "rotation": 203, "scale": 0.98},
     {"type": "shell_pile", "position": [20.5, 0, 18.5], "rotation": 11, "scale": 0.78},
     {"type": "rock_large", "position": [21.5, 0, 20.5], "rotation": 203, "scale": 1.06},
-    { "type": "sunken_barrel_cluster", "position": [0, 0, 4], "rotation": 260, "scale": 1, "size": 3 },
+    { "type": "discarded_bottles", "position": [0, 0, 4], "rotation": 260, "scale": 1, "size": 3 },
     { "type": "submarine_wreck", "position": [18, 0, 14], "rotation": 350, "scale": 1, "size": 2 },
     { "type": "coral_reef", "position": [1, 0, 16], "rotation": 355, "scale": 1, "size": 2 },
     { "type": "shipwreck", "position": [7, 0, 18], "rotation": 170, "scale": 0.97, "size": 3 }
