@@ -1,0 +1,78 @@
+{
+  "id": "trench-traverse",
+  "name": "Trench Traverse",
+  "description": "Enemies emerge from two entrances on the high shelf, cross on the first ramp, and climb out of the trench toward the Citadel. Build on the ledges, the trench floor, or the pillar above it.",
+  "difficulty": "normal",
+  "startingShells": 68,
+  "availableDefenses": ["tideheart_laser", "bubble_shotgun", "vibration_zone", "arc_spine", "current_cannon"],
+  "gridSize": [23, 12],
+  "terrain": [
+    { "position": [0, 0], "size": [4, 5], "height": 2 },
+    { "position": [0, 5], "size": [4, 1], "height": 1 },
+    { "position": [4, 2], "size": [2, 3], "height": 2, "slope": { "axis": "x", "endHeight": 1 } },
+    { "position": [6, 1], "size": [3, 5], "height": 1 },
+    { "position": [6, 6], "size": [3, 2], "height": 1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [10, 7], "size": [2, 3], "height": 0, "slope": { "axis": "x", "endHeight": -1 } },
+    { "position": [12, 5], "size": [5, 4], "height": -1 },
+    { "position": [12, 9], "size": [3, 1], "height": -1 },
+    { "position": [12, 10], "size": [5, 1], "height": -1 },
+    { "position": [16, 9], "size": [1, 1], "height": -1 },
+    { "position": [15, 9], "size": [1, 1], "height": 0, "rock": true },
+    { "position": [17, 5], "size": [2, 3], "height": -1, "slope": { "axis": "x", "endHeight": 0 } }
+  ],
+  "castle": { "position": [20, 5], "hp": 24, "size": [3, 3] },
+  "spawnPoints": [
+    { "id": "high-shelf", "position": [1, 3], "pathIds": ["traverse"] },
+    { "id": "north-shelf", "position": [1, 0], "pathIds": ["shelf-crossing"] }
+  ],
+  "paths": [
+    { "id": "traverse", "waypoints": [[1, 3], [6, 3], [6, 6], [8, 6], [8, 8], [14, 8], [14, 6], [19, 6]] },
+    { "id": "shelf-crossing", "waypoints": [[1, 0], [3, 0], [3, 2], [4, 2], [4, 4], [6, 4], [6, 6], [8, 6], [8, 8], [14, 8], [14, 6], [19, 6]] }
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 24,
+      "isBoss": false,
+      "shellBudget": 42,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 4, "spawnId": "high-shelf", "pathId": "traverse", "interval": 2.5, "delay": 0, "hpMultiplier": 0.8, "speedMultiplier": 1 },
+        { "enemyType": "stoneclaw", "count": 3, "spawnId": "north-shelf", "pathId": "shelf-crossing", "interval": 2.5, "delay": 1.25, "hpMultiplier": 0.8, "speedMultiplier": 1 }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 20,
+      "isBoss": false,
+      "shellBudget": 55,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 8, "spawnId": "high-shelf", "pathId": "traverse", "interval": 0.68, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 1 },
+        { "enemyType": "razoreel", "count": 3, "spawnId": "north-shelf", "pathId": "shelf-crossing", "interval": 1.1, "delay": 3.2, "hpMultiplier": 0.85, "speedMultiplier": 1 }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 20,
+      "isBoss": false,
+      "shellBudget": 75,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 3, "armored": true, "spawnId": "high-shelf", "pathId": "traverse", "interval": 1.7, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 0.9 },
+        { "enemyType": "stoneclaw", "count": 11, "spawnId": "high-shelf", "pathId": "traverse", "interval": 0.55, "delay": 0.8, "hpMultiplier": 1.15, "speedMultiplier": 1 },
+        { "enemyType": "razoreel", "count": 4, "spawnId": "north-shelf", "pathId": "shelf-crossing", "interval": 0.95, "delay": 3.5, "hpMultiplier": 1, "speedMultiplier": 1 }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "rock_small", "position": [0, 0, 2], "rotation": 15, "scale": 0.9 },
+    { "type": "coral_branch", "position": [2, 0, 1], "rotation": 40, "scale": 1 },
+    { "type": "anemone", "position": [3, 0, 5], "rotation": 75, "scale": 0.9 },
+    { "type": "kelp_cluster", "position": [7, 0, 1], "rotation": 115, "scale": 1 },
+    { "type": "coral_fan", "position": [9, 0, 5], "rotation": 135, "scale": 0.9 },
+    { "type": "coral_branch", "position": [12, 0, 5], "rotation": 105, "scale": 0.9 },
+    { "type": "anemone", "position": [12, 0, 10], "rotation": 200, "scale": 1 },
+    { "type": "vent_bubble", "position": [16, 0, 10], "rotation": 0, "scale": 0.9 },
+    { "type": "coral_fan", "position": [19, 0, 8], "rotation": 35, "scale": 0.9 },
+    { "type": "rock_small", "position": [20, 0, 4], "rotation": 70, "scale": 0.9 }
+  ]
+}

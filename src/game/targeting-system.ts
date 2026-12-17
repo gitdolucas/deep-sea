@@ -2,6 +2,8 @@ import type { DefenseController } from "./defense-controller.js";
 import type { EnemyController } from "./enemy-controller.js";
 import type { GridPos, TargetMode } from "./types.js";
 import { tileDistanceSq } from "./spatial.js";
+import { defenseCoverageAt } from "./defense-coverage.js";
+import type { TerrainRegion } from "./map-types.js";
 
 /** UI / gameplay order when cycling tower priority (docs/combat.md §1). */
 export const TARGET_MODE_CYCLE_ORDER: readonly TargetMode[] = [
@@ -59,6 +61,7 @@ export type TargetingOptions = {
 export type TargetingContext = {
   /** Citadel grid position for path-centric priorities. */
   castlePosition: GridPos;
+  terrain?: readonly TerrainRegion[];
 };
 
 /**
@@ -72,17 +75,28 @@ export class TargetingSystem {
     options: TargetingOptions | undefined,
     ctx: TargetingContext,
   ): EnemyController | undefined {
-    const pos = defense.position;
-    let alive = enemies.filter((e) => e.isAlive());
-    const cap = options?.maxAttackRangeTiles;
-    if (cap !== undefined) {
-      const rSq = cap * cap;
-      alive = alive.filter(
-        (e) => tileDistanceSq(pos, e.getGridPosition()) <= rSq,
-      );
-    }
-    if (alive.length === 0) return undefined;
+    const alive = TargetingSystem.targetsInCoverage(defense, enemies, options, ctx);
+    return TargetingSystem.rankTarget(alive, targetMode, defense.position);
+  }
 
+  private static targetsInCoverage(
+    defense: DefenseController,
+    enemies: readonly EnemyController[],
+    options: TargetingOptions | undefined,
+    ctx: TargetingContext,
+  ): EnemyController[] {
+    const range = options?.maxAttackRangeTiles ?? Infinity;
+    return enemies.filter((enemy) => enemy.isAlive() && defenseCoverageAt(
+      defense.type, defense.position, enemy.getGridPosition(), range, ctx.terrain,
+    ) === "covered");
+  }
+
+  private static rankTarget(
+    alive: EnemyController[],
+    targetMode: TargetMode,
+    pos: GridPos,
+  ): EnemyController | undefined {
+    if (alive.length === 0) return undefined;
     switch (targetMode) {
       case "first":
         return maxScoreEnemy(alive, (e) => e.getPathProgress());
@@ -109,21 +123,9 @@ export class TargetingSystem {
     count: number,
   ): EnemyController[] {
     const out: EnemyController[] = [];
-    let pool = enemies.filter((e) => e.isAlive());
-    const cap = options?.maxAttackRangeTiles;
-    if (cap !== undefined) {
-      const rSq = cap * cap;
-      const pos = defense.position;
-      pool = pool.filter((e) => tileDistanceSq(pos, e.getGridPosition()) <= rSq);
-    }
+    let pool = TargetingSystem.targetsInCoverage(defense, enemies, options, ctx);
     while (out.length < count && pool.length > 0) {
-      const t = TargetingSystem.selectTarget(
-        defense,
-        pool,
-        targetMode,
-        options,
-        ctx,
-      );
+      const t = TargetingSystem.rankTarget(pool, targetMode, defense.position);
       if (!t) break;
       out.push(t);
       pool = pool.filter((e) => e.id !== t.id);

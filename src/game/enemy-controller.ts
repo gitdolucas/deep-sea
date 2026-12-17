@@ -331,7 +331,7 @@ export class EnemyController {
         const pos = this.getGridPosition();
         for (const field of fields) {
           const hold = cannonFieldRemaining(field) - elapsed;
-          if (hold > 1e-8 && isInCannonField(pos, field.center, field.level)) this.holdCannonLift(hold);
+          if (hold > 1e-8 && isInCannonField(pos, field.center, field.level, field.cover)) this.holdCannonLift(hold);
         }
       }
       const pause = Math.min(this.getMovementPauseSec(), step);

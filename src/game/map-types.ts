@@ -24,6 +24,17 @@ export interface PathDefinition {
   waypoints: readonly GridPos[];
 }
 
+/** One rectangular terrain surface. Heights are in tile units. */
+export interface TerrainRegion {
+  position: GridPos;
+  size: GridPos;
+  height: number;
+  /** Height at the positive edge of the given axis. `height` is the negative edge. */
+  slope?: { axis: "x" | "z"; endHeight: number };
+  /** Solid rock excludes enemy routes. Its flat top accepts defenses. */
+  rock?: true;
+}
+
 export interface WaveGroupDefinition {
   enemyType: EnemyTypeKey;
   variant?: EnemyVariantKey;
@@ -69,6 +80,7 @@ export interface MapDocument {
   /** Guided actions in checklist order, with the wave each action is due. */
   tutorialObjectives?: readonly TutorialObjective[];
   gridSize: readonly [number, number];
+  terrain?: readonly TerrainRegion[];
   castle: CastleDefinition;
   spawnPoints: readonly SpawnPointDefinition[];
   paths: readonly PathDefinition[];

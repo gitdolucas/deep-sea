@@ -102,6 +102,32 @@ describe("createMapCellSurfaceContext + classifyMapCellSurface", () => {
     expect(corner.pathNeighborOffsets).toHaveLength(2);
   });
 
+  it("draws traversed crossings and keeps parallel route tiles separate", () => {
+    const crossing = createMapCellSurfaceContext({
+      ...FIXTURE,
+      decorations: [],
+      spawnPoints: [],
+      paths: [
+        { id: "horizontal", waypoints: [[0, 2], [4, 2]] },
+        { id: "vertical", waypoints: [[2, 4], [2, 0]] },
+        { id: "parallel", waypoints: [[0, 3], [1, 3]] },
+      ],
+    });
+
+    expect(classifyMapCellSurface(crossing, 2, 2)).toMatchObject({
+      pathShape: "cross",
+      pathNeighborOffsets: [[1, 0], [-1, 0], [0, 1], [0, -1]],
+    });
+    expect(classifyMapCellSurface(crossing, 1, 2)).toMatchObject({
+      pathShape: "straight",
+      pathNeighborOffsets: [[1, 0], [-1, 0]],
+    });
+    expect(classifyMapCellSurface(crossing, 1, 3)).toMatchObject({
+      pathShape: "end",
+      pathNeighborOffsets: [[-1, 0]],
+    });
+  });
+
   it("decoration on sand only", () => {
     const s = classifyMapCellSurface(ctx, 4, 4);
     expect(s.surfaceKind).toBe("decoration");

@@ -43,6 +43,7 @@ export const COLORS = {
   rangePreviewPrimary: 0x00d4ff,
   /** Arc Spine chain hop radius ring (placement preview). */
   rangePreviewChain: 0xffaa66,
+  rangePreviewBlocked: 0xffab61,
   /** Tile footprint while placing — invalid tile or insufficient shells. */
   placementPreviewBlocked: 0xff3b4a,
   /** Tile footprint while placing — legal tile and can afford build. */
@@ -61,6 +62,7 @@ export const COLORS = {
 
 /** Rest camera offset from the map center, also used by the campaign lens. */
 export const MAP_CAMERA_OFFSET = [6, 14, 12] as const;
+export const MAP_CAMERA_TURN_SEC = 0.26;
 
 /** Dimensions in tile units, at the camera-facing corner of a defense cell. */
 export const DEFENSE_LEVEL_MARKER = {
@@ -90,6 +92,12 @@ export const TUTORIAL_ARMOR_LESSON = {
   minFrameSize: 3.5,
   framePadding: 2.5,
   centerHeightRatio: 0.45,
+} as const;
+
+export const TUTORIAL_RANGE_LESSON = {
+  frameSize: 5.2,
+  blindSpotColor: 0xff7d32,
+  blinkPeriodSec: 1.15,
 } as const;
 
 export const ENEMY_FLOAT = {
@@ -159,6 +167,9 @@ export const MAP_SAND_BORDER = {
 export const MAP_SAND_BORDER_WIDTH = MAP_SAND_BORDER.bands * MAP_SAND_BORDER.bandWidth;
 export const MAP_STONE_BORDER_WIDTH = 1;
 export const MAP_BOARD_BORDER_WIDTH = MAP_STONE_BORDER_WIDTH + MAP_SAND_BORDER_WIDTH;
+// Sand and path GLBs pack their top face into the same part of the albedo atlas.
+export const MAP_TILE_TOP_UV = { min: 8.5 / 512, maxU: 503.5 / 512, maxV: 335.5 / 512 } as const;
+export const RAMP_CELL_BORDER_WIDTH = 0.009;
 
 export const CHAIN_FX_DURATION = 0.15;
 export const ARC_SPINE_MOTION = {

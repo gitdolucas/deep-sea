@@ -4,8 +4,11 @@ import { MAP_TILE_SURFACE_Y } from "./board.js";
 import { DEFENSE_LEVEL_MARKER as STYLE } from "./constants.js";
 import { DEFENSE_TOWER_ANCHOR_Y } from "./defense-tower-visuals.js";
 
-// Three immutable textures serve all defenses across missions.
-const textures = new Map<DefenseLevel, THREE.CanvasTexture>();
+type LevelTextures = {
+  map: THREE.CanvasTexture;
+  emissiveMap: THREE.CanvasTexture;
+};
+const textures = new Map<DefenseLevel, LevelTextures>();
 const lastStencilRef = new WeakMap<THREE.WebGLRenderer, number>();
 const markerRenderOrder = 1;
 const actorRenderOrder = 2;
@@ -55,33 +58,49 @@ function drawTowerMask(
   }
 }
 
-function textureForLevel(level: DefenseLevel): THREE.CanvasTexture {
+function texturesForLevel(level: DefenseLevel): LevelTextures {
   const cached = textures.get(level);
   if (cached) return cached;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = 144;
-  canvas.height = 64;
-  const ctx = canvas.getContext("2d")!;
-  ctx.beginPath();
-  ctx.roundRect(2, 2, 140, 60, 13);
-  ctx.fillStyle = STYLE.plate;
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = STYLE.edge;
-  ctx.stroke();
+  const canvasWidth = 192;
+  const canvasHeight = 128;
+  const plateWidth = canvasWidth * STYLE.panel.width / STYLE.stone.width;
+  const plateHeight = canvasHeight * STYLE.panel.height * Math.cos(STYLE.pitch) / STYLE.stone.depth;
 
-  for (let index = 0; index < 3; index++) {
+  function paintPlate(emissive: boolean): THREE.CanvasTexture {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = emissive ? "#000" : "#fff";
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+    ctx.translate((canvasWidth - plateWidth) / 2, (canvasHeight - plateHeight) / 2);
+    ctx.scale(plateWidth / 144, plateHeight / 64);
     ctx.beginPath();
-    ctx.roundRect(13 + index * 41, 11.5, 36, 41, 6);
-    ctx.fillStyle = index < level ? STYLE.lit : STYLE.unlit;
+    ctx.roundRect(2, 2, 140, 60, 13);
+    ctx.fillStyle = emissive ? STYLE.plate : "#000";
     ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = emissive ? STYLE.edge : "#000";
+    ctx.stroke();
+
+    if (emissive) {
+      for (let index = 0; index < 3; index++) {
+        ctx.beginPath();
+        ctx.roundRect(13 + index * 41, 11.5, 36, 41, 6);
+        ctx.fillStyle = index < level ? STYLE.lit : STYLE.unlit;
+        ctx.fill();
+      }
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
   }
 
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  textures.set(level, texture);
-  return texture;
+  const levelTextures = { map: paintPlate(false), emissiveMap: paintPlate(true) };
+  textures.set(level, levelTextures);
+  return levelTextures;
 }
 
 function createStoneGeometry(): THREE.ExtrudeGeometry {
@@ -107,30 +126,40 @@ function createStoneGeometry(): THREE.ExtrudeGeometry {
     bevelSegments: 1,
   }).rotateX(-Math.PI / 2);
   const positions = geometry.getAttribute("position");
+  const uv = geometry.getAttribute("uv");
   const colors = new THREE.Float32BufferAttribute(new Float32Array(positions.count * 3), 3);
   const foot = new THREE.Color(footColor);
   const crown = new THREE.Color(crownColor);
   const shade = new THREE.Color();
   const slope = Math.tan(STYLE.pitch);
 
-  for (let i = 0; i < positions.count; i++) {
-    // Keep the foot level and slope the top to meet the inset panel.
-    const heightRatio = (positions.getY(i) + bevelHeightRatio) / (1 + 2 * bevelHeightRatio);
-    positions.setY(i, heightRatio * (crownY + positions.getZ(i) * slope));
-    shade.lerpColors(foot, crown, heightRatio);
-    colors.setXYZ(i, shade.r, shade.g, shade.b);
+  const top = 1 + bevelHeightRatio;
+  for (let face = 0; face < positions.count; face += 3) {
+    const isCrown = positions.getY(face) >= top - 1e-6 &&
+      positions.getY(face + 1) >= top - 1e-6 && positions.getY(face + 2) >= top - 1e-6;
+    for (let i = face; i < face + 3; i++) {
+      const x = positions.getX(i);
+      const z = positions.getZ(i);
+      const heightRatio = (positions.getY(i) + bevelHeightRatio) / (1 + 2 * bevelHeightRatio);
+      positions.setY(i, heightRatio * (crownY + z * slope));
+      shade.lerpColors(foot, crown, heightRatio);
+      colors.setXYZ(i, shade.r, shade.g, shade.b);
+      // Only the crown uses the panel artwork. The side UVs sample the neutral margin.
+      uv.setXY(i, isCrown ? 0.5 + x / width : 0.02, isCrown ? 0.5 - z / depth : 0.02);
+    }
   }
   geometry.setAttribute("color", colors);
   geometry.computeVertexNormals();
   return geometry;
 }
 
-/** Cell-mounted stone totem with an inset level panel. */
+/** Cell-mounted stone totem with its level display painted on the crown. */
 export class DefenseLevelMarker extends THREE.Group {
   private readonly stone: THREE.Mesh<THREE.ExtrudeGeometry, THREE.MeshStandardMaterial>;
-  private readonly panel: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly panelAnchor = new THREE.Object3D();
   private readonly towerDraws: TowerDraw[] = [];
   private towerRenderFrame = -1;
+  private viewYaw = 0;
 
   constructor(private level: DefenseLevel, tower: THREE.Object3D) {
     super();
@@ -138,6 +167,7 @@ export class DefenseLevelMarker extends THREE.Group {
     this.position.set(STYLE.offsetX, MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y, STYLE.offsetZ);
     this.setTower(tower);
 
+    const { map, emissiveMap } = texturesForLevel(level);
     this.stone = new THREE.Mesh(
       createStoneGeometry(),
       new THREE.MeshStandardMaterial({
@@ -145,25 +175,15 @@ export class DefenseLevelMarker extends THREE.Group {
         flatShading: true,
         roughness: 1,
         depthWrite: false,
+        emissive: 0xffffff,
+        map,
+        emissiveMap,
       }),
     );
-    this.panel = new THREE.Mesh(
-      new THREE.PlaneGeometry(STYLE.panel.width, STYLE.panel.height),
-      new THREE.MeshBasicMaterial({
-        map: textureForLevel(level),
-        alphaTest: 0.5,
-        alphaToCoverage: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      }),
-    );
-    this.panel.rotation.x = STYLE.pitch;
-    this.panel.position.y = STYLE.stone.crownY + STYLE.panel.surfaceOffset;
+    this.panelAnchor.rotation.x = STYLE.pitch;
+    this.panelAnchor.position.y = STYLE.stone.crownY + STYLE.panel.surfaceOffset;
     this.stone.renderOrder = markerRenderOrder;
-    this.panel.renderOrder = markerRenderOrder;
-    this.add(this.stone, this.panel);
-
+    this.add(this.stone, this.panelAnchor);
     // Run the owner-only redraw after opaque actors and before transparent bars and attacks.
     this.stone.geometry.computeBoundingSphere();
     const passGeometry = new THREE.BufferGeometry();
@@ -208,26 +228,36 @@ export class DefenseLevelMarker extends THREE.Group {
     if (this.towerRenderFrame !== renderer.info.render.frame) return;
     const ref = nextStencilRef(renderer);
     drawTowerMask(renderer, scene, camera, this.towerDraws, ref);
-    for (const part of [this.stone, this.panel]) {
-      const { material } = part;
-      try {
-        Object.assign(material, {
-          depthTest: false, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: ref,
-        });
-        renderer.renderBufferDirect(camera, scene, part.geometry, material, part, null!);
-      } finally {
-        Object.assign(material, { depthTest: true, stencilWrite: false });
-      }
+    const part = this.stone;
+    const { material } = part;
+    try {
+      Object.assign(material, {
+        depthTest: false, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: ref,
+      });
+      renderer.renderBufferDirect(camera, scene, part.geometry, material, part, null!);
+    } finally {
+      Object.assign(material, { depthTest: true, stencilWrite: false });
     }
   }
 
   setLevel(level: DefenseLevel): void {
     if (this.level === level) return;
-    this.panel.material.map = textureForLevel(level);
     this.level = level;
+    const { map, emissiveMap } = texturesForLevel(level);
+    Object.assign(this.stone.material, { map, emissiveMap });
+  }
+
+  setViewYaw(yaw: number): void {
+    if (Math.abs(yaw - this.viewYaw) < 1e-6) return;
+    this.viewYaw = yaw;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    this.position.x = STYLE.offsetX * cos + STYLE.offsetZ * sin;
+    this.position.z = -STYLE.offsetX * sin + STYLE.offsetZ * cos;
+    this.rotation.y = yaw;
   }
 
   getBottomPosition(target: THREE.Vector3): THREE.Vector3 {
-    return this.panel.localToWorld(target.set(0, -STYLE.panel.height / 2, 0));
+    return this.panelAnchor.localToWorld(target.set(0, -STYLE.panel.height / 2, 0));
   }
 }

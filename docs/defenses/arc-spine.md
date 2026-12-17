@@ -54,3 +54,4 @@ Chains a bio-electric pulse between nearby enemies. The more enemies clustered t
 - At L3, the burn DoT stacks with Vibration Zone's L3 DoT for massive combined damage
 - Less effective against lone targets (Razoreel, Colossus)
 - Place where paths converge to maximize chain potential
+- Terrain can block the first target and each jump. The chain picks the nearest visible enemy from the last hit.

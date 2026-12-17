@@ -1,11 +1,14 @@
 {
   "id": "normal_05_bastion_approach",
   "name": "Bastion Approach",
-  "description": "Cover the north and west bends, then build on the eastern approach before wave 2. Keep a Tideheart Laser on the long northern bend for the Colossus in the final wave.",
+  "description": "Use the raised shelf to watch the north bend. Cover the western bend first, then reinforce the eastern approach before wave 2.",
   "difficulty": "normal",
   "startingShells": 145,
   "gridSize": [19, 15],
   "castle": { "position": [9, 11], "hp": 26, "size": [1, 1] },
+  "terrain": [
+    { "position": [9, 1], "size": [4, 3], "height": 1 }
+  ],
   "spawnPoints": [
     { "id": "north_trench", "position": [8, 0], "pathIds": ["north_channel"] },
     { "id": "west_trench", "position": [0, 10], "pathIds": ["west_channel"] },

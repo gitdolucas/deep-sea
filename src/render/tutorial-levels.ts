@@ -2,8 +2,15 @@ import type { MapDocument } from "../game/map-types.js";
 import { hasClearedTrail } from "./campaign-progress.js";
 import type { LevelEntry } from "./levels.js";
 
-const ARMOR_LESSON_STORAGE_KEY = "deepSeaTutorialArmorLessonSeen";
-let armorLessonSeen = false;
+const LESSON_STORAGE_KEYS = {
+  armor: "deepSeaTutorialArmorLessonSeen",
+  range: "deepSeaTutorialBlindSpotSeen",
+} as const;
+
+type TutorialLesson = keyof typeof LESSON_STORAGE_KEYS;
+const seenLessons = new Set<TutorialLesson>();
+
+export const TUTORIAL_TIDEHEART_MISSION_ID = "tutorial_05_tideheart_reach";
 
 const maps = import.meta.glob<MapDocument>([
   "../../tutorial/01-first-spark.json",
@@ -23,18 +30,19 @@ export function hasCompletedTutorial(cleared?: ReadonlySet<string>): boolean {
   return hasClearedTrail(TUTORIAL_LEVELS, cleared);
 }
 
-export function hasSeenTutorialArmorLesson(): boolean {
+export function hasSeenTutorialLesson(lesson: TutorialLesson): boolean {
+  if (seenLessons.has(lesson)) return true;
   try {
-    return armorLessonSeen || localStorage.getItem(ARMOR_LESSON_STORAGE_KEY) === "1";
+    return localStorage.getItem(LESSON_STORAGE_KEYS[lesson]) === "1";
   } catch {
-    return armorLessonSeen;
+    return false;
   }
 }
 
-export function markTutorialArmorLessonSeen(): void {
-  armorLessonSeen = true;
+export function markTutorialLessonSeen(lesson: TutorialLesson): void {
+  seenLessons.add(lesson);
   try {
-    localStorage.setItem(ARMOR_LESSON_STORAGE_KEY, "1");
+    localStorage.setItem(LESSON_STORAGE_KEYS[lesson], "1");
   } catch {
     // The in-memory flag also covers retries when storage is blocked.
   }

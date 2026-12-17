@@ -1,17 +1,18 @@
 import * as THREE from "three";
-import type { EnemyTypeKey } from "../game/types.js";
-import { MAP_TILE_SURFACE_Y } from "./board.js";
+import type { EnemyTypeKey, GridPos } from "../game/types.js";
 import { COLORS, ENEMY_TRAIL_FX } from "./constants.js";
 
-const INSTANCE_STRIDE = 7;
-const SAMPLE_STRIDE = 5;
+const POSE_STRIDE = 7;
+const INSTANCE_STRIDE = POSE_STRIDE + 3;
+const SAMPLE_STRIDE = POSE_STRIDE + 1;
 const { capacity, samplesPerEnemy, sampleSpacing, fadeSec, groundOffset } = ENEMY_TRAIL_FX;
 
 const VERTEX = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
 
-attribute vec4 aOriginHeading;
+attribute vec3 aOrigin;
+attribute vec4 aHeadingSlope;
 attribute vec3 aFadeSizeTint;
 
 varying vec2 vShape;
@@ -19,16 +20,17 @@ varying float vFade;
 varying float vEnrage;
 
 void main() {
-  vec2 forward = aOriginHeading.zw;
+  vec2 forward = aHeadingSlope.xy;
   vec2 across = vec2(-forward.y, forward.x);
   float width = 0.19 * aFadeSizeTint.y;
-  vec2 world = aOriginHeading.xy + across * position.x * width;
-  world += forward * position.y * 0.12 * aFadeSizeTint.y;
+  vec2 offset = across * position.x * width;
+  offset += forward * position.y * 0.12 * aFadeSizeTint.y;
+  vec3 world = aOrigin + vec3(offset.x, dot(offset, aHeadingSlope.zw) + ${groundOffset}, offset.y);
 
   vShape = position.xy;
   vFade = aFadeSizeTint.x;
   vEnrage = aFadeSizeTint.z;
-  vec4 mvPosition = modelViewMatrix * vec4(world.x, ${MAP_TILE_SURFACE_Y + groundOffset}, world.y, 1.0);
+  vec4 mvPosition = modelViewMatrix * vec4(world, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }
@@ -92,8 +94,9 @@ export class EnemyTrails {
     geometry.setAttribute("position", new THREE.Float32BufferAttribute([
       -1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0,
     ], 3));
-    geometry.setAttribute("aOriginHeading", new THREE.InterleavedBufferAttribute(this.buffer, 4, 0));
-    geometry.setAttribute("aFadeSizeTint", new THREE.InterleavedBufferAttribute(this.buffer, 3, 4));
+    geometry.setAttribute("aOrigin", new THREE.InterleavedBufferAttribute(this.buffer, 3, 0));
+    geometry.setAttribute("aHeadingSlope", new THREE.InterleavedBufferAttribute(this.buffer, 4, 3));
+    geometry.setAttribute("aFadeSizeTint", new THREE.InterleavedBufferAttribute(this.buffer, 3, POSE_STRIDE));
     geometry.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
       uniforms: {
@@ -123,6 +126,7 @@ export class EnemyTrails {
     enemyType: EnemyTypeKey,
     distance: number,
     effect: TrailEffect,
+    slope?: GridPos,
   ): void {
     let trail = this.trails.get(id);
     if (!trail || trail.endedAt !== undefined) {
@@ -145,10 +149,13 @@ export class EnemyTrails {
     const index = (trail.nextSample % samplesPerEnemy) * SAMPLE_STRIDE;
     const points = trail.samples;
     points[index] = position.x;
-    points[index + 1] = position.z;
-    points[index + 2] = heading.dx;
-    points[index + 3] = heading.dz;
-    points[index + 4] = distance;
+    points[index + 1] = position.y;
+    points[index + 2] = position.z;
+    points[index + 3] = heading.dx;
+    points[index + 4] = heading.dz;
+    points[index + 5] = slope?.[0] ?? 0;
+    points[index + 6] = slope?.[1] ?? 0;
+    points[index + POSE_STRIDE] = distance;
     trail.nextSample++;
     trail.lastSampleDistance = distance;
   }
@@ -169,18 +176,15 @@ export class EnemyTrails {
       for (let i = 0; i < count && used < capacity; i++) {
         const sample = trail.nextSample - 1 - i;
         const from = (sample % samplesPerEnemy) * SAMPLE_STRIDE;
-        const age = (trail.distance - points[from + 4]!) / trail.profile.length;
+        const age = (trail.distance - points[from + POSE_STRIDE]!) / trail.profile.length;
         if (age >= 1) break;
         const fade = (1 - THREE.MathUtils.smoothstep(age, 0.25, 1)) * linger;
         const to = used++ * INSTANCE_STRIDE;
-        data[to] = points[from]!;
-        data[to + 1] = points[from + 1]!;
-        data[to + 2] = points[from + 2]!;
-        data[to + 3] = points[from + 3]!;
-        data[to + 4] = fade;
-        data[to + 5] = trail.profile.size;
+        for (let field = 0; field < POSE_STRIDE; field++) data[to + field] = points[from + field]!;
+        data[to + POSE_STRIDE] = fade;
+        data[to + POSE_STRIDE + 1] = trail.profile.size;
         // Anchor the alternating color to the sample so earlier marks keep their color as new ones appear.
-        data[to + 6] = Number(trail.effect === "enrage" || (trail.effect === "both" && sample % 2 === 1));
+        data[to + POSE_STRIDE + 2] = Number(trail.effect === "enrage" || (trail.effect === "both" && sample % 2 === 1));
       }
     }
     this.frame++;

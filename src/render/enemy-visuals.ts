@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ENEMY_VARIANTS, type EnemyVariantKey, type EnemyVariantSkin } from "../game/enemy-variants.js";
-import type { EnemyTypeKey } from "../game/types.js";
+import type { EnemyTypeKey, GridPos } from "../game/types.js";
 import { COLORS, ENEMY_DAZE_FX, ENEMY_FLOAT } from "./constants.js";
 import {
   createEnemyModel,
@@ -70,6 +70,37 @@ const ICE_STUN_BLEND_IN_SEC = 0.12;
 const ICE_STUN_RECOVERY_SEC = 0.24;
 const ICE_STUN_WOBBLE_RAD_PER_SEC = 2.2 * 2 * Math.PI;
 const CANNON_DAZE_WOBBLE_RAD_PER_SEC = 1.5 * 2 * Math.PI;
+const GROUND_UP = new THREE.Vector3(0, 1, 0);
+const groundNormal = new THREE.Vector3();
+const groundRotation = new THREE.Quaternion();
+const flatDirection = new THREE.Vector3();
+const slopeDirection = new THREE.Vector3();
+
+export function setEnemyGroundRotation(rotation: THREE.Quaternion, slope: GridPos): THREE.Quaternion {
+  groundNormal.set(-slope[0], 1, -slope[1]).normalize();
+  return rotation.setFromUnitVectors(GROUND_UP, groundNormal);
+}
+
+export function poseEnemyOnSlope(
+  visual: EnemyVisualBuild,
+  slope: GridPos,
+  heading: { dx: number; dz: number },
+  camera: THREE.Camera,
+): void {
+  // Tilt the body in map axes, independently of the model's forward or sidestep yaw.
+  visual.body.quaternion.premultiply(setEnemyGroundRotation(groundRotation, slope));
+  if (visual.spriteBillboard) {
+    const { dx, dz } = heading;
+    const rise = dx * slope[0] + dz * slope[1];
+    flatDirection.set(dx, 0, dz).transformDirection(camera.matrixWorldInverse);
+    slopeDirection.set(dx, rise, dz).transformDirection(camera.matrixWorldInverse);
+    // Billboards face the camera, so their tilt belongs in screen space.
+    visual.spriteBillboard.material.rotation += Math.atan2(
+      flatDirection.x * slopeDirection.y - flatDirection.y * slopeDirection.x,
+      flatDirection.x * slopeDirection.x + flatDirection.y * slopeDirection.y,
+    );
+  }
+}
 
 export function poseEnemyFloat(visual: EnemyVisualBuild, type: EnemyTypeKey, seconds: number, weight = 1): void {
   const profile = ENEMY_FLOAT.enemy[type];

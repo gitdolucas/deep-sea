@@ -31,6 +31,7 @@ export async function loadSceneAssets(
   waves: readonly WaveDefinition[] = [],
   previewTypes: readonly EnemyTypeKey[] = [],
   decorations: readonly DecorationDefinition[] = [],
+  includeTerrain = false,
 ) {
   const enemyTypes = new Set<EnemyTypeKey>(["stoneclaw", "razoreel", "abyssal_colossus", ...previewTypes]);
   const armoredTypes = new Set<EnemyTypeKey>();
@@ -44,7 +45,7 @@ export async function loadSceneAssets(
     loadSpriteFallback(loadEntitySpriteAtlas, "the tower and Stoneclaw atlas"),
     loadEnemyModels(armoredTypes, [...enemyTypes]),
     loadArcSpineModels(),
-    loadMapTileModels(decorations),
+    loadMapTileModels(decorations, undefined, includeTerrain),
     loadBubbleShotgunModels(),
     loadCitadelModels(),
     loadTideheartLaserModels(),

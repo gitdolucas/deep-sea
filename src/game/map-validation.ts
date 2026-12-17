@@ -72,6 +72,68 @@ function castleFootprintCellKeys(
   return set;
 }
 
+function validateTerrain(
+  value: unknown,
+  width: number,
+  depth: number,
+  issues: MapValidationIssue[],
+  paths: ReadonlySet<string>,
+  spawns: ReadonlySet<string>,
+  citadel: ReadonlySet<string>,
+): Set<string> {
+  const blocked = new Set<string>();
+  if (value === undefined) return blocked;
+  if (!Array.isArray(value)) {
+    push(issues, "terrain.shape", "terrain", "`terrain` must be an array of regions.");
+    return blocked;
+  }
+  const occupied = new Set<string>();
+  const isHeight = (height: unknown) =>
+    typeof height === "number" && Number.isFinite(height);
+
+  for (const [index, region] of value.entries()) {
+    const path = `terrain[${index}]`;
+    if (!isObject(region)) {
+      push(issues, "terrain.region", path, "Each terrain region must be an object.");
+      continue;
+    }
+    const { position, size, height, slope, rock } = region;
+    if (!Array.isArray(position) || position.length !== 2 || !position.every(isIntGridCoord) ||
+        !Array.isArray(size) || size.length !== 2 || !size.every(isIntGridCoord) ||
+        size[0] < 1 || size[1] < 1 || position[0] < 0 || position[1] < 0 ||
+        position[0] + size[0] > width || position[1] + size[1] > depth) {
+      push(issues, "terrain.bounds", path, "Terrain regions need integer positions and positive dimensions within the grid.");
+      continue;
+    }
+    if (!isHeight(height)) push(issues, "terrain.height", `${path}.height`, "Terrain height must be finite.");
+    if (rock !== undefined && (rock !== true || slope !== undefined)) {
+      push(issues, "terrain.rock", `${path}.rock`, "Solid rock must have a flat top.");
+    }
+    if (slope !== undefined && (!isObject(slope) || (slope.axis !== "x" && slope.axis !== "z") ||
+        !isHeight(slope.endHeight) || slope.endHeight === height)) {
+      push(issues, "terrain.slope", `${path}.slope`, "A ramp needs axis x or z and a different finite end height.");
+    }
+
+    let overlaps = false;
+    let blocksRoute = false;
+    let blocksStructure = false;
+    for (let x = position[0]; x < position[0] + size[0]; x++) {
+      for (let z = position[1]; z < position[1] + size[1]; z++) {
+        const key = gridCellKey(x, z);
+        overlaps ||= occupied.has(key);
+        occupied.add(key);
+        if (slope !== undefined) blocked.add(key);
+        if (rock === true) blocksRoute ||= paths.has(key);
+        if (rock === true || slope !== undefined) blocksStructure ||= spawns.has(key) || citadel.has(key);
+      }
+    }
+    if (overlaps) push(issues, "terrain.overlap", path, "Terrain regions cannot overlap.");
+    if (blocksRoute) push(issues, "terrain.path", path, "Rock cannot occupy an enemy route.");
+    if (blocksStructure) push(issues, "terrain.structure", path, "Rock and ramps cannot occupy an entrance or the citadel.");
+  }
+  return blocked;
+}
+
 function validateTutorialObjectives(
   doc: Record<string, unknown>,
   issues: MapValidationIssue[],
@@ -490,6 +552,7 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
         )
       : new Set<string>();
 
+  const noBuildTerrain = validateTerrain(doc.terrain, gw, gd, issues, pathKeysUnion, spawnKeys, castleKeysForDefense);
   const decorationFloorKeys = new Set<string>();
   const largeDecorationKeys = new Set<string>();
   if (!Array.isArray(doc.decorations)) {
@@ -664,6 +727,9 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
           `${dPath}.position`,
           "Defense cannot sit on the citadel footprint (docs/map-schema.md).",
         );
+      }
+      if (noBuildTerrain.has(dk)) {
+        push(issues, "defense.terrain", `${dPath}.position`, "Defense cannot sit on a ramp.");
       }
       const lvl = d.level;
       if (lvl !== 1 && lvl !== 2 && lvl !== 3) {
@@ -857,7 +923,8 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
 
   validateTutorialObjectives(doc, issues, (x, z) => {
     const key = gridCellKey(x, z);
-    return inGrid(x, z) && !pathKeysUnion.has(key) && !decorationFloorKeys.has(key) && !castleKeysForDefense.has(key);
+    return inGrid(x, z) && !pathKeysUnion.has(key) && !decorationFloorKeys.has(key) &&
+      !castleKeysForDefense.has(key) && !noBuildTerrain.has(key);
   });
   return issues;
 }

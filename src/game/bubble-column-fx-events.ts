@@ -16,6 +16,8 @@ export interface BubbleColumnFxEvent {
   /** Firing tower for a volley. Enemy spawn columns have no defense ID. */
   defenseId?: string;
   from: GridPos;
+  /** Exact impact height above the map datum when the burst hits terrain. */
+  height?: number;
   /** Required for `segment`; ignored for `world_up` if absent (falls back to short +Z offset). */
   to?: GridPos;
   axis: BubbleColumnFxAxisMode;

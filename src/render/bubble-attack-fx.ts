@@ -3,6 +3,7 @@ import type { BubbleColumnFxEvent } from "../game/bubble-column-fx-events.js";
 import type { BubblePopFx, BubbleProjectileState } from "../game/bubble-projectiles.js";
 import type { MapDocument } from "../game/map-types.js";
 import { MAP_TILE_SURFACE_Y, mapGridOrigin } from "./board.js";
+import { terrainHeightAt } from "../game/map-terrain.js";
 import { bubbleAttackFxTuning } from "./bubble-attack-fx-tuning.js";
 import {
   BUBBLE_FLIGHT_VERTEX,
@@ -21,7 +22,7 @@ const POP_HEIGHT = MAP_TILE_SURFACE_Y + 0.085;
 const MERGE_WINDOW = 0.065;
 const MERGE_RADIUS_SQ = 0.22 ** 2;
 
-const FLIGHT_FIELDS = ["aCenterRadius", "aFlight"];
+const FLIGHT_FIELDS = ["aCenterRadius", "aFlight", "aTrajectory"];
 const PLUME_FIELDS = ["aOriginStart", "aHeadingSeedLife", "aPlumeShape", "aPlumeStyle"];
 const POP_FIELDS = ["aOriginStart", "aPop"];
 const START = 3;
@@ -137,14 +138,15 @@ function timedSlot(batch: QuadBatch, kind: number, priorityOffset: number): numb
 }
 
 function hasRecentContact(
-  batch: QuadBatch, x: number, z: number, now: number, kind: number, priorityOffset: number,
+  batch: QuadBatch, x: number, y: number, z: number, now: number, kind: number, priorityOffset: number,
 ): boolean {
   const { data, count, stride } = batch;
   for (let index = 0; index < count * stride; index += stride) {
     if (data[index + priorityOffset]! < kind || now - data[index + START]! > MERGE_WINDOW) continue;
     const dx = data[index]! - x;
+    const dy = data[index + 1]! - y;
     const dz = data[index + 2]! - z;
-    if (dx * dx + dz * dz <= MERGE_RADIUS_SQ) return true;
+    if (dx * dx + dy * dy + dz * dz <= MERGE_RADIUS_SQ) return true;
   }
   return false;
 }
@@ -173,7 +175,7 @@ export class BubbleAttackFx {
   );
   private readonly colors = { bodyColor: "", rimColor: "", splashColor: "", splashRimColor: "" };
 
-  constructor(scene: THREE.Scene, doc: MapDocument) {
+  constructor(scene: THREE.Scene, private readonly doc: MapDocument) {
     this.origin = mapGridOrigin(doc);
     this.root.name = "Bubble Shotgun FX";
     this.root.add(this.flight.mesh, this.plume.mesh, this.pop.mesh);
@@ -196,9 +198,11 @@ export class BubbleAttackFx {
       const phase = ((p.volleyId ?? 0) * 0.000017 + p.vgx * 0.73 + p.vgz * 0.61) % 1;
       const splash = p.splash > 0;
       let x = p.gx - this.origin.x;
-      let y = FLIGHT_HEIGHT + tuning.bob * Math.sin(now * 5.4 + phase * Math.PI * 2);
+      let y = p.flight
+        ? MAP_TILE_SURFACE_Y + p.flight.originHeight + p.flight.risePerTile * p.traveled
+        : FLIGHT_HEIGHT + tuning.bob * Math.sin(now * 5.4 + phase * Math.PI * 2);
       let z = p.gz - this.origin.z;
-      const muzzle = muzzleOrigins?.get(p);
+      const muzzle = p.flight ? undefined : muzzleOrigins?.get(p);
       if (muzzle && p.traveled < MUZZLE_BLEND_TILES) {
         const blend = 1 - THREE.MathUtils.smoothstep(p.traveled, 0, MUZZLE_BLEND_TILES);
         x += (muzzle.x - x + p.vgx * p.traveled) * blend;
@@ -213,6 +217,7 @@ export class BubbleAttackFx {
       batch.data[offset + 5] = p.vgz;
       batch.data[offset + 6] = p.traveled;
       batch.data[offset + 7] = Number(splash);
+      batch.data[offset + 8] = p.flight?.risePerTile ?? 0;
     }
     batch.dirty = true;
     publish(batch, now);
@@ -232,7 +237,11 @@ export class BubbleAttackFx {
       const origin = config.variant === 1 ? getMuzzle?.(event) : undefined;
       const x = origin?.x ?? event.from[0] - this.origin.x;
       const z = origin?.z ?? event.from[1] - this.origin.z;
-      if (config.variant >= 2 && hasRecentContact(batch, x, z, now, config.variant, PLUME_KIND)) continue;
+      const floor = config.variant === 0 ? POP_HEIGHT : FLIGHT_HEIGHT;
+      const y = origin?.y ?? (event.height === undefined
+        ? floor + terrainHeightAt(this.doc.terrain, event.from)
+        : MAP_TILE_SURFACE_Y + event.height);
+      if (config.variant >= 2 && hasRecentContact(batch, x, y, z, now, config.variant, PLUME_KIND)) continue;
       const offset = timedSlot(batch, config.variant, PLUME_KIND);
       if (offset < 0) continue;
       let dx = 0, dz = 0;
@@ -241,10 +250,9 @@ export class BubbleAttackFx {
         dz = event.to[1] - event.from[1];
       }
       const length = Math.hypot(dx, dz) || 1;
-      const floor = config.variant === 0 ? POP_HEIGHT : FLIGHT_HEIGHT;
       const data = batch.data;
       data[offset] = x;
-      data[offset + 1] = origin?.y ?? floor;
+      data[offset + 1] = y;
       data[offset + 2] = z;
       data[offset + START] = now;
       data[offset + 4] = dx / length;
@@ -269,12 +277,15 @@ export class BubbleAttackFx {
     for (const event of events) {
       const x = event.gx - this.origin.x;
       const z = event.gz - this.origin.z;
+      const y = event.height === undefined
+        ? POP_HEIGHT + terrainHeightAt(this.doc.terrain, [event.gx, event.gz])
+        : MAP_TILE_SURFACE_Y + event.height;
       const kind = Number(event.splash);
-      if (hasRecentContact(batch, x, z, now, kind, POP_KIND)) continue;
+      if (hasRecentContact(batch, x, y, z, now, kind, POP_KIND)) continue;
       const offset = timedSlot(batch, kind, POP_KIND);
       if (offset < 0) continue;
       batch.data[offset] = x;
-      batch.data[offset + 1] = POP_HEIGHT;
+      batch.data[offset + 1] = y;
       batch.data[offset + 2] = z;
       batch.data[offset + START] = now;
       batch.data[offset + POP_LIFE] = event.splash ? tuning.splashPopDuration : tuning.popDuration;

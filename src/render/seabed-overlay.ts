@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import type { MapDocument } from "../game/map-types.js";
-import { worldGroundGridSpan } from "./board.js";
+import { regionHeightAt, terrainHeightBounds, terrainRegionAt } from "../game/map-terrain.js";
+import type { MapDocument, TerrainRegion } from "../game/map-types.js";
+import { mapGridOrigin, worldGroundGridSpan } from "./board.js";
 
 /**
  * Water turbulence / seabed murk (world-tiled domain).
@@ -89,14 +90,43 @@ export type SeabedOverlayResult = {
   material: THREE.ShaderMaterial;
 };
 
-/**
- * Horizontal translucent plane over the scene world ground grid (same span as `GridHelper` /
- * {@link worldGroundGridSpan}), above cell tops.
- * Caustics use world coordinates so the pattern tiles coherently as the camera pans.
- */
+function trenchCausticSurface(doc: MapDocument, span: number): THREE.BufferGeometry {
+  const [width, depth] = doc.gridSize;
+  const { x: ox, z: oz } = mapGridOrigin(doc);
+  const positions: number[] = [];
+  function surface(x0: number, z0: number, x1: number, z1: number, region?: TerrainRegion): void {
+    const corner = (x: number, z: number) =>
+      [x, region ? regionHeightAt(region, x + ox, z + oz) : 0, z];
+    const a = corner(x0, z0);
+    const b = corner(x0, z1);
+    const c = corner(x1, z1);
+    const d = corner(x1, z0);
+    positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+  }
+
+  const outer = span / 2;
+  const innerX = width / 2;
+  const innerZ = depth / 2;
+  surface(-outer, -outer, outer, -innerZ);
+  surface(-outer, innerZ, outer, outer);
+  surface(-outer, -innerZ, -innerX, innerZ);
+  surface(innerX, -innerZ, outer, innerZ);
+  for (let x = 0; x < width; x++) {
+    for (let z = 0; z < depth; z++) {
+      surface(x - ox - 0.5, z - oz - 0.5, x - ox + 0.5, z - oz + 0.5, terrainRegionAt(doc.terrain, [x, z]));
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  return geometry;
+}
+
+/** Caustics follow the surface in sunken terrain and use world coordinates as the camera pans. */
 export function createSeabedOverlay(doc: MapDocument): SeabedOverlayResult {
   const span = worldGroundGridSpan(doc);
-  const geo = new THREE.PlaneGeometry(span, span);
+  const geo = terrainHeightBounds(doc.terrain).min < 0
+    ? trenchCausticSurface(doc, span)
+    : new THREE.PlaneGeometry(span, span).rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
     // Built-in materials clone ShaderLib uniforms (incl. fog). ShaderMaterial does not — without
     // these, WebGLRenderer.refreshFogUniforms throws when scene.fog is set (fogColor undefined).
@@ -124,7 +154,6 @@ export function createSeabedOverlay(doc: MapDocument): SeabedOverlayResult {
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = "SeabedOverlay";
-  mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = CELL_TOP_Y + CAUSTIC_PLANE_Y_OFFSET;
   mesh.renderOrder = 1;
 

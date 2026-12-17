@@ -17,6 +17,7 @@ type GuideState = {
   slow: boolean;
   hasTower: boolean;
   placing: boolean;
+  rotationRequired: boolean;
   placingOther: boolean;
   armoryExpanded: boolean;
   selected: boolean;
@@ -32,6 +33,9 @@ export class TutorialObjectivesUi {
   private readonly image = document.createElement("span");
   private readonly title = document.createElement("strong");
   private readonly hint = document.createElement("p");
+  private readonly rangeHint = document.createElement("p");
+  private readonly rotateHint = document.getElementById("tutorialRotateHint");
+  private readonly rotateButton = document.getElementById("rotateMapCamera");
   private readonly armory = document.getElementById("hudRightRail");
   private armoryTarget: HTMLButtonElement | null = null;
   private readonly marker = document.createElement("button");
@@ -67,7 +71,8 @@ export class TutorialObjectivesUi {
     this.image.setAttribute("aria-hidden", "true");
     const copy = document.createElement("div");
     copy.setAttribute("aria-live", "polite");
-    copy.append(this.title, this.hint);
+    this.rangeHint.hidden = true;
+    copy.append(this.title, this.hint, this.rangeHint);
     this.current.append(this.image, copy);
     this.panel.append(details, this.current);
     document.getElementById("hudMissionRail")?.append(this.panel);
@@ -109,6 +114,7 @@ export class TutorialObjectivesUi {
     if (objective && state) {
       const action = !state.due ? `Prepare for wave ${objective.wave}`
         : state.hasTower ? state.selected ? "Use the highlighted upgrade button" : "Select the marked defense"
+        : state.rotationRequired ? "Rotate 90° to reveal the marked tile"
         : state.placing ? "Build on the marked tile"
         : state.placingOther ? "Cancel placement to select the highlighted tower"
         : state.armoryExpanded ? "Select the highlighted tower in the armory"
@@ -116,7 +122,7 @@ export class TutorialObjectivesUi {
       const credit = state.coveredShells > 0 ? ` · Tutorial covers ${state.coveredShells} shells` : "";
       const status = state.slow ? " · Slow motion" : "";
       hint = action + credit + status;
-      this.marker.disabled = !state.hasTower && !state.placing;
+      this.marker.disabled = state.rotationRequired || (!state.hasTower && !state.placing);
       const markerLabel = state.hasTower ? `Select marked ${ARMORY_DISPLAY_NAME[objective.defense]}`
         : `Build ${ARMORY_DISPLAY_NAME[objective.defense]} on marked tile`;
       if (this.marker.getAttribute("aria-label") !== markerLabel) this.marker.setAttribute("aria-label", markerLabel);
@@ -124,6 +130,19 @@ export class TutorialObjectivesUi {
     }
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.hint.hidden = !hint;
+  }
+
+  setRangeHint(hint: string): void {
+    if (this.rangeHint.textContent !== hint) this.rangeHint.textContent = hint;
+    this.rangeHint.hidden = !hint;
+  }
+
+  setRotateHint(visible: boolean): void {
+    if (!this.rotateHint || this.rotateHint.hidden === !visible) return;
+    this.rotateHint.hidden = !visible;
+    this.rotateButton?.classList.toggle("tutorial-rotate-target", visible);
+    if (visible) this.rotateButton?.setAttribute("aria-describedby", this.rotateHint.id);
+    else this.rotateButton?.removeAttribute("aria-describedby");
   }
 
   highlightArmory(type: DefenseTypeKey | undefined): void {
@@ -158,6 +177,7 @@ export class TutorialObjectivesUi {
 
   dispose(): void {
     this.highlightArmory(undefined);
+    this.setRotateHint(false);
     this.panel.remove();
     this.marker.remove();
   }

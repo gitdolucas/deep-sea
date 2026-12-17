@@ -76,10 +76,7 @@ export function pathCellKeySet(waypoints: readonly GridPos[]): Set<string> {
   return set;
 }
 
-/**
- * Orthogonal path tile topology for union footprint rendering (I / L / T / + on merged
- * `pathKeys`). Not per-`pathId` — see docs/map-schema.md “Path footprint and tiling”.
- */
+/** Shape of a path tile with cardinal connections. */
 export type PathCellVisualKind =
   | "straight"
   | "corner"
@@ -87,12 +84,7 @@ export type PathCellVisualKind =
   | "tee"
   | "cross";
 
-/**
- * Cardinal steps for autotiling bit order. Bit *i* in {@link pathConnectionMask} is set iff
- * the neighbor at `(gx + dx, gz + dz)` is in the **union** `pathKeys`.
- *
- * Order: `+x`, `-x`, `+z`, `-z` (grid axes from docs/map-schema.md).
- */
+/** Connection bits in grid order: +x, −x, +z, −z. Opposite directions are paired. */
 export const PATH_CONNECTION_ORDER: readonly GridPos[] = [
   [1, 0],
   [-1, 0],
@@ -100,11 +92,61 @@ export const PATH_CONNECTION_ORDER: readonly GridPos[] = [
   [0, -1],
 ];
 
-/**
- * 4-bit connection mask for union path footprint (0..15). Union semantics: a cell shows
- * a true arm iff **some** path polyline continues to that neighbor on the merged corridor.
- * Shared segments between two `pathId`s are truthful when both definitions include those cells.
- */
+/** Record each occupied cell and the cardinal edges traversed by its paths. */
+export function pathCellConnectionMasks(
+  paths: readonly { waypoints: readonly GridPos[] }[],
+): Map<string, number> {
+  const masks = new Map<string, number>();
+  for (const { waypoints } of paths) {
+    for (let i = 1; i < waypoints.length; i++) {
+      let previous: GridPos | undefined;
+      for (const cell of cellsAlongSegment(waypoints[i - 1]!, waypoints[i]!)) {
+        const [x, z] = cell;
+        const key = gridCellKey(x, z);
+        let mask = masks.get(key) ?? 0;
+        if (previous) {
+          const dx = x - previous[0];
+          const dz = z - previous[1];
+          const direction = PATH_CONNECTION_ORDER.findIndex(([sx, sz]) => sx === dx && sz === dz);
+          if (direction !== -1) {
+            const previousKey = gridCellKey(...previous);
+            masks.set(previousKey, masks.get(previousKey)! | (1 << direction));
+            mask |= 1 << (direction ^ 1);
+          }
+        }
+        masks.set(key, mask);
+        previous = cell;
+      }
+    }
+  }
+  return masks;
+}
+
+/** Cardinal exits from a path tile, following the order of its waypoints. */
+export function pathCellExitOffsets(
+  paths: readonly { waypoints: readonly GridPos[] }[],
+  [gx, gz]: GridPos,
+): GridPos[] {
+  let exits = 0;
+  for (const { waypoints } of paths) {
+    for (let i = 1; i < waypoints.length; i++) {
+      const start = waypoints[i - 1]!;
+      const cells = cellsAlongSegment(start, waypoints[i]!);
+      const index = cells.findIndex(([x, z]) => x === gx && z === gz);
+      if (index < 0) continue;
+      const [firstX, firstZ] = cells[0]!;
+      // Axis-aligned cells are sorted by coordinate, so follow the waypoint direction.
+      const step = firstX === start[0] && firstZ === start[1] ? 1 : -1;
+      const next = cells[index + step];
+      if (!next) continue;
+      const direction = PATH_CONNECTION_ORDER.findIndex(([dx, dz]) => gx + dx === next[0] && gz + dz === next[1]);
+      if (direction !== -1) exits |= 1 << direction;
+    }
+  }
+  return pathNeighborOffsetsFromMask(exits);
+}
+
+/** Adjacency mask for an unordered set of occupied cells. */
 export function pathConnectionMask(
   gx: number,
   gz: number,
@@ -156,7 +198,10 @@ export function pathCellVisualKind(
   pathSet: ReadonlySet<string>,
 ): PathCellVisualKind | null {
   if (!pathSet.has(gridCellKey(gx, gz))) return null;
-  const neighbors = pathCellNeighborOffsets(gx, gz, pathSet);
+  return pathVisualKindFromOffsets(pathCellNeighborOffsets(gx, gz, pathSet));
+}
+
+export function pathVisualKindFromOffsets(neighbors: readonly GridPos[]): PathCellVisualKind {
   const n = neighbors.length;
   if (n <= 1) return "end";
   if (n === 4) return "cross";

@@ -11,6 +11,11 @@ const urls = import.meta.glob<string>("../../assets/map-tiles/*.glb", {
   query: "?url",
   import: "default",
 });
+const terrainUrls = import.meta.glob<string>("../../assets/map-tiles/terrain-kit/*.glb", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
 const MAP_TILE_DOWNLOAD_TIMEOUT_MS = 10_000;
 
 export type MapTilePart = {
@@ -54,9 +59,12 @@ function pathRotations(connections: readonly string[]): Map<string, number> {
   return rotations;
 }
 
-function readModel(scene: THREE.Group): MapTileModel {
+function readModel(scene: THREE.Group, terrain: boolean): MapTileModel {
   const source = scene.children[0];
-  const surfaceY: unknown = source?.userData.surfaceY;
+  const surfaceY: unknown = terrain ? 0 : source?.userData.surfaceY;
+  if (terrain && (source?.userData.gridWidth !== 1 || source.userData.rise !== 1)) {
+    throw new Error("Terrain GLB must be one tile wide and one level high");
+  }
   const ventMouthY: unknown = source?.userData.ventMouthY;
   const propOnly = typeof source?.userData.decorationType === "string";
   if (typeof surfaceY !== "number" || !Number.isFinite(surfaceY) || surfaceY < 0) {
@@ -87,7 +95,7 @@ function readModel(scene: THREE.Group): MapTileModel {
   };
 }
 
-async function loadMapTileModel(url: string): Promise<MapTileModel> {
+async function loadMapTileModel(url: string, terrain: boolean): Promise<MapTileModel> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), MAP_TILE_DOWNLOAD_TIMEOUT_MS);
   let data: ArrayBuffer;
@@ -100,21 +108,23 @@ async function loadMapTileModel(url: string): Promise<MapTileModel> {
   }
   const base = THREE.LoaderUtils.extractUrlBase(url);
   const { scene } = await new GLTFLoader().parseAsync(data, base);
-  return readModel(scene);
+  return readModel(scene, terrain);
 }
 
 export async function loadMapTileModels(
   decorations?: readonly DecorationDefinition[],
   tileNames?: ReadonlySet<string>,
+  includeTerrain = false,
 ): Promise<MapTileModels> {
   const needed = decorations && new Set(decorations.map(largePropModelName));
-  const entries = await Promise.all(Object.entries(urls).map(async ([path, url]) => {
+  const sources = includeTerrain ? { ...urls, ...terrainUrls } : urls;
+  const entries = await Promise.all(Object.entries(sources).map(async ([path, url]) => {
     const name = path.slice(path.lastIndexOf("/") + 1, -4);
     if (tileNames && !tileNames.has(name)) return [name, undefined] as const;
     if (needed && /-(2x2|3x3)$/.test(name) && !needed.has(name)) return [name, undefined] as const;
     let load = loads.get(name);
     if (!load) {
-      load = loadMapTileModel(url)
+      load = loadMapTileModel(url, Object.hasOwn(terrainUrls, path))
         .catch((error: unknown) => {
           loads.delete(name);
           console.warn(`[deep-sea] Failed to load map tile ${name}. Using its fallback.`, error);

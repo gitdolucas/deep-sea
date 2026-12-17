@@ -3,6 +3,7 @@ import { ENEMY_VARIANT_KEYS } from "../src/game/enemy-variants.js";
 import { GameSession } from "../src/game/game-session.js";
 import { analyzeMapStrategyHints } from "../src/game/map-strategy-hints.js";
 import type { MapDocument } from "../src/game/map-types.js";
+import { terrainGroundBarrier } from "../src/game/map-terrain.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
 import type { DefenseLevel, DefenseTypeKey, GridPos, TargetMode } from "../src/game/types.js";
 import { missionDepths } from "../src/render/descent-data.js";
@@ -99,6 +100,13 @@ describe("Normal campaign maps", () => {
     expect(validateMapDocument(document)).toEqual([]);
     expect(analyzeMapStrategyHints(document)).toEqual([]);
     expect(document.difficulty).toBe("normal");
+    for (const { id: pathId, waypoints } of document.paths) {
+      for (let i = 1; i < waypoints.length; i++) {
+        const from = waypoints[i - 1]!;
+        const to = waypoints[i]!;
+        expect(terrainGroundBarrier(document.terrain, from, to), `${pathId}: ${from} → ${to}`).toBeUndefined();
+      }
+    }
     const plan = normalReferenceBuilds[id]!;
     expect(plan).toHaveLength(document.waves.length);
     expect(replay(document, plan, true)).toBe("win");

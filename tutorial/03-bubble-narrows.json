@@ -1,7 +1,7 @@
 {
   "id": "tutorial_03_bubble_narrows",
   "name": "Bubble Narrows",
-  "description": "Set Bubble Shotgun near the last bend, then cover the upper trench before Razoreels arrive. Reinforce the shared bend before armored Stoneclaws lead the final attack.",
+  "description": "Set Bubble Shotgun near the shared bend. Razoreels descend a short ramp from the upper shelf in wave 2. Reinforce the bend before armored Stoneclaws lead the final attack.",
   "difficulty": "normal",
   "startingShells": 66,
   "availableDefenses": ["arc_spine", "bubble_shotgun"],
@@ -13,6 +13,10 @@
     { "wave": 3, "action": "build", "defense": "bubble_shotgun", "position": [10, 7] }
   ],
   "gridSize": [15, 12],
+  "terrain": [
+    { "position": [11, 0], "size": [4, 2], "height": 1 },
+    { "position": [11, 2], "size": [4, 2], "height": 1, "slope": { "axis": "z", "endHeight": 0 } }
+  ],
   "castle": { "position": [12, 10], "hp": 23, "size": [2, 2] },
   "spawnPoints": [
     { "id": "spawn_reef", "position": [0, 3], "pathIds": ["path_reef"] },

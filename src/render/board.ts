@@ -1,20 +1,25 @@
 import * as THREE from "three";
-import type { MapDocument } from "../game/map-types.js";
+import type { MapDocument, TerrainRegion } from "../game/map-types.js";
+import { regionHeightAt, terrainHeightAt, terrainHeightBounds, terrainRegionAt } from "../game/map-terrain.js";
+import { makeRampTop, makeTerrainKit, makeTerrainWalls } from "./terrain-visuals.js";
 import {
   classifyMapCellSurface,
   createMapCellSurfaceContext,
   mapCellTopTextureKey,
+  pathNeighborOffsetsTextureKey,
   type MapCellSurface,
   type MapCellSurfaceKind,
 } from "../game/map-cell-surface.js";
-import type { PathCellVisualKind } from "../game/path-cells.js";
-import { COLORS, MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
-import { createCellTopCapTexture, createLabelSpriteTexture } from "./cell-surface-visuals.js";
+import { pathCellExitOffsets, type PathCellVisualKind } from "../game/path-cells.js";
+import type { GridPos } from "../game/types.js";
+import { COLORS, MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, MAP_TILE_TOP_UV, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
+import { createCellTopCapTexture, createLabelSpriteTexture, type CellTopCapOptions } from "./cell-surface-visuals.js";
 import { buildCitadelVisual, type CitadelModels, type CitadelVisual } from "./citadel-models.js";
 import { createMapSandBorder } from "./map-sand-border.js";
 import { createMapStoneBorder } from "./map-stone-border.js";
 import { selectMapTileModel, type MapTileModels, type MapTilePart } from "./map-tile-models.js";
 import { SPAWN_SHAFT_DEPTH, SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
+import { applyTerrainHeightTint } from "./terrain-height-tint.js";
 
 export type SlotPick = { mesh: THREE.Mesh; gx: number; gz: number };
 
@@ -37,6 +42,7 @@ type ModelTile = {
 export type MapBoard = {
   root: THREE.Group;
   cells: SlotPick[];
+  terrainWalls?: THREE.Mesh;
   citadel: CitadelVisual;
   settleTileIntro(cell: THREE.Object3D): void;
   finishTileIntro(): void;
@@ -66,7 +72,7 @@ export function worldGroundGridSpan(doc: MapDocument): number {
 export function createMapGroundGrid(doc: MapDocument): THREE.GridHelper {
   const span = worldGroundGridSpan(doc);
   const grid = new THREE.GridHelper(span, span, COLORS.gridMajor, COLORS.gridMinor);
-  grid.position.y = MAP_SAND_SURFACE_Y - 0.02;
+  grid.position.y = MAP_SAND_SURFACE_Y - 0.02 + terrainHeightBounds(doc.terrain).min;
   grid.material.depthWrite = false;
   return grid;
 }
@@ -92,6 +98,16 @@ export function createMapGroundFog(doc: MapDocument): THREE.Fog {
 const CELL_BOX = new THREE.BoxGeometry(1, 0.055, 1);
 const TOP_CAP_OFFSET = 0.002;
 const TOP_PLANE = new THREE.PlaneGeometry(1, 1);
+const PILLAR_TOP = (() => {
+  const geometry = TOP_PLANE.clone();
+  const uv = geometry.getAttribute("uv");
+  const { min, maxU, maxV } = MAP_TILE_TOP_UV;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, THREE.MathUtils.lerp(min, maxU, uv.getX(i)),
+      THREE.MathUtils.lerp(maxV, min, uv.getY(i)));
+  }
+  return geometry;
+})();
 export const MAP_TILE_SURFACE_Y = CELL_BOX.parameters.height + TOP_CAP_OFFSET;
 export const MAP_SAND_SURFACE_Y = MAP_TILE_SURFACE_Y - MAP_SAND_BORDER.drop;
 const PICK_ONLY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
@@ -213,29 +229,38 @@ export function buildMapBoard(
   const sandBorder = createMapSandBorder(doc.gridSize, MAP_SAND_SURFACE_Y);
   const stoneBorder = createMapStoneBorder(doc.gridSize, MAP_TILE_SURFACE_Y, options?.tileModels);
   root.add(sandBorder, stoneBorder);
+  const terrainKit = makeTerrainKit(doc, MAP_TILE_SURFACE_Y, options?.tileModels);
+  const terrainWalls = terrainKit?.terrainWalls ?? (doc.terrain?.length
+    ? makeTerrainWalls(doc.terrain, doc.gridSize, MAP_TILE_SURFACE_Y)
+    : undefined);
+  if (terrainWalls) root.add(terrainWalls);
+  if (terrainKit) root.add(terrainKit.root);
+  const rampTops = new Map<TerrainRegion, THREE.PlaneGeometry>();
 
   const surfaceCtx = createMapCellSurfaceContext(doc);
-  const topTextureCache = new Map<string, THREE.CanvasTexture>();
+  const topTextureCache = new Set<THREE.CanvasTexture>();
   const topMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
   const labelTextureCache = new Map<string, THREE.CanvasTexture>();
   const labelSpriteMaterialCache = new Map<string, THREE.SpriteMaterial>();
+  const pillarSand = options?.tileModels?.get("sand-a")?.floor.find(({ material }) => material.map)?.material.map;
+  const pillarTopMaterial = pillarSand && doc.terrain?.some(({ rock }) => rock)
+    ? new THREE.MeshStandardMaterial({ map: pillarSand, roughness: 0.94 })
+    : undefined;
 
-  const topTextureFor = (surface: MapCellSurface): THREE.CanvasTexture => {
-    const key = mapCellTopTextureKey(surface);
-    let tex = topTextureCache.get(key);
-    if (!tex) {
-      tex = createCellTopCapTexture(surface);
-      topTextureCache.set(key, tex);
-    }
-    return tex;
-  };
-
-  const topMaterialFor = (surface: MapCellSurface): THREE.MeshStandardMaterial => {
-    const key = mapCellTopTextureKey(surface);
+  const topMaterialFor = (
+    surface: MapCellSurface,
+    options?: CellTopCapOptions,
+  ): THREE.MeshStandardMaterial => {
+    const { rampPath, pathArt, routeExits } = options ?? {};
+    const routeKey = rampPath ? `:ramp-path:${pathArt?.texture.uuid ?? ""}:${pathArt?.yaw ?? 0}` : "";
+    const arrowKey = routeExits?.length ? `:exits:${pathNeighborOffsetsTextureKey(routeExits)}` : "";
+    const key = mapCellTopTextureKey(surface) + routeKey + arrowKey;
     let mat = topMaterialCache.get(key);
     if (!mat) {
+      const map = createCellTopCapTexture(surface, options);
+      topTextureCache.add(map);
       mat = new THREE.MeshStandardMaterial({
-        map: topTextureFor(surface),
+        map,
         roughness: 0.82,
         metalness: 0.05,
         polygonOffset: true,
@@ -277,14 +302,38 @@ export function buildMapBoard(
       const surface = classifyMapCellSurface(surfaceCtx, gx, gz);
       const floor = surface.surfaceKind === "castle" ? { ...surface, surfaceKind: "sand" as const } : surface;
       const spawn = floor.surfaceKind === "spawn";
-      const art = options?.tileModels && selectMapTileModel(options.tileModels, floor, gx, gz);
-      const cell = new THREE.Mesh(CELL_BOX, art || spawn ? PICK_ONLY_MATERIAL : sideMaterialForSurface(floor));
-      cell.position.set(gx - origin.x, halfLift, gz - origin.z);
+      const terrain = terrainRegionAt(doc.terrain, [gx, gz]);
+      const height = terrain ? regionHeightAt(terrain, gx, gz) : 0;
+      const ramp = terrain?.slope ? terrain : undefined;
+      const rampHasModel = ramp && terrainKit?.rampRegions.has(ramp);
+      const rampPath = Boolean(ramp) && floor.surfaceKind === "path";
+      const rock = terrain?.rock;
+      const art = (!ramp || rampPath) && !rock && options?.tileModels && selectMapTileModel(options.tileModels, floor, gx, gz);
+      let geometry: THREE.BufferGeometry = CELL_BOX;
+      let material = art || spawn ? PICK_ONLY_MATERIAL : sideMaterialForSurface(floor);
+      if (ramp) {
+        let top = rampTops.get(ramp);
+        if (!top) {
+          top = makeRampTop(ramp);
+          rampTops.set(ramp, top);
+        }
+        geometry = top;
+        if (rampPath) {
+          const texture = art ? art.model.floor.find(({ material }) => material.map)?.material.map : undefined;
+          const pathArt = art && texture ? { texture, yaw: art.yaw } : undefined;
+          const routeExits = floor.pathShape === "cross" ? pathCellExitOffsets(doc.paths, [gx, gz]) : undefined;
+          material = topMaterialFor(floor, { rampPath, pathArt, routeExits });
+        } else {
+          material = rampHasModel ? PICK_ONLY_MATERIAL : topMaterialFor(floor);
+        }
+      }
+      const cell = new THREE.Mesh(geometry, material);
+      cell.position.set(gx - origin.x, height + (ramp ? MAP_TILE_SURFACE_Y : halfLift), gz - origin.z);
       cell.userData.kind = "grid_cell";
       cell.userData.gx = gx;
       cell.userData.gz = gz;
 
-      if (art) {
+      if (art && !ramp) {
         // Bury the thicker bases so both variants share the walking and building plane.
         const offsetY = MAP_TILE_SURFACE_Y - art.model.surfaceY - halfLift;
         const tile: ModelTile = { cell, floor: art.model.floor, offsetY, yaw: art.yaw };
@@ -297,8 +346,10 @@ export function buildMapBoard(
           cell.add(visual);
         }
         modelTiles.set(cell, tile);
-      } else {
-        const topCap = new THREE.Mesh(spawn ? SPAWN_CAP : TOP_PLANE, topMaterialFor(floor));
+      } else if (!ramp) {
+        const pillarArt = rock && pillarTopMaterial;
+        const capGeometry = spawn ? SPAWN_CAP : pillarArt ? PILLAR_TOP : TOP_PLANE;
+        const topCap = new THREE.Mesh(capGeometry, pillarArt || topMaterialFor(floor));
         topCap.name = "cell_top_cap";
         topCap.rotation.x = -Math.PI / 2;
         topCap.position.y = halfLift + TOP_CAP_OFFSET;
@@ -331,7 +382,7 @@ export function buildMapBoard(
 
   const [cx, cz] = doc.castle.position;
   const citadel = buildCitadelVisual(doc, options?.citadelModels);
-  citadel.root.position.set(cx - origin.x, 0, cz - origin.z);
+  citadel.root.position.set(cx - origin.x, terrainHeightAt(doc.terrain, [cx, cz]), cz - origin.z);
   root.add(citadel.root);
 
   const batches = new THREE.Group();
@@ -385,6 +436,7 @@ export function buildMapBoard(
   }
 
   function disposeTileVisuals(): void {
+    disposeHeightTint?.();
     sandBorder.removeFromParent();
     sandBorder.geometry.dispose();
     sandBorder.material.dispose();
@@ -396,10 +448,28 @@ export function buildMapBoard(
     instances.clear();
     batches.clear();
     batches.removeFromParent();
+    terrainWalls?.removeFromParent();
+    terrainWalls?.geometry.dispose();
+    terrainWalls?.material.dispose();
+    terrainKit?.root.removeFromParent();
+    terrainKit?.root.traverse((piece) => {
+      if (piece instanceof THREE.Mesh) piece.geometry.dispose();
+    });
+    for (const material of terrainKit?.rampMaterials ?? []) material.dispose();
+    for (const top of rampTops.values()) top.dispose();
+    pillarTopMaterial?.dispose();
+    for (const mat of topMaterialCache.values()) mat.dispose();
+    for (const tex of topTextureCache.values()) tex.dispose();
+    for (const mat of labelSpriteMaterialCache.values()) mat.dispose();
+    for (const tex of labelTextureCache.values()) tex.dispose();
   }
 
   if (!options?.animateTiles) finishTileIntro();
-  return { root, cells, citadel, settleTileIntro, finishTileIntro, disposeTileVisuals };
+  const disposeHeightTint = doc.terrain?.length ? applyTerrainHeightTint(
+    root.children.filter((child) => child !== sandBorder && child !== stoneBorder && child !== citadel.root),
+    MAP_TILE_SURFACE_Y,
+  ) : undefined;
+  return { root, cells, citadel, terrainWalls, settleTileIntro, finishTileIntro, disposeTileVisuals };
 }
 
 export function worldFromGrid(
@@ -410,5 +480,5 @@ export function worldFromGrid(
 ): THREE.Vector3 {
   const [gw, gd] = doc.gridSize;
   const origin = gridXZ(gw, gd);
-  return new THREE.Vector3(gx - origin.x, y, gz - origin.z);
+  return new THREE.Vector3(gx - origin.x, y + terrainHeightAt(doc.terrain, [gx, gz]), gz - origin.z);
 }

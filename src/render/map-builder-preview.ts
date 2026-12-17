@@ -100,7 +100,7 @@ export class MapBuilderPreview {
       });
       this.frame.prepend(renderer.domElement);
       this.renderer = renderer;
-      void Promise.all([loadMapTileModels(), loadCitadelModels()]).then(([tiles, citadel]) => {
+      void Promise.all([loadMapTileModels(undefined, undefined, true), loadCitadelModels()]).then(([tiles, citadel]) => {
         this.tiles = tiles;
         this.citadel = citadel;
         this.rebuildScene();
@@ -139,7 +139,7 @@ export class MapBuilderPreview {
     this.updateGrid(doc);
     if (!previous || previous.gridSize !== doc.gridSize || previous.castle !== doc.castle ||
         previous.spawnPoints !== doc.spawnPoints || previous.paths !== doc.paths ||
-        previous.decorations !== doc.decorations) {
+        previous.decorations !== doc.decorations || previous.terrain !== doc.terrain) {
       this.rebuildScene();
     }
     this.requestDraw();

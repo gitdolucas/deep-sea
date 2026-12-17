@@ -1,4 +1,4 @@
-.tutorial-armor-lesson {
+.tutorial-combat-lesson {
   position: fixed;
   inset: auto 0 max(1rem, env(safe-area-inset-bottom));
   box-sizing: border-box;
@@ -14,36 +14,36 @@
   font-family: var(--font-ui);
 }
 
-.tutorial-armor-lesson::backdrop {
+.tutorial-combat-lesson::backdrop {
   background: radial-gradient(ellipse at center, transparent 20%, #0208119c 100%);
 }
 
-#gameScreen:has(.tutorial-armor-lesson) :is(#gameHud, #gameplayTips) {
+#gameScreen:has(.tutorial-combat-lesson) :is(#gameHud, #gameplayTips) {
   opacity: 0;
   visibility: hidden;
 }
 
-#gameScreen:has(.tutorial-armor-lesson) #gameMount canvas {
+#gameScreen:has(.tutorial-combat-lesson) #gameMount canvas {
   pointer-events: none;
 }
 
-.tutorial-armor-lesson[data-returning],
-.tutorial-armor-lesson[data-returning]::backdrop {
+.tutorial-combat-lesson[data-returning],
+.tutorial-combat-lesson[data-returning]::backdrop {
   opacity: 0;
 }
 
-.tutorial-armor-lesson h2 {
+.tutorial-combat-lesson h2 {
   margin: 0 0 .35rem;
   color: #ffbf9d;
   font: 400 1.5rem / 1.1 var(--font-display);
 }
 
-.tutorial-armor-lesson p {
+.tutorial-combat-lesson p {
   margin: 0 0 .8rem;
   line-height: 1.4;
 }
 
-.tutorial-armor-lesson button {
+.tutorial-combat-lesson button {
   display: block;
   min-height: 44px;
   margin-left: auto;
@@ -57,13 +57,13 @@
   cursor: pointer;
 }
 
-.tutorial-armor-lesson button:focus-visible {
+.tutorial-combat-lesson button:focus-visible {
   outline: 2px solid #eafaff;
   outline-offset: 3px;
 }
 
 @media (max-height: 480px) and (min-width: 650px) {
-  .tutorial-armor-lesson {
+  .tutorial-combat-lesson {
     inset-inline: auto max(1rem, env(safe-area-inset-right));
     width: min(21rem, 36vw);
   }

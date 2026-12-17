@@ -168,7 +168,7 @@ export class GameSession {
 
   private targetingCtx(): TargetingContext {
     const c = this.map.castle.position;
-    return { castlePosition: [c[0], c[1]] };
+    return { castlePosition: [c[0], c[1]], terrain: this.map.terrain };
   }
 
   private combatCtx(): CombatResolveContext {
@@ -648,6 +648,7 @@ export class GameSession {
       this.enemies,
       this.map.getDefenses(),
       deltaSeconds,
+      this.map.terrain,
     );
 
     for (const enemy of [...this.enemies.values()]) {
@@ -710,8 +711,8 @@ export class GameSession {
         this.map.getDefenses().find((d) => d.id === defenseId),
       (r) => {
         if (r.cannonBlast) {
-          const { gx, gz, level } = r.cannonBlast;
-          this.cannonFields.push({ center: [gx, gz], level, ageSec: 0 });
+          const { gx, gz, ...field } = r.cannonBlast;
+          this.cannonFields.push({ center: [gx, gz], ...field, ageSec: 0 });
         }
         this.pendingCombat.push(r);
       },
@@ -842,10 +843,10 @@ export class GameSession {
           this.defenseCooldowns.set(snap.id, cd);
         } else if (aim) {
           if (isCannon) {
-            this.cannonProjectiles.push(spawnCannonProjectile(snap.position, aim, snap.level, snap.id));
+            this.cannonProjectiles.push(spawnCannonProjectile(snap.position, aim, snap.level, snap.id, this.map.terrain));
           } else {
             const seed = (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0;
-            const volley = spawnBubbleVolley(snap.position, aim, snap.level, seed);
+            const volley = spawnBubbleVolley(snap.position, aim, snap.level, seed, this.map.terrain);
             this.bubbleProjectiles.push(...volley);
             this.matchStats.bubblesFired += volley.length;
             this.bubbleColumnFxEvents.push({

@@ -1,0 +1,67 @@
+{
+  "id": "terraced-trench",
+  "name": "Terraced Trench",
+  "description": "Build on the shelf or the stone pillar to cover the approaches, or defend the bend below.",
+  "difficulty": "normal",
+  "startingShells": 39,
+  "availableDefenses": ["tideheart_laser", "bubble_shotgun", "vibration_zone"],
+  "gridSize": [17, 12],
+  "terrain": [
+    { "position": [0, 0], "size": [6, 5], "height": 1 },
+    { "position": [6, 2], "size": [3, 2], "height": 1, "slope": { "axis": "x", "endHeight": 0 } },
+    { "position": [5, 6], "size": [2, 1], "height": 1, "rock": true },
+    { "position": [6, 5], "size": [1, 1], "height": 1, "rock": true }
+  ],
+  "castle": { "position": [14, 7], "hp": 27, "size": [3, 3] },
+  "spawnPoints": [
+    { "id": "upper", "position": [1, 3], "pathIds": ["upper"] },
+    { "id": "lower", "position": [2, 8], "pathIds": ["lower"] }
+  ],
+  "paths": [
+    { "id": "upper", "waypoints": [[1, 3], [10, 3], [10, 6], [7, 6], [7, 8], [13, 8]] },
+    { "id": "lower", "waypoints": [[2, 8], [7, 8], [13, 8]] }
+  ],
+  "defenses": [],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 24,
+      "isBoss": false,
+      "shellBudget": 60,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 6, "spawnId": "upper", "pathId": "upper", "interval": 1.6, "delay": 0, "hpMultiplier": 0.58, "speedMultiplier": 1 }
+      ]
+    },
+    {
+      "wave": 2,
+      "prepTime": 18,
+      "isBoss": false,
+      "shellBudget": 60,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 7, "spawnId": "lower", "pathId": "lower", "interval": 0.7, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 1 },
+        { "enemyType": "razoreel", "count": 1, "spawnId": "lower", "pathId": "lower", "interval": 0, "delay": 2.4, "hpMultiplier": 0.75, "speedMultiplier": 0.95 }
+      ]
+    },
+    {
+      "wave": 3,
+      "prepTime": 18,
+      "isBoss": false,
+      "shellBudget": 75,
+      "groups": [
+        { "enemyType": "stoneclaw", "count": 9, "spawnId": "upper", "pathId": "upper", "interval": 0.64, "delay": 0, "hpMultiplier": 1.2, "speedMultiplier": 1 },
+        { "enemyType": "stoneclaw", "count": 8, "spawnId": "lower", "pathId": "lower", "interval": 0.65, "delay": 2.5, "hpMultiplier": 1.1, "speedMultiplier": 1 },
+        { "enemyType": "razoreel", "count": 3, "spawnId": "upper", "pathId": "upper", "interval": 0.9, "delay": 2.2, "hpMultiplier": 0.9, "speedMultiplier": 1 }
+      ]
+    }
+  ],
+  "decorations": [
+    { "type": "rock_small", "position": [0, 0, 1], "rotation": 15, "scale": 0.9 },
+    { "type": "coral_branch", "position": [2, 0, 1], "rotation": 40, "scale": 0.9 },
+    { "type": "coral_fan", "position": [5, 0, 1], "rotation": 120, "scale": 1 },
+    { "type": "kelp_cluster", "position": [9, 0, 1], "rotation": 100, "scale": 0.9 },
+    { "type": "coral_fan", "position": [1, 0, 6], "rotation": 65, "scale": 0.9 },
+    { "type": "anemone", "position": [2, 0, 10], "rotation": 80, "scale": 0.9 },
+    { "type": "coral_fan", "position": [10, 0, 10], "rotation": 35, "scale": 1 },
+    { "type": "rock_small", "position": [14, 0, 5], "rotation": 80, "scale": 1 }
+  ]
+}

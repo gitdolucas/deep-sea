@@ -299,7 +299,7 @@ describe("Tideheart Reach", () => {
 
   it.each([
     { opening: "inside the long bend", position: [7, 6], late: false },
-    { opening: "near the merge", position: [9, 8], late: true },
+    { opening: "across from the bend", position: [9, 5], late: true },
   ] as const)("can clear all six waves after starting $opening", ({ position, late }) => {
     const session = new GameSession({ ...doc, tutorialObjectives: undefined });
     const build = (type: DefenseTypeKey, id: string, tile: GridPos) => {

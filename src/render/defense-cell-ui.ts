@@ -64,6 +64,17 @@ export class DefenseCellUi {
     host?.appendChild(this.layer);
   }
 
+  get previewingUpgrade(): boolean {
+    return !this.layer.hidden && !this.actions.hidden && this.upgrade.matches(":hover, :focus-visible");
+  }
+
+  get upgradeMarkerPreviewId(): string | undefined {
+    if (this.layer.hidden) return;
+    return this.layer.querySelector<HTMLButtonElement>(
+      ".defense-upgrade-marker:not([hidden]):is(:hover, :focus-visible)",
+    )?.dataset.defenseId;
+  }
+
   setVisible(visible: boolean): void {
     this.layer.hidden = !visible;
   }
