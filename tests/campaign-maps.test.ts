@@ -19,6 +19,16 @@ const normalReferenceBuilds = normalBuilds as unknown as typeof referenceBuilds;
 const hardReferenceBuilds = hardBuilds as unknown as typeof referenceBuilds;
 const STEP_SEC = 1 / 30;
 
+function expectContinuousRoutes(doc: MapDocument): void {
+  for (const { id, waypoints } of doc.paths) {
+    for (let i = 1; i < waypoints.length; i++) {
+      const from = waypoints[i - 1]!;
+      const to = waypoints[i]!;
+      expect(terrainGroundBarrier(doc.terrain, from, to), `${id}: ${from} → ${to}`).toBeUndefined();
+    }
+  }
+}
+
 function replay(doc: MapDocument, plan: readonly (readonly Build[])[], startEarly: boolean) {
   const session = new GameSession(doc);
   for (const wave of doc.waves) {
@@ -100,13 +110,7 @@ describe("Normal campaign maps", () => {
     expect(validateMapDocument(document)).toEqual([]);
     expect(analyzeMapStrategyHints(document)).toEqual([]);
     expect(document.difficulty).toBe("normal");
-    for (const { id: pathId, waypoints } of document.paths) {
-      for (let i = 1; i < waypoints.length; i++) {
-        const from = waypoints[i - 1]!;
-        const to = waypoints[i]!;
-        expect(terrainGroundBarrier(document.terrain, from, to), `${pathId}: ${from} → ${to}`).toBeUndefined();
-      }
-    }
+    expectContinuousRoutes(document);
     const plan = normalReferenceBuilds[id]!;
     expect(plan).toHaveLength(document.waves.length);
     expect(replay(document, plan, true)).toBe("win");
@@ -142,6 +146,7 @@ describe("Hard campaign maps", () => {
     expect(document.paths.length).toBeGreaterThanOrEqual(3);
     expect(document.waves.length).toBeGreaterThanOrEqual(7);
     expect(document.waves.some(({ isBoss }) => isBoss)).toBe(true);
+    expectContinuousRoutes(document);
     const plan = hardReferenceBuilds[id]!;
     expect(plan).toHaveLength(document.waves.length);
     expect(replay(document, [plan[0]!], true)).toBe("lose");

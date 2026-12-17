@@ -1,11 +1,21 @@
 {
   "id": "hard_10_murk_reservoir",
   "name": "Murk Reservoir",
-  "description": "Reinforce the north and east before the second boss wave. Pressure Nautilus can hold dense escort groups at the sharp turns while Lasers track the Colossi.",
+  "description": "Cover the raised north and the sunken southern reservoir. Pressure Nautilus can hold dense escort groups at the sharp turns while Lasers track the Colossi.",
   "difficulty": "hard",
   "startingShells": 288,
   "gridSize": [25, 23],
   "castle": {"position": [12, 13], "hp": 29, "size": [1, 1]},
+  "terrain": [
+    { "position": [13, 1], "size": [4, 2], "height": 0, "slope": { "axis": "z", "endHeight": 1.5 } },
+    { "position": [13, 3], "size": [4, 3], "height": 1.5 },
+    { "position": [13, 6], "size": [1, 1], "height": 1.5, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [17, 2], "size": [3, 5], "height": 2 },
+    { "position": [4, 21], "size": [4, 1], "height": -2, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [4, 17], "size": [5, 4], "height": -2 },
+    { "position": [9, 20], "size": [2, 2], "height": -2, "slope": { "axis": "x", "endHeight": 0 } },
+    { "position": [5, 6], "size": [4, 3], "height": 1 }
+  ],
   "spawnPoints": [
     {"id": "trench_1", "position": [16, 0], "pathIds": ["channel_1"]},
     {"id": "trench_2", "position": [0, 13], "pathIds": ["channel_2"]},
