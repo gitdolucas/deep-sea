@@ -1,3 +1,5 @@
+import type { MapDifficulty } from "../game/map-types.js";
+
 /** Scene colors (docs/prd-mvp.md). */
 export const COLORS = {
   background: 0x050d1a,
@@ -60,19 +62,42 @@ export const COLORS = {
   enrageTrailCore: 0xff9a8a,
 } as const;
 
-export const NIGHTMARE_ATMOSPHERE = {
-  fogColor: 0x000000,
-  fogNearScale: 0.96,
-  fogFarScale: 2.15,
-  ambientColor: 0x8cabe1,
-  ambientIntensity: 0.36,
-  moonlightColor: 0xb1cdff,
-  moonlightIntensity: 0.69,
-  environmentIntensity: 0.29,
-  innerSand: 0x303e4d,
-  outerSand: 0x0b121b,
-  causticOpacity: 0.13,
+const CAMPAIGN_ATMOSPHERE = {
+  hard: {
+    fogColor: 0x203748,
+    fogNearScale: 1.12,
+    fogFarScale: 3.35,
+    ambientColor: 0xb9d4eb,
+    ambientIntensity: 0.43,
+    keyLightColor: 0xc1dfff,
+    keyLightIntensity: 0.82,
+    environmentIntensity: 0.64,
+    innerSand: 0x626e77,
+    outerSand: 0x2f4754,
+    causticOpacity: 0.18,
+    mistColor: 0x60869a,
+    mistIntensity: 0.34,
+  },
+  nightmare: {
+    fogColor: 0x000000,
+    fogNearScale: 0.96,
+    fogFarScale: 2.15,
+    ambientColor: 0x8cabe1,
+    ambientIntensity: 0.36,
+    keyLightColor: 0xb1cdff,
+    keyLightIntensity: 0.69,
+    environmentIntensity: 0.29,
+    innerSand: 0x303e4d,
+    outerSand: 0x0b121b,
+    causticOpacity: 0.13,
+    mistColor: 0x000000,
+    mistIntensity: 1,
+  },
 } as const;
+
+export function campaignAtmosphereFor(difficulty: MapDifficulty) {
+  return difficulty === "normal" ? undefined : CAMPAIGN_ATMOSPHERE[difficulty];
+}
 
 /** Rest camera offset from the map center, also used by the campaign lens. */
 export const MAP_CAMERA_OFFSET = [6, 14, 12] as const;

@@ -17,8 +17,8 @@ import {
   MAP_BOARD_BORDER_WIDTH,
   MAP_SAND_BORDER,
   MAP_TILE_TOP_UV,
-  NIGHTMARE_ATMOSPHERE,
   WORLD_GROUND_GRID_EXTENT,
+  campaignAtmosphereFor,
 } from "./constants.js";
 import { createCellTopCapTexture, createLabelSpriteTexture, type CellTopCapOptions } from "./cell-surface-visuals.js";
 import { buildCitadelVisual, type CitadelModels, type CitadelVisual } from "./citadel-models.js";
@@ -95,11 +95,12 @@ export function mapGridMaxAxisWorld(doc: MapDocument): number {
 /** Scale fog with the board so its playable area stays visible. */
 export function createMapGroundFog(doc: MapDocument): THREE.Fog {
   const span = mapGridMaxAxisWorld(doc);
-  if (doc.difficulty === "nightmare") {
+  const atmosphere = campaignAtmosphereFor(doc.difficulty);
+  if (atmosphere) {
     return new THREE.Fog(
-      NIGHTMARE_ATMOSPHERE.fogColor,
-      span * NIGHTMARE_ATMOSPHERE.fogNearScale,
-      span * NIGHTMARE_ATMOSPHERE.fogFarScale,
+      atmosphere.fogColor,
+      span * atmosphere.fogNearScale,
+      span * atmosphere.fogFarScale,
     );
   }
   const far = span * 5;

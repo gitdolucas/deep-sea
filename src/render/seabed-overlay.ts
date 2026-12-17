@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { regionHeightAt, terrainHeightBounds, terrainRegionAt } from "../game/map-terrain.js";
 import type { MapDocument, TerrainRegion } from "../game/map-types.js";
 import { mapGridOrigin, worldGroundGridSpan } from "./board.js";
-import { MAP_STONE_BORDER_WIDTH, NIGHTMARE_ATMOSPHERE } from "./constants.js";
+import { MAP_STONE_BORDER_WIDTH, campaignAtmosphereFor } from "./constants.js";
 
 /**
  * Water turbulence / seabed murk (world-tiled domain).
@@ -43,8 +43,10 @@ uniform float uOpacity;
 
 varying vec2 vWorldXZ;
 
-#ifdef NIGHTMARE_MIST
+#ifdef PERIMETER_MIST
 uniform vec2 uHalfStoneBorder;
+uniform vec3 uMistColor;
+uniform float uMistIntensity;
 
 float mistHash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -93,14 +95,14 @@ void main() {
   colour *= 0.5;
 
   gl_FragColor = vec4(colour, uOpacity);
-  #ifdef NIGHTMARE_MIST
-    // Build up black mist outside the stone rim in world space.
+  #ifdef PERIMETER_MIST
+    // Build up mist outside the stone rim in world space.
     float outside = length(max(abs(vWorldXZ) - uHalfStoneBorder, 0.0));
     vec2 drift = vWorldXZ * 0.16 + uTime * vec2(0.036, -0.022);
     float billows = 0.70 * mistNoise(drift) + 0.30 * mistNoise(2.1 * drift + 7.0);
-    float mist = smoothstep(0.1, 4.5, outside) * mix(0.38, 0.9, billows);
+    float mist = smoothstep(0.1, 4.5, outside) * mix(0.38, 0.9, billows) * uMistIntensity;
     float caustics = uOpacity * (1.0 - mist);
-    gl_FragColor = vec4(colour * caustics / (caustics + mist), caustics + mist);
+    gl_FragColor = vec4((colour * caustics + uMistColor * mist) / (caustics + mist), caustics + mist);
   #endif
 
   // Scene fog (same as mesh materials): tint + drop alpha so caustics vanish in the distance.
@@ -154,13 +156,13 @@ function trenchCausticSurface(doc: MapDocument, span: number): THREE.BufferGeome
 
 /** Caustics follow the surface in sunken terrain and use world coordinates as the camera pans. */
 export function createSeabedOverlay(doc: MapDocument): SeabedOverlayResult {
-  const nightmare = doc.difficulty === "nightmare";
+  const atmosphere = campaignAtmosphereFor(doc.difficulty);
   const span = worldGroundGridSpan(doc);
   const geo = terrainHeightBounds(doc.terrain).min < 0
     ? trenchCausticSurface(doc, span)
     : new THREE.PlaneGeometry(span, span).rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
-    defines: nightmare ? { NIGHTMARE_MIST: 1 } : {},
+    defines: atmosphere ? { PERIMETER_MIST: 1 } : {},
     // Built-in materials clone ShaderLib uniforms (incl. fog). ShaderMaterial does not — without
     // these, WebGLRenderer.refreshFogUniforms throws when scene.fog is set (fogColor undefined).
     uniforms: THREE.UniformsUtils.merge([
@@ -169,8 +171,11 @@ export function createSeabedOverlay(doc: MapDocument): SeabedOverlayResult {
         uTime: { value: 0 },
         uTiling: { value: 0.095 },
         /** Lower = more see-through (translucent water layer). */
-        uOpacity: { value: nightmare ? NIGHTMARE_ATMOSPHERE.causticOpacity : 0.24 },
-        ...(nightmare && {
+        uOpacity: { value: atmosphere?.causticOpacity ?? 0.24 },
+        ...(atmosphere && {
+          // The overlay blends directly in output color space.
+          uMistColor: { value: new THREE.Color(atmosphere.mistColor).convertLinearToSRGB() },
+          uMistIntensity: { value: atmosphere.mistIntensity },
           uHalfStoneBorder: {
             value: new THREE.Vector2(...doc.gridSize).multiplyScalar(0.5).addScalar(MAP_STONE_BORDER_WIDTH),
           },
