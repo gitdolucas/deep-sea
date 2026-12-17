@@ -67,7 +67,8 @@ export type BubblePopFx = {
 };
 
 /** Enemies can be skipped in one dt if we only test the endpoint; segment tests + forgiving radius. */
-const HIT_RAD_SQ = 0.55 * 0.55;
+const HIT_RADIUS = 0.55;
+const HIT_RAD_SQ = HIT_RADIUS * HIT_RADIUS;
 const SPLASH_RAD_SQ = 1.01;
 /** Grid-space extent for impact column axis along projectile velocity. */
 const IMPACT_COLUMN_VEL_TILES = 0.4;
@@ -183,8 +184,14 @@ function findBubbleTarget(
     if (terrainBlocksSegment(
       flight.terrain, contact, originHeight + flight.risePerTile * distance, target, targetHeight,
     )) continue;
-    // Keep the usual encounter order when the shot and target share a flat plane.
-    if (flight.risePerTile === 0 && originHeight === targetHeight) return enemy;
+    if (flight.risePerTile === 0 && originHeight === targetHeight) {
+      // A pair of overlapping hit spheres can straddle a solid rock edge.
+      const contactBuffer = 2 * HIT_RADIUS;
+      const nearRock = flight.terrain.some(({ position: [x, z], size: [w, d], rock }) => rock &&
+        contact[0] + contactBuffer >= x - 0.5 && contact[0] - contactBuffer < x + w - 0.5 &&
+        contact[1] + contactBuffer >= z - 0.5 && contact[1] - contactBuffer < z + d - 0.5);
+      if (!nearRock) return enemy;
+    }
     closestDistance = distance;
     closest = enemy;
   }

@@ -58,6 +58,18 @@ describe("bubble projectiles", () => {
     expect(second.hp).toBe(40);
   });
 
+  it("resolves the nearest contact beside a solid rock", () => {
+    const first = stationaryStoneclaw("first", [1.9, 0]);
+    const nearer = stationaryStoneclaw("nearer", [1.5, 0]);
+    const enemies = new Map([[first.id, first], [nearer.id, nearer]]);
+    const terrain: TerrainRegion[] = [{ position: [1, 1], size: [1, 1], height: 2, rock: true }];
+    const center = spawnBubbleVolley([0, 0], [3, 0], 1, 0, terrain)[1]!;
+
+    tickBubbleProjectiles([center], 0.3, enemies, new EconomyController({ shells: 0 }));
+    expect(first.hp).toBe(40);
+    expect(nearer.hp).toBe(17);
+  });
+
   it("bursts a spread pellet on the cliff while a clear pellet reaches the target", () => {
     const terrain: TerrainRegion[] = [{ position: [2, 1], size: [1, 1], height: 1 }];
     const stoneclaw = stationaryStoneclaw("on-route", [3, 0]);

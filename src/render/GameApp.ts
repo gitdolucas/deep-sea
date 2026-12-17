@@ -3359,6 +3359,7 @@ export class GameApp {
       launch.animationRemaining = Math.max(0, launch.animationRemaining - Math.min(dt, 0.1));
     } else {
       this.waveLaunch = null;
+      this.combatRemainder = 0;
       this.session.startWaveEarly();
       playWaveReleaseSfx();
     }
@@ -3743,14 +3744,24 @@ export class GameApp {
 
   private stepFixedSimulation(simDt: number): TutorialCombatCue | undefined {
     const director = this.session.waveDirector;
-    if (director.getPhase() === "prep") {
-      // Let the next frame choose the wave speed after prep ends.
+    if (director.getPhase() === "prep" && (this.session.tutorial || !this.missionEndNav?.returnToDescent)) {
       this.session.tick(Math.min(simDt, director.getPrepRemaining() || Number.EPSILON));
       return;
     }
 
-    // The same tower placement should cover the wave at any HUD speed or frame rate.
     this.combatRemainder += simDt;
+    if (director.getPhase() === "prep") {
+      // Advance the countdown on the combat clock so the first wave step is frame-rate independent.
+      while (this.combatRemainder >= COMBAT_STEP_SEC && director.getPhase() === "prep") {
+        this.session.tick(COMBAT_STEP_SEC);
+        this.combatRemainder -= COMBAT_STEP_SEC;
+      }
+      // Let the next frame choose the wave speed after prep ends.
+      if (director.getPhase() !== "prep") this.combatRemainder = 0;
+      return;
+    }
+
+    // The same tower placement should cover the wave at any HUD speed or frame rate.
     while (this.combatRemainder >= COMBAT_STEP_SEC &&
         director.getPhase() === "active" && this.session.getOutcome() === "playing") {
       this.session.tick(COMBAT_STEP_SEC);
