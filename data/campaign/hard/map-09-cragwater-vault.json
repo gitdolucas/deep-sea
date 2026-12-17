@@ -1,11 +1,25 @@
 {
   "id": "hard_09_cragwater_vault",
   "name": "Cragwater Vault",
-  "description": "Leave room for a laser beside each long outer turn. The shielded swarms draw your fire while the Rift Strider speeds down the north.",
+  "description": "The inner ridge separates the western vault from the northern straight. Cover both sides before the shielded swarms draw fire from the Rift Strider.",
   "difficulty": "hard",
   "startingShells": 281,
   "gridSize": [25, 22],
   "castle": {"position": [11, 12], "hp": 29, "size": [1, 1]},
+  "terrain": [
+    { "position": [3, 7], "size": [1, 2], "height": 0, "slope": { "axis": "x", "endHeight": -1.5 } },
+    { "position": [4, 5], "size": [4, 3], "height": -1.5 },
+    { "position": [4, 8], "size": [3, 1], "height": -1.5 },
+    { "position": [7, 8], "size": [1, 1], "height": -1.5, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [12, 1], "size": [5, 3], "height": 2 },
+    { "position": [19, 8], "size": [4, 3], "height": 1 },
+    { "position": [1, 15], "size": [4, 4], "height": 1 },
+    { "position": [10, 8], "size": [1, 4], "height": 1.5 },
+    { "position": [9, 15], "size": [3, 2], "height": 0.75 },
+    { "position": [19, 13], "size": [3, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1 } },
+    { "position": [19, 14], "size": [3, 1], "height": -1 },
+    { "position": [20, 15], "size": [2, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } }
+  ],
   "spawnPoints": [
     {"id": "trench_1", "position": [11, 0], "pathIds": ["channel_1"]},
     {"id": "trench_2", "position": [0, 8], "pathIds": ["channel_2"]},

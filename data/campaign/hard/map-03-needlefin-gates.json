@@ -1,11 +1,21 @@
 {
   "id": "hard_03_needlefin_gates",
   "name": "Needlefin Gates",
-  "description": "Set a pair of defenses near the southern turns. The faster Needlefins reach these gates while the long western route is still filling.",
+  "description": "The southern gate sits above the low eastern current. Cover both heights early so the Needlefins reach neither gate before your defenses are ready.",
   "difficulty": "hard",
   "startingShells": 224,
   "gridSize": [23, 18],
   "castle": {"position": [12, 12], "hp": 32, "size": [1, 1]},
+  "terrain": [
+    { "position": [5, 4], "size": [3, 2], "height": 1 },
+    { "position": [18, 14], "size": [2, 2], "height": 1 },
+    { "position": [20, 14], "size": [2, 2], "height": 1, "slope": { "axis": "x", "endHeight": 0 } },
+    { "position": [18, 13], "size": [2, 1], "height": 0, "slope": { "axis": "z", "endHeight": 1 } },
+    { "position": [17, 4], "size": [3, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1 } },
+    { "position": [18, 5], "size": [2, 2], "height": -1 },
+    { "position": [16, 6], "size": [2, 1], "height": 0, "slope": { "axis": "x", "endHeight": -1 } },
+    { "position": [10, 11], "size": [2, 1], "height": 1 }
+  ],
   "spawnPoints": [
     {"id": "trench_1", "position": [0, 6], "pathIds": ["channel_1"]},
     {"id": "trench_2", "position": [22, 3], "pathIds": ["channel_2"]},

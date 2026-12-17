@@ -1,11 +1,27 @@
 {
   "id": "hard_08_fourfold_current",
   "name": "Fourfold Current",
-  "description": "Watch for guard groups in the shortest corridors. Put sustained fire on the long eastern current before the Bulwark reaches the final bend.",
+  "description": "The northern route climbs two steps while the west and east run below the banks. Cover the eastern exit before the Bulwark reaches the final bend.",
   "difficulty": "hard",
   "startingShells": 276,
   "gridSize": [25, 21],
   "castle": {"position": [12, 11], "hp": 29, "size": [1, 1]},
+  "terrain": [
+    { "position": [4, 1], "size": [7, 1], "height": 0, "slope": { "axis": "z", "endHeight": 1 } },
+    { "position": [4, 2], "size": [7, 1], "height": 1, "slope": { "axis": "z", "endHeight": 2 } },
+    { "position": [4, 3], "size": [7, 2], "height": 2 },
+    { "position": [8, 5], "size": [3, 1], "height": 2, "slope": { "axis": "z", "endHeight": 1 } },
+    { "position": [9, 6], "size": [2, 1], "height": 1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [20, 5], "size": [3, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1 } },
+    { "position": [20, 6], "size": [3, 1], "height": -1 },
+    { "position": [21, 7], "size": [1, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [18, 12], "size": [5, 3], "height": 1 },
+    { "position": [4, 9], "size": [4, 1], "height": -1 },
+    { "position": [4, 10], "size": [3, 1], "height": -1 },
+    { "position": [4, 11], "size": [1, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [7, 10], "size": [1, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [9, 12], "size": [3, 2], "height": 1.5 }
+  ],
   "spawnPoints": [
     {"id": "trench_1", "position": [5, 0], "pathIds": ["channel_1"]},
     {"id": "trench_2", "position": [0, 12], "pathIds": ["channel_2"]},

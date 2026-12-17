@@ -1,11 +1,22 @@
 {
   "id": "hard_07_harpoon_reef",
   "name": "Harpoon Reef",
-  "description": "Use slowing towers where the north and west lanes bend toward the citadel. Save shells for the shielded southern rush after the first Colossus.",
+  "description": "The inner ridge divides the north and west lanes; place slowing towers on the approaches they need to cover. Save shells for the shielded southern rush.",
   "difficulty": "hard",
   "startingShells": 265,
   "gridSize": [24, 21],
   "castle": {"position": [11, 12], "hp": 29, "size": [1, 1]},
+  "terrain": [
+    { "position": [9, 1], "size": [6, 2], "height": 0, "slope": { "axis": "z", "endHeight": 1 } },
+    { "position": [9, 3], "size": [6, 3], "height": 1 },
+    { "position": [13, 6], "size": [2, 1], "height": 1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [15, 2], "size": [5, 4], "height": 2 },
+    { "position": [4, 17], "size": [3, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1 } },
+    { "position": [4, 18], "size": [3, 1], "height": -1 },
+    { "position": [4, 19], "size": [3, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [9, 9], "size": [2, 3], "height": 1.25 },
+    { "position": [12, 13], "size": [2, 3], "height": 1 }
+  ],
   "spawnPoints": [
     {"id": "trench_1", "position": [13, 0], "pathIds": ["channel_1"]},
     {"id": "trench_2", "position": [0, 7], "pathIds": ["channel_2"]},

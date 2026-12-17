@@ -1,11 +1,22 @@
 {
   "id": "hard_04_salt_bastion",
   "name": "Salt Bastion",
-  "description": "Spread fire between the outer corners and the citadel. Heavy Stoneclaws bunch at the south bend while shielded Eels arrive from the north.",
+  "description": "Spread fire between the southern bastion and the low eastern channel. Heavy Stoneclaws bunch at the south bend while shielded Eels arrive from the north.",
   "difficulty": "hard",
   "startingShells": 230,
   "gridSize": [23, 19],
   "castle": {"position": [12, 12], "hp": 32, "size": [1, 1]},
+  "terrain": [
+    { "position": [3, 1], "size": [3, 1], "height": 0, "slope": { "axis": "z", "endHeight": 1 } },
+    { "position": [3, 2], "size": [3, 1], "height": 1 },
+    { "position": [3, 3], "size": [3, 1], "height": 1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [3, 12], "size": [3, 3], "height": 2 },
+    { "position": [17, 3], "size": [4, 3], "height": 1 },
+    { "position": [17, 8], "size": [3, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1 } },
+    { "position": [17, 9], "size": [3, 1], "height": -1 },
+    { "position": [18, 10], "size": [3, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [11, 7], "size": [2, 2], "height": 1 }
+  ],
   "spawnPoints": [
     {"id": "trench_1", "position": [4, 0], "pathIds": ["channel_1"]},
     {"id": "trench_2", "position": [22, 7], "pathIds": ["channel_2"]},

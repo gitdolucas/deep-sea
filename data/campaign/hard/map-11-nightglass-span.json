@@ -1,11 +1,25 @@
 {
   "id": "hard_11_nightglass_span",
   "name": "Nightglass Span",
-  "description": "Split fire between the shorter western span and the distant eastern trench. Keep the northern corridor reinforced through the Rift Strider waves.",
+  "description": "The inner ridges split the western span from the eastern bend. Reinforce the northern corridor through the Rift Strider waves and watch the southern trench.",
   "difficulty": "hard",
   "startingShells": 284,
   "gridSize": [25, 22],
   "castle": {"position": [12, 13], "hp": 26, "size": [1, 1]},
+  "terrain": [
+    { "position": [22, 3], "size": [2, 2], "height": 1, "slope": { "axis": "x", "endHeight": 0 } },
+    { "position": [20, 3], "size": [2, 3], "height": 1 },
+    { "position": [20, 6], "size": [2, 1], "height": 1, "slope": { "axis": "z", "endHeight": 2 } },
+    { "position": [18, 7], "size": [4, 2], "height": 2 },
+    { "position": [18, 9], "size": [2, 2], "height": 2, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [10, 2], "size": [4, 5], "height": 2 },
+    { "position": [5, 20], "size": [3, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [5, 19], "size": [3, 1], "height": -2, "slope": { "axis": "z", "endHeight": -1 } },
+    { "position": [5, 18], "size": [3, 1], "height": -2 },
+    { "position": [8, 18], "size": [2, 1], "height": -2, "slope": { "axis": "x", "endHeight": 0 } },
+    { "position": [13, 9], "size": [3, 3], "height": 1.25 },
+    { "position": [8, 11], "size": [3, 2], "height": 1.25 }
+  ],
   "spawnPoints": [
     {"id": "trench_1", "position": [9, 0], "pathIds": ["channel_1"]},
     {"id": "trench_2", "position": [0, 11], "pathIds": ["channel_2"]},
