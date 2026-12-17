@@ -1,7 +1,7 @@
 {
   "id": "hard_02_gilded_channels",
   "name": "Gilded Channels",
-  "description": "Use the northern channel for sustained fire and cover the southeastern switchback separately. Gilded Wardens tie up the inner defenses before faster Razoreels arrive.",
+  "description": "Use the raised bank beside the northern channel for sustained fire. Cover the sunken southeastern switchback from its own bank as Wardens draw fire at the merge.",
   "difficulty": "hard",
   "startingShells": 215,
   "gridSize": [21, 18],
@@ -10,7 +10,12 @@
     { "position": [11, 1], "size": [3, 1], "height": 0, "slope": { "axis": "z", "endHeight": 1 } },
     { "position": [11, 2], "size": [3, 1], "height": 1 },
     { "position": [11, 3], "size": [3, 1], "height": 1, "slope": { "axis": "z", "endHeight": 0 } },
-    { "position": [4, 6], "size": [3, 3], "height": 1 }
+    { "position": [4, 6], "size": [3, 3], "height": 1 },
+    { "position": [19, 14], "size": [2, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1 } },
+    { "position": [16, 15], "size": [4, 1], "height": -1 },
+    { "position": [14, 16], "size": [6, 1], "height": -1 },
+    { "position": [14, 15], "size": [2, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1 } },
+    { "position": [13, 10], "size": [3, 2], "height": 1 }
   ],
   "spawnPoints": [
     {"id": "trench_1", "position": [0, 5], "pathIds": ["channel_1"]},

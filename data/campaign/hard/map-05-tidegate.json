@@ -1,7 +1,7 @@
 {
   "id": "hard_05_tidegate",
   "name": "Tidegate",
-  "description": "Build on both sides of the gate before the attacks overlap. The final wave sends a Bulwark through the southern gate and a Strider through the northern channel.",
+  "description": "Build on both sides of the raised gate before the attacks overlap. The final wave sends a Bulwark through the southern gate and a Strider through the northern channel.",
   "difficulty": "hard",
   "startingShells": 240,
   "gridSize": [24, 19],
@@ -13,7 +13,11 @@
     { "position": [1, 17], "size": [3, 1], "height": 1, "slope": { "axis": "z", "endHeight": 0 } },
     { "position": [1, 14], "size": [3, 3], "height": 1 },
     { "position": [4, 14], "size": [1, 1], "height": 1, "slope": { "axis": "x", "endHeight": 0 } },
-    { "position": [15, 3], "size": [4, 3], "height": 2 }
+    { "position": [15, 3], "size": [4, 3], "height": 2 },
+    { "position": [19, 5], "size": [3, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1 } },
+    { "position": [19, 6], "size": [3, 1], "height": -1 },
+    { "position": [19, 7], "size": [3, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [12, 8], "size": [3, 2], "height": 1.25 }
   ],
   "spawnPoints": [
     {"id": "trench_1", "position": [7, 0], "pathIds": ["channel_1"]},

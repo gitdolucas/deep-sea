@@ -1,7 +1,7 @@
 {
   "id": "hard_12_broken_astrolabe",
   "name": "Broken Astrolabe",
-  "description": "Use layered defenses on the northern and southern forks. The first Bulwark takes the west fork, and the final surge combines that lane with a Murk Leviathan from the south.",
+  "description": "Cover the raised northern and southern forks from separate perches. The first Bulwark takes the west fork, and a Murk Leviathan joins the final surge from the south.",
   "difficulty": "hard",
   "startingShells": 292,
   "gridSize": [26, 23],
@@ -18,7 +18,14 @@
     { "position": [23, 8], "size": [1, 3], "height": -1 },
     { "position": [24, 8], "size": [1, 3], "height": -1, "slope": { "axis": "x", "endHeight": 0 } },
     { "position": [2, 13], "size": [4, 5], "height": 1 },
-    { "position": [2, 19], "size": [5, 3], "height": -2 }
+    { "position": [2, 19], "size": [5, 3], "height": -2 },
+    { "position": [13, 13], "size": [1, 1], "height": 0, "slope": { "axis": "z", "endHeight": 1 } },
+    { "position": [13, 14], "size": [3, 3], "height": 1 },
+    { "position": [13, 17], "size": [1, 1], "height": 1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [14, 8], "size": [2, 1], "height": 1.25 },
+    { "position": [2, 5], "size": [3, 1], "height": 0, "slope": { "axis": "z", "endHeight": 1 } },
+    { "position": [2, 6], "size": [3, 1], "height": 1 },
+    { "position": [2, 7], "size": [2, 1], "height": 1, "slope": { "axis": "z", "endHeight": 0 } }
   ],
   "spawnPoints": [
     {"id": "trench_1", "position": [17, 0], "pathIds": ["channel_1"]},

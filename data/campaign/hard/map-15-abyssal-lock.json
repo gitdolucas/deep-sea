@@ -1,7 +1,7 @@
 {
   "id": "hard_15_abyssal_lock",
   "name": "Abyssal Lock",
-  "description": "Build separate lines before the northern trenches meet on the raised lock. The final attack brings a Leviathan from the west, a Bulwark from the east, and a Strider down the lock.",
+  "description": "Use separate firing lines for the raised lock, the western trench, and the eastern bend. The final wave sends a Leviathan west, a Bulwark east, and a Strider through the lock.",
   "difficulty": "hard",
   "startingShells": 320,
   "gridSize": [28, 24],
@@ -28,7 +28,13 @@
     { "position": [9, 20], "size": [1, 1], "height": -3, "slope": { "axis": "x", "endHeight": -1.5 } },
     { "position": [10, 20], "size": [1, 1], "height": -1.5 },
     { "position": [10, 19], "size": [1, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1.5 } },
-    { "position": [2, 18], "size": [3, 4], "height": -1.5 }
+    { "position": [2, 18], "size": [3, 4], "height": -1.5 },
+    { "position": [7, 8], "size": [1, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1.25 } },
+    { "position": [7, 9], "size": [2, 2], "height": -1.25 },
+    { "position": [7, 11], "size": [1, 1], "height": -1.25, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [9, 8], "size": [2, 2], "height": 1 },
+    { "position": [17, 10], "size": [3, 2], "height": 1.5 },
+    { "position": [10, 15], "size": [2, 1], "height": 1.25 }
   ],
   "spawnPoints": [
     {"id": "trench_1", "position": [8, 0], "pathIds": ["channel_1"]},

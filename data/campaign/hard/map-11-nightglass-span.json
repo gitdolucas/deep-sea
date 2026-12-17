@@ -1,7 +1,7 @@
 {
   "id": "hard_11_nightglass_span",
   "name": "Nightglass Span",
-  "description": "Cover the raised eastern span and the southern trench separately. Keep the northern corridor reinforced through the Rift Strider waves.",
+  "description": "The inner ridges split the western span from the eastern bend. Reinforce the northern corridor through the Rift Strider waves and watch the southern trench.",
   "difficulty": "hard",
   "startingShells": 284,
   "gridSize": [25, 22],
@@ -16,7 +16,9 @@
     { "position": [5, 20], "size": [3, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } },
     { "position": [5, 19], "size": [3, 1], "height": -2, "slope": { "axis": "z", "endHeight": -1 } },
     { "position": [5, 18], "size": [3, 1], "height": -2 },
-    { "position": [8, 18], "size": [2, 1], "height": -2, "slope": { "axis": "x", "endHeight": 0 } }
+    { "position": [8, 18], "size": [2, 1], "height": -2, "slope": { "axis": "x", "endHeight": 0 } },
+    { "position": [13, 9], "size": [3, 3], "height": 1.25 },
+    { "position": [8, 11], "size": [3, 2], "height": 1.25 }
   ],
   "spawnPoints": [
     {"id": "trench_1", "position": [9, 0], "pathIds": ["channel_1"]},

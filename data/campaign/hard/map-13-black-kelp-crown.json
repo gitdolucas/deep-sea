@@ -1,7 +1,7 @@
 {
   "id": "hard_13_black_kelp_crown",
   "name": "Black Kelp Crown",
-  "description": "Five trenches feed three defensive fronts. The two eastern routes share a lower channel. Reinforce it for the eel schools, then cover the western Colossi.",
+  "description": "Five trenches feed three defensive fronts. Cover the shared lower eastern channel for both eel schools, then reinforce the west before the Colossi arrive.",
   "difficulty": "hard",
   "startingShells": 305,
   "gridSize": [27, 23],
@@ -21,7 +21,12 @@
     { "position": [16, 11], "size": [6, 1], "height": -1 },
     { "position": [16, 12], "size": [1, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } },
     { "position": [18, 12], "size": [3, 1], "height": -1 },
-    { "position": [10, 20], "size": [5, 2], "height": -2 }
+    { "position": [10, 20], "size": [5, 2], "height": -2 },
+    { "position": [13, 19], "size": [2, 1], "height": -1.5, "slope": { "axis": "x", "endHeight": 0 } },
+    { "position": [9, 18], "size": [4, 2], "height": -1.5 },
+    { "position": [10, 17], "size": [1, 1], "height": 0, "slope": { "axis": "z", "endHeight": -1.5 } },
+    { "position": [8, 9], "size": [2, 3], "height": 1.4 },
+    { "position": [20, 5], "size": [2, 2], "height": 2 }
   ],
   "spawnPoints": [
     {"id": "trench_1", "position": [11, 0], "pathIds": ["channel_1"]},

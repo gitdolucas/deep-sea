@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { defenseCoverageAt, defenseEngagementRadius } from "../src/game/defense-coverage.js";
 import { ENEMY_VARIANT_KEYS } from "../src/game/enemy-variants.js";
 import { GameSession } from "../src/game/game-session.js";
 import { analyzeMapStrategyHints } from "../src/game/map-strategy-hints.js";
 import type { MapDocument } from "../src/game/map-types.js";
-import { terrainGroundBarrier } from "../src/game/map-terrain.js";
+import { terrainGroundBarrier, terrainHeightAt } from "../src/game/map-terrain.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
 import type { DefenseLevel, DefenseTypeKey, GridPos, TargetMode } from "../src/game/types.js";
 import { missionDepths } from "../src/render/descent-data.js";
@@ -153,4 +154,26 @@ describe("Hard campaign maps", () => {
     expect(replay(document, plan, true)).toBe("win");
     expect(replay(document, plan, false)).toBe("win");
   }, 15_000);
+
+  it.each<{
+    name: string;
+    low: GridPos;
+    perch: GridPos;
+    route: GridPos;
+  }>([
+    { name: "Breaker Shelf", low: [6, 8], perch: [8, 10], route: [10, 11] },
+    { name: "Fourfold Current", low: [7, 13], perch: [9, 12], route: [5, 9] },
+    { name: "Black Kelp Crown", low: [7, 9], perch: [8, 9], route: [10, 7] },
+    { name: "Abyssal Lock", low: [8, 7], perch: [9, 9], route: [7, 9] },
+  ])("makes the perch a better firing position in $name", ({ name, low, perch, route }) => {
+    const { document } = HARD_LEVELS.find((level) => level.name === name)!;
+    const { terrain } = document;
+    const { map } = new GameSession(document);
+    const radius = defenseEngagementRadius("tideheart_laser", 1);
+    expect(map.isLegalTowerTile(low)).toBe(true);
+    expect(map.isLegalTowerTile(perch)).toBe(true);
+    expect(terrainHeightAt(terrain, perch)).toBeGreaterThan(terrainHeightAt(terrain, low));
+    expect(defenseCoverageAt("tideheart_laser", low, route, radius, terrain)).toBe("blocked");
+    expect(defenseCoverageAt("tideheart_laser", perch, route, radius, terrain)).toBe("covered");
+  });
 });
