@@ -60,6 +60,20 @@ export const COLORS = {
   enrageTrailCore: 0xff9a8a,
 } as const;
 
+export const NIGHTMARE_ATMOSPHERE = {
+  fogColor: 0x000000,
+  fogNearScale: 0.96,
+  fogFarScale: 2.15,
+  ambientColor: 0x8cabe1,
+  ambientIntensity: 0.36,
+  moonlightColor: 0xb1cdff,
+  moonlightIntensity: 0.69,
+  environmentIntensity: 0.29,
+  innerSand: 0x303e4d,
+  outerSand: 0x0b121b,
+  causticOpacity: 0.13,
+} as const;
+
 /** Rest camera offset from the map center, also used by the campaign lens. */
 export const MAP_CAMERA_OFFSET = [6, 14, 12] as const;
 export const MAP_CAMERA_TURN_SEC = 0.26;

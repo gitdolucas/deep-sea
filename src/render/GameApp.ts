@@ -94,6 +94,7 @@ import {
   MAP_CAMERA_TURN_SEC,
   MAP_BOARD_BORDER_WIDTH,
   MAP_STONE_BORDER_WIDTH,
+  NIGHTMARE_ATMOSPHERE,
   ARC_SPINE_TIER_FX,
   DAMAGE_POP_DURATION_SEC,
   SHELL_EARN_POP_DURATION_SEC,
@@ -769,8 +770,9 @@ export class GameApp {
     this.stats.dom.style.top = "0";
     this.stats.dom.style.zIndex = "19";
 
-    this.scene.background = new THREE.Color(COLORS.background);
+    const nightmare = doc.difficulty === "nightmare";
     const fog = createMapGroundFog(doc);
+    this.scene.background = fog.color.clone();
     if (!captureSize) this.clearBoardNearPlane(fog);
     this.mapCameraBaseOffset.copy(this.pivotToCameraOffset);
     this.scene.fog = fog;
@@ -778,15 +780,20 @@ export class GameApp {
     const room = new RoomEnvironment();
     this.environmentTarget = pmrem.fromScene(room, 0);
     this.scene.environment = this.environmentTarget.texture;
-    if (captureSize) this.scene.environmentIntensity = 0.45;
+    if (nightmare) this.scene.environmentIntensity = NIGHTMARE_ATMOSPHERE.environmentIntensity;
+    else if (captureSize) this.scene.environmentIntensity = 0.45;
     room.dispose();
     pmrem.dispose();
 
-    this.scene.add(new THREE.AmbientLight(captureSize ? 0xa0c9ff : 0xffffff, 0.45));
-    const sun = new THREE.DirectionalLight(captureSize ? 0xa3edff : 0xffffff, captureSize ? 1.05 : 0.85);
-    sun.position.set(8, 18, 10);
-    this.scene.add(sun);
-    if (captureSize) {
+    const ambient = nightmare
+      ? new THREE.AmbientLight(NIGHTMARE_ATMOSPHERE.ambientColor, NIGHTMARE_ATMOSPHERE.ambientIntensity)
+      : new THREE.AmbientLight(captureSize ? 0xa0c9ff : 0xffffff, 0.45);
+    const keyLight = nightmare
+      ? new THREE.DirectionalLight(NIGHTMARE_ATMOSPHERE.moonlightColor, NIGHTMARE_ATMOSPHERE.moonlightIntensity)
+      : new THREE.DirectionalLight(captureSize ? 0xa3edff : 0xffffff, captureSize ? 1.05 : 0.85);
+    keyLight.position.set(8, 18, 10);
+    this.scene.add(ambient, keyLight);
+    if (captureSize && !nightmare) {
       const rim = new THREE.DirectionalLight(0x9f68ff, 0.55);
       rim.position.set(-5, 4, -8);
       this.scene.add(rim);
@@ -833,7 +840,7 @@ export class GameApp {
     this.scene.add(this.selectionRangeGroup);
 
     this.sceneGridHelper = createMapGroundGrid(doc);
-    this.sceneGridHelper.visible = !captureSize;
+    this.sceneGridHelper.visible = !captureSize && !nightmare;
     this.scene.add(this.sceneGridHelper);
 
     this.seabed = createSeabedOverlay(doc);
@@ -3924,8 +3931,11 @@ export class GameApp {
   }
 
   private updateSceneAtmosphere(): void {
-    this.seabed.material.uniforms.uTime.value = this.clock.elapsedTime;
-    this.decorationMotion?.update(this.clock.elapsedTime);
+    const elapsed = this.clock.elapsedTime;
+    if (!this.reduceMotion || this.doc.difficulty !== "nightmare") {
+      this.seabed.material.uniforms.uTime.value = elapsed;
+    }
+    this.decorationMotion?.update(elapsed);
   }
 
   /**
