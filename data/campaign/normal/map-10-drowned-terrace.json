@@ -1,11 +1,23 @@
 {
   "id": "normal_10_drowned_terrace",
   "name": "Drowned Terrace",
-  "description": "Defend the terraces in layers. Pressure Nautilus can hold a clustered group at the next bend while your other towers keep firing.",
+  "description": "Watch the northern route climb two terraces and descend toward the Citadel. Pressure Nautilus can hold clusters at a bend while other towers keep firing.",
   "difficulty": "normal",
   "startingShells": 198,
   "gridSize": [22, 19],
   "castle": {"position": [10, 14], "hp": 42, "size": [1, 1]},
+  "terrain": [
+    { "position": [7, 1], "size": [6, 1], "height": 0, "slope": { "axis": "z", "endHeight": 0.75 } },
+    { "position": [7, 2], "size": [6, 1], "height": 0.75, "slope": { "axis": "z", "endHeight": 1.5 } },
+    { "position": [7, 3], "size": [6, 2], "height": 1.5 },
+    { "position": [7, 5], "size": [3, 1], "height": 1.5, "slope": { "axis": "z", "endHeight": 0.75 } },
+    { "position": [10, 5], "size": [3, 1], "height": 1.5 },
+    { "position": [13, 3], "size": [4, 3], "height": 2 },
+    { "position": [7, 6], "size": [4, 3], "height": 0.75 },
+    { "position": [9, 9], "size": [1, 1], "height": 0.75 },
+    { "position": [10, 9], "size": [1, 1], "height": 0.75, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [5, 6], "size": [2, 4], "height": 1 }
+  ],
   "spawnPoints": [
     {"id": "first_trench", "position": [0, 4], "pathIds": ["first_channel"]},
     {"id": "second_trench", "position": [10, 0], "pathIds": ["second_channel"]},

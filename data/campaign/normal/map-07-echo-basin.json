@@ -1,11 +1,18 @@
 {
   "id": "normal_07_echo_basin",
   "name": "Echo Basin",
-  "description": "Place Vibration Zone beside a tight bend so nearby defenses have longer to fire. The eastern trench opens in wave 2.",
+  "description": "Use Vibration Zone to hold groups in the northern basin while nearby defenses fire. Reinforce the eastern trench before wave 2.",
   "difficulty": "normal",
   "startingShells": 155,
   "gridSize": [19, 17],
   "castle": {"position": [9, 10], "hp": 36, "size": [1, 1]},
+  "terrain": [
+    { "position": [5, 2], "size": [6, 2], "height": 0, "slope": { "axis": "z", "endHeight": -1 } },
+    { "position": [5, 4], "size": [6, 4], "height": -1 },
+    { "position": [5, 8], "size": [3, 1], "height": -1 },
+    { "position": [8, 8], "size": [3, 1], "height": -1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [12, 5], "size": [4, 4], "height": 1 }
+  ],
   "spawnPoints": [
     {"id": "first_trench", "position": [9, 0], "pathIds": ["first_channel"]},
     {"id": "second_trench", "position": [0, 9], "pathIds": ["second_channel"]},

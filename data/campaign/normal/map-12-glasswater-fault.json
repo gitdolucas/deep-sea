@@ -1,11 +1,18 @@
 {
   "id": "normal_12_glasswater_fault",
   "name": "Glasswater Fault",
-  "description": "Split your opening between east and west. Watch the wave preview for the north and south trenches, then cover all four before the final attack.",
+  "description": "Split your opening between the western approach and the lower eastern channel. Check the wave preview before the north and south trenches open.",
   "difficulty": "normal",
   "startingShells": 254,
   "gridSize": [23, 20],
   "castle": {"position": [11, 11], "hp": 42, "size": [1, 1]},
+  "terrain": [
+    { "position": [14, 2], "size": [6, 5], "height": 2 },
+    { "position": [1, 12], "size": [5, 4], "height": 1 },
+    { "position": [20, 11], "size": [2, 3], "height": -1, "slope": { "axis": "x", "endHeight": 0 } },
+    { "position": [15, 8], "size": [5, 6], "height": -1 },
+    { "position": [13, 11], "size": [2, 1], "height": 0, "slope": { "axis": "x", "endHeight": -1 } }
+  ],
   "spawnPoints": [
     {"id": "first_trench", "position": [9, 0], "pathIds": ["first_channel"]},
     {"id": "second_trench", "position": [0, 7], "pathIds": ["second_channel"]},

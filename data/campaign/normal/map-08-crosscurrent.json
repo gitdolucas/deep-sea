@@ -6,6 +6,13 @@
   "startingShells": 166,
   "gridSize": [21, 17],
   "castle": {"position": [11, 13], "hp": 36, "size": [1, 1]},
+  "terrain": [
+    { "position": [9, 1], "size": [6, 2], "height": 0, "slope": { "axis": "z", "endHeight": 1 } },
+    { "position": [9, 3], "size": [6, 4], "height": 1 },
+    { "position": [9, 7], "size": [6, 1], "height": 1, "slope": { "axis": "z", "endHeight": 0 } },
+    { "position": [5, 5], "size": [2, 5], "height": 1 },
+    { "position": [12, 14], "size": [4, 2], "height": -1 }
+  ],
   "spawnPoints": [
     {"id": "first_trench", "position": [0, 7], "pathIds": ["first_channel"]},
     {"id": "second_trench", "position": [13, 0], "pathIds": ["second_channel"]},
