@@ -134,6 +134,7 @@ function widenRamp(geometry: THREE.BufferGeometry, width: number): void {
 function fitRamp(
   region: TerrainRegion,
   part: MapTilePart,
+  modelRun: number,
   material: THREE.MeshStandardMaterial,
   gridSize: GridPos,
   baseY: number,
@@ -142,11 +143,15 @@ function fitRamp(
   const along = slope.axis === "x" ? 0 : 1;
   const across = along === 0 ? 1 : 0;
   const ascending = slope.endHeight > region.height;
-  const lowEdge = region.position[along] - 0.5 + (ascending ? 0 : region.size[along]);
+  const run = region.size[along];
+  const rise = Math.abs(slope.endHeight - region.height);
+  const lowEdge = region.position[along] - 0.5 + (ascending ? 0 : run);
   const center = region.position[across] + (region.size[across] - 1) / 2;
   const geometry = part.geometry.clone();
   if (region.size[across] > 1) widenRamp(geometry, region.size[across]);
-  tileRampTread(geometry, region.size[across], region.size[along]);
+  // Match the grid slope before mapping one sand swatch to each cell.
+  geometry.scale(1, rise, run / modelRun);
+  tileRampTread(geometry, region.size[across], run);
   const ramp = new THREE.Mesh(geometry, material);
   const x = along === 0 ? lowEdge : center;
   const z = along === 1 ? lowEdge : center;
@@ -211,7 +216,7 @@ export function makeTerrainKit(
   const straight = models?.get("terrain-wall-straight")?.floor[0];
   const short = models?.get("terrain-ramp-2")?.floor[0];
   const long = models?.get("terrain-ramp-3")?.floor[0];
-  if (!straight || !short || !long || !doc.terrain?.length) return;
+  if (!straight || !doc.terrain?.length) return;
   straight.geometry.computeBoundingBox();
   const root = new THREE.Group();
   root.name = "terrain_glb_kit";
@@ -220,16 +225,17 @@ export function makeTerrainKit(
   const rampMaterials = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
   for (const region of doc.terrain) {
     const { slope } = region;
-    if (!slope || Math.abs(slope.endHeight - region.height) !== 1) continue;
+    if (!slope) continue;
     const run = region.size[slope.axis === "x" ? 0 : 1];
-    const part = run === 2 ? short : run === 3 ? long : undefined;
+    const useShort = short !== undefined && (run <= 2 || long === undefined);
+    const part = useShort ? short : long;
     if (!part) continue;
     let material = rampMaterials.get(part.material);
     if (!material) {
       material = createRampTreadMaterial(part.material);
       rampMaterials.set(part.material, material);
     }
-    const ramp = fitRamp(region, part, material, doc.gridSize, baseY);
+    const ramp = fitRamp(region, part, useShort ? 2 : 3, material, doc.gridSize, baseY);
     rampRegions.add(region);
     rampBases.set(region, ramp.position.y);
     root.add(ramp);

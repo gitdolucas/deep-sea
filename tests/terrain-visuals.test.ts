@@ -1,4 +1,4 @@
-import { BoxGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, PlaneGeometry } from "three";
+import { Box3, BoxGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, PlaneGeometry } from "three";
 import { describe, expect, it } from "vitest";
 import type { TerrainRegion } from "../src/game/map-types.js";
 import type { MapTileModels } from "../src/render/map-tile-models.js";
@@ -80,6 +80,52 @@ describe("terrain kit sand lip", () => {
 });
 
 describe("ramp tread tiles", () => {
+  it.each<TerrainRegion>([
+    { position: [1, 2], size: [1, 2], height: 1.5, slope: { axis: "x", endHeight: 0.75 } },
+    { position: [2, 1], size: [2, 4], height: -1, slope: { axis: "z", endHeight: 1 } },
+  ])("fits the shared ramp to the grid and height range of $slope.axis", (region) => {
+    const source = new PlaneGeometry(1, 2).rotateX(-Math.PI / 2).translate(0, 0, -1);
+    const positions = source.getAttribute("position");
+    const uv = source.getAttribute("uv");
+    for (let i = 0; i < positions.count; i++) {
+      positions.setY(i, -positions.getZ(i) / 2);
+      uv.setXY(i, 0.5, 0.4);
+    }
+    source.computeVertexNormals();
+    const wallGeometry = new BoxGeometry(1, 1, 0.2).translate(0, 0.5, 0.1);
+    const material = new MeshStandardMaterial();
+    const model = (geometry: BoxGeometry | PlaneGeometry) => ({
+      floor: [{ geometry, material }], props: [], surfaceY: 0, pathRotations: new Map<string, number>(),
+    });
+    const models: MapTileModels = new Map([
+      ["terrain-wall-straight", model(wallGeometry)],
+      ["terrain-ramp-2", model(source)],
+    ]);
+    const baseY = 0.057;
+    const kit = makeTerrainKit({ gridSize: [7, 7], terrain: [region] }, baseY, models)!;
+    const ramp = kit.root.getObjectByName("terrain_ramp_glb") as Mesh;
+    const bounds = new Box3().setFromObject(ramp);
+    const [x, z] = region.position;
+    const [width, depth] = region.size;
+    const end = region.slope!.endHeight;
+    expect(kit.rampRegions.has(region)).toBe(true);
+    expect(bounds.min.x).toBeCloseTo(x - 3.5);
+    expect(bounds.max.x).toBeCloseTo(x + width - 3.5);
+    expect(bounds.min.z).toBeCloseTo(z - 3.5);
+    expect(bounds.max.z).toBeCloseTo(z + depth - 3.5);
+    expect(bounds.min.y).toBeCloseTo(baseY + Math.min(region.height, end));
+    expect(bounds.max.y).toBeCloseTo(baseY + Math.max(region.height, end));
+    expect(kit.terrainWalls.material.visible).toBe(false);
+
+    for (const piece of kit.root.children) (piece as Mesh).geometry.dispose();
+    for (const rampMaterial of kit.rampMaterials) rampMaterial.dispose();
+    kit.terrainWalls.geometry.dispose();
+    kit.terrainWalls.material.dispose();
+    wallGeometry.dispose();
+    source.dispose();
+    material.dispose();
+  });
+
   it("covers each grid cell separately while preserving the continuous incline", () => {
     const width = 3;
     const run = 2;
