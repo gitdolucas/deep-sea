@@ -12,7 +12,14 @@ import {
 } from "../game/map-cell-surface.js";
 import { pathCellExitOffsets, type PathCellVisualKind } from "../game/path-cells.js";
 import type { GridPos } from "../game/types.js";
-import { COLORS, MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, MAP_TILE_TOP_UV, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
+import {
+  COLORS,
+  MAP_BOARD_BORDER_WIDTH,
+  MAP_SAND_BORDER,
+  MAP_TILE_TOP_UV,
+  NIGHTMARE_ATMOSPHERE,
+  WORLD_GROUND_GRID_EXTENT,
+} from "./constants.js";
 import { createCellTopCapTexture, createLabelSpriteTexture, type CellTopCapOptions } from "./cell-surface-visuals.js";
 import { buildCitadelVisual, type CitadelModels, type CitadelVisual } from "./citadel-models.js";
 import { createMapSandBorder } from "./map-sand-border.js";
@@ -85,11 +92,17 @@ export function mapGridMaxAxisWorld(doc: MapDocument): number {
   return Math.max(gw, gd);
 }
 
-/**
- * Linear scene fog: ramp uses a short `near`; density reaches background at `3 ×` {@link mapGridMaxAxisWorld}.
- */
+/** Scale fog with the board so its playable area stays visible. */
 export function createMapGroundFog(doc: MapDocument): THREE.Fog {
-  const far = mapGridMaxAxisWorld(doc) * 5;
+  const span = mapGridMaxAxisWorld(doc);
+  if (doc.difficulty === "nightmare") {
+    return new THREE.Fog(
+      NIGHTMARE_ATMOSPHERE.fogColor,
+      span * NIGHTMARE_ATMOSPHERE.fogNearScale,
+      span * NIGHTMARE_ATMOSPHERE.fogFarScale,
+    );
+  }
+  const far = span * 5;
   const near = Math.max(0.1, far * 0.28);
   return new THREE.Fog(new THREE.Color(COLORS.background), near, far);
 }
@@ -226,7 +239,7 @@ export function buildMapBoard(
   const root = new THREE.Group();
   const [gw, gd] = doc.gridSize;
   const origin = gridXZ(gw, gd);
-  const sandBorder = createMapSandBorder(doc.gridSize, MAP_SAND_SURFACE_Y);
+  const sandBorder = createMapSandBorder(doc, MAP_SAND_SURFACE_Y);
   const stoneBorder = createMapStoneBorder(doc.gridSize, MAP_TILE_SURFACE_Y, options?.tileModels);
   root.add(sandBorder, stoneBorder);
   const terrainKit = makeTerrainKit(doc, MAP_TILE_SURFACE_Y, options?.tileModels);

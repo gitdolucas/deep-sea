@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, MAP_STONE_BORDER_WIDTH } from "./constants.js";
+import type { MapDocument } from "../game/map-types.js";
+import { MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, MAP_STONE_BORDER_WIDTH, NIGHTMARE_ATMOSPHERE } from "./constants.js";
 
 const VERTEX_SHADER = `
 #include <common>
@@ -76,7 +77,9 @@ function rectangle(x: number, z: number): THREE.Vector2[] {
 }
 
 /** A single decorative mesh around the playable footprint, shared by all 3D boards. */
-export function createMapSandBorder([width, depth]: readonly [number, number], y: number) {
+export function createMapSandBorder(doc: MapDocument, y: number) {
+  const [width, depth] = doc.gridSize;
+  const nightmare = doc.difficulty === "nightmare";
   const halfWidth = width / 2;
   const halfDepth = depth / 2;
   const border = MAP_BOARD_BORDER_WIDTH;
@@ -91,8 +94,8 @@ export function createMapSandBorder([width, depth]: readonly [number, number], y
         uHalfStoneBorder: { value: new THREE.Vector2(halfWidth + MAP_STONE_BORDER_WIDTH, halfDepth + MAP_STONE_BORDER_WIDTH) },
         uBands: { value: MAP_SAND_BORDER.bands },
         uBandWidth: { value: MAP_SAND_BORDER.bandWidth },
-        uInnerSand: { value: new THREE.Color(MAP_SAND_BORDER.innerColor) },
-        uOuterSand: { value: new THREE.Color(MAP_SAND_BORDER.outerColor) },
+        uInnerSand: { value: new THREE.Color(nightmare ? NIGHTMARE_ATMOSPHERE.innerSand : MAP_SAND_BORDER.innerColor) },
+        uOuterSand: { value: new THREE.Color(nightmare ? NIGHTMARE_ATMOSPHERE.outerSand : MAP_SAND_BORDER.outerColor) },
       },
     ]),
     vertexShader: VERTEX_SHADER,

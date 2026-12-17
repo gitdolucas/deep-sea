@@ -4,7 +4,7 @@ import { ENEMY_VARIANT_KEYS } from "../src/game/enemy-variants.js";
 import { GameSession } from "../src/game/game-session.js";
 import { analyzeMapStrategyHints } from "../src/game/map-strategy-hints.js";
 import type { MapDocument } from "../src/game/map-types.js";
-import { terrainGroundBarrier, terrainHeightAt } from "../src/game/map-terrain.js";
+import { terrainGroundBarrier, terrainHeightAt, terrainHeightBounds } from "../src/game/map-terrain.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
 import type { DefenseLevel, DefenseTypeKey, GridPos, TargetMode } from "../src/game/types.js";
 import { missionDepths } from "../src/render/descent-data.js";
@@ -81,6 +81,10 @@ describe("Nightmare campaign maps", () => {
     expect(document.defenses).toHaveLength(0);
     expect(document.paths.length).toBeGreaterThanOrEqual(3);
     expect(document.waves.length).toBeGreaterThanOrEqual(9);
+    expectContinuousRoutes(document);
+    const { min, max } = terrainHeightBounds(document.terrain);
+    expect(min).toBeLessThan(0);
+    expect(max).toBeGreaterThan(0);
     const pathsWithEnemies = new Set(document.waves.flatMap((wave) => wave.groups.map((g) => g.pathId)));
     expect(pathsWithEnemies.size).toBe(document.paths.length);
     expect(document.waves.every((wave) => (wave.shellBudget ?? 0) > 0)).toBe(true);
@@ -91,6 +95,22 @@ describe("Nightmare campaign maps", () => {
     expect(replay(document, plan, true)).toBe("win");
     expect(replay(document, plan, false)).toBe("win");
   }, 15_000);
+
+  it.each<{ name: string; low: GridPos; perch: GridPos; route: GridPos }>([
+    { name: "Tidebreak Shoals", low: [14, 9], perch: [11, 7], route: [15, 5] },
+    { name: "Siege Meridian", low: [11, 6], perch: [11, 7], route: [11, 8] },
+    { name: "Vice Grip", low: [10, 14], perch: [13, 14], route: [9, 11] },
+    { name: "Double Helix", low: [12, 9], perch: [10, 9], route: [14, 8] },
+  ])("breaks line of sight from the low tile in $name", ({ name, low, perch, route }) => {
+    const { document } = NIGHTMARE_LEVELS.find((level) => level.name === name)!;
+    const { map } = new GameSession(document);
+    const radius = defenseEngagementRadius("tideheart_laser", 1);
+    expect(map.isLegalTowerTile(low)).toBe(true);
+    expect(map.isLegalTowerTile(perch)).toBe(true);
+    expect(defenseCoverageAt("tideheart_laser", low, route, radius)).toBe("covered");
+    expect(defenseCoverageAt("tideheart_laser", low, route, radius, document.terrain)).toBe("blocked");
+    expect(defenseCoverageAt("tideheart_laser", perch, route, radius, document.terrain)).toBe("covered");
+  });
 });
 
 describe("Normal campaign maps", () => {
