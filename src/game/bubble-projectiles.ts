@@ -183,6 +183,8 @@ function findBubbleTarget(
     if (terrainBlocksSegment(
       flight.terrain, contact, originHeight + flight.risePerTile * distance, target, targetHeight,
     )) continue;
+    // Keep the usual encounter order when the shot and target share a flat plane.
+    if (flight.risePerTile === 0 && originHeight === targetHeight) return enemy;
     closestDistance = distance;
     closest = enemy;
   }
