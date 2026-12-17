@@ -19,6 +19,28 @@
       1
     ]
   },
+  "terrain": [
+    {"position":[5,4], "size":[1,4], "height":0, "slope":{"axis":"x", "endHeight":-1}},
+    {"position":[6,4], "size":[6,4], "height":-1},
+    {"position":[12,4], "size":[1,4], "height":-1, "slope":{"axis":"x", "endHeight":0}},
+    {"position":[19,2], "size":[4,1], "height":0, "slope":{"axis":"z", "endHeight":1.5}},
+    {"position":[19,3], "size":[4,1], "height":1.5},
+    {"position":[19,4], "size":[4,1], "height":1.5, "slope":{"axis":"z", "endHeight":3}},
+    {"position":[19,5], "size":[4,3], "height":3},
+    {"position":[19,8], "size":[4,2], "height":3, "slope":{"axis":"z", "endHeight":0}},
+    {"position":[11,0], "size":[1,4], "height":0, "slope":{"axis":"x", "endHeight":1.5}},
+    {"position":[12,0], "size":[4,4], "height":1.5},
+    {"position":[16,0], "size":[1,4], "height":1.5, "slope":{"axis":"x", "endHeight":0}},
+    {"position":[15,4], "size":[4,1], "height":0, "slope":{"axis":"z", "endHeight":1.5}},
+    {"position":[15,5], "size":[4,1], "height":1.5},
+    {"position":[15,6], "size":[4,1], "height":1.5, "slope":{"axis":"z", "endHeight":0}},
+    {"position":[8,9], "size":[3,3], "height":4},
+    {"position":[11,9], "size":[1,3], "height":2},
+    {"position":[15,19], "size":[3,3], "height":-3},
+    {"position":[18,19], "size":[1,3], "height":-2},
+    {"position":[13,9], "size":[3,3], "height":3},
+    {"position":[16,9], "size":[1,3], "height":2}
+  ],
   "spawnPoints": [
     {"id":"trench_1","position":[0,1],"pathIds":["route_1"]},
     {"id":"trench_2","position":[22,1],"pathIds":["route_2"]},

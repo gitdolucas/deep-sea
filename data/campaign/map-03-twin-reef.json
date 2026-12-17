@@ -19,6 +19,19 @@
       1
     ]
   },
+  "terrain": [
+    {"position":[3,2], "size":[4,1], "height":0, "slope":{"axis":"z", "endHeight":2}},
+    {"position":[3,3], "size":[4,2], "height":2},
+    {"position":[3,5], "size":[4,1], "height":2, "slope":{"axis":"z", "endHeight":0}},
+    {"position":[17,2], "size":[4,1], "height":0, "slope":{"axis":"z", "endHeight":2}},
+    {"position":[17,3], "size":[4,2], "height":2},
+    {"position":[17,5], "size":[4,1], "height":2, "slope":{"axis":"z", "endHeight":0}},
+    {"position":[1,15], "size":[1,4], "height":0, "slope":{"axis":"x", "endHeight":-1}},
+    {"position":[2,15], "size":[1,4], "height":-1},
+    {"position":[3,15], "size":[1,4], "height":-1, "slope":{"axis":"x", "endHeight":0}},
+    {"position":[15,7], "size":[3,3], "height":-2},
+    {"position":[15,10], "size":[3,1], "height":-1}
+  ],
   "spawnPoints": [
     {"id":"trench_1","position":[0,1],"pathIds":["route_1"]},
     {"id":"trench_2","position":[20,1],"pathIds":["route_2"]},
