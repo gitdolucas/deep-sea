@@ -85,6 +85,7 @@ import { WaveCamera, waveReachableDefenses, type RemainingWavePath, type WaveCam
 import { TutorialObjectivesUi } from "./tutorial-objectives-ui.js";
 import { buildDecorationsGroup } from "./decorations.js";
 import { CartoonOutline } from "./cartoon-outline.js";
+import { ActorSeeThrough, type SeeThroughTarget } from "./actor-see-through.js";
 import type { CitadelModels } from "./citadel-models.js";
 import { createDecorationMotion, type DecorationMotion } from "./decoration-motion.js";
 import type { MapTileModels } from "./map-tile-models.js";
@@ -446,6 +447,7 @@ export class GameApp {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly cartoonOutline = new CartoonOutline();
+  private readonly actorSeeThrough: ActorSeeThrough;
   private readonly vibrationRipples: VibrationZoneRipples;
   private readonly enemyTrails = new EnemyTrails(this.scene);
   private readonly enemyDaze = new EnemyDazeFx(this.scene);
@@ -834,6 +836,7 @@ export class GameApp {
     this.scene.add(this.board.root);
     this.decorationsGroup = buildDecorationsGroup(doc, mapTileModels);
     this.scene.add(this.decorationsGroup);
+    this.actorSeeThrough = new ActorSeeThrough(this.scene, () => this.seeThroughTargets(), this.cartoonOutline);
     this.cellPickEntries = this.board.cells;
 
     this.rangePreviewGroup.visible = false;
@@ -1261,6 +1264,7 @@ export class GameApp {
     this.vibrationRipples.dispose();
     this.enemyTrails.dispose();
     this.enemyDaze.dispose();
+    this.actorSeeThrough.dispose();
     this.mapBoardIntroPieces = [];
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
@@ -4385,6 +4389,20 @@ export class GameApp {
     prioritizeActorOverLevelMarkers(visual.root);
     this.cartoonOutline.apply(visual.root);
     return visual;
+  }
+
+  private *seeThroughTargets(): Iterable<SeeThroughTarget> {
+    if (this.mapBoardIntroActive || this.citadelOpening || this.session.getOutcome() !== "playing" ||
+      (this.captureSize && !this.captureSize.gameplayEffects)) return;
+    const { citadel } = this.board;
+    if (citadel.root.visible && citadel.model) yield { root: citadel.model };
+    for (const visual of this.defenseObjects.values()) {
+      if (visual.root.visible) yield { root: visual.tower };
+    }
+    for (const visual of this.enemyObjects.values()) {
+      // The spawn shaft intentionally hides the rising character until it reaches the path.
+      if (visual.root.visible && !visual.entrance) yield { root: visual.body };
+    }
   }
 
   private clearEnemySupplyTint(visual: EnemyVisualBuild): void {

@@ -150,6 +150,13 @@ export const TUTORIAL_RANGE_LESSON = {
   blinkPeriodSec: 1.15,
 } as const;
 
+export const ACTOR_SEE_THROUGH = {
+  ditherPixelSize: 4,
+  ditherLowAlpha: 0.1,
+  depthBias: 0.0000002,
+  boundsPadding: 0.35,
+} as const;
+
 export const ENEMY_FLOAT = {
   phaseStep: Math.PI * (3 - Math.sqrt(5)),
   rollRateRatio: 0.73,

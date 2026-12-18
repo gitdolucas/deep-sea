@@ -1,13 +1,18 @@
 import { validateMapDocument } from "../game/map-validation.js";
 import { VIBRATION_PULSE } from "../game/combat-balance.js";
 import { ENEMY_TYPE_KEYS } from "../game/types.js";
+import { SEE_THROUGH_MAP_DOCUMENT } from "./actor-see-through-preview.js";
 import { loadSceneAssets } from "./scene-assets.js";
 import { mountVisualShowcaseLeva } from "./mount-visual-showcase-leva.js";
 import { SHOWCASE_MAP_DOCUMENT } from "./showcase-map-document.js";
 import { VisualShowcaseApp } from "./visual-showcase-app.js";
 import { loadVibrationLedgeWall } from "./vibration-ledge-preview.js";
 
-const issues = validateMapDocument(SHOWCASE_MAP_DOCUMENT);
+const params = new URLSearchParams(location.search);
+const focus = params.get("focus");
+const seeThroughTest = focus === "see-through";
+const doc = seeThroughTest ? SEE_THROUGH_MAP_DOCUMENT : SHOWCASE_MAP_DOCUMENT;
+const issues = validateMapDocument(doc);
 if (issues.length > 0) {
   console.error("Showcase map invalid:", issues);
 }
@@ -17,13 +22,36 @@ if (!mount) {
   throw new Error("Missing #showcaseMount");
 }
 
-const params = new URLSearchParams(location.search);
-const focus = params.get("focus");
 const ledgeTest = focus === "vibration-ledge";
 const ledgeHeight = params.get("height") === "2" ? 2 : 1;
 const sourceOnUpper = params.get("floor") === "upper";
 const focusVibrationZone = focus === "vibration-zone" || ledgeTest;
-if (focusVibrationZone) {
+if (seeThroughTest) {
+  const legend = document.querySelector(".showcase-legend");
+  if (legend) {
+    legend.querySelector("h1")!.textContent = "See-through · Live wave";
+    const [intro, fxNote] = legend.querySelectorAll("p");
+    intro!.textContent = "Dither reveals original models behind scenery. Drag to orbit. Scroll to zoom.";
+    fxNote?.remove();
+    const controls = document.createElement("nav");
+    controls.className = "showcase-ledge-controls";
+    for (const [id, text, pressed] of [
+      ["showcaseSeeThroughToggle", "See-through on", "true"],
+      ["showcaseSeeThroughPause", "Pause", "false"],
+      ["showcaseSeeThroughReset", "Reset view", undefined],
+    ] as const) {
+      const button = document.createElement("button");
+      button.id = id;
+      button.type = "button";
+      button.textContent = text;
+      button.disabled = true;
+      if (pressed !== undefined) button.setAttribute("aria-pressed", pressed);
+      controls.append(button);
+    }
+    legend.append(controls);
+  }
+  document.querySelector<HTMLElement>(".showcase-fx-tick")?.setAttribute("hidden", "");
+} else if (focusVibrationZone) {
   const legend = document.querySelector(".showcase-legend");
   const title = legend?.querySelector("h1");
   const [intro, fxNote] = legend?.querySelectorAll("p") ?? [];
@@ -48,10 +76,12 @@ if (focusVibrationZone) {
 }
 
 void (async () => {
-  const [assets, ledgeWall] = await Promise.all([
-    loadSceneAssets([], focusVibrationZone ? ["stoneclaw"] : ENEMY_TYPE_KEYS, [], false, focusVibrationZone ? ["stoneclaw"] : []),
-    ledgeTest ? loadVibrationLedgeWall() : undefined,
+  const [assets, wall] = await Promise.all([
+    loadSceneAssets(seeThroughTest ? doc.waves : [], focusVibrationZone ? ["stoneclaw"] : ENEMY_TYPE_KEYS,
+      doc.decorations, false, focusVibrationZone ? ["stoneclaw"] : []),
+    ledgeTest || seeThroughTest ? loadVibrationLedgeWall() : undefined,
   ]);
-  new VisualShowcaseApp(SHOWCASE_MAP_DOCUMENT, mount, ...assets, focusVibrationZone, ledgeWall, { height: ledgeHeight, sourceOnUpper });
+  new VisualShowcaseApp(doc, mount, ...assets, focusVibrationZone, ledgeTest ? wall : undefined,
+    { height: ledgeHeight, sourceOnUpper }, seeThroughTest ? wall : undefined);
 })();
-if (!focusVibrationZone) mountVisualShowcaseLeva();
+if (!seeThroughTest && !focusVibrationZone) mountVisualShowcaseLeva();

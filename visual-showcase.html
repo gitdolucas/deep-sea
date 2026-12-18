@@ -77,6 +77,25 @@
         text-decoration: underline;
         text-underline-offset: 3px;
       }
+      .showcase-ledge-controls button {
+        padding: 5px 9px;
+        color: #dce8f0;
+        font: inherit;
+        font-weight: 600;
+        background: rgba(62, 232, 255, 0.07);
+        border: 1px solid rgba(62, 232, 255, 0.25);
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .showcase-ledge-controls button[aria-pressed="true"] {
+        color: var(--abyss);
+        background: var(--bio);
+        border-color: var(--bio);
+      }
+      .showcase-ledge-controls button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
       .showcase-fx-tick {
         position: fixed;
         z-index: 2;

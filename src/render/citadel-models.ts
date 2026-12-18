@@ -78,6 +78,7 @@ function makeFallback(): THREE.Group {
 
 export type CitadelVisual = {
   root: THREE.Group;
+  readonly model?: THREE.Object3D;
   readonly stage: CitadelStage;
   setHealth(hp: number, maxHp: number): void;
   update(dt: number, holdFinalCollapse?: boolean): void;
@@ -173,6 +174,7 @@ export function buildCitadelVisual(doc: MapDocument, models?: CitadelModels): Ci
   showStage(citadelStage(doc.castle.hp, doc.castle.hp));
   return {
     root,
+    get model() { return activeModel; },
     get stage() { return active; },
     setHealth,
     update,
