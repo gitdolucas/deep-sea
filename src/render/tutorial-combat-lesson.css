@@ -4,14 +4,26 @@
   box-sizing: border-box;
   width: min(24rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
+  overflow: visible;
   margin: 0 auto;
   padding: 1rem 1.15rem;
-  border: 1px solid #986655;
+  border: 1px solid #ffe496;
   border-radius: var(--radius);
-  background: #0b1b29;
-  color: #eafaff;
+  background: var(--hud-surface-deep, rgba(13, 21, 22, .95));
+  color: #ffe496;
   box-shadow: 0 .6rem 2rem #020811b3;
   font-family: var(--font-ui);
+}
+
+.tutorial-combat-lesson::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 11px);
+  bottom: 100%;
+  width: 22px;
+  height: 19px;
+  background: #ffe496;
+  clip-path: polygon(50% 0, 100% 53%, 68% 53%, 68% 100%, 32% 100%, 32% 53%, 0 53%);
 }
 
 .tutorial-combat-lesson::backdrop {
@@ -34,8 +46,8 @@
 
 .tutorial-combat-lesson h2 {
   margin: 0 0 .35rem;
-  color: #ffbf9d;
-  font: 400 1.5rem / 1.1 var(--font-display);
+  color: #ffe496;
+  font: 700 1rem / 1.3 var(--font-ui);
 }
 
 .tutorial-combat-lesson p {
@@ -50,8 +62,8 @@
   padding: .45rem .95rem;
   border: 0;
   border-radius: var(--radius);
-  background: #ffbf9d;
-  color: #24130e;
+  background: #dfc18a;
+  color: #231b0b;
   font: inherit;
   font-weight: 750;
   cursor: pointer;
@@ -68,3 +80,145 @@
     width: min(21rem, 36vw);
   }
 }
+
+.tutorial-spell-hint {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 20px);
+  width: max-content;
+  max-width: min(15rem, calc(100vw - 32px));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 10px;
+  color: #ffe496;
+  background: rgba(13, 21, 22, .95);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px #0006;
+  font: 600 calc(var(--hud-scale, 1) * 0.82rem) / 1.3 var(--font-ui);
+  pointer-events: none;
+}
+.tutorial-spell-hint[hidden] { display: none; }
+.tutorial-spell-hint::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 16px;
+  width: 22px;
+  height: 19px;
+  background: currentColor;
+  clip-path: polygon(32% 0, 68% 0, 68% 47%, 100% 47%, 50% 100%, 0 47%, 32% 47%);
+}
+
+.hud-spells__panel .tutorial-spell-choice-hint,
+.tutorial-spell-used-hint,
+.tutorial-spell-target__hint {
+  color: #ffe496;
+  background: rgba(13, 21, 22, .95);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px #0006;
+  font: 600 calc(var(--hud-scale, 1) * 0.82rem) / 1.3 var(--font-ui);
+}
+
+.hud-spells__panel .tutorial-spell-choice-hint {
+  position: relative;
+  margin: 0 0 16px;
+  padding: 8px 10px;
+}
+
+.hud-spells__panel .tutorial-spell-choice-hint::after,
+.tutorial-spell-used-hint::after,
+.tutorial-spell-target__hint::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 16px;
+  width: 22px;
+  height: 19px;
+  background: #ffe496;
+  clip-path: polygon(32% 0, 68% 0, 68% 47%, 100% 47%, 50% 100%, 0 47%, 32% 47%);
+  pointer-events: none;
+}
+
+.hud-spells__choice.tutorial-spell-choice-target {
+  border-color: #ffe496;
+  outline: 2px solid #ffe496;
+  outline-offset: -2px;
+  opacity: 1;
+}
+
+.tutorial-spell-used-hint {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 20px);
+  left: 0;
+  width: min(15rem, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 8px 10px;
+  pointer-events: auto;
+}
+
+.tutorial-spell-used-hint p { margin: 0 0 8px; }
+.tutorial-spell-used-hint button {
+  display: block;
+  min-height: 36px;
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  color: #231b0b;
+  background: #dfc18a;
+  font: inherit;
+  cursor: pointer;
+}
+.tutorial-spell-used-hint button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.tutorial-spell-target {
+  position: fixed;
+  z-index: 13;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #ffe496;
+  border-radius: 50%;
+  background: #332c1666;
+  box-shadow: 0 0 0 1px #271f12;
+  pointer-events: none;
+}
+.tutorial-spell-target[hidden] { display: none; }
+.tutorial-spell-target__hint {
+  position: absolute;
+  bottom: calc(100% + 20px);
+  width: max-content;
+  max-width: min(15rem, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 8px 10px;
+}
+.tutorial-spell-target__hint::after { left: calc(var(--target-arrow-x) - 11px); }
+
+.tutorial-spell-lesson {
+  inset: auto;
+  margin: 0;
+}
+
+.tutorial-spell-lesson::before {
+  left: calc(var(--spell-lesson-arrow-x, 50%) - 11px);
+  top: 100%;
+  bottom: auto;
+  clip-path: polygon(32% 0, 68% 0, 68% 47%, 100% 47%, 50% 100%, 0 47%, 32% 47%);
+}
+
+#gameScreen:has(.tutorial-combat-lesson.tutorial-spell-lesson) :is(#gameHud, #gameplayTips) {
+  opacity: 1;
+  visibility: visible;
+}
+
+#gameScreen:has(.tutorial-spell-lesson[open]) #btnSpells {
+  color: #ffe496;
+  border-color: #ffe496;
+  outline: 2px solid #ffe496;
+}
+
+#gameScreen:has(.tutorial-spell-lesson[open]) .tutorial-spell-hint { display: none; }

@@ -279,10 +279,13 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, autoRet
         }),
       };
     } : undefined,
-    spellsEnabled: campaign && !tutorial,
+    spellsEnabled: campaign,
     returnToDescent: campaign,
     autoReturnOnVictory,
     fixedCombatStep: campaign || Boolean(builder) || doc.id === pilotMap?.id || hasCameraDemo,
+    onTutorialStunLessonContinue: tutorial && campaign && !hasSeenTutorialLesson("stun")
+      ? () => markTutorialLessonSeen("stun")
+      : undefined,
     onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialLesson("armor")
       ? () => markTutorialLessonSeen("armor")
       : undefined,

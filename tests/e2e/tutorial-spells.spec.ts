@@ -1,0 +1,149 @@
+import { expect, test, type Page } from "@playwright/test";
+import firstSpark from "../../tutorial/01-first-spark.json" with { type: "json" };
+import type { GameSession } from "../../src/game/game-session.js";
+
+declare global { interface Window { tutorialSpellTestGame: { session: GameSession } } }
+
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.describe.configure({ timeout: 90_000 });
+
+async function startFirstMission(page: Page) {
+  await page.goto("/tutorial/");
+  await page.evaluate(async (path) => {
+    const { GameApp } = await import(path);
+    const start = GameApp.prototype.start;
+    GameApp.prototype.start = function (this: { session: GameSession }, ...args: unknown[]) {
+      window.tutorialSpellTestGame = this;
+      return start.apply(this, args);
+    };
+  }, "/src/render/GameApp.ts");
+  await page.locator("#btnQuickDive").click();
+  await page.getByRole("button", { name: "Dive", exact: true }).click();
+  await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", firstSpark.id, { timeout: 40_000 });
+}
+
+test("guides Freeze and keeps combat running while another enemy enters the ice", async ({ page }) => {
+  await startFirstMission(page);
+  const spells = page.getByRole("button", { name: "Spells", exact: true });
+  await expect(spells).toBeHidden();
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
+  await page.locator("#sendWave").click();
+  const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
+  await expect(lesson).toBeVisible({ timeout: 25_000 });
+  await expect(lesson).toContainText("Freeze stops enemies");
+  await expect(page.locator("#gameHud")).toBeVisible();
+  await expect(spells).toBeVisible();
+  const arrowOffset = async () => {
+    const box = (await lesson.boundingBox())!;
+    const button = (await spells.boundingBox())!;
+    const arrowX = await lesson.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--spell-lesson-arrow-x")));
+    return Math.abs(box.x + arrowX - (button.x + button.width / 2));
+  };
+  await expect.poll(arrowOffset).toBeLessThan(2);
+  expect((await lesson.boundingBox())!.y).toBeLessThan((await spells.boundingBox())!.y);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(arrowOffset).toBeLessThan(2);
+  await lesson.getByRole("button", { name: "Continue" }).click();
+  await expect(lesson).toBeHidden();
+  await expect(spells).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#spellChoices")).toContainText("One free practice cast this mission");
+  const choices = page.locator("#spellOptions button");
+  await expect(choices).toHaveCount(1);
+  const freeze = page.getByRole("button", { name: "Aim Freeze" });
+  await expect(freeze).toContainText("Free practice cast");
+  await expect(freeze).toHaveClass(/tutorial-spell-choice-target/);
+  await expect(freeze).toBeFocused();
+  await expect(page.locator(".tutorial-spell-choice-hint")).toHaveText("Select Freeze to aim.");
+  await page.locator("#hudPause").click();
+  const enemyCount = await page.evaluate(() => {
+    const session = window.tutorialSpellTestGame.session;
+    for (let i = 0; i < 150 && session.getEnemies().size < 2; i++) session.tick(1 / 30);
+    return session.getEnemies().size;
+  });
+  expect(enemyCount).toBeGreaterThanOrEqual(2);
+  await freeze.press("Enter");
+  const target = page.locator(".tutorial-spell-target");
+  await expect(target).toBeVisible();
+  await expect(target).toContainText("Target this tile to cast Freeze.");
+  await expect(page.locator("#tutorialSpellTargetStatus")).toContainText("Use arrow keys and Enter to cast.");
+  const tile = (await target.boundingBox())!;
+  const center = [Number(await target.getAttribute("data-grid-x")), Number(await target.getAttribute("data-grid-z"))] as const;
+  const outsideIds = await page.evaluate(([x, z]) => [...window.tutorialSpellTestGame.session.getEnemies().values()]
+    .filter((enemy) => { const p = enemy.getGridPosition(); return (p[0] - x) ** 2 + (p[1] - z) ** 2 > 4; })
+    .map((enemy) => enemy.id), center);
+  expect(outsideIds.length).toBeGreaterThan(0);
+  const started = Date.now();
+  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
+  await expect(page.locator("#supplyCardStatus")).toHaveAttribute("data-aim", "valid");
+  await page.mouse.click(tile.x + tile.width / 2, tile.y + tile.height / 2);
+  const used = page.locator(".tutorial-spell-used-hint");
+  await expect(page.locator("#btnSpells")).toHaveText("Spell used");
+  await expect(target).toBeHidden();
+  await expect(page.locator("#hudPause")).toHaveAttribute("aria-pressed", "false");
+  await expect(used).toBeHidden();
+  await expect.poll(() => page.evaluate(({ ids, center: [x, z] }) => {
+    const session = window.tutorialSpellTestGame.session;
+    return !!session.getFrozenGround() && ids.some((id) => {
+      const enemy = session.getEnemies().get(id);
+      if (!enemy) return false;
+      const p = enemy.getGridPosition();
+      return (p[0] - x) ** 2 + (p[1] - z) ** 2 <= 4;
+    });
+  }, { ids: outsideIds, center }), { timeout: 2800 }).toBe(true);
+  await expect(used).toBeVisible({ timeout: 5000 });
+  expect(Date.now() - started).toBeGreaterThanOrEqual(2500);
+  await expect(used).toContainText("Only one spell can be used per mission.");
+  await used.getByRole("button", { name: "Got it" }).click();
+  await expect(used).toBeHidden();
+});
+
+test("temporarily releases tutorial slow motion during the spell demonstration", async ({ page }) => {
+  await page.route((url) => url.pathname === "/tutorial/01-first-spark.json", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `export default ${JSON.stringify({ ...firstSpark, tutorialObjectives: [
+      firstSpark.tutorialObjectives[0], { ...firstSpark.tutorialObjectives[1], wave: 1 }, firstSpark.tutorialObjectives[2],
+    ] })}`,
+  }));
+  await startFirstMission(page);
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
+  await page.locator("#sendWave").click();
+  const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
+  await expect(lesson).toBeVisible({ timeout: 30_000 });
+  await lesson.getByRole("button", { name: "Continue" }).click();
+  await expect(lesson).toBeHidden();
+  await expect(page.locator("#hudSpeed")).toHaveValue("0.15");
+  await page.getByRole("button", { name: "Aim Freeze" }).click();
+  const target = page.locator(".tutorial-spell-target");
+  await expect(target).toBeVisible();
+  const bounds = (await target.boundingBox())!;
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await expect(page.locator("#btnSpells")).toHaveText("Spell used");
+  await expect(page.locator("#hudSpeed")).toHaveValue("1");
+  await expect(page.locator(".tutorial-spell-used-hint")).toBeVisible({ timeout: 5000 });
+  await expect(page.locator("#hudSpeed")).toHaveValue("0.15");
+});
+
+test("explains the first actual Vibration Zone stun and resumes on Continue", async ({ page }) => {
+  await page.route((url) => url.pathname === "/tutorial/01-first-spark.json", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `export default ${JSON.stringify({ ...firstSpark,
+      availableDefenses: ["vibration_zone"],
+      defenses: [{ id: "gong", type: "vibration_zone", position: [2, 3], level: 1, targetMode: "first" }],
+      tutorialObjectives: [{ wave: 2, action: "upgrade", defense: "vibration_zone", position: [2, 3], level: 2 }],
+    })}`,
+  }));
+  await startFirstMission(page);
+  await page.locator("#sendWave").click();
+  const spell = page.getByRole("dialog", { name: "Spell unlocked" });
+  await expect(spell).toBeVisible({ timeout: 25_000 });
+  await spell.getByRole("button", { name: "Continue" }).click();
+  const stun = page.getByRole("dialog", { name: "Vibration stun" });
+  await expect(stun).toBeVisible({ timeout: 30_000 });
+  await expect(stun).toContainText("briefly stun enemies");
+  await expect(page.locator("#hudSpeed")).toHaveValue("0");
+  await stun.getByRole("button", { name: "Continue" }).click();
+  await expect(stun).toBeHidden();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaTutorialVibrationStunSeen"))).toBe("1");
+});

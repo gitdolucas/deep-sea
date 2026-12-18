@@ -5,6 +5,7 @@ import type { LevelEntry } from "./levels.js";
 const LESSON_STORAGE_KEYS = {
   armor: "deepSeaTutorialArmorLessonSeen",
   range: "deepSeaTutorialBlindSpotSeen",
+  stun: "deepSeaTutorialVibrationStunSeen",
 } as const;
 
 type TutorialLesson = keyof typeof LESSON_STORAGE_KEYS;

@@ -31,7 +31,7 @@
           "count": 4,
           "spawnId": "spawn_trench",
           "pathId": "path_bend",
-          "interval": 3.2,
+          "interval": 2.8,
           "delay": 0,
           "hpMultiplier": 0.8,
           "speedMultiplier": 1

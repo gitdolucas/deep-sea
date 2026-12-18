@@ -39,6 +39,8 @@ export class TutorialObjectivesUi {
   private readonly armory = document.getElementById("hudRightRail");
   private armoryTarget: HTMLButtonElement | null = null;
   private readonly marker = document.createElement("button");
+  private readonly callout = document.createElement("div");
+  private calloutTarget: HTMLElement | null = null;
   private readonly projected = new Vector3();
   private lastObjective: TutorialObjective | undefined;
 
@@ -83,6 +85,10 @@ export class TutorialObjectivesUi {
     this.marker.hidden = true;
     this.marker.addEventListener("click", selectTarget);
     document.getElementById("gameHud")?.append(this.marker);
+    this.callout.className = "tutorial-guide-callout";
+    this.callout.setAttribute("aria-hidden", "true");
+    this.callout.hidden = true;
+    document.getElementById("gameHud")?.append(this.callout);
   }
 
   sync(objective: TutorialObjective | undefined, state: GuideState | undefined, visible: boolean): void {
@@ -113,7 +119,9 @@ export class TutorialObjectivesUi {
     let hint = "";
     if (objective && state) {
       const action = !state.due ? `Prepare for wave ${objective.wave}`
-        : state.hasTower ? state.selected ? "Use the highlighted upgrade button" : "Select the marked defense"
+        : state.hasTower ? state.selected
+          ? `Upgrade ${ARMORY_DISPLAY_NAME[objective.defense]} to level ${objective.action === "upgrade" ? objective.level : 2}.`
+          : "Select the marked defense to upgrade it"
         : state.rotationRequired ? "Rotate 90° to reveal the marked tile"
         : state.placing ? "Build on the marked tile"
         : state.placingOther ? "Cancel placement to select the highlighted tower"
@@ -130,11 +138,21 @@ export class TutorialObjectivesUi {
     }
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.hint.hidden = !hint;
+    this.updateCalloutText();
+    this.calloutTarget = !visible || !objective || !state?.due || state.rotationRequired ? null
+      : state.hasTower ? state.selected
+        ? [...document.querySelectorAll<HTMLElement>(".tutorial-upgrade-target")].find((el) => el.getClientRects().length > 0) ?? null
+        : this.marker
+      : state.placing ? null
+      : state.placingOther ? document.getElementById("invCancel")
+      : state.armoryExpanded ? this.armoryTarget : document.getElementById("btnDefensesToggle");
+    this.positionCallout();
   }
 
   setRangeHint(hint: string): void {
     if (this.rangeHint.textContent !== hint) this.rangeHint.textContent = hint;
     this.rangeHint.hidden = !hint;
+    this.updateCalloutText();
   }
 
   setRotateHint(visible: boolean): void {
@@ -162,9 +180,38 @@ export class TutorialObjectivesUi {
     }
   }
 
+  private updateCalloutText(): void {
+    const text = [this.hint.textContent, this.rangeHint.hidden ? "" : this.rangeHint.textContent].filter(Boolean).join(" ");
+    if (this.callout.textContent !== text) this.callout.textContent = text;
+  }
+
+  private positionCallout(): void {
+    const target = this.calloutTarget;
+    if (!target || target.hidden || !target.getClientRects().length) {
+      this.callout.hidden = true;
+      return;
+    }
+    const rect = target.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0 || rect.bottom < 0 || rect.top > window.innerHeight) {
+      this.callout.hidden = true;
+      return;
+    }
+    this.callout.hidden = false;
+    const box = this.callout.getBoundingClientRect();
+    const gap = 20;
+    const above = rect.top >= box.height + gap + 8;
+    const left = Math.max(8, Math.min(window.innerWidth - box.width - 8, rect.left + rect.width / 2 - box.width / 2));
+    const top = above ? rect.top - box.height - gap : Math.min(window.innerHeight - box.height - 8, rect.bottom + gap);
+    this.callout.style.left = `${left}px`;
+    this.callout.style.top = `${Math.max(8, top)}px`;
+    this.callout.style.setProperty("--tutorial-arrow-x", `${Math.max(11, Math.min(box.width - 11, rect.left + rect.width / 2 - left))}px`);
+    this.callout.dataset.side = above ? "above" : "below";
+  }
+
   positionTarget(world: Vector3 | undefined, camera: Camera): void {
     if (!world) {
       this.marker.hidden = true;
+      this.positionCallout();
       return;
     }
     const p = this.projected.copy(world).project(camera);
@@ -173,6 +220,7 @@ export class TutorialObjectivesUi {
       this.marker.style.left = `${(p.x + 1) * 50}%`;
       this.marker.style.top = `${(1 - p.y) * 50}%`;
     }
+    this.positionCallout();
   }
 
   dispose(): void {
@@ -180,5 +228,6 @@ export class TutorialObjectivesUi {
     this.setRotateHint(false);
     this.panel.remove();
     this.marker.remove();
+    this.callout.remove();
   }
 }

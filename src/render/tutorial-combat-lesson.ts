@@ -9,6 +9,11 @@ const LESSON_COPY = {
     title: "Armor broken",
     description: "Armored enemies become enraged when their armor breaks. This one now moves faster.",
   },
+  stun: {
+    title: "Vibration stun",
+    description: "Vibration Zone pulses briefly stun enemies, giving your defenses more time to attack.",
+  },
+  spell: { title: "Spell unlocked", description: "" },
   range: {
     title: "Blind spot",
     description: "This enemy is within the laser’s radius. The pillar blocks the beam. Amber marks blind spots in the range preview.",
@@ -33,8 +38,9 @@ export class TutorialCombatLesson {
     private readonly camera: OrthographicCamera,
     private readonly mount: HTMLElement,
     private readonly reduceMotion: boolean,
-    kind: keyof typeof LESSON_COPY,
+    private readonly kind: keyof typeof LESSON_COPY,
     onContinue: () => void,
+    descriptionOverride?: string,
   ) {
     const copy = LESSON_COPY[kind];
     const id = `tutorial-${kind}-lesson`;
@@ -48,7 +54,7 @@ export class TutorialCombatLesson {
     title.textContent = copy.title;
     const description = document.createElement("p");
     description.id = `${id}-description`;
-    description.textContent = copy.description;
+    description.textContent = descriptionOverride ?? copy.description;
     const button = document.createElement("button");
     button.type = "button";
     button.autofocus = true;
@@ -104,6 +110,7 @@ export class TutorialCombatLesson {
       if (shot.elapsed === duration) {
         shot.phase = "paused";
         this.dialog.showModal();
+        this.positionSpellLesson();
       }
     } else if (shot.phase === "return") {
       const duration = TUTORIAL_ARMOR_LESSON.returnSec;
@@ -114,6 +121,7 @@ export class TutorialCombatLesson {
       }
       blend = 1 - MathUtils.smoothstep(shot.elapsed, 0, duration);
     }
+    if (shot.phase === "paused") this.positionSpellLesson();
     const camera = this.camera;
     const width = camera.right - camera.left;
     const height = camera.top - camera.bottom;
@@ -131,6 +139,20 @@ export class TutorialCombatLesson {
       camera.setViewOffset(1, 1, blend * dx * camera.zoom / width, -blend * dy * camera.zoom / height, 1, 1);
     }
     return true;
+  }
+
+  private positionSpellLesson(): void {
+    if (this.kind !== "spell" || !this.dialog.open) return;
+    const button = document.getElementById("btnSpells");
+    if (!button || !button.getClientRects().length) return;
+    const target = button.getBoundingClientRect();
+    const card = this.dialog.getBoundingClientRect();
+    if (!target.width || !target.height) return;
+    const left = Math.max(8, Math.min(window.innerWidth - card.width - 8, target.left + target.width / 2 - card.width / 2));
+    const top = Math.max(8, target.top - card.height - 20);
+    this.dialog.style.left = `${left}px`;
+    this.dialog.style.top = `${top}px`;
+    this.dialog.style.setProperty("--spell-lesson-arrow-x", `${Math.max(11, Math.min(card.width - 11, target.left + target.width / 2 - left))}px`);
   }
 
   dispose(): void {
