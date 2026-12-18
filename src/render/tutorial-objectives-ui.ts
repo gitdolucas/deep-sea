@@ -24,6 +24,7 @@ type GuideState = {
   selected: boolean;
   upgradeMarker: HTMLElement | null;
   coveredShells: number;
+  reserve?: { wave: number; shells: number };
 };
 
 export class TutorialObjectivesUi {
@@ -137,7 +138,8 @@ export class TutorialObjectivesUi {
         : state.placingOther ? "Cancel placement to select the highlighted tower"
         : state.armoryExpanded ? "Select the highlighted tower in the armory"
         : "Open Defenses and select the highlighted tower";
-      const credit = state.coveredShells > 0 ? ` · Tutorial covers ${state.coveredShells} shells` : "";
+      const reserve = state.reserve?.shells ? ` · ${state.reserve.shells} reserved for wave ${state.reserve.wave}` : "";
+      const credit = state.coveredShells > 0 ? ` · Tutorial covers ${state.coveredShells} shells${reserve}` : "";
       this.creditHint.textContent = credit ? credit.slice(3) : "";
       const status = state.slow ? " · Slow motion" : "";
       hint = action + credit + status;

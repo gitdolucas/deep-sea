@@ -56,6 +56,7 @@ export class PlacementHud {
     feedback: PlacementFeedback,
     anchor: Vector3 | null,
     camera: Camera,
+    reserve?: { wave: number; shells: number },
   ): void {
     this.dock.hidden = false;
     if (this.type !== type) {
@@ -68,7 +69,8 @@ export class PlacementHud {
     const price = `${cost} shells`;
     if (this.cost.textContent !== price) this.cost.textContent = price;
     this.credit.hidden = credit <= 0;
-    const creditNote = credit > 0 ? `Tutorial covers ${credit} shells on the marked tile.` : "";
+    const reserveNote = reserve?.shells ? ` ${reserve.shells} reserved for wave ${reserve.wave}.` : "";
+    const creditNote = credit > 0 ? `Tutorial covers ${credit} shells on the marked tile.${reserveNote}` : "";
     if (this.credit.textContent !== creditNote) this.credit.textContent = creditNote;
 
     if (this.dock.dataset.placementState !== feedback.state) this.dock.dataset.placementState = feedback.state;

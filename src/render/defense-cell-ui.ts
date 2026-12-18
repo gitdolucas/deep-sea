@@ -40,6 +40,7 @@ type DefenseCellActions = {
 type TowerActionCosts = {
   upgradeCost: number | null;
   upgradeLocked: boolean;
+  upgradeBudgetReserve?: { wave: number; shells: number };
   shells: number;
   refund: number;
 };
@@ -187,20 +188,24 @@ export class DefenseCellUi {
       return;
     }
 
-    const { upgradeCost: cost, upgradeLocked, shells, refund } = costs;
+    const { upgradeCost: cost, upgradeLocked, upgradeBudgetReserve, shells, refund } = costs;
     this.actions.dataset.defenseId = snap.id;
-    const upgradeLabel = cost === null ? "Max level" : `L${snap.level + 1} · ${cost} shells`;
+    const upgradeLabel = cost === null ? "Max level" : upgradeBudgetReserve
+      ? `${upgradeBudgetReserve.shells} reserved · W${upgradeBudgetReserve.wave}`
+      : `L${snap.level + 1} · ${cost} shells`;
     const upgradeTitle = cost === null
       ? "Maximum level reached"
       : upgradeLocked
         ? `Upgrade to level ${snap.level + 1} · Locked by tutorial objectives`
-        : `Upgrade to level ${snap.level + 1} · ${cost} shells${shells < cost ? ` · Need ${cost - shells} more` : ""}`;
+        : upgradeBudgetReserve
+          ? `Upgrade to level ${snap.level + 1} · ${upgradeBudgetReserve.shells} shells reserved for wave ${upgradeBudgetReserve.wave}`
+          : `Upgrade to level ${snap.level + 1} · ${cost} shells${shells < cost ? ` · Need ${cost - shells} more` : ""}`;
     if (this.upgradeLabel.textContent !== upgradeLabel) this.upgradeLabel.textContent = upgradeLabel;
     if (this.upgrade.title !== upgradeTitle) {
       this.upgrade.title = upgradeTitle;
       this.upgrade.setAttribute("aria-label", upgradeTitle);
     }
-    this.upgrade.disabled = cost === null || upgradeLocked || shells < cost;
+    this.upgrade.disabled = cost === null || upgradeLocked || !!upgradeBudgetReserve || shells < cost;
     this.upgrade.classList.toggle("tutorial-upgrade-locked", upgradeLocked);
 
     const refundLabel = `+${refund} shells`;

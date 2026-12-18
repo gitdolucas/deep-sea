@@ -2297,6 +2297,8 @@ export class GameApp {
     const baseCost = buildCostL1(type);
     const cost = priceTarget ? this.session.getDefenseBuildCost(type, priceTarget) : baseCost;
     const shortfall = Math.max(0, cost - this.session.economy.getShells());
+    const reserve = this.session.getTutorialShellReserve();
+    const creditReserve = baseCost > cost ? reserve : undefined;
 
     if (!pos) {
       this.hidePlacementPreview();
@@ -2307,19 +2309,21 @@ export class GameApp {
           : shortfall > 0
             ? { state: "blocked", text: `Need ${shortfall} more shells` }
             : { state: "ready", text: "Hover or hold a tile to preview." };
-      this.placementHud?.sync(type, cost, baseCost - cost, feedback, null, this.camera);
+      this.placementHud?.sync(type, cost, baseCost - cost, feedback, null, this.camera, creditReserve);
       return;
     }
 
     const block = this.session.getDefensePlacementBlockReason(type, pos);
-    const allowed = !rotating && block === null && shortfall === 0;
+    const budgetLocked = !block && this.session.isTutorialBuildBudgetLocked(type, pos);
+    const allowed = !rotating && block === null && shortfall === 0 && !budgetLocked;
     const feedback: PlacementFeedback = rotating ? { state: "blocked", text: "Rotate 90° to place Arc Spine." } : allowed
       ? { state: "valid", text: "Valid placement" }
-      : { state: "blocked", text: block ? PLACEMENT_BLOCK_TEXT[block] : `Need ${shortfall} more shells` };
+      : { state: "blocked", text: block ? PLACEMENT_BLOCK_TEXT[block] : budgetLocked && reserve
+        ? `${reserve.shells} shells reserved for wave ${reserve.wave}.` : `Need ${shortfall} more shells` };
 
     this.applyPlacementPreviewVisuals(type, pos, block === null, block === null || block === "route", allowed);
     this.placementHud?.sync(type, cost, baseCost - cost, feedback,
-      worldFromGrid(...pos, this.doc, MAP_TILE_SURFACE_Y + 0.45), this.camera);
+      worldFromGrid(...pos, this.doc, MAP_TILE_SURFACE_Y + 0.45), this.camera, creditReserve);
   }
 
   private hidePlacementPreview(): void {
@@ -3074,6 +3078,8 @@ export class GameApp {
     const shells = this.session.economy.getShells();
     const upCost = this.session.getDefenseUpgradeCost(snap);
     const upgradeLocked = upCost !== null && this.session.isTutorialUpgradeLocked(snap);
+    const upgradeBudgetLocked = upCost !== null && this.session.isTutorialUpgradeBudgetLocked(snap);
+    const reserve = this.session.getTutorialShellReserve();
     const normalUpCost = DefenseController.upgradeShellCost(snap.level, buildCostL1(snap.type));
     const hintEl = document.getElementById("defenseDetailUpgradeHint");
     const compareEl = document.getElementById("defenseDetailUpgradeCompare");
@@ -3095,7 +3101,7 @@ export class GameApp {
       } else {
         maxEl.hidden = true;
         const nextLv = (snap.level + 1) as DefenseLevel;
-        btnUp.disabled = !playing || upgradeLocked || shells < upCost;
+        btnUp.disabled = !playing || upgradeLocked || upgradeBudgetLocked || shells < upCost;
         btnUp.setAttribute(
           "aria-describedby",
           "defenseDetailUpgradeHint defenseDetailUpgradeCompare",
@@ -3120,6 +3126,10 @@ export class GameApp {
             hintEl.hidden = false;
             hintEl.classList.remove("defense-detail-drawer__upgrade-hint--short");
             hintEl.textContent = "Upgrade locked by tutorial objectives.";
+          } else if (upgradeBudgetLocked && reserve) {
+            hintEl.hidden = false;
+            hintEl.classList.remove("defense-detail-drawer__upgrade-hint--short");
+            hintEl.textContent = `${reserve.shells} shells reserved for tutorial wave ${reserve.wave}.`;
           } else if (shells < upCost) {
             hintEl.hidden = false;
             hintEl.classList.add("defense-detail-drawer__upgrade-hint--short");
@@ -3131,7 +3141,7 @@ export class GameApp {
             );
             const credit = (normalUpCost ?? upCost) - upCost;
             hintEl.textContent = credit > 0
-              ? `Tutorial covers ${credit} shells for this upgrade.`
+              ? `Tutorial covers ${credit} shells for this upgrade.${reserve?.shells ? ` ${reserve.shells} reserved for wave ${reserve.wave}.` : ""}`
               : `You have ${shells} shells.`;
           }
         } else {
@@ -3234,10 +3244,11 @@ export class GameApp {
     this.syncTideheartBonusesUi(snap?.type === "tideheart_laser" ? snap.id : null);
     const shells = this.session.economy.getShells();
     const variant = snap ? this.defenseObjects.get(snap.id)?.tower.userData.defenseVariant : undefined;
+    const reserve = this.session.getTutorialShellReserve();
     const key =
       snap === null
         ? `closed:${playing}`
-        : `${snap.id}:${snap.level}:${snap.targetMode}:${shells}:${this.session.getDefenseUpgradeCost(snap)}:${this.session.isTutorialUpgradeLocked(snap)}:${this.session.getDefenseSalvageValue(snap)}:${variant ?? ""}`;
+        : `${snap.id}:${snap.level}:${snap.targetMode}:${shells}:${this.session.getDefenseUpgradeCost(snap)}:${this.session.isTutorialUpgradeLocked(snap)}:${this.session.isTutorialUpgradeBudgetLocked(snap)}:${reserve?.wave}:${reserve?.shells}:${this.session.getDefenseSalvageValue(snap)}:${variant ?? ""}`;
     if (key === this.defenseDrawerUiCache) return;
     this.defenseDrawerUiCache = key;
     this.syncDefenseDetailDrawerDom(snap);
@@ -3506,7 +3517,8 @@ export class GameApp {
     if (this.placementType === null) return false;
     if (!this.canPlaceTower(gx, gz)) return false;
     const cost = this.session.getDefenseBuildCost(this.placementType, [gx, gz]);
-    return this.session.economy.getShells() >= cost;
+    return this.session.economy.getShells() >= cost &&
+      !this.session.isTutorialBuildBudgetLocked(this.placementType, [gx, gz]);
   }
 
   private setPointerNDC(e: PointerEvent): void {
@@ -4035,6 +4047,7 @@ export class GameApp {
       selected,
       upgradeMarker: tower && !selected ? this.defenseCellUi.getTutorialUpgradeMarker(tower.id) : null,
       coveredShells: actionCost - payable,
+      reserve: actionCost > payable ? this.session.getTutorialShellReserve() : undefined,
     } : undefined, visible);
     this.defenseCellUi.setTutorialUpgradeMarker(!guideBlocked && tower && !selected ? tower.id : undefined);
     this.defenseCellUi.setTutorialUpgradeHighlighted(selected && !guideBlocked);
@@ -4094,6 +4107,7 @@ export class GameApp {
     const shells = this.session.economy.getShells();
     const selectedType = this.placementType;
     const buildTarget = this.session.getTutorialBuildTarget();
+    const reserve = this.session.getTutorialShellReserve();
 
     for (const type of this.armoryCards) {
       const cost = buildCostL1(type);
@@ -4104,7 +4118,12 @@ export class GameApp {
       const canAfford = shells >= guidedCost;
       const tutorialLocked = this.session.getDueTutorialObjective() !== undefined && buildTarget?.defense !== type;
       const missionLocked = !this.armoryDefenses.includes(type);
-      const locked = tutorialLocked || missionLocked;
+      const optionalBudgetLocked = !buildTarget && this.session.isTutorialBuildBudgetLocked(type, [-1, -1]);
+      const plannedBuildAvailable = optionalBudgetLocked && this.session.tutorial?.objectives.some((objective) =>
+        objective.action === "build" && objective.defense === type && !this.session.tutorial!.isDone(objective) &&
+        this.session.canPlaceDefense(type, objective.position) && !this.session.isTutorialBuildBudgetLocked(type, objective.position));
+      const budgetLocked = optionalBudgetLocked && !plannedBuildAvailable;
+      const locked = tutorialLocked || missionLocked || budgetLocked;
       const selected = selectedType === type;
       const card = document.querySelector<HTMLButtonElement>(`[data-defense-card="${type}"]`);
       if (!card) continue;
@@ -4118,8 +4137,12 @@ export class GameApp {
         statusText = "Unavailable in this mission's armory";
       } else if (tutorialLocked) {
         statusText = "Unavailable for this tutorial objective";
+      } else if (budgetLocked && reserve) {
+        statusText = `${reserve.shells} shells reserved for tutorial wave ${reserve.wave}`;
+      } else if (optionalBudgetLocked && plannedBuildAvailable && reserve) {
+        statusText = `Place a planned defense; ${reserve.shells} shells reserved for wave ${reserve.wave}`;
       } else if (credit > 0) {
-        statusText = `Tutorial covers ${credit} shells on the marked tile`;
+        statusText = `Tutorial covers ${credit} shells on the marked tile${reserve?.shells ? `; ${reserve.shells} reserved for wave ${reserve.wave}` : ""}`;
       } else if (!canAfford) {
         statusText = `Need ${guidedCost - shells} more shells`;
       } else if (selected) {
@@ -4147,7 +4170,7 @@ export class GameApp {
       const costText = String(guidedCost);
       if (costLabel && costLabel.textContent !== costText) costLabel.textContent = costText;
       if (shortfall) {
-        const note = !playing ? "" : locked ? "Locked" : !canAfford ? `+${guidedCost - shells} needed` : "";
+        const note = !playing ? "" : budgetLocked && reserve ? `Reserved for wave ${reserve.wave}` : locked ? "Locked" : !canAfford ? `+${guidedCost - shells} needed` : "";
         if (shortfall.textContent !== note) shortfall.textContent = note;
         shortfall.hidden = !note;
       }
@@ -5478,9 +5501,11 @@ export class GameApp {
       if (!visual) continue;
       const cost = this.session.getDefenseUpgradeCost(snap);
       const locked = cost !== null && this.session.isTutorialUpgradeLocked(snap);
+      const budgetLocked = cost !== null && this.session.isTutorialUpgradeBudgetLocked(snap);
+      const reserve = budgetLocked ? this.session.getTutorialShellReserve() : undefined;
       const position = visual.root.position;
       const topY = position.y + visual.bar.group.position.y;
-      this.defenseCellUi.syncUpgradeMarker(snap, showUpgradeMarkers && !locked && cost !== null && shells >= cost, position, topY, this.camera);
+      this.defenseCellUi.syncUpgradeMarker(snap, showUpgradeMarkers && !locked && !budgetLocked && cost !== null && shells >= cost, position, topY, this.camera);
       if (snap.id === this.selectedDefenseId) {
         selectedFound = true;
         const anchor = this.defenseActionsAnchor.copy(position);
@@ -5488,6 +5513,7 @@ export class GameApp {
         this.defenseCellUi.syncActions(snap, {
           upgradeCost: cost,
           upgradeLocked: locked,
+          upgradeBudgetReserve: reserve,
           shells,
           refund: this.session.getDefenseSalvageValue(snap),
         }, anchor, this.camera);

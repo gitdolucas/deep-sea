@@ -41,17 +41,20 @@ describe("guided tutorial missions", () => {
       expect(session.waveDirector.getWaveIndex()).toBe(index);
       for (const objective of doc.tutorialObjectives!.filter((step) => step.wave === wave.wave)) {
         expect(session.tutorial?.next).toBe(objective);
+        const before = session.economy.getShells();
+        const reserve = session.getTutorialShellReserve()?.shells ?? 0;
         if (objective.action === "build") {
           const id = `guided_${session.map.getDefenses().length}`;
-          expect(session.getDefenseBuildCost(objective.defense, objective.position))
-            .toBe(Math.min(buildCostL1(objective.defense), session.economy.getShells()));
+          expect(session.getDefenseBuildCost(objective.defense, objective.position)).toBeLessThanOrEqual(buildCostL1(objective.defense));
           expect(session.tryPurchaseDefenseL1(objective.defense, id, objective.position)).toBe(true);
         } else {
           const defense = session.map.getDefenseAt(objective.position);
-          expect(session.getDefenseUpgradeCost(defense!))
-            .toBe(Math.min(DefenseController.upgradeShellCost(defense!.level, buildCostL1(objective.defense))!, session.economy.getShells()));
+          expect(session.getDefenseUpgradeCost(defense!)).toBeLessThanOrEqual(
+            DefenseController.upgradeShellCost(defense!.level, buildCostL1(objective.defense))!,
+          );
           expect(session.tryUpgradeDefense(defense!.id)).toBe(true);
         }
+        expect(session.economy.getShells()).toBeGreaterThanOrEqual(Math.min(before, reserve));
       }
       // Later maps leave reinforcement choices to the player after the guided action.
       for (const extra of (REINFORCEMENTS[doc.id] ?? []).filter((step) => step.wave === wave.wave)) {
@@ -119,14 +122,14 @@ describe("guided tutorial missions", () => {
     };
     const session = new GameSession(doc);
     expect(session.economy.getShells()).toBe(14);
-    expect(session.getDefenseBuildCost("arc_spine", [6, 3])).toBe(14);
+    expect(session.getDefenseBuildCost("arc_spine", [6, 3])).toBe(0);
     expect(session.tryPurchaseArcSpineL1("elsewhere", [2, 1])).toBe(false);
     expect(session.tryPurchaseArcSpineL1("early", [8, 6])).toBe(false);
     expect(session.tryPurchaseArcSpineL1("guided", [6, 3])).toBe(true);
-    expect(session.economy.getShells()).toBe(0);
+    expect(session.economy.getShells()).toBe(14);
     expect(session.economy.getTotalShellsEarned()).toBe(0);
     expect(session.trySalvageDefense("guided")).toBe(true);
-    expect(session.economy.getShells()).toBe(7);
+    expect(session.economy.getShells()).toBe(14);
     expect(session.tryPurchaseArcSpineL1("replacement", [6, 3])).toBe(false);
   });
 

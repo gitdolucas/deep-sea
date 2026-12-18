@@ -182,7 +182,7 @@ test("later tutorial spells do not repeat the single-use notice", async ({ page 
   await expect(page.locator(".tutorial-spell-used-hint")).toBeHidden();
 });
 
-test("introduces Citadel Repair without opening an unavailable spell", async ({ page }) => {
+test("introduces Citadel Repair only after the Citadel is hit", async ({ page }) => {
   const laterId = "tutorial_06_citadel_crossroads";
   const wave = firstSpark.waves[0]!;
   await page.route((url) => url.pathname === "/tutorial/01-first-spark.json", (route) => route.fulfill({
@@ -190,20 +190,21 @@ test("introduces Citadel Repair without opening an unavailable spell", async ({ 
     body: `export default ${JSON.stringify({ ...firstSpark, id: laterId,
       defenses: [{ id: "prebuilt", type: "arc_spine", position: [6, 3], level: 1, targetMode: "first" }],
       tutorialObjectives: [{ wave: 3, action: "upgrade", defense: "arc_spine", position: [6, 3], level: 2 }],
-      waves: [{ ...wave, wave: 2 }],
+      waves: [{ ...wave, wave: 1 }],
     })}`,
   }));
   await startFirstMission(page, laterId);
   await page.locator("#sendWave").click();
   const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
-  await expect(lesson).toBeVisible({ timeout: 25_000 });
-  await expect(lesson).toContainText("Citadel Repair restores health");
+  await expect.poll(() => page.evaluate(() => window.tutorialSpellTestGame.session.waveDirector.getPhase())).toBe("active");
+  await expect(lesson).toBeHidden();
+  await expect(page.locator("#btnSpells")).toBeHidden();
+  await page.evaluate(() => window.tutorialSpellTestGame.session.castle.applyDamage(3));
+  await expect(lesson).toBeVisible({ timeout: 40_000 });
+  await expect(lesson).toContainText("The Citadel was hit");
   await lesson.getByRole("button", { name: "Continue" }).click();
   await expect(lesson).toBeHidden();
-  await expect(page.locator("#spellPanel")).toBeHidden();
-  await page.evaluate(() => window.tutorialSpellTestGame.session.castle.applyDamage(3));
-  await expect(page.locator(".tutorial-spell-hint")).toContainText("The Citadel is damaged");
-  await page.getByRole("button", { name: "Spells", exact: true }).click();
+  await expect(page.locator("#spellPanel")).toBeVisible();
   const repair = page.getByRole("button", { name: "Use Citadel Repair" });
   await expect(repair).toBeEnabled();
   await repair.click();
