@@ -1,4 +1,4 @@
-# Bubble Shotgun
+# Bubble Machine Gun
 
 **Type:** AOE / Sequential Burst
 **Best Against:** Stoneclaw
@@ -11,9 +11,9 @@ Ten pressurized bubbles fire sequentially along one route. Each burst tracks ene
 
 | Level | Visual                          | Shots  | Behavior                                |
 |-------|----------------------------------|--------|-----------------------------------------|
-| L1    | Small coral nozzle               | 10 bubbles | 15 damage per bubble               |
-| L2    | Wider barrel, barnacle details   | 10 bubbles | 30 damage per bubble               |
-| L3    | Multi-barrel cannon, glowing     | 10 bubbles | 49 damage and 15 splash per bubble |
+| L1    | Small coral nozzle               | 10 bubbles | 9 damage per bubble               |
+| L2    | Wider barrel, barnacle details   | 10 bubbles | 19 damage per bubble               |
+| L3    | Multi-barrel cannon, glowing     | 10 bubbles | 31 damage and 9 splash per bubble |
 
 ## Totem base (grid pedestal)
 

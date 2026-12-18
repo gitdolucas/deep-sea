@@ -43,12 +43,12 @@ describe("guided tutorial missions", () => {
         if (objective.action === "build") {
           const id = `guided_${session.map.getDefenses().length}`;
           expect(session.getDefenseBuildCost(objective.defense, objective.position))
-            .toBe(buildCostL1(objective.defense));
+            .toBe(Math.min(buildCostL1(objective.defense), session.economy.getShells()));
           expect(session.tryPurchaseDefenseL1(objective.defense, id, objective.position)).toBe(true);
         } else {
           const defense = session.map.getDefenseAt(objective.position);
           expect(session.getDefenseUpgradeCost(defense!))
-            .toBe(DefenseController.upgradeShellCost(defense!.level, buildCostL1(objective.defense)));
+            .toBe(Math.min(DefenseController.upgradeShellCost(defense!.level, buildCostL1(objective.defense))!, session.economy.getShells()));
           expect(session.tryUpgradeDefense(defense!.id)).toBe(true);
         }
       }

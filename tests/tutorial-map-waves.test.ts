@@ -95,7 +95,7 @@ describe("Bubble Narrows", () => {
     readFileSync(join(__dirname, "../tutorial/03-bubble-narrows.json"), "utf8"),
   ) as MapDocument;
 
-  it("unlocks Bubble Shotgun and introduces Razoreels in the second wave", () => {
+  it("unlocks Bubble Machine Gun and introduces Razoreels in the second wave", () => {
     expect(validateMapDocument(doc)).toEqual([]);
     expect(doc.availableDefenses).toEqual(["arc_spine", "bubble_shotgun"]);
     expect(doc.defenses).toEqual([]);
@@ -186,7 +186,7 @@ describe("Resonant Bend", () => {
     }
 
     assert(eel, "The Razoreel never entered combat");
-    expect(healthAtShot).toEqual([[50, 50], [20, 50], [0, 40]]);
+    expect(healthAtShot).toEqual([[50, 50], [31, 50], [12, 50], [0, 43], [0, 24]]);
     expect(eel.isAlive()).toBe(false);
     expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
   });

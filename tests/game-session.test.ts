@@ -261,7 +261,7 @@ describe("GameSession", () => {
     }
   });
 
-  it("points the Bubble Shotgun along the volley and tracks its target during cooldown", () => {
+  it("points the Bubble Machine Gun along the volley and tracks its target during cooldown", () => {
     const doc = combatMap();
     doc.defenses[0]!.type = "bubble_shotgun";
     const session = new GameSession(doc, undefined, {}, "spread");
@@ -370,14 +370,14 @@ describe("GameSession", () => {
     expect(combatSession(doc).getMatchStats()).toMatchObject({ shellsSpent: 0, defensesBuilt: 0, upgrades: 0 });
   });
 
-  it("can place other defense types at their L1 shell cost", () => {
+  it("charges 64 shells to place a Bubble Machine Gun", () => {
     const doc = combatMap();
     doc.defenses = [];
     const session = combatSession(doc);
-    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "b1", [2, 2])).toBe(
-      true,
-    );
-    expect(session.economy.getShells()).toBe(50 - 32);
+    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "b1", [2, 2])).toBe(false);
+    session.economy.earn(14);
+    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "b1", [2, 2])).toBe(true);
+    expect(session.economy.getShells()).toBe(0);
     const d = session.map.getDefenses()[0];
     expect(d?.type).toBe("bubble_shotgun");
     expect(d?.level).toBe(1);
@@ -430,7 +430,7 @@ describe("GameSession", () => {
     expect(spawns[0]!.from).toEqual([0, 0]);
   });
 
-  it("bubble shotgun does not spawn projectiles when no enemy is in attack range", () => {
+  it("bubble machine gun does not spawn projectiles when no enemy is in attack range", () => {
     const doc = combatMap();
     doc.spawnPoints = [{ id: "far", position: [10, 0], pathIds: ["p_far"] }];
     doc.paths = [
