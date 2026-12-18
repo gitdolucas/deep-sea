@@ -6,6 +6,7 @@ import { analyzeMapStrategyHints } from "../src/game/map-strategy-hints.js";
 import type { MapDocument } from "../src/game/map-types.js";
 import { terrainGroundBarrier, terrainHeightAt, terrainHeightBounds } from "../src/game/map-terrain.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
+import { SUPPLY_CARDS } from "../src/game/supply-cards.js";
 import type { DefenseLevel, DefenseTypeKey, GridPos, TargetMode } from "../src/game/types.js";
 import { missionDepths } from "../src/render/descent-data.js";
 import { CAMPAIGNS, HARD_LEVELS, NIGHTMARE_LEVELS, NORMAL_LEVELS, campaignForDifficulty } from "../src/render/levels.js";
@@ -15,7 +16,9 @@ import normalBuilds from "./fixtures/normal-builds.json" with { type: "json" };
 import hardBuilds from "./fixtures/hard-builds.json" with { type: "json" };
 
 type Build = readonly [DefenseTypeKey, number, number, DefenseLevel, TargetMode?];
-const referenceBuilds = builds as unknown as Readonly<Record<string, readonly (readonly Build[])[]>>;
+type DefenseBoost = readonly ["defenseBoost", x: number, z: number, expectedUpgrades: number];
+type CampaignAction = Build | DefenseBoost;
+const referenceBuilds = builds as unknown as Readonly<Record<string, readonly (readonly CampaignAction[])[]>>;
 const normalReferenceBuilds = normalBuilds as unknown as typeof referenceBuilds;
 const hardReferenceBuilds = hardBuilds as unknown as typeof referenceBuilds;
 const STEP_SEC = 1 / 30;
@@ -30,12 +33,23 @@ function expectContinuousRoutes(doc: MapDocument): void {
   }
 }
 
-function replay(doc: MapDocument, plan: readonly (readonly Build[])[], startEarly: boolean) {
+function replay(doc: MapDocument, plan: readonly (readonly CampaignAction[])[], startEarly: boolean) {
   const session = new GameSession(doc);
   for (const wave of doc.waves) {
     if (session.getOutcome() !== "playing") break;
-    const buys = plan[wave.wave - 1] ?? [];
-    for (const [type, x, z, level, target = "first"] of buys) {
+    const actions = plan[wave.wave - 1] ?? [];
+    for (const action of actions) {
+      if (action[0] === "defenseBoost") {
+        const [, x, z, expectedUpgrades] = action;
+        const shellsBefore = session.economy.getShells();
+        expect(session.hasCastSpell()).toBe(false);
+        expect(session.tryCastSpell("defenseBoost", [x, z]), `wave ${wave.wave}, Defense Boost at ${x},${z}`).toBe(expectedUpgrades);
+        expect(session.economy.getShells()).toBe(shellsBefore - SUPPLY_CARDS.defenseBoost.castCost);
+        expect(session.hasCastSpell()).toBe(true);
+        continue;
+      }
+
+      const [type, x, z, level, target = "first"] = action;
       const id = `defense_${x}_${z}`;
       const position: GridPos = [x, z];
       const applied = level === 1
