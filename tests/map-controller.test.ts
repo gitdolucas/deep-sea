@@ -97,6 +97,9 @@ describe("MapController", () => {
       expect(m.isLegalTowerTile([3, 0])).toBe(true);
       expect(m.isLegalTowerTile([0, 0])).toBe(false);
       expect(m.isLegalTowerTile([2, 1])).toBe(false);
+      expect(m.getTowerTileBlockReason([2, 1])).toBe("route");
+      expect(m.getTowerTileBlockReason([-1, 0])).toBe("outside");
+      expect(m.getTowerTileBlockReason([1, 1])).toBeNull();
     });
 
     it("isLegalTowerTile is false on citadel footprint", () => {

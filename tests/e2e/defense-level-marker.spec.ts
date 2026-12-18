@@ -109,28 +109,28 @@ test("level marker only takes priority over its own defense model", async ({ pag
       });
 
       scene.remove(marker, aboveMarker);
-      const alwaysVisible = new DefenseLevelMarker(3, makeActor(0xff0000), true);
+      const turnedMarker = new DefenseLevelMarker(3, makeActor(0xff0000));
       const axis = new THREE.Vector3(0, 1, 0);
       const screenCorner = (yaw: number) => {
-        alwaysVisible.setViewYaw(yaw);
+        turnedMarker.setViewYaw(yaw);
         camera.position.copy(towardCamera).applyAxisAngle(axis, yaw);
         camera.lookAt(0, 0, 0);
         camera.updateMatrixWorld();
-        return alwaysVisible.children[1]!.getWorldPosition(new THREE.Vector3()).project(camera).toArray();
+        return turnedMarker.children[1]!.getWorldPosition(new THREE.Vector3()).project(camera).toArray();
       };
       const corners = [screenCorner(0), screenCorner(Math.PI / 2)];
-      const panel = alwaysVisible.children[1]!.getWorldPosition(new THREE.Vector3());
+      const panel = turnedMarker.children[1]!.getWorldPosition(new THREE.Vector3());
       const turnedDirection = towardCamera.clone().applyAxisAngle(axis, Math.PI / 2);
       const foreground = makeActor(0xff0000);
       foreground.position.copy(panel).addScaledVector(turnedDirection, 0.25);
       camera.position.copy(panel).add(turnedDirection);
       camera.lookAt(panel);
-      scene.add(alwaysVisible, foreground);
-      const protectedPlate = pixel();
+      scene.add(turnedMarker, foreground);
+      const blockedPlate = pixel();
 
       return {
         alone, ownTower, ownSprite, nearbyTowerInFront, nearbyTowerBehind,
-        foregroundMob, neighborBar, ownShot, levelOne, paired, corners, protectedPlate,
+        foregroundMob, neighborBar, ownShot, levelOne, paired, corners, blockedPlate,
       };
     } finally {
       renderer.dispose();
@@ -148,5 +148,5 @@ test("level marker only takes priority over its own defense model", async ({ pag
   expect(pixels.paired).toEqual([pixels.levelOne, pixels.alone]);
   expect(pixels.corners[1]![0]).toBeCloseTo(pixels.corners[0]![0]!);
   expect(pixels.corners[1]![1]).toBeCloseTo(pixels.corners[0]![1]!);
-  expect(pixels.protectedPlate[1]).toBeGreaterThan(210);
+  expect(pixels.blockedPlate).toEqual([255, 0, 0, 255]);
 });

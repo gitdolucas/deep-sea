@@ -10,8 +10,8 @@ import { addRouteCoverage, ArcBlockedHopsPreview } from "./route-coverage-previe
 import type { TutorialObjective } from "../game/tutorial-objectives.js";
 import type { EnemyKill, KillShellPop } from "../game/kill-shell-pop.js";
 import { GameSession, type DefenseAction, type GameOutcome, type MatchStats } from "../game/game-session.js";
-import { AREA_SUPPLY_RADIUS_TILES, isInSupplyArea, type AreaSupplyCardId, type SupplyCardId, type SupplyCardImpact } from "../game/supply-cards.js";
-import type { CampaignSupplies, MissionShellReward } from "./campaign-supplies.js";
+import { AREA_SUPPLY_RADIUS_TILES, isInSupplyArea, type AreaSupplyCardId, type SupplyCardImpact } from "../game/supply-cards.js";
+import type { MissionShellReward } from "./campaign-supplies.js";
 import { SupplyCardsUi } from "./supply-cards-ui.js";
 import { ARMOR_BAR_RETRACT_SEC, SUPPLY_FX_COLORS, SupplyCardFx, iceSlipAngle, realignIceSlipYaw } from "./supply-card-fx.js";
 import {
@@ -48,7 +48,6 @@ import type {
   EnemyTypeKey,
   GridPos,
 } from "../game/types.js";
-import type { WaveFeedbackUiState } from "../game/wave-types.js";
 import {
   buildMapBoard,
   createMapGroundFog,
@@ -98,8 +97,6 @@ import {
   MAP_STONE_BORDER_WIDTH,
   campaignAtmosphereFor,
   ARC_SPINE_TIER_FX,
-  DAMAGE_POP_DURATION_SEC,
-  SHELL_EARN_POP_DURATION_SEC,
   TIDEHEART_BEAM_FX_DURATION,
   TUTORIAL_ARMOR_LESSON,
   TUTORIAL_CITADEL_OPENING,
@@ -161,11 +158,16 @@ import { VibrationZoneRipples } from "./vibration-zone-ripples.js";
 import { EnemyTrails } from "./enemy-trails.js";
 import { GAMEPLAY_TIPS } from "./gameplay-tips.js";
 import { ArmoryThumbnails } from "./armory-thumbnails.js";
-import { DefenseCellUi, usesTargetPriority } from "./defense-cell-ui.js";
+import { PLACEMENT_BLOCK_TEXT, PlacementHud, type PlacementFeedback } from "./placement-hud.js";
+import { DefenseCellUi, TARGET_PRIORITY_OPTIONS, usesTargetPriority } from "./defense-cell-ui.js";
 import { DefenseLevelMarker, prioritizeActorOverLevelMarkers } from "./defense-level-marker.js";
 import { SpawnWavePreview } from "./spawn-wave-preview.js";
+import { hudRectsOverlap, hudSafeBounds } from "./hud-layout.js";
+import type { ForecastRect } from "./spawn-wave-layout.js";
+import { CombatFeedback } from "./combat-feedback.js";
+import { getHudPreferences, initializeHudPreferences } from "./hud-preferences.js";
+import { HudSettings } from "./hud-settings.js";
 import {
-  mountDefenseCardIcon,
   mountDefenseInventoryThumb,
 } from "./entity-sprite-dom.js";
 
@@ -400,8 +402,7 @@ export type MissionEndNavigation = {
     reward: Promise<MissionShellReward | null>;
   };
   onResult?: (outcome: Exclude<GameOutcome, "playing">, defenseActions: readonly DefenseAction[]) => void;
-  openShop?: () => void;
-  supplyCard?: { id: SupplyCardId; supplies: CampaignSupplies };
+  spellsEnabled?: boolean;
   returnToDescent?: boolean;
   autoReturnOnVictory?: boolean;
   /** Use the same combat timestep as the campaign balance simulations. */
@@ -439,12 +440,29 @@ function makeRangeRingMesh(
   return mesh;
 }
 
+function makePlacementRangeOutline(radius: number, color: number, opacity: number): THREE.Line {
+  const steps = 64;
+  const points = Array.from({ length: steps + 1 }, (_, index) => {
+    const angle = index * 2 * Math.PI / steps;
+    return new THREE.Vector3(radius * Math.cos(angle), 0, radius * Math.sin(angle));
+  });
+  const geometry = new THREE.BufferGeometry().setFromPoints(points);
+  const material = new THREE.LineDashedMaterial({
+    color, opacity, transparent: true, dashSize: 0.18, gapSize: 0.11, depthWrite: false, depthTest: false,
+  });
+  const line = new THREE.Line(geometry, material);
+  line.computeLineDistances();
+  line.renderOrder = 9;
+  return line;
+}
+
 export class GameApp {
   readonly session: GameSession;
   private readonly doc: MapDocument;
   private readonly hasTerrain: boolean;
   private placementCoverageKey: string | null = null;
   private readonly armoryDefenses: readonly DefenseTypeKey[];
+  private readonly armoryCards: readonly DefenseTypeKey[];
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly cartoonOutline = new CartoonOutline();
@@ -458,6 +476,7 @@ export class GameApp {
   private clock = new THREE.Clock();
   /** Simulation time scale (0 = pause gameplay tick; visuals still run). */
   private simTimeScale: SimTimeScale = 1;
+  private lastRunningTimeScale: Exclude<SimTimeScale, 0> = 1;
   private readonly fixedCombatStep: boolean;
   private combatRemainder = 0;
   private readonly tutorialArmorLesson?: TutorialCombatLesson;
@@ -508,7 +527,9 @@ export class GameApp {
   private readonly arcBlockedHopsPreview?: ArcBlockedHopsPreview;
   /** Semi-transparent tile tint while placing (blue = legal + affordable, red = blocked or broke). */
   private readonly placementFootprintGroup = new THREE.Group();
-  private readonly placementFootprintMesh: THREE.Mesh;
+  private readonly placementFootprintMesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly placementFootprintBorder: THREE.LineSegments<THREE.EdgesGeometry, THREE.LineBasicMaterial>;
+  private readonly placementHud: PlacementHud | undefined;
   /** Last hover validity for placement rings + footprint; avoids re-tinting every pointermove frame. */
   private placementHoverAllowed: boolean | null = null;
   /** Attack radius while hovering an existing tower (tile space, matches {@link attackRangeTiles}). */
@@ -526,6 +547,7 @@ export class GameApp {
   private placementGhostDefenseType: DefenseTypeKey | null = null;
   /** Live cell under the ray while placing (for dwell / pre-lock preview). */
   private placementHoverCell: { gx: number; gz: number } | null = null;
+  private placementAiming = false;
   /** Cell committed for ghost, rings, footprint, and release; advances only after dwell + cruise cadence. */
   private placementLockedCell: { gx: number; gz: number } | null = null;
   /** When false, camera is cruising or in post-cruise settle; hover does not advance lock. */
@@ -629,7 +651,7 @@ export class GameApp {
   private readonly pivotToCameraOffset = new THREE.Vector3(...MAP_CAMERA_OFFSET);
   private readonly mapCameraBaseOffset = this.pivotToCameraOffset.clone();
   private mapYaw = 0;
-  private mapTurn?: { from: number; elapsed: number; wasZoomedOut: boolean; completesTutorial: boolean };
+  private mapTurn?: { from: number; elapsed: number; wasZoomedOut: boolean; wasDefault: boolean; completesTutorial: boolean };
   private mapRotateButton?: HTMLButtonElement;
   private mapRotateObserver?: ResizeObserver;
   private readonly levelMarkerView = new THREE.Vector3();
@@ -658,6 +680,8 @@ export class GameApp {
     number,
     { x: number; y: number }
   >();
+  /** Direct contacts anywhere in the HUD or canvas must suppress a single-contact commit. */
+  private readonly activeDirectContacts = new Set<number>();
   /** True if this canvas interaction ever used two pointers (suppresses accidental tap). */
   private canvasGestureHadMultiTouch = false;
   private pinchStartSepPx: number | null = null;
@@ -668,6 +692,15 @@ export class GameApp {
    * at the rest pivot. Used as the minimum zoom and zoom-out snap target.
    */
   private mapFullFrameZoom = 1;
+  private mapDefaultZoom = 1;
+  private mapHudCenterOffsetY = 0;
+  private readonly mapHudUpScratch = new THREE.Vector3();
+  private readonly mapHudAxisScratch = new THREE.Vector3();
+  private boardKeyboardCell: GridPos | null = null;
+  private boardKeyboardActive = false;
+  private keyboardPanStart: THREE.Vector3 | null = null;
+  private readonly keyboardCursor = document.getElementById("boardKeyboardCursor");
+  private readonly keyboardStatus = document.getElementById("boardKeyboardStatus");
   /** Fit the playable board and the stone border, without the surrounding sand bands. */
   private mapBoardFrameZoom = 1;
   private readonly mapBoardFramePivot = new THREE.Vector3();
@@ -680,9 +713,13 @@ export class GameApp {
   private readonly mapFitProjectScratch = new THREE.Vector3();
   /** Smooth drift of {@link mapPanOffset} toward origin when the map is off-screen or after full-frame zoom-out. */
   private mapPanRecenterActive = false;
-  /** For shell stat row flash when balance changes. */
   private prevShells: number | null = null;
   private prevCastleHp: number | null = null;
+  private shellFeedbackUntil = 0;
+  private citadelHitUntil = 0;
+  private readonly combatFeedback?: CombatFeedback;
+  private readonly hudSettings?: HudSettings;
+  private readonly enemyBarProjection = new THREE.Vector3();
   private gameplayTipsTimer: ReturnType<typeof setInterval> | null = null;
   private gameplayTipIndex = 0;
   /** Orbit pivot when not focused on a defense (map center). */
@@ -695,6 +732,7 @@ export class GameApp {
   private orthoZoomAtFocusStart = 1;
   private readonly missionEndNav: MissionEndNavigation | null;
   private readonly matchResult = document.querySelector<HTMLDialogElement>("#overlay");
+  private readonly defenseSellDialog = document.querySelector<HTMLDialogElement>("#defenseSellDialog");
   private readonly supplyCardsUi?: SupplyCardsUi;
   private readonly supplyAreaPreview?: THREE.Mesh;
   private supplyCardFx?: SupplyCardFx;
@@ -705,9 +743,7 @@ export class GameApp {
   private readonly environmentTarget: THREE.WebGLRenderTarget;
   private readonly reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   private readonly armoryOpenStorageKey = "deepSeaArmoryOpen";
-  private readonly missionBarOpenStorageKey = "deepSeaMissionBarOpen";
   private armoryExpanded = true;
-  private missionBarExpanded = true;
   private armoryGridBuilt = false;
   private readonly armoryThumbnails = new ArmoryThumbnails();
   private armoryNarrowMql: MediaQueryList | null = null;
@@ -742,6 +778,9 @@ export class GameApp {
     },
   ) {
     this.doc = doc;
+    if (!captureSize) initializeHudPreferences();
+    const damageLayer = captureSize ? null : document.getElementById("damageLayer");
+    if (damageLayer) this.combatFeedback = new CombatFeedback(damageLayer, doc);
     this.mapBoardFitPoints = playableBoardFramePoints(doc, MAP_TILE_SURFACE_Y, MAP_STONE_BORDER_WIDTH);
     this.vibrationRipples = new VibrationZoneRipples(this.scene, doc);
     this.hasTerrain = Boolean(doc.terrain?.length);
@@ -758,22 +797,31 @@ export class GameApp {
     }
     this.armoryDefenses = [...(this.session.availableDefenses ?? ARMORY_DEFENSE_ORDER)]
       .sort((a, b) => buildCostL1(a) - buildCostL1(b));
-    this.defenseCellUi = new DefenseCellUi(captureSize ? null : document.getElementById("gameHud"), {
+    // Surface the sixth defense in the standard armory without adding a build option.
+    this.armoryCards = this.session.availableDefenses
+      ? this.armoryDefenses
+      : [...this.armoryDefenses, "ink_veil"];
+    this.defenseCellUi = new DefenseCellUi(captureSize ? null : document.getElementById("gameHud"), doc, {
       select: (id) => this.selectDefense(id),
       upgrade: () => this.onDefenseUpgrade(),
       cycleTarget: () => this.onDefenseTargeting(),
+      sell: () => this.openDefenseSellDialog(),
       details: () => this.openDefenseDrawer(),
     });
     this.mount = mount ?? document.body;
+    const placementDock = document.getElementById("placementDock");
+    const placementMarker = document.getElementById("placementMarker");
+    if (!captureSize && placementDock && placementMarker) {
+      this.placementHud = new PlacementHud(placementDock, placementMarker);
+    }
     this.missionEndNav = missionEndNav ?? null;
     this.fixedCombatStep = this.session.tutorial !== undefined || missionEndNav?.fixedCombatStep === true ||
       captureSize?.gameplayEffects === true;
     this.entitySpriteAtlas = entitySpriteAtlas ?? null;
     this.razoreelTextures = razoreelTextures ?? null;
     this.abyssalColossusTextures = abyssalColossusTextures ?? null;
-    this.armoryNarrowMql = window.matchMedia("(max-width: 720px)");
+    this.armoryNarrowMql = window.matchMedia("(max-width: 720px), (orientation: landscape) and (max-height: 480px)");
     this.armoryExpanded = this.readArmoryExpandedInitial();
-    this.missionBarExpanded = this.readMissionBarExpandedInitial();
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
     this.renderer.localClippingEnabled = true;
@@ -786,14 +834,17 @@ export class GameApp {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.mount.appendChild(this.renderer.domElement);
     if (!captureSize) {
+      this.renderer.domElement.tabIndex = 0;
+      this.renderer.domElement.setAttribute("role", "application");
+      this.renderer.domElement.setAttribute("aria-label", "Tactical board");
+      this.renderer.domElement.setAttribute("aria-describedby", "boardKeyboardHelp");
       this.spawnWavePreview = new SpawnWavePreview(this.mount, doc, this.session.waveDirector);
     }
 
     this.stats = new Stats();
-    this.stats.dom.style.position = "fixed";
-    this.stats.dom.style.left = "0";
-    this.stats.dom.style.top = "0";
-    this.stats.dom.style.zIndex = "19";
+    this.stats.dom.style.position = "relative";
+    this.stats.dom.style.justifySelf = "end";
+    this.stats.dom.style.pointerEvents = "auto";
 
     const nightmare = doc.difficulty === "nightmare";
     const atmosphere = campaignAtmosphereFor(doc.difficulty);
@@ -848,13 +899,19 @@ export class GameApp {
     const fpMat = new THREE.MeshBasicMaterial({
       color: COLORS.placementPreviewAllowed,
       transparent: true,
-      opacity: 0.4,
+      opacity: 0.23,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
     this.placementFootprintMesh = new THREE.Mesh(fpGeom, fpMat);
-    this.placementFootprintMesh.rotation.x = -Math.PI / 2;
-    this.placementFootprintGroup.add(this.placementFootprintMesh);
+    this.placementFootprintMesh.renderOrder = 9;
+    this.placementFootprintBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(fpGeom),
+      new THREE.LineBasicMaterial({ color: COLORS.placementPreviewAllowed, depthWrite: false }),
+    );
+    this.placementFootprintBorder.renderOrder = 10;
+    this.placementFootprintGroup.rotation.x = -Math.PI / 2;
+    this.placementFootprintGroup.add(this.placementFootprintMesh, this.placementFootprintBorder);
     this.placementFootprintGroup.visible = false;
     this.scene.add(this.placementFootprintGroup);
 
@@ -907,6 +964,7 @@ export class GameApp {
     const startZoom = this.recomputeMapFraming(w0, h0);
     this.camera.zoom = autoCameraByDefault ? this.mapBoardFrameZoom : startZoom;
     this.cameraCinematicPivot.copy(autoCameraByDefault ? this.mapBoardFramePivot : this.orbitRestTarget);
+    if (autoCameraByDefault) this.cameraCinematicPivot.sub(this.manualHudCenterShift());
     this.camera.updateProjectionMatrix();
     this.mapPanOffset.set(0, 0, 0);
     this.applyCameraFromPivot();
@@ -920,6 +978,7 @@ export class GameApp {
       return;
     }
     const ac = { signal: this.abortController.signal };
+    this.hudSettings = new HudSettings(ac.signal);
     this.bindMapRotateButton(ac);
     this.waveCameraToggle = document.querySelector<HTMLButtonElement>("#waveCameraToggle") ?? undefined;
     if (this.waveCameraToggle) {
@@ -952,6 +1011,14 @@ export class GameApp {
       (ev) => this.onSlotPointerDown(ev),
       ac,
     );
+    window.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType !== "touch" && ev.pointerType !== "pen") return;
+      this.activeDirectContacts.add(ev.pointerId);
+      // A moving projected control or the HUD can receive the second contact.
+      if (this.activeDirectContacts.size > 1 && this.activeCanvasPointers.size > 0) {
+        this.cancelCanvasTapForMultitouch();
+      }
+    }, { ...ac, capture: true });
     this.renderer.domElement.addEventListener(
       "pointermove",
       (ev) => this.onCanvasPointerMove(ev),
@@ -963,16 +1030,13 @@ export class GameApp {
         this.terrainMouseInCanvas = false;
         this.hideTowerHoverTip();
         if (ev.pointerType === "mouse" && this.supplyCardsUi?.areaCard) this.setSupplyAimCell(null);
-        if (this.placementType !== null) {
-          this.rangePreviewGroup.visible = false;
-          this.placementFootprintGroup.visible = false;
-          this.placementHoverAllowed = null;
-          this.placementHoverCell = null;
-          this.syncPlacementGhostFromPreview();
-        }
+        this.setPlacementHoverCell(null);
       },
       ac,
     );
+    const releaseDirectContact = (ev: PointerEvent) => this.activeDirectContacts.delete(ev.pointerId);
+    window.addEventListener("pointerup", releaseDirectContact, { ...ac, capture: true });
+    window.addEventListener("pointercancel", releaseDirectContact, { ...ac, capture: true });
     window.addEventListener("pointerup", (ev) => this.onSlotPointerUp(ev), ac);
     window.addEventListener(
       "pointercancel",
@@ -1011,9 +1075,21 @@ export class GameApp {
       { ...ac, passive: false },
     );
     window.addEventListener("keydown", (ev) => this.onKeyDown(ev), ac);
+    this.renderer.domElement.addEventListener("focus", () => {
+      if (this.renderer.domElement.matches(":focus-visible") && !this.boardKeyboardActive) this.focusKeyboardBoard();
+    }, ac);
+    this.renderer.domElement.addEventListener("blur", () => this.stopKeyboardBoard(), ac);
     document.getElementById("sendWave")?.addEventListener(
       "click",
       () => this.onSendWave(),
+      ac,
+    );
+    document.getElementById("hudPause")?.addEventListener(
+      "click",
+      () => {
+        if (this.activeTutorialLesson) return;
+        this.setSimTimeScale(this.simTimeScale === 0 ? this.lastRunningTimeScale : 0);
+      },
       ac,
     );
     document.getElementById("hudSpeed")?.addEventListener(
@@ -1059,11 +1135,6 @@ export class GameApp {
         () => missionEndNav.menu(),
         ac,
       );
-      document.getElementById("overlayBtnShop")?.addEventListener(
-        "click",
-        () => missionEndNav.openShop?.(),
-        ac,
-      );
       document.getElementById("overlayBtnMapBuilder")?.addEventListener(
         "click",
         () => {
@@ -1075,20 +1146,19 @@ export class GameApp {
       );
     }
 
-    const supplyHost = document.getElementById("supplyCards");
-    if (supplyHost && missionEndNav?.supplyCard) {
-      const { id, supplies } = missionEndNav.supplyCard;
+    const supplyHost = captureSize ? null : document.getElementById("supplyCards");
+    if (supplyHost && missionEndNav?.spellsEnabled) {
       this.supplyCardFx = new SupplyCardFx(this.scene, document.getElementById("damageLayer"), this.reduceMotion);
-      if (id !== "citadelRepair") {
-        const radius = AREA_SUPPLY_RADIUS_TILES;
-        this.supplyAreaPreview = makeRangeRingMesh(radius - 0.08, radius, SUPPLY_FX_COLORS[id], 0.92);
-        this.supplyAreaPreview.visible = false;
-        this.scene.add(this.supplyAreaPreview);
-      }
-      this.supplyCardsUi = new SupplyCardsUi(supplyHost, this.session, supplies, id, ac.signal, (active) => {
+      const radius = AREA_SUPPLY_RADIUS_TILES;
+      this.supplyAreaPreview = makeRangeRingMesh(radius - 0.08, radius, SUPPLY_FX_COLORS.empty, 0.92);
+      this.supplyAreaPreview.visible = false;
+      this.scene.add(this.supplyAreaPreview);
+      this.supplyCardsUi = new SupplyCardsUi(supplyHost, this.session, ac.signal, (active, keyboard) => {
+        document.getElementById("gameHud")?.classList.toggle("hud--aiming-spell", active);
         if (active) {
           this.clearPlacementMode();
           this.clearSelection();
+          if (keyboard) this.focusKeyboardBoard();
         } else {
           this.setSupplyAimCell(null);
           this.supplyCardFx?.clearAim();
@@ -1099,12 +1169,6 @@ export class GameApp {
     this.ensureDefenseInventoryGrid();
     this.bindDefenseInventoryScrollFadeListeners();
     this.applyArmoryExpandedUi();
-    this.applyMissionBarExpandedUi();
-    document.getElementById("btnMissionBarToggle")?.addEventListener(
-      "click",
-      () => this.toggleMissionBarExpanded(),
-      ac,
-    );
     document.getElementById("btnDefensesToggle")?.addEventListener(
       "click",
       () => this.toggleArmoryExpanded(),
@@ -1112,7 +1176,7 @@ export class GameApp {
     );
     document.getElementById("invCancel")?.addEventListener(
       "click",
-      () => this.clearPlacementMode(),
+      () => this.cancelPlacement(),
       ac,
     );
     document.getElementById("defenseDetailBackdrop")?.addEventListener(
@@ -1137,9 +1201,14 @@ export class GameApp {
     );
     document.getElementById("defenseDetailSalvage")?.addEventListener(
       "click",
-      () => this.onDefenseDetailSalvage(),
+      () => this.openDefenseSellDialog(),
       ac,
     );
+    this.defenseSellDialog?.addEventListener("submit", (event) => {
+      if ((event.submitter as HTMLButtonElement | null)?.value !== "sell") return;
+      event.preventDefault();
+      this.confirmDefenseSale();
+    }, ac);
     this.syncHudSpeedControl();
     this.refreshInventoryUi();
   }
@@ -1158,7 +1227,9 @@ export class GameApp {
     showMissionTip?: boolean;
     citadelOpening?: boolean;
   } = {}): void {
-    if (!this.tutorialUi) document.body.appendChild(this.stats.dom);
+    if (!this.tutorialUi && new URLSearchParams(window.location.search).get("stats") === "1") {
+      document.getElementById("hudMissionRail")?.append(this.stats.dom);
+    }
     // Let the player see the playable board before automatic framing begins.
     if (this.waveCameraEnabled) {
       this.cameraCinematicPivot.copy(this.mapBoardFramePivot);
@@ -1207,8 +1278,12 @@ export class GameApp {
     if (this.citadelOpening) this.finishCitadelOpening();
     if (!this.captureSize) {
       this.matchResult?.close();
+      this.defenseSellDialog?.close();
       this.stopGameplayTips();
+      document.getElementById("statShellsRow")?.removeAttribute("data-shell-change");
+      document.getElementById("citadelHudHost")?.classList.remove("citadel-hud--hit", "citadel-hud--critical");
     }
+    this.combatFeedback?.dispose();
     this.tutorialArmorLesson?.dispose();
     this.tutorialRangeLesson?.dispose();
     this.disposeTutorialRangeSight();
@@ -1225,6 +1300,7 @@ export class GameApp {
     this.renderer.setAnimationLoop(null);
     this.defenseCellUi.dispose();
     this.spawnWavePreview?.dispose();
+    this.placementHud?.hide();
     if (!this.captureSize) this.syncDefenseDetailDrawerDom(null);
     this.armoryThumbnails.dispose(disposeObject3DTree);
     this.decorationMotion?.dispose();
@@ -1374,10 +1450,15 @@ export class GameApp {
       return;
     }
     const currentZoom = this.camera.zoom;
+    const oldDefault = this.mapDefaultZoom;
+    const wasDefault = Math.abs(currentZoom - oldDefault) < 1e-5;
     const wasFullyZoomedOut = currentZoom <= this.mapFullFrameZoom + 1e-5;
     const wasBoardOverview = Math.abs(currentZoom - this.mapBoardFrameZoom) < 1e-4 &&
       this.tmpCameraPivotWorld.copy(this.cameraCinematicPivot).add(this.mapPanOffset).distanceToSquared(this.mapBoardFramePivot) < 1e-8;
     const startZoom = this.recomputeMapFraming(w, h);
+    const resizeRatio = startZoom / oldDefault;
+    this.orthoZoomAtFocusStart *= resizeRatio;
+    this.orthoZoomAtPlacementStart *= resizeRatio;
     if (this.citadelOpening) {
       this.citadelOpening.mapZoom = this.waveCameraEnabled ? this.mapBoardFrameZoom : startZoom;
       if (this.waveCameraEnabled) {
@@ -1393,9 +1474,15 @@ export class GameApp {
       this.mapPanOffset.set(0, 0, 0);
       if (this.followingWaveCamera) this.resumeWaveCameraFromView();
       else this.transferWaveCameraToManualView();
-    } else this.camera.zoom = this.waveCameraEnabled ? currentZoom : wasFullyZoomedOut ? this.mapFullFrameZoom : startZoom;
+    } else if (this.waveCameraEnabled) {
+      this.camera.zoom = currentZoom;
+    } else {
+      this.camera.zoom = wasDefault ? startZoom : wasFullyZoomedOut ? this.mapFullFrameZoom :
+        THREE.MathUtils.clamp(currentZoom * resizeRatio, this.mapFullFrameZoom, ORTHO_MAX_ZOOM);
+    }
     this.camera.updateProjectionMatrix();
     this.applyCameraFromPivot();
+    if (this.boardKeyboardActive && !this.defenseDrawerOpen) this.updateKeyboardTarget();
   }
 
   private updateOrthoFrustum(width: number, height: number): void {
@@ -1452,12 +1539,11 @@ export class GameApp {
   }
 
   /** True if all map corner samples project inside NDC margin for current camera matrices. */
-  private mapBoundsFitAtCurrentProjection(ndcMargin: number): boolean {
-    const m = ndcMargin;
+  private mapBoundsFitAtCurrentProjection(marginX: number, marginY: number): boolean {
     for (const p of this.mapFitCornerPool) {
       this.mapFitProjectScratch.copy(p).project(this.camera);
       const r = this.mapFitProjectScratch;
-      if (Math.abs(r.x) > m || Math.abs(r.y) > m) return false;
+      if (Math.abs(r.x) > marginX || Math.abs(r.y) > marginY) return false;
       if (r.z < -1 || r.z > 1) return false;
     }
     return true;
@@ -1518,7 +1604,7 @@ export class GameApp {
       this.mapPanRecenterActive = false;
       return;
     }
-    const step =
+    const step = this.reduceMotion ? 1 :
       1 - Math.exp(-MAP_PAN_RECENTER_SMOOTH_RATE * Math.min(dt, 0.1));
     this.mapPanOffset.lerp(this.orbitRestTarget, step);
     if (this.mapPanOffset.lengthSq() < 1e-10) {
@@ -1532,17 +1618,46 @@ export class GameApp {
     this.syncCameraForMapFitProbe(this.orbitRestTarget);
     this.recomputeMapOverviewZooms();
     const borderPad = this.hasTerrain ? ORTHO_TERRAIN_START_BORDER_PAD : ORTHO_MAP_START_BORDER_PAD;
-    return this.zoomToFitMap(ORTHO_MAP_FIT_GRID_PAD + MAP_STONE_BORDER_WIDTH + borderPad);
+    const startZoom = this.zoomToFitMap(ORTHO_MAP_FIT_GRID_PAD + MAP_STONE_BORDER_WIDTH + borderPad);
+    const frame = this.readHudFraming();
+    this.mapHudCenterOffsetY = frame?.centerOffsetY ?? 0;
+    if (frame) {
+      const safeZoom = this.zoomToFitMap(0.5 + MAP_STONE_BORDER_WIDTH, frame.xMargin, frame.yMargin);
+      this.mapDefaultZoom = Math.max(this.mapFullFrameZoom, Math.min(startZoom, safeZoom));
+    } else {
+      this.mapDefaultZoom = startZoom;
+    }
+    return this.mapDefaultZoom;
+  }
+
+  private readHudFraming(): { xMargin: number; yMargin: number; centerOffsetY: number } | undefined {
+    const view = this.renderer.domElement.getBoundingClientRect();
+    const vitals = document.querySelector(".hud-vitals")?.getBoundingClientRect();
+    const armory = document.getElementById("hudRightRail")?.getBoundingClientRect();
+    if (this.captureSize || !view.width || !view.height || !vitals?.height || !armory?.height) return;
+    const safe = hudSafeBounds(view);
+    const top = Math.max(safe.top, vitals.bottom - view.top) + 6;
+    const bottom = Math.min(safe.top + safe.height, armory.top - view.top) - 6;
+    const xMargin = Math.max(0.1, 1 - 2 * Math.max(safe.left, view.width - safe.left - safe.width) / view.width);
+    const shortLandscape = this.armoryExpanded && view.width > view.height && view.height <= 480;
+    const centerOffsetY = shortLandscape && bottom > top ? (top + bottom) / (2 * view.height) - 0.5 : 0;
+    const yMargin = Math.max(0.1, shortLandscape ? (bottom - top) / view.height :
+      Math.min(1 - 2 * top / view.height, 2 * bottom / view.height - 1));
+    return { xMargin, yMargin, centerOffsetY };
   }
 
   private recomputeMapOverviewZooms(): void {
     this.mapFullFrameZoom = this.zoomToFitMap(ORTHO_MAP_FIT_GRID_PAD + MAP_BOARD_BORDER_WIDTH);
+    this.recomputeMapBoardFrame();
+  }
+
+  private recomputeMapBoardFrame(): void {
     this.mapBoardFrameZoom = fitPlayableBoardFrame(this.mapBoardFitPoints, this.camera, this.pivotToCameraOffset,
-      { left: -0.94, right: 0.94, bottom: -0.94, top: 0.94 }, this.mapBoardFramePivot, ORTHO_MAX_ZOOM);
+      this.waveCameraArea(), this.mapBoardFramePivot, ORTHO_MAX_ZOOM);
   }
 
   /** Largest orthographic zoom that keeps the padded map bounds in frame. */
-  private zoomToFitMap(pad: number): number {
+  private zoomToFitMap(pad: number, marginX = ORTHO_MAP_FIT_NDC_MARGIN, marginY = ORTHO_MAP_FIT_NDC_MARGIN): number {
     this.fillMapFitCornerPool(pad);
     let lo = ORTHO_ZOOM_SEARCH_LO;
     let hi = ORTHO_ZOOM_SEARCH_HI;
@@ -1550,7 +1665,7 @@ export class GameApp {
       const mid = (lo + hi) * 0.5;
       this.camera.zoom = mid;
       this.camera.updateProjectionMatrix();
-      if (this.mapBoundsFitAtCurrentProjection(ORTHO_MAP_FIT_NDC_MARGIN)) {
+      if (this.mapBoundsFitAtCurrentProjection(marginX, marginY)) {
         lo = mid;
       } else {
         hi = mid;
@@ -1562,10 +1677,21 @@ export class GameApp {
     return fit;
   }
 
+  private manualHudCenterShift(): THREE.Vector3 {
+    const shift = this.mapHudUpScratch.set(0, 0, 0);
+    if (this.mapHudCenterOffsetY && !this.defenseDrawerOpen && !this.tutorialCameraFocus && !this.placementArmed) {
+      const axis = this.mapHudAxisScratch.copy(this.pivotToCameraOffset).normalize();
+      const height = (this.camera.top - this.camera.bottom) / this.camera.zoom;
+      shift.set(0, 1, 0).addScaledVector(axis, -axis.y).normalize().multiplyScalar(this.mapHudCenterOffsetY * height);
+    }
+    return shift;
+  }
+
   private applyCameraFromPivot(): void {
     this.tmpCameraPivotWorld
       .copy(this.cameraCinematicPivot)
       .add(this.mapPanOffset);
+    if (!this.waveCameraEnabled) this.tmpCameraPivotWorld.add(this.manualHudCenterShift());
     this.camera.position
       .copy(this.tmpCameraPivotWorld)
       .add(this.pivotToCameraOffset);
@@ -1628,12 +1754,21 @@ export class GameApp {
     if (!button) return;
     this.mapRotateButton = button;
     button.addEventListener("click", () => this.rotateMapCamera(), options);
-    const controls = button.parentElement;
+    const controls = button.closest<HTMLElement>("#hudUtilities");
     const dock = document.getElementById("placementDock");
-    const armory = document.querySelector(".hud-right-rail__panel");
+    const armory = document.getElementById("hudRightRail");
     const hud = document.getElementById("gameHud");
+    const screen = document.getElementById("gameScreen");
+    const vitals = document.querySelector<HTMLElement>(".hud-vitals");
+    const safe = document.getElementById("hudSafeArea");
     const observer = new ResizeObserver(() => {
-      const { left, right } = button.getBoundingClientRect();
+      const { left, right, height } = (controls ?? button).getBoundingClientRect();
+      screen?.style.setProperty("--hud-utilities-reserve", `${Math.ceil(right - left + 12)}px`);
+      screen?.style.setProperty("--hud-utility-height", `${height}px`);
+      const armoryBounds = armory?.getBoundingClientRect();
+      const armoryClearance = armoryBounds?.height ? window.innerHeight - armoryBounds.top : 0;
+      screen?.style.setProperty("--hud-bottom-stack-h", `${armoryClearance}px`);
+      screen?.style.setProperty("--hud-vitals-bottom", `${(vitals?.getBoundingClientRect().bottom ?? 0) + 8}px`);
       let clearance = 0;
       for (const panel of [dock, armory]) {
         if (!panel || getComputedStyle(panel).visibility === "hidden") continue;
@@ -1642,9 +1777,32 @@ export class GameApp {
           clearance = Math.max(clearance, window.innerHeight - bounds.top + 8);
         }
       }
-      controls?.style.setProperty("--rotate-hud-clearance", `${clearance}px`);
+      controls?.style.setProperty("--utility-hud-clearance", `${clearance}px`);
+      const utilitiesTop = controls?.getBoundingClientRect().top ?? window.innerHeight;
+      screen?.style.setProperty("--hud-settings-bottom", `${Math.max(armoryClearance, window.innerHeight - utilitiesTop)}px`);
+      this.mapHudCenterOffsetY = this.readHudFraming()?.centerOffsetY ?? 0;
+      const wasBoardOverview = this.waveCameraEnabled && Math.abs(this.camera.zoom - this.mapBoardFrameZoom) < 1e-4 &&
+        this.tmpCameraPivotWorld.copy(this.cameraCinematicPivot).add(this.mapPanOffset).distanceToSquared(this.mapBoardFramePivot) < 1e-8;
+      this.recomputeMapBoardFrame();
+      // Refit only the overview. A user zoom or cinematic focus stays in control.
+      const canRefit = this.session.getOutcome() === "playing" && !this.mapBoardIntroActive && !this.citadelOpening && !this.mapTurn &&
+        !this.defenseDrawerOpen && !this.activeTutorialLesson && !this.tutorialCameraFocus && this.placementGesturePointerId === null;
+      if (canRefit && wasBoardOverview) {
+        this.camera.zoom = this.mapBoardFrameZoom;
+        this.cameraCinematicPivot.copy(this.mapBoardFramePivot);
+        this.mapPanOffset.set(0, 0, 0);
+        if (this.followingWaveCamera) this.resumeWaveCameraFromView();
+        else this.transferWaveCameraToManualView();
+        this.camera.updateProjectionMatrix();
+        this.applyCameraFromPivot();
+      } else if (canRefit && !this.waveCameraEnabled && this.mapPanOffset.lengthSq() < 1e-10 &&
+                 Math.abs(this.camera.zoom - this.mapDefaultZoom) < 1e-5) {
+        this.camera.zoom = this.recomputeMapFraming(window.innerWidth, window.innerHeight);
+        this.camera.updateProjectionMatrix();
+        this.applyCameraFromPivot();
+      }
     });
-    for (const panel of [dock, armory, hud]) if (panel) observer.observe(panel);
+    for (const panel of [controls, dock, armory, hud, vitals, safe]) if (panel) observer.observe(panel);
     this.mapRotateObserver = observer;
   }
 
@@ -1667,6 +1825,7 @@ export class GameApp {
       from: this.mapYaw,
       elapsed: 0,
       wasZoomedOut: this.camera.zoom <= this.mapFullFrameZoom + 1e-5,
+      wasDefault: Math.abs(this.camera.zoom - this.mapDefaultZoom) < 1e-5,
       completesTutorial: this.tutorialRotationRequired,
     };
     this.terrainDither?.clear();
@@ -1687,12 +1846,13 @@ export class GameApp {
     this.extendWaveCameraPause();
     if (turn.completesTutorial) this.tutorialRotationCompleted = true;
     const zoom = this.camera.zoom;
-    this.syncCameraForMapFitProbe(this.orbitRestTarget);
-    this.recomputeMapOverviewZooms();
-    this.camera.zoom = this.waveCameraEnabled ? zoom : turn.wasZoomedOut ? this.mapFullFrameZoom : Math.max(zoom, this.mapFullFrameZoom);
+    const startZoom = this.recomputeMapFraming(window.innerWidth, window.innerHeight);
+    this.camera.zoom = this.waveCameraEnabled ? zoom :
+      turn.wasDefault ? startZoom : turn.wasZoomedOut ? this.mapFullFrameZoom : Math.max(zoom, this.mapFullFrameZoom);
     this.camera.updateProjectionMatrix();
     this.applyCameraFromPivot();
-    if (this.placementType !== null && this.terrainMouseInCanvas) {
+    if (this.boardKeyboardActive) this.updateKeyboardTarget();
+    else if (this.placementType !== null && this.terrainMouseInCanvas) {
       this.setPlacementHoverCell(this.pickGridCellAtClient(this.terrainMouse.x, this.terrainMouse.y));
     }
   }
@@ -1818,7 +1978,7 @@ export class GameApp {
   }
 
   private resetPlacementStability(): void {
-    this.placementHoverCell = null;
+    this.setPlacementHoverCell(null);
     this.placementLockedCell = null;
     this.placementListenForCellChange = true;
     this.placementCellDwellSec = 0;
@@ -1839,6 +1999,17 @@ export class GameApp {
 
   private interruptPlacementGestureForMultitouch(): void {
     this.resetPlacementPointerGesture();
+    this.placementViewBlend = 0;
+  }
+
+  private cancelCanvasTapForMultitouch(): void {
+    this.slotPointerStart = null;
+    this.canvasGestureHadMultiTouch = true;
+    this.interruptPlacementGestureForMultitouch();
+    this.releaseMapPanPointerCapture();
+    this.mapPanActive = false;
+    this.mapPanDragLast = null;
+    this.mapPanPointerId = null;
   }
 
   private disposePlacementGhostChildren(): void {
@@ -1893,7 +2064,7 @@ export class GameApp {
 
   private beginPlacementPointerGesture(e: PointerEvent, el: HTMLElement): void {
     this.resetPlacementPointerGesture();
-    if (this.terrainDither && e.pointerType === "mouse") this.placementHoverCell = this.pickGridCell(e);
+    this.setPlacementHoverCell(this.pickGridCell(e), true);
     this.placementGesturePointerId = e.pointerId;
     this.placementGestureHoldSec = 0;
     this.placementArmed = false;
@@ -1927,9 +2098,6 @@ export class GameApp {
     if (this.placementGestureHoldSec < need) return;
     this.placementArmed = true;
     this.orthoZoomAtPlacementStart = this.camera.zoom;
-    this.ensurePlacementGhostBuilt();
-    this.syncPlacementGhostFromPreview();
-
     let primeCell: { gx: number; gz: number } | null = this.placementHoverCell;
     if (primeCell === null) {
       const pt = this.activeCanvasPointers.get(this.placementGesturePointerId);
@@ -2049,55 +2217,81 @@ export class GameApp {
     }
   }
 
-  private applyPlacementPreviewVisuals(
-    cell: { gx: number; gz: number } | null,
-  ): void {
-    if (cell === null || this.placementType === null) {
-      this.rangePreviewGroup.visible = false;
-      this.placementFootprintGroup.visible = false;
-      this.placementHoverAllowed = null;
+  private syncPlacementPreview(): void {
+    const type = this.placementType;
+    if (!type || this.session.getOutcome() !== "playing") {
+      this.hidePlacementPreview();
+      this.placementHud?.hide();
       return;
     }
-    const placing = this.placementType;
-    const cost = this.session.getDefenseBuildCost(placing, [cell.gx, cell.gz]);
-    const shells = this.session.economy.getShells();
-    const placeOk = this.canPlaceTower(cell.gx, cell.gz);
-    const afford = shells >= cost;
-    const allowed = placeOk && afford;
 
-    const w = worldFromGrid(cell.gx, cell.gz, this.doc, RANGE_PREVIEW_Y);
-    this.rangePreviewGroup.position.copy(w);
-    this.rangePreviewGroup.visible = !this.hasTerrain || placeOk;
-    if (this.hasTerrain && placeOk) {
-      const key = `${cell.gx}:${cell.gz}`;
+    const rotating = this.tutorialRotationRequired;
+    const cell = this.placementDisplayCellForPreview();
+    const pos: GridPos | undefined = cell ? [cell.gx, cell.gz] : undefined;
+    const guidedTarget = this.session.getTutorialBuildTarget();
+    const priceTarget = pos ?? (guidedTarget?.defense === type ? guidedTarget.position : undefined);
+    const baseCost = buildCostL1(type);
+    const cost = priceTarget ? this.session.getDefenseBuildCost(type, priceTarget) : baseCost;
+    const shortfall = Math.max(0, cost - this.session.economy.getShells());
+
+    if (!pos) {
+      this.hidePlacementPreview();
+      const feedback: PlacementFeedback = rotating
+        ? { state: "blocked", text: "Rotate 90° to place Arc Spine." }
+        : this.placementAiming
+          ? { state: "blocked", text: "No build tile under the pointer" }
+          : shortfall > 0
+            ? { state: "blocked", text: `Need ${shortfall} more shells` }
+            : { state: "ready", text: "Hover or hold a tile to preview." };
+      this.placementHud?.sync(type, cost, baseCost - cost, feedback, null, this.camera);
+      return;
+    }
+
+    const block = this.session.getDefensePlacementBlockReason(type, pos);
+    const allowed = !rotating && block === null && shortfall === 0;
+    const feedback: PlacementFeedback = rotating ? { state: "blocked", text: "Rotate 90° to place Arc Spine." } : allowed
+      ? { state: "valid", text: "Valid placement" }
+      : { state: "blocked", text: block ? PLACEMENT_BLOCK_TEXT[block] : `Need ${shortfall} more shells` };
+
+    this.applyPlacementPreviewVisuals(type, pos, block === null, block === null || block === "route", allowed);
+    this.placementHud?.sync(type, cost, baseCost - cost, feedback,
+      worldFromGrid(...pos, this.doc, MAP_TILE_SURFACE_Y + 0.45), this.camera);
+  }
+
+  private hidePlacementPreview(): void {
+    this.rangePreviewGroup.visible = false;
+    this.placementFootprintGroup.visible = false;
+    this.placementGhostGroup.visible = false;
+    this.placementHoverAllowed = null;
+  }
+
+  private applyPlacementPreviewVisuals(
+    type: DefenseTypeKey, pos: GridPos, legal: boolean, showGhost: boolean, allowed: boolean,
+  ): void {
+    this.rangePreviewGroup.position.copy(worldFromGrid(...pos, this.doc, RANGE_PREVIEW_Y));
+    this.rangePreviewGroup.visible = legal;
+    if (this.hasTerrain && legal) {
+      const key = pos.join(":");
       if (key !== this.placementCoverageKey) {
         this.placementCoverageKey = key;
         this.clearRangePreviewMeshes(this.rangePreviewGroup);
-        this.fillAttackRangePreview(this.rangePreviewGroup, placing, 1, false, [cell.gx, cell.gz]);
+        this.fillAttackRangePreview(this.rangePreviewGroup, type, 1, false, pos);
       }
     }
-
-    const wf = worldFromGrid(
-      cell.gx,
-      cell.gz,
-      this.doc,
-      MAP_TILE_SURFACE_Y + 0.001,
-    );
-    this.placementFootprintGroup.position.set(wf.x, wf.y, wf.z);
+    this.placementFootprintGroup.position.copy(worldFromGrid(...pos, this.doc, MAP_TILE_SURFACE_Y + 0.016));
     this.placementFootprintGroup.visible = true;
-
-    const fpMat = this.placementFootprintMesh.material as THREE.MeshBasicMaterial;
-    if (allowed) {
-      fpMat.color.setHex(COLORS.placementPreviewAllowed);
-      fpMat.opacity = 0.38;
-    } else {
-      fpMat.color.setHex(COLORS.placementPreviewBlocked);
-      fpMat.opacity = 0.44;
-    }
-
     if (this.placementHoverAllowed !== allowed) {
       this.placementHoverAllowed = allowed;
+      const color = allowed ? COLORS.placementPreviewAllowed : COLORS.placementPreviewBlocked;
+      this.placementFootprintMesh.material.color.setHex(color);
+      this.placementFootprintBorder.material.color.setHex(color);
       if (!this.hasTerrain) this.applyPlacementRangeRingTint(allowed);
+    }
+
+    this.placementGhostGroup.visible = showGhost;
+    if (showGhost) {
+      this.ensurePlacementGhostBuilt();
+      this.placementGhostGroup.position.copy(worldFromGrid(...pos, this.doc, DEFENSE_TOWER_ANCHOR_Y));
     }
   }
 
@@ -2114,24 +2308,7 @@ export class GameApp {
         terrainHeightAt(this.doc.terrain, [hover.gx, hover.gz]) !== terrainHeightAt(this.doc.terrain, [locked.gx, locked.gz])) {
       cell = hover;
     }
-    if (cell && this.session.tutorial && !this.canPlaceTower(cell.gx, cell.gz)) return null;
     return cell;
-  }
-
-  private syncPlacementGhostFromPreview(): void {
-    if (this.placementType === null) {
-      this.placementGhostGroup.visible = false;
-      return;
-    }
-    const c = this.placementDisplayCellForPreview();
-    if (c === null) {
-      this.placementGhostGroup.visible = false;
-      return;
-    }
-    this.ensurePlacementGhostBuilt();
-    const w = worldFromGrid(c.gx, c.gz, this.doc, DEFENSE_TOWER_ANCHOR_Y);
-    this.placementGhostGroup.position.set(w.x, w.y, w.z);
-    this.placementGhostGroup.visible = true;
   }
 
   private beginPinchIfTwoTouches(): void {
@@ -2282,15 +2459,19 @@ export class GameApp {
     e.preventDefault();
     this.pauseWaveCamera();
     const scale = Math.pow(0.95, e.deltaY * 0.05);
-    const zoomingOut = scale > 1;
+    this.zoomBoard(1 / scale);
+  }
+
+  private zoomBoard(multiplier: number): void {
+    if (!this.mapZoomEnabled || this.mapTurn) return;
     const prev = this.camera.zoom;
     const nextZoom = THREE.MathUtils.clamp(
-      this.camera.zoom / scale,
+      prev * multiplier,
       this.mapFullFrameZoom,
       ORTHO_MAX_ZOOM,
     );
     this.camera.zoom = nextZoom;
-    if (zoomingOut && nextZoom <= this.mapFullFrameZoom + 1e-5) {
+    if (multiplier < 1 && nextZoom <= this.mapFullFrameZoom + 1e-5) {
       this.mapPanRecenterActive = true;
     }
     if (Math.abs(this.camera.zoom - prev) > 1e-8) {
@@ -2299,33 +2480,157 @@ export class GameApp {
     }
   }
 
+  private focusKeyboardBoard(preferred?: GridPos): void {
+    if (this.mapBoardIntroActive || this.session.getOutcome() !== "playing") return;
+    const [width, depth] = this.doc.gridSize;
+    this.boardKeyboardCell = preferred ?? this.boardKeyboardCell ?? [Math.floor(width / 2), Math.floor(depth / 2)];
+    if (!this.boardKeyboardActive) {
+      this.pauseWaveCamera();
+      this.keyboardPanStart = this.mapPanOffset.clone();
+    }
+    this.boardKeyboardActive = true;
+    this.terrainMouseInCanvas = false;
+    this.renderer.domElement.focus({ preventScroll: true });
+    this.updateKeyboardTarget();
+  }
+
+  private stopKeyboardBoard(restorePan = true): void {
+    if (!this.boardKeyboardActive) return;
+    this.boardKeyboardActive = false;
+    if (this.keyboardCursor) this.keyboardCursor.hidden = true;
+    if (this.keyboardStatus) this.keyboardStatus.textContent = "";
+    if (restorePan && this.selectedDefenseId === null && this.keyboardPanStart) {
+      this.mapPanOffset.copy(this.keyboardPanStart);
+      this.mapPanRecenterActive = false;
+      if (this.mapPanOffset.lengthSq() < 1e-10 && Math.abs(this.camera.zoom - this.mapDefaultZoom) < 1e-5 &&
+          !this.mapTurn && !this.activeTutorialLesson && !this.defenseDrawerOpen) {
+        this.camera.zoom = this.recomputeMapFraming(window.innerWidth, window.innerHeight);
+        this.camera.updateProjectionMatrix();
+      }
+      this.applyCameraFromPivot();
+    }
+    this.keyboardPanStart = null;
+  }
+
+  private updateKeyboardTarget(): void {
+    const tile = this.boardKeyboardCell;
+    if (!tile) return;
+    const cell = { gx: tile[0], gz: tile[1] };
+    const tower = this.session.map.getDefenseAt(tile);
+    if (this.supplyCardsUi?.areaCard) this.setSupplyAimCell(cell);
+    else if (this.placementType !== null) this.setPlacementHoverCell(cell, true);
+    const status = `Tile ${cell.gx + 1}, ${cell.gz + 1}${tower ? ` · ${ARMORY_DISPLAY_NAME[tower.type]}, level ${tower.level}` : ""}`;
+    if (this.keyboardStatus && this.keyboardStatus.textContent !== status) this.keyboardStatus.textContent = status;
+
+    const view = this.renderer.domElement.getBoundingClientRect();
+    const safe = hudSafeBounds(view);
+    const top = Math.max(safe.top, (document.querySelector(".hud-vitals")?.getBoundingClientRect().bottom ?? view.top) - view.top) + 16;
+    const bottom = Math.min(safe.top + safe.height, (document.getElementById("hudRightRail")?.getBoundingClientRect().top ?? view.bottom) - view.top) - 16;
+    this.camera.updateMatrixWorld();
+    const p = worldFromGrid(...tile, this.doc, MAP_TILE_SURFACE_Y + 0.12).project(this.camera);
+    const x = (p.x + 1) * view.width / 2;
+    const y = (1 - p.y) * view.height / 2;
+    const dx = x - THREE.MathUtils.clamp(x, safe.left + 16, safe.left + safe.width - 16);
+    const dy = top < bottom ? y - THREE.MathUtils.clamp(y, top, bottom) : 0;
+    if (dx || dy) {
+      const scale = (this.camera.top - this.camera.bottom) / this.camera.zoom / view.height;
+      this.mapPanRecenterActive = false;
+      this.mapPanOffset.addScaledVector(this.mapPanRightScratch.setFromMatrixColumn(this.camera.matrixWorld, 0), dx * scale);
+      this.mapPanOffset.addScaledVector(this.mapPanUpScratch.setFromMatrixColumn(this.camera.matrixWorld, 1), -dy * scale);
+      this.applyCameraFromPivot();
+    }
+  }
+
+  private syncKeyboardCursor(): void {
+    const marker = this.keyboardCursor;
+    const tile = this.boardKeyboardCell;
+    if (!marker) return;
+    marker.hidden = !tile || !this.boardKeyboardActive || this.defenseDrawerOpen || this.session.getOutcome() !== "playing";
+    if (marker.hidden || !tile) return;
+    const view = this.renderer.domElement.getBoundingClientRect();
+    const p = worldFromGrid(...tile, this.doc, MAP_TILE_SURFACE_Y + 0.12).project(this.camera);
+    marker.style.left = `${(p.x + 1) * view.width / 2}px`;
+    marker.style.top = `${(1 - p.y) * view.height / 2}px`;
+  }
+
+  private handleKeyboardBoard(ev: KeyboardEvent): boolean {
+    if (document.activeElement !== this.renderer.domElement || this.mapBoardIntroActive || this.mapTurn) return false;
+    const directions: Record<string, GridPos> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const direction = directions[ev.key];
+    if (!direction && !["Enter", " ", "+", "=", "-", "r", "R"].includes(ev.key)) return false;
+    ev.preventDefault();
+    if (!this.boardKeyboardActive) this.focusKeyboardBoard();
+    const tile = this.boardKeyboardCell;
+    if (!tile) return true;
+    if (direction) {
+      const offset = new THREE.Vector3(direction[0], 0, direction[1]).applyAxisAngle(MAP_ROTATION_AXIS, this.mapYaw);
+      const [width, depth] = this.doc.gridSize;
+      this.boardKeyboardCell = [THREE.MathUtils.clamp(tile[0] + Math.round(offset.x), 0, width - 1),
+        THREE.MathUtils.clamp(tile[1] + Math.round(offset.z), 0, depth - 1)];
+      this.updateKeyboardTarget();
+    } else if (ev.key === "r" || ev.key === "R") {
+      if (!ev.repeat) {
+        this.keyboardPanStart = null;
+        this.rotateMapCamera();
+      }
+    } else if (ev.key === "+" || ev.key === "=" || ev.key === "-") {
+      this.keyboardPanStart = null;
+      this.zoomBoard(ev.key === "-" ? 0.85 : 1 / 0.85);
+      this.updateKeyboardTarget();
+    } else if (!ev.repeat) {
+      const tower = this.session.map.getDefenseAt(tile);
+      if (this.supplyCardsUi?.areaCard) void this.supplyCardsUi.cast(tile);
+      else if (tower) {
+        this.selectDefense(tower.id);
+        this.syncDefenseCellUi();
+        this.defenseCellUi.focusDetailsButton();
+      } else if (this.placementType !== null) {
+        this.tryCommitDefensePurchaseAt({ gx: tile[0], gz: tile[1] });
+      } else this.clearSelection();
+      if (this.boardKeyboardActive) this.updateKeyboardTarget();
+    }
+    return true;
+  }
+
   private onKeyDown(ev: KeyboardEvent): void {
-    if (this.activeTutorialLesson || this.mount.closest("[inert]")) return;
+    if (this.activeTutorialLesson || document.querySelector("dialog[open]") || document.getElementById("quitDialog")?.classList.contains("visible") || (this.mount.closest("[inert]") && !this.defenseDrawerOpen)) return;
+    if (ev.key === "Escape" && this.hudSettings?.close(true)) {
+      ev.preventDefault();
+      return;
+    }
+    if (this.hudSettings?.contains(ev.target)) return;
     if (this.tabCycleDefenseDrawer(ev)) return;
     if (ev.key === "Escape") {
-      if (this.supplyCardsUi?.areaCard) {
-        this.supplyCardsUi.cancelAim();
-      } else if (this.placementType !== null) {
-        this.clearPlacementMode();
-      } else if (this.defenseDrawerOpen) {
+      if (this.defenseDrawerOpen) {
         this.closeDefenseDrawer();
-      } else {
+        return;
+      }
+      if (this.spawnWavePreview?.handleEscape()) return;
+      if (this.supplyCardsUi?.areaCard) {
+        this.supplyCardsUi.handleEscape();
+      } else if (this.placementType !== null) {
+        this.cancelPlacement();
+      } else if (!this.supplyCardsUi?.handleEscape()) {
+        const focusedAction = document.activeElement?.closest(".defense-cell-actions");
         this.clearSelection();
+        if (focusedAction) this.focusKeyboardBoard();
       }
       return;
     }
-    if (ev.repeat) return;
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (this.session.getOutcome() !== "playing") return;
+    if (this.session.getOutcome() !== "playing" || this.defenseDrawerOpen) return;
+    if (this.handleKeyboardBoard(ev)) return;
+    if (ev.repeat || (ev.target instanceof HTMLElement && ev.target.matches("input, textarea, select, [contenteditable='true']"))) return;
 
     const idx = hotbarIndexFromKey(ev.key);
     if (idx === null || idx >= this.armoryDefenses.length) return;
-    this.onArmoryDefenseClick(this.armoryDefenses[idx]!);
+    ev.preventDefault();
+    this.onArmoryDefenseClick(this.armoryDefenses[idx]!, true);
   }
 
-  private onArmoryDefenseClick(type: DefenseTypeKey): void {
-    if (this.session.getOutcome() !== "playing") return;
-    this.supplyCardsUi?.cancelAim();
+  private onArmoryDefenseClick(type: DefenseTypeKey, keyboard = false): void {
+    if (this.session.getOutcome() !== "playing" || !this.armoryDefenses.includes(type)) return;
+    this.supplyCardsUi?.dismiss();
     if (this.placementType === type) {
       this.clearPlacementMode();
       return;
@@ -2339,51 +2644,51 @@ export class GameApp {
       this.applyArmoryExpandedUi();
     }
     this.placementType = type;
+    this.slotPointerStart = null;
     if (this.hasTerrain) this.stopGameplayTips();
     this.placementHoverAllowed = null;
     this.disposePlacementGhostChildren();
     this.resetPlacementPointerGesture();
+    if (this.terrainMouseInCanvas) {
+      this.setPlacementHoverCell(this.pickGridCellAtClient(this.terrainMouse.x, this.terrainMouse.y), true);
+    }
     this.placementViewBlend = 0;
     this.rebuildPlacementRangeRings();
     this.syncOrbitWithPlacement();
     this.refreshInventoryUi();
+    if (keyboard) this.focusKeyboardBoard(this.session.getTutorialBuildTarget()?.position);
+  }
+
+  private cancelPlacement(): void {
+    const type = this.placementType;
+    if (type === null) return;
+    this.clearPlacementMode();
+    const target = this.armoryExpanded ? `[data-defense-card="${type}"]` : "#btnDefensesToggle";
+    document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
   }
 
   private clearPlacementMode(): void {
     this.placementType = null;
+    this.slotPointerStart = null;
+    this.placementHud?.hide();
     this.placementHoverAllowed = null;
     this.disposePlacementGhostChildren();
     this.resetPlacementPointerGesture();
     this.placementViewBlend = 0;
-    this.rangePreviewGroup.visible = false;
-    this.placementFootprintGroup.visible = false;
+    this.hidePlacementPreview();
     this.rebuildPlacementRangeRings();
     this.syncOrbitWithPlacement();
     this.refreshInventoryUi();
   }
 
-  /**
-   * Mutates ring materials already built for {@link rangePreviewGroup} (primary then optional chain).
-   */
   private applyPlacementRangeRingTint(allowed: boolean): void {
-    const primary = allowed
-      ? COLORS.rangePreviewPrimary
-      : COLORS.placementPreviewBlocked;
-    const chain = allowed ? COLORS.rangePreviewChain : 0xff8066;
-    const primaryOp = allowed ? 0.45 : 0.36;
-    const chainOp = allowed ? 0.35 : 0.28;
-    let i = 0;
-    for (const c of this.rangePreviewGroup.children) {
-      if (!(c instanceof THREE.Mesh)) continue;
-      const mat = c.material as THREE.MeshBasicMaterial;
-      if (this.placementType === "arc_spine" && i === 1) {
-        mat.color.setHex(chain);
-        mat.opacity = chainOp;
-      } else {
-        mat.color.setHex(primary);
-        mat.opacity = primaryOp;
-      }
-      i++;
+    for (const shape of this.rangePreviewGroup.children) {
+      if (!(shape instanceof THREE.Mesh || shape instanceof THREE.Line)) continue;
+      const material = shape.material as THREE.MeshBasicMaterial | THREE.LineDashedMaterial;
+      const color = shape.name === "chain"
+        ? (allowed ? COLORS.rangePreviewChain : COLORS.placementPreviewBlocked)
+        : (allowed ? COLORS.rangePreviewPrimary : COLORS.placementPreviewBlocked);
+      material.color.setHex(color);
     }
   }
 
@@ -2420,62 +2725,11 @@ export class GameApp {
     const btn = document.getElementById(
       "btnDefensesToggle",
     ) as HTMLButtonElement | null;
-    rail?.classList.toggle("hud-right-rail--armory-collapsed", !this.armoryExpanded);
+    rail?.classList.toggle("hud-armory-dock--collapsed", !this.armoryExpanded);
     if (btn) {
       btn.setAttribute("aria-expanded", this.armoryExpanded ? "true" : "false");
     }
     if (this.armoryExpanded) this.tutorialUi?.revealArmoryTarget();
-  }
-
-  private readMissionBarExpandedInitial(): boolean {
-    try {
-      const v = localStorage.getItem(this.missionBarOpenStorageKey);
-      if (v === "1") return true;
-      if (v === "0") return false;
-    } catch {
-      /* ignore */
-    }
-    return true;
-  }
-
-  private persistMissionBarExpanded(): void {
-    try {
-      localStorage.setItem(
-        this.missionBarOpenStorageKey,
-        this.missionBarExpanded ? "1" : "0",
-      );
-    } catch {
-      /* ignore */
-    }
-  }
-
-  private toggleMissionBarExpanded(): void {
-    this.missionBarExpanded = !this.missionBarExpanded;
-    this.persistMissionBarExpanded();
-    this.applyMissionBarExpandedUi();
-  }
-
-  private applyMissionBarExpandedUi(): void {
-    const rail = document.getElementById("hudMissionRail");
-    const btn = document.getElementById(
-      "btnMissionBarToggle",
-    ) as HTMLButtonElement | null;
-    rail?.classList.toggle(
-      "hud-mission-rail--bar-collapsed",
-      !this.missionBarExpanded,
-    );
-    if (btn) {
-      btn.setAttribute(
-        "aria-expanded",
-        this.missionBarExpanded ? "true" : "false",
-      );
-      btn.setAttribute(
-        "aria-label",
-        this.missionBarExpanded
-          ? "Collapse mission controls"
-          : "Expand mission controls",
-      );
-    }
   }
 
   private ensureDefenseInventoryGrid(): void {
@@ -2483,31 +2737,27 @@ export class GameApp {
     const grid = document.getElementById("defenseInventoryGrid");
     if (!grid) return;
     grid.replaceChildren();
-    const hotkeyHint = document.getElementById("hudHotkeyHint");
-    const [firstDefense] = this.armoryDefenses;
-    if (hotkeyHint && firstDefense) {
-      hotkeyHint.textContent = this.armoryDefenses.length === 1
-        ? `Press 1 to select ${ARMORY_DISPLAY_NAME[firstDefense]}`
-        : `Keys 1–${this.armoryDefenses.length} select a defense`;
-    }
-    this.armoryDefenses.forEach((type, index) => {
-      const hotkey = String(index + 1);
+    this.armoryCards.forEach((type) => {
+      const shortcut = this.armoryDefenses.indexOf(type) + 1;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className =
-        "pick defense-inventory__btn defense-card--inventory defense-card--affordable";
+      btn.className = "pick defense-inventory__btn";
       btn.dataset.defenseCard = type;
       btn.dataset.defense = type;
-      const key = document.createElement("span");
-      key.className = "defense-inventory__key";
-      key.textContent = hotkey;
-      key.setAttribute("aria-hidden", "true");
+      if (shortcut) {
+        btn.setAttribute("aria-keyshortcuts", String(shortcut));
+        const key = document.createElement("span");
+        key.className = "defense-inventory__key";
+        key.textContent = String(shortcut);
+        key.setAttribute("aria-hidden", "true");
+        btn.append(key);
+      }
       const thumb = document.createElement("span");
       thumb.className = "defense-inventory__thumb";
       thumb.setAttribute("aria-hidden", "true");
       mountDefenseInventoryThumb(thumb, type);
       const tower = createDefenseTowerMesh(
-        `armory_${type}`, type, 3, null,
+        `armory_${type}`, type, 1, null,
         this.arcSpineModels, this.bubbleShotgunModels,
         this.tideheartLaserModels, this.vibrationZoneModels,
         this.currentCannonModels,
@@ -2524,12 +2774,12 @@ export class GameApp {
       titleEl.className = "defense-inventory__title";
       titleEl.textContent = ARMORY_DISPLAY_NAME[type];
       const perkEl = document.createElement("span");
-      perkEl.className = "defense-inventory__perk";
+      perkEl.className = "sr-only";
       perkEl.textContent = ARMORY_CARD_PERK[type];
       perkEl.id = `armory-perk-${type}`;
 
       const stats = document.createElement("span");
-      stats.className = "defense-inventory__stats";
+      stats.className = "sr-only";
       stats.id = `armory-stats-${type}`;
       const range = type === "ink_veil" || type === "vibration_zone"
         ? auraRadiusTiles(type, 1)
@@ -2546,33 +2796,29 @@ export class GameApp {
           effect = ["Base damage", String(primaryDamageFor(type, 1))];
       }
       for (const [label, value] of [effect, ["Range", `${range} tiles`]]) {
-        const stat = document.createElement("span");
-        stat.className = "defense-inventory__stat";
-        const statLabel = document.createElement("span");
-        statLabel.className = "defense-inventory__stat-label";
-        statLabel.textContent = label;
-        const statValue = document.createElement("strong");
-        statValue.className = "defense-inventory__stat-value";
-        statValue.textContent = value;
-        stat.append(statLabel, " ", statValue);
-        stats.append(stat, " ");
+        stats.append(`${label}: ${value}. `);
       }
-      btn.setAttribute("aria-describedby", `${perkEl.id} ${stats.id}`);
-
       const costWrap = document.createElement("span");
       costWrap.className = "defense-inventory__cost";
+      costWrap.id = `armory-cost-${type}`;
+      btn.setAttribute("aria-describedby", `${costWrap.id} ${perkEl.id} ${stats.id}`);
       const costIcon = document.createElement("span");
-      costIcon.className = "defense-inventory__cost-icon";
+      costIcon.className = "hud-shell-icon";
       costIcon.setAttribute("aria-hidden", "true");
       const costNum = document.createElement("strong");
       costNum.dataset.defenseCost = "";
+      const shortfall = document.createElement("span");
+      shortfall.className = "defense-inventory__shortfall";
+      shortfall.dataset.defenseShortfall = "";
+      shortfall.setAttribute("aria-hidden", "true");
+      shortfall.hidden = true;
       const costUnit = document.createElement("span");
-      costUnit.className = "defense-inventory__cost-unit";
-      costUnit.textContent = "shells";
-      costWrap.append(costIcon, costNum, costUnit);
+      costUnit.className = "sr-only";
+      costUnit.textContent = " shells";
+      costWrap.append(costIcon, costNum, costUnit, shortfall);
       textWrap.append(titleEl, perkEl, stats, costWrap);
-      btn.append(key, thumb, textWrap);
-      btn.addEventListener("click", () => this.onArmoryDefenseClick(type));
+      btn.append(thumb, textWrap);
+      btn.addEventListener("click", (ev) => this.onArmoryDefenseClick(type, ev.detail === 0));
       grid.append(btn);
     });
     this.armoryGridBuilt = true;
@@ -2627,15 +2873,13 @@ export class GameApp {
     }
   }
 
-  /** Mission + armory rails inert while defense drawer is open or placement mode hides them (keyboard/AT). */
-  private syncHudRailsInertOverlayLock(): void {
-    const playing = this.session.getOutcome() === "playing";
+  private syncHudInert(): void {
     const drawer = document.getElementById("defenseDetailDrawer");
-    const drawerOpen = !!(drawer && !drawer.hidden);
-    const placementLocksRails = playing && this.placementType !== null;
-    const lockRails = drawerOpen || placementLocksRails;
-    this.setElementInert(document.getElementById("hudMissionRail"), lockRails);
-    this.setElementInert(document.getElementById("hudRightRail"), lockRails);
+    const drawerOpen = drawer !== null && !drawer.hidden;
+    this.setElementInert(document.getElementById("hudMissionRail"), drawerOpen);
+    this.setElementInert(document.getElementById("hudRightRail"), drawerOpen);
+    this.setElementInert(document.getElementById("hudUtilities"), drawerOpen);
+    this.setElementInert(this.mount, drawerOpen);
   }
 
   /** Keep focus inside the open defense detail drawer (dialog pattern). */
@@ -2697,6 +2941,7 @@ export class GameApp {
 
     const playing = this.session.getOutcome() === "playing";
     const open = playing && snap !== null;
+    document.getElementById("gameHud")?.classList.toggle("hud--inspecting", open);
     this.stats.dom.hidden = open;
     if (backdrop) {
       backdrop.hidden = !open;
@@ -2707,15 +2952,18 @@ export class GameApp {
       drawer.classList.toggle("defense-detail-drawer--open", open);
       drawer.setAttribute("aria-hidden", open ? "false" : "true");
     }
-    this.syncHudRailsInertOverlayLock();
+    this.syncHudInert();
 
     if (!snap || !statsHost || !mechHost || !title || !sub || !iconHost) return;
 
     const spec = buildPlacedDefenseTooltipSpec(snap);
     const hasTargetPriority = usesTargetPriority(snap.type);
     title.textContent = spec.title;
-    sub.textContent = `Level ${spec.level} · [${snap.position[0]}, ${snap.position[1]}] · ${snap.id}`;
-    mountDefenseCardIcon(iconHost, snap.type, 56, 56);
+    const variant = this.defenseObjects.get(snap.id)?.tower.userData.defenseVariant;
+    sub.textContent = typeof variant === "string" ? `Level ${spec.level} · ${variant}` : `Level ${spec.level}`;
+    const pace = document.getElementById("defenseDetailPace");
+    if (pace) pace.textContent = `Simulation runs at ${Math.round(DEFENSE_FOCUS_TICK_SCALE * 100)}% of the selected speed while open.`;
+    mountDefenseInventoryThumb(iconHost, snap.type, 56);
 
     statsHost.replaceChildren();
     for (const row of spec.core) {
@@ -2745,6 +2993,11 @@ export class GameApp {
       btnTarget.textContent = `Targeting: ${tgt?.value ?? snap.targetMode}`;
       btnTarget.disabled = !playing;
     }
+    const targetingOptions = document.getElementById("defenseDetailTargetingOptions");
+    if (targetingOptions) {
+      targetingOptions.hidden = !hasTargetPriority;
+      targetingOptions.textContent = `Cycle: ${TARGET_PRIORITY_OPTIONS}`;
+    }
 
     const makeShellIcon = (small?: boolean): HTMLSpanElement => {
       const el = document.createElement("span");
@@ -2766,7 +3019,7 @@ export class GameApp {
     if (btnUp && hintEl && compareEl && maxEl) {
       btnUp.classList.toggle("tutorial-upgrade-locked", upgradeLocked);
       btnUp.replaceChildren();
-      if (snap.level >= 3 || upCost === null) {
+      if (upCost === null) {
         btnUp.appendChild(document.createTextNode("Max level"));
         btnUp.disabled = true;
         btnUp.removeAttribute("aria-describedby");
@@ -2828,39 +3081,28 @@ export class GameApp {
         compareEl.replaceChildren();
         if (cmp) {
           compareEl.hidden = false;
-          const cap = document.createElement("p");
-          cap.className = "defense-detail-drawer__compare-caption";
-          cap.textContent = "Current vs next";
-          const head = document.createElement("div");
-          head.className = "defense-detail-drawer__compare-head";
-          const h0 = document.createElement("span");
-          h0.textContent = "Stat";
-          const h1 = document.createElement("span");
-          h1.textContent = `L${snap.level}`;
-          const h2 = document.createElement("span");
-          h2.textContent = `L${nextLv}`;
-          head.append(h0, h1, h2);
-          compareEl.append(cap, head);
-          for (const r of cmp) {
-            const row = document.createElement("div");
-            row.className =
-              "defense-detail-drawer__compare-row" +
-              (r.changed
-                ? " defense-detail-drawer__compare-row--changed"
-                : "");
-            const k = document.createElement("span");
-            k.className = "defense-detail-drawer__compare-k";
-            k.textContent = r.label;
-            const vb = document.createElement("span");
-            vb.className = "defense-detail-drawer__compare-v";
-            vb.textContent = r.before;
-            const va = document.createElement("span");
-            va.className =
-              "defense-detail-drawer__compare-v defense-detail-drawer__compare-v--after";
-            va.textContent = r.after;
-            row.append(k, vb, va);
-            compareEl.append(row);
+          const table = document.createElement("table");
+          table.className = "defense-detail-drawer__compare-table";
+          table.createCaption().textContent = "Current and next level";
+          const head = table.createTHead().insertRow();
+          for (const label of ["Stat", `L${snap.level}`, `L${nextLv}`]) {
+            const cell = document.createElement("th");
+            cell.scope = "col";
+            cell.textContent = label;
+            head.append(cell);
           }
+          const body = table.createTBody();
+          for (const change of cmp) {
+            const row = body.insertRow();
+            row.classList.toggle("defense-detail-drawer__compare-row--changed", change.changed);
+            const label = document.createElement("th");
+            label.scope = "row";
+            label.textContent = change.label;
+            row.append(label);
+            row.insertCell().textContent = change.before;
+            row.insertCell().textContent = change.after;
+          }
+          compareEl.append(table);
         }
       }
     }
@@ -2870,12 +3112,12 @@ export class GameApp {
       btnSal.replaceChildren();
       btnSal.append(
         makeShellIcon(),
-        document.createTextNode(`Salvage (+${sal} shells)`),
+        document.createTextNode(`Selling (+${sal} shells)`),
       );
       btnSal.disabled = !playing;
       btnSal.setAttribute(
         "aria-label",
-        `Salvage defense for ${sal} shells refund`,
+        `Selling · +${sal} shells refund`,
       );
     }
   }
@@ -2928,10 +3170,11 @@ export class GameApp {
         : (this.session.map.getDefenses().find((d) => d.id === id) ?? null);
     this.syncTideheartBonusesUi(snap?.type === "tideheart_laser" ? snap.id : null);
     const shells = this.session.economy.getShells();
+    const variant = snap ? this.defenseObjects.get(snap.id)?.tower.userData.defenseVariant : undefined;
     const key =
       snap === null
         ? `closed:${playing}`
-        : `${snap.id}:${snap.level}:${snap.targetMode}:${shells}:${this.session.getDefenseUpgradeCost(snap)}:${this.session.isTutorialUpgradeLocked(snap)}:${snap.position[0]},${snap.position[1]}`;
+        : `${snap.id}:${snap.level}:${snap.targetMode}:${shells}:${this.session.getDefenseUpgradeCost(snap)}:${this.session.isTutorialUpgradeLocked(snap)}:${this.session.getDefenseSalvageValue(snap)}:${variant ?? ""}`;
     if (key === this.defenseDrawerUiCache) return;
     this.defenseDrawerUiCache = key;
     this.syncDefenseDetailDrawerDom(snap);
@@ -2956,20 +3199,46 @@ export class GameApp {
     }
   }
 
-  private onDefenseDetailSalvage(): void {
-    const id = this.selectedDefenseId;
-    if (!id || this.session.getOutcome() !== "playing") return;
-    if (this.session.trySalvageDefense(id)) {
-      this.clearSelection();
-      this.updateHud();
-      this.refreshInventoryUi();
+  private openDefenseSellDialog(): void {
+    const dialog = this.defenseSellDialog;
+    const snap = this.session.map.getDefenses().find(({ id }) => id === this.selectedDefenseId);
+    if (!dialog || dialog.open || !snap || this.session.getOutcome() !== "playing") return;
+    dialog.dataset.defenseId = snap.id;
+    this.showDefenseSaleRefund(dialog, snap);
+    dialog.showModal();
+  }
+
+  private showDefenseSaleRefund(dialog: HTMLDialogElement, snap: DefenseSnapshot): void {
+    const refund = this.session.getDefenseSalvageValue(snap);
+    dialog.dataset.refund = String(refund);
+    dialog.querySelector("#defenseSellTitle")!.textContent = `Sell ${ARMORY_DISPLAY_NAME[snap.type]} · L${snap.level}?`;
+    dialog.querySelector("#defenseSellConsequence")!.textContent =
+      `Removes this defense from the board and refunds ${refund} shells.`;
+  }
+
+  private confirmDefenseSale(): void {
+    const dialog = this.defenseSellDialog;
+    const snap = this.session.map.getDefenses().find(({ id }) => id === dialog?.dataset.defenseId);
+    if (!dialog?.open || !snap || this.session.getOutcome() !== "playing") {
+      dialog?.close();
+      return;
     }
+    if (dialog.dataset.refund !== String(this.session.getDefenseSalvageValue(snap))) {
+      this.showDefenseSaleRefund(dialog, snap);
+      return;
+    }
+    dialog.close();
+    if (!this.session.trySalvageDefense(snap.id)) return;
+    this.clearSelection();
+    this.updateHud();
+    this.refreshInventoryUi();
+    this.mount.closest<HTMLElement>("#gameScreen")?.focus({ preventScroll: true });
   }
 
   private clearRangePreviewMeshes(group: THREE.Group): void {
     for (const c of [...group.children]) {
       group.remove(c);
-      if (c instanceof THREE.Mesh) {
+      if (c instanceof THREE.Mesh || c instanceof THREE.Line) {
         c.geometry.dispose();
         (c.material as THREE.Material).dispose();
       }
@@ -3016,9 +3285,17 @@ export class GameApp {
   private rebuildPlacementRangeRings(): void {
     this.placementCoverageKey = null;
     this.clearRangePreviewMeshes(this.rangePreviewGroup);
-    const t = this.placementType;
-    if (!t) return;
-    this.fillAttackRangePreview(this.rangePreviewGroup, t, 1);
+    const type = this.placementType;
+    if (!type || this.hasTerrain) return;
+    const radius = defenseEngagementRadius(type, 1);
+    const fill = makeRangeRingMesh(0, radius, COLORS.rangePreviewPrimary, 0.09);
+    const primary = makePlacementRangeOutline(radius, COLORS.rangePreviewPrimary, 0.9);
+    this.rangePreviewGroup.add(fill, primary);
+    if (type === "arc_spine") {
+      const chain = makePlacementRangeOutline(arcSpineChainSearchRadius(1), COLORS.rangePreviewChain, 0.6);
+      chain.name = "chain";
+      this.rangePreviewGroup.add(chain);
+    }
   }
 
   private syncTowerHoverAttackRange(snap: DefenseSnapshot | null): void {
@@ -3070,15 +3347,7 @@ export class GameApp {
 
   private selectDefense(id: string): void {
     if (this.placementType !== null) {
-      this.placementType = null;
-      this.placementHoverAllowed = null;
-      this.disposePlacementGhostChildren();
-      this.resetPlacementPointerGesture();
-      this.placementViewBlend = 0;
-      this.rangePreviewGroup.visible = false;
-      this.placementFootprintGroup.visible = false;
-      this.rebuildPlacementRangeRings();
-      this.syncOrbitWithPlacement();
+      this.clearPlacementMode();
     }
     this.selectedDefenseId = id;
     this.refreshInventoryUi();
@@ -3086,6 +3355,7 @@ export class GameApp {
 
   private openDefenseDrawer(): void {
     if (this.selectedDefenseId === null || this.session.getOutcome() !== "playing") return;
+    this.hudSettings?.close();
     if (!this.defenseDrawerOpen) {
       this.defenseDrawerOpen = true;
       if (!this.tutorialCameraFocus?.zoom) this.orthoZoomAtFocusStart = this.camera.zoom;
@@ -3155,20 +3425,16 @@ export class GameApp {
   }
 
   /** Successful L1 purchase at `cell` while {@link placementType} is set; SFX + HUD refresh. */
-  private tryCommitDefensePurchaseAt(cell: { gx: number; gz: number }): void {
+  private tryCommitDefensePurchaseAt(cell: { gx: number; gz: number }): boolean {
     const placing = this.placementType;
-    if (!placing || !this.canPlaceTower(cell.gx, cell.gz)) return;
+    if (!placing || !this.canPlaceTower(cell.gx, cell.gz)) return false;
     const id = `def_${this.nextDefenseId++}`;
-    const ok = this.session.tryPurchaseDefenseL1(placing, id, [
-      cell.gx,
-      cell.gz,
-    ]);
-    if (ok) {
-      playDefenseBuySfx();
-      if (this.session.tutorial) this.clearPlacementMode();
-      this.refreshInventoryUi();
-      this.updateHud();
-    }
+    if (!this.session.tryPurchaseDefenseL1(placing, id, [cell.gx, cell.gz])) return false;
+    playDefenseBuySfx();
+    if (this.session.tutorial) this.clearPlacementMode();
+    this.refreshInventoryUi();
+    this.updateHud();
+    return true;
   }
 
   /** Legal tower tile + afford current {@link placementType} (matches {@link applyPlacementPreviewVisuals} `allowed`). */
@@ -3250,11 +3516,11 @@ export class GameApp {
     ring.visible = cell !== null;
     const count = this.previewSupplyTargets(card, cell ?? undefined);
     if (!cell) {
-      ui.showAimPreview(null, this.supplyAimTouch);
+      ui.showAimPreview(null, this.supplyAimTouch, this.boardKeyboardActive);
       return;
     }
     (ring.material as THREE.MeshBasicMaterial).color.setHex(count > 0 ? SUPPLY_FX_COLORS[card] : SUPPLY_FX_COLORS.empty);
-    ui.showAimPreview(count, this.supplyAimTouch);
+    ui.showAimPreview(count, this.supplyAimTouch, this.boardKeyboardActive);
   }
 
   /** Preview the same targets the session will affect when the card is cast. */
@@ -3295,6 +3561,7 @@ export class GameApp {
   }
 
   private onCanvasPointerMove(e: PointerEvent): void {
+    this.stopKeyboardBoard(false);
     const el = this.renderer.domElement;
     const r = el.getBoundingClientRect();
     const insideCanvas =
@@ -3320,16 +3587,16 @@ export class GameApp {
       this.setPlacementHoverCell(null);
       return;
     }
-    this.setPlacementHoverCell(insideCanvas ? this.pickGridCell(e) : null);
+    this.setPlacementHoverCell(insideCanvas ? this.pickGridCell(e) : null, insideCanvas);
   }
 
-  private setPlacementHoverCell(cell: { gx: number; gz: number } | null): void {
+  private setPlacementHoverCell(cell: { gx: number; gz: number } | null, aiming = cell !== null): void {
     this.placementHoverCell = cell;
-    this.applyPlacementPreviewVisuals(cell ? this.placementDisplayCellForPreview() : null);
-    this.syncPlacementGhostFromPreview();
+    this.placementAiming = aiming;
   }
 
   private onSlotPointerDown(e: PointerEvent): void {
+    this.stopKeyboardBoard(false);
     if (e.pointerType !== "touch" && e.button !== 0) return;
     if (this.session.getOutcome() !== "playing" || this.mapTurn || this.tutorialRotationRequired) return;
     const el = this.renderer.domElement;
@@ -3360,13 +3627,8 @@ export class GameApp {
     }
     this.updateMapNavigateEnabled();
 
-    if (this.activeCanvasPointers.size >= 2) {
-      this.interruptPlacementGestureForMultitouch();
-      this.releaseMapPanPointerCapture();
-      this.mapPanActive = false;
-      this.mapPanDragLast = null;
-      this.mapPanPointerId = null;
-      this.canvasGestureHadMultiTouch = true;
+    if (this.activeCanvasPointers.size >= 2 || this.activeDirectContacts.size >= 2) {
+      this.cancelCanvasTapForMultitouch();
       if (this.mapZoomEnabled) {
         this.beginPinchIfTwoTouches();
       }
@@ -3412,6 +3674,7 @@ export class GameApp {
       this.applyCameraFromPivot();
       this.updateMapPanOffscreenRecenter();
     }
+    if (!wasTrackedOnCanvas) return;
 
     const suppressTapFromMultiTouch = this.canvasGestureHadMultiTouch;
     if (this.activeCanvasPointers.size === 0) {
@@ -3421,7 +3684,9 @@ export class GameApp {
     const start = this.slotPointerStart;
     this.slotPointerStart = null;
     if (!start || this.session.getOutcome() !== "playing") return;
-    if (wasTrackedOnCanvas && suppressTapFromMultiTouch) return;
+    // A captured canvas gesture can end over a HUD control.
+    if (document.elementFromPoint(e.clientX, e.clientY) !== this.renderer.domElement) return;
+    if (suppressTapFromMultiTouch) return;
 
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
@@ -3429,26 +3694,11 @@ export class GameApp {
     const isTap = dx * dx + dy * dy <= tapSlop ** 2;
 
     if (placementGestureEnded && this.placementType !== null) {
-      const elRect = this.renderer.domElement.getBoundingClientRect();
-      const insideCanvas =
-        e.clientX >= elRect.left &&
-        e.clientX <= elRect.right &&
-        e.clientY >= elRect.top &&
-        e.clientY <= elRect.bottom;
-
-      if (placementCommitArmed) {
-        if (insideCanvas) {
-          const cell0 =
-            savedLockedForCommit ?? this.pickGridCell(e);
-          if (cell0 && this.canPlaceTower(cell0.gx, cell0.gz)) {
-            this.tryCommitDefensePurchaseAt(cell0);
-          }
-        }
-      } else if (isTap && insideCanvas) {
-        const cell1 = this.pickGridCell(e);
-        if (cell1 && this.canPlaceTower(cell1.gx, cell1.gz)) {
-          this.tryCommitDefensePurchaseAt(cell1);
-        }
+      const hover = this.pickGridCell(e);
+      const commitCell = placementCommitArmed ? savedLockedForCommit ?? hover : isTap ? hover : null;
+      const purchased = commitCell !== null && this.tryCommitDefensePurchaseAt(commitCell);
+      if (this.placementType !== null && (!start.touch || !purchased)) {
+        this.setPlacementHoverCell(start.touch ? commitCell ?? hover : hover, true);
       }
       return;
     }
@@ -3514,15 +3764,30 @@ export class GameApp {
 
   private setSimTimeScale(scale: SimTimeScale): void {
     if (this.session.getOutcome() !== "playing") return;
+    if (scale !== 0) this.lastRunningTimeScale = scale;
     this.simTimeScale = scale;
     this.syncHudSpeedControl();
   }
 
   private syncHudSpeedControl(): void {
-    const sel = document.getElementById("hudSpeed") as HTMLSelectElement | null;
-    if (!sel) return;
-    const value = String(this.getEffectiveSimTimeScale());
-    if (sel.value !== value) sel.value = value;
+    const scale = this.getEffectiveSimTimeScale();
+    const disabled = this.session.getOutcome() !== "playing" || this.activeTutorialLesson !== undefined;
+    const select = document.querySelector<HTMLSelectElement>("#hudSpeed");
+    if (select) {
+      const value = String(scale);
+      if (select.value !== value) select.value = value;
+      select.disabled = disabled;
+    }
+    const pause = document.querySelector<HTMLButtonElement>("#hudPause");
+    if (pause) {
+      const paused = scale === 0;
+      pause.disabled = disabled;
+      const pressed = String(paused);
+      if (pause.getAttribute("aria-pressed") !== pressed) {
+        pause.setAttribute("aria-pressed", pressed);
+        pause.title = paused ? "Resume" : "Pause";
+      }
+    }
   }
 
   private tutorialSlowActive(): boolean {
@@ -3657,9 +3922,8 @@ export class GameApp {
     const shells = this.session.economy.getShells();
     const selectedType = this.placementType;
     const buildTarget = this.session.getTutorialBuildTarget();
-    let selectedTutorialCredit = 0;
 
-    for (const type of this.armoryDefenses) {
+    for (const type of this.armoryCards) {
       const cost = buildCostL1(type);
       const guidedCost = buildTarget?.defense === type
         ? this.session.getDefenseBuildCost(type, buildTarget.position)
@@ -3667,138 +3931,59 @@ export class GameApp {
       const credit = cost - guidedCost;
       const canAfford = shells >= guidedCost;
       const tutorialLocked = this.session.tutorial !== undefined && buildTarget?.defense !== type;
+      const missionLocked = !this.armoryDefenses.includes(type);
+      const locked = tutorialLocked || missionLocked;
       const selected = selectedType === type;
-      if (selected) selectedTutorialCredit = credit;
-      const btn = document.querySelector(
-        `[data-defense="${type}"].pick`,
-      ) as HTMLButtonElement | null;
-      const card = document.querySelector(`[data-defense-card="${type}"]`);
-      const statusEl = card?.querySelector("[data-defense-status]");
-      const costLabel = card?.querySelector("[data-defense-cost]");
+      const card = document.querySelector<HTMLButtonElement>(`[data-defense-card="${type}"]`);
+      if (!card) continue;
+      const costLabel = card.querySelector("[data-defense-cost]");
+      const shortfall = card.querySelector<HTMLElement>("[data-defense-shortfall]");
 
       let statusText: string;
       if (!playing) {
         statusText = "Match ended";
+      } else if (missionLocked) {
+        statusText = "Unavailable in this mission's armory";
       } else if (tutorialLocked) {
         statusText = "Unavailable for this tutorial objective";
       } else if (credit > 0) {
         statusText = `Tutorial covers ${credit} shells on the marked tile`;
+      } else if (!canAfford) {
+        statusText = `Need ${guidedCost - shells} more shells`;
       } else if (selected) {
         statusText = this.session.tutorial ? "Build on the marked tile" : `Click map to place (${cost} shells)`;
-      } else if (canAfford) {
-        statusText = `Available · ${cost} shells`;
       } else {
-        statusText = `Need ${cost - shells} more shells`;
+        statusText = `Available · ${cost} shells`;
       }
 
       const prettyName = ARMORY_DISPLAY_NAME[type];
       const roleHint = ARMORY_ROLE_TAGS[type].join(", ");
 
-      if (btn) {
-        btn.disabled = !playing || tutorialLocked;
-        if (
-          !btn.classList.contains("defense-hotbar__btn") &&
-          !btn.classList.contains("defense-inventory__btn")
-        ) {
-          btn.textContent = "";
-        }
-        btn.setAttribute("title", statusText);
-        btn.setAttribute("aria-pressed", selected ? "true" : "false");
-        btn.setAttribute(
-          "aria-label",
-          `${prettyName}. ${roleHint}. ${statusText}`,
-        );
+      const label = `${prettyName}. ${roleHint}. ${statusText}`;
+      card.disabled = !playing || locked;
+      if (card.getAttribute("aria-label") !== label) {
+        card.setAttribute("aria-label", label);
+        const perk = card.querySelector(`#armory-perk-${type}`)?.textContent;
+        const stats = card.querySelector(`#armory-stats-${type}`)?.textContent;
+        card.title = [prettyName, perk, stats, statusText].filter(Boolean).join("\n");
       }
-      if (costLabel) {
-        costLabel.textContent = String(cost);
-      }
-      if (card) {
-        card.classList.toggle("selected", selected);
-        card.classList.toggle(
-          "defense-card--affordable",
-          playing && canAfford && !tutorialLocked && !selected,
-        );
-        card.classList.toggle(
-          "defense-card--blocked",
-          playing && (tutorialLocked || !canAfford) && !selected,
-        );
-      }
+      const pressed = String(selected);
+      if (card.getAttribute("aria-pressed") !== pressed) card.setAttribute("aria-pressed", pressed);
+      card.classList.toggle("selected", selected);
+      card.classList.toggle("defense-card--blocked", playing && !locked && !canAfford);
 
-      if (statusEl) statusEl.textContent = statusText;
+      const costText = String(guidedCost);
+      if (costLabel && costLabel.textContent !== costText) costLabel.textContent = costText;
+      if (shortfall) {
+        const note = !playing ? "" : locked ? "Locked" : !canAfford ? `+${guidedCost - shells} needed` : "";
+        if (shortfall.textContent !== note) shortfall.textContent = note;
+        shortfall.hidden = !note;
+      }
     }
 
     this.syncDefenseDrawerUi();
 
-    const dock = document.getElementById("placementDock");
-    const hintBlock = document.getElementById("placementHintBlock");
-    const shellPanel = document.getElementById("placementShellPanel");
-    const shellSummary = document.getElementById(
-      "placementShellSummary",
-    ) as HTMLParagraphElement | null;
-    const hint = document.getElementById("placementHint");
-    const invCancel = document.getElementById(
-      "invCancel",
-    ) as HTMLButtonElement | null;
-    const placing = selectedType !== null;
-    if (dock) dock.hidden = !placing;
-    if (invCancel) invCancel.hidden = !placing;
-    if (hintBlock) {
-      hintBlock.classList.toggle("visible", placing);
-    }
-    if (placing && selectedType !== null) {
-      const cost = buildCostL1(selectedType);
-      const shellWhole = Math.max(0, Math.floor(shells));
-      const short = Math.max(0, cost - shellWhole);
-      const cannotAfford = shellWhole < cost - selectedTutorialCredit;
-      if (shellPanel) {
-        shellPanel.hidden = false;
-      }
-      if (shellSummary) {
-        if (selectedTutorialCredit > 0) {
-          shellSummary.textContent = `Tutorial covers ${selectedTutorialCredit} shells on the marked tile.`;
-        } else if (cannotAfford) {
-          const haveWord = shellWhole === 1 ? "shell" : "shells";
-          const needWord = short === 1 ? "shell" : "shells";
-          shellSummary.textContent = `You have ${shellWhole} ${haveWord}.\nThis tower costs ${cost}.\nYou need ${short} more ${needWord} to build.`;
-        } else {
-          shellSummary.textContent = "You have enough shells to build.";
-        }
-      }
-      this.syncPlacementShellTrack(shellWhole, cost - selectedTutorialCredit, cannotAfford);
-      if (hint) {
-        if (this.tutorialRotationRequired) {
-          hint.textContent = "Rotate 90° to place Arc Spine.";
-        } else if (this.hasTerrain && !this.session.tutorial) {
-          hint.textContent = selectedType === "arc_spine"
-            ? "Hold to preview. Cyan marks first-target reach. Amber marks blocked shots and jumps."
-            : selectedType === "current_cannon"
-              ? "Hold to preview. Cyan marks clear arcs. Amber marks arcs that hit terrain."
-              : selectedType === "vibration_zone" || usesTerrainLineOfSight(selectedType)
-                ? "Hold a tile to preview. Cyan is in reach. Amber is blocked by terrain."
-                : "Hold a tile to preview. Cyan marks the route in reach.";
-        } else {
-          hint.textContent = this.session.tutorial ? "Build on the marked tile. Esc stops."
-            : cannotAfford
-            ? "Hold a tile to peek. Tap tries when you can afford it. Esc stops."
-            : "Tap a tile to build. Hold to peek first. Esc stops.";
-        }
-      }
-    } else {
-      if (shellPanel) {
-        shellPanel.hidden = true;
-      }
-      if (shellSummary) {
-        shellSummary.textContent = "";
-      }
-      this.syncPlacementShellTrack(0, 0, false);
-      if (hint) {
-        hint.textContent = "";
-      }
-    }
-
-    const gameHud = document.getElementById("gameHud");
-    gameHud?.classList.toggle("hud--placement-minimal", placing);
-    this.syncHudRailsInertOverlayLock();
+    document.getElementById("gameHud")?.classList.toggle("hud--placing", selectedType !== null);
   }
 
   private stepScene(dt: number, camera: THREE.Camera, positionCamera?: () => void): void {
@@ -3986,18 +4171,6 @@ export class GameApp {
     }
     this.stepPlacementHold(dt);
     this.stepPlacementCellStability(dt);
-    if (this.placementType !== null && this.session.getOutcome() === "playing") {
-      this.ensurePlacementGhostBuilt();
-      this.syncPlacementGhostFromPreview();
-      const ghost = this.placementGhostGroup.children[0];
-      if (this.placementGhostGroup.visible) {
-        if (ghost instanceof TideheartLaserTower) {
-          ghost.updateMotion(this.clock.elapsedTime, dt, 1);
-        } else if (ghost instanceof VibrationZoneTower) {
-          ghost.updateMotion(this.clock.elapsedTime);
-        }
-      }
-    }
     const lesson = this.activeTutorialLesson;
     const lessonPhase = lesson?.phase;
     if (lesson?.stepCamera(Math.min(dt, MAX_COMBAT_FRAME_SEC))) {
@@ -4012,19 +4185,34 @@ export class GameApp {
       this.applyCameraFromPivot();
       this.updateTideheartBeamFx();
     }
+    this.syncPlacementPreview();
+    if (this.placementGhostGroup.visible) {
+      const ghost = this.placementGhostGroup.children[0];
+      if (ghost instanceof TideheartLaserTower) {
+        ghost.updateMotion(this.clock.elapsedTime, dt, 1);
+      } else if (ghost instanceof VibrationZoneTower) {
+        ghost.updateMotion(this.clock.elapsedTime);
+      }
+    }
     this.syncTutorialRangeSight();
     this.syncLevelMarkerView();
     this.syncDefenseCellUi();
+    this.syncKeyboardCursor();
     this.syncArcBlockedHopsPreview();
     this.syncSupplyAim();
     this.supplyCardFx?.update(Math.min(dt, MAX_COMBAT_FRAME_SEC), this.camera);
     this.syncTutorialMarker();
     this.syncSpawnWavePreview();
+    this.syncEnemyVitalVisibility();
+    this.combatFeedback?.update(this.camera, this.clock.elapsedTime,
+      this.placementType !== null || this.defenseDrawerOpen || Boolean(this.supplyCardsUi?.areaCard));
     this.updateSceneAtmosphere();
     this.syncTerrainDither(dt);
-    if (!this.mapBoardIntroActive && this.armoryExpanded && this.placementType === null && !this.defenseDrawerOpen &&
+    if (!this.mapBoardIntroActive && this.armoryExpanded && !this.defenseDrawerOpen &&
         this.session.getOutcome() === "playing") {
-      this.armoryThumbnails.render(this.clock.elapsedTime);
+      const browsing = this.session.waveDirector.getPhase() === "prep" && !this.waveLaunch &&
+        this.placementType === null && !this.supplyCardsUi?.areaCard;
+      this.armoryThumbnails.render(this.clock.elapsedTime, browsing);
     }
     this.cartoonOutline.render(this.renderer, this.scene, this.camera);
     this.stats.end();
@@ -4060,15 +4248,16 @@ export class GameApp {
   private syncSpawnWavePreview(): void {
     if (!this.spawnWavePreview) return;
     const director = this.session.waveDirector;
-    const previewWave = !this.mapBoardIntroActive && !this.citadelOpening && this.session.getOutcome() === "playing" &&
-      director.getPhase() !== "completed"
+    const previewWave = !this.mapBoardIntroActive && !this.citadelOpening && !this.defenseDrawerOpen && !this.activeTutorialLesson &&
+      this.session.getOutcome() === "playing" && director.getPhase() !== "completed"
       ? this.session.map.getWaves()[director.getWaveIndex()]
       : undefined;
     const launch = this.waveLaunch;
     const prepRemaining = launch
       ? launch.prepAtClick * (launch.animationRemaining / SEND_WAVE_SWEEP_SEC)
       : director.getPrepRemaining();
-    this.spawnWavePreview.sync(previewWave, prepRemaining, this.camera);
+    const targeting = this.placementType !== null || Boolean(this.supplyCardsUi?.areaCard);
+    this.spawnWavePreview.sync(previewWave, prepRemaining, this.camera, targeting);
   }
 
   private updateSceneAtmosphere(): void {
@@ -4088,6 +4277,7 @@ export class GameApp {
       this.syncWaveCameraToggle();
       return;
     }
+    this.mapPanOffset.addScaledVector(this.manualHudCenterShift(), enabled ? 1 : -1);
     this.waveCameraEnabled = enabled;
     this.waveCameraResumeAt = 0;
     this.mapPanRecenterActive = false;
@@ -4120,7 +4310,7 @@ export class GameApp {
   private resumeWaveCameraIfIdle(): void {
     if (this.waveCameraResumeAt === 0 || performance.now() < this.waveCameraResumeAt ||
         this.mapBoardIntroActive || this.citadelOpening || this.mapTurn || this.mapPanActive || this.activeCanvasPointers.size !== 0 ||
-        this.placementType !== null || this.defenseDrawerOpen || this.supplyCardsUi?.areaCard || this.tutorialCameraFocus ||
+        this.boardKeyboardActive || this.placementType !== null || this.defenseDrawerOpen || this.supplyCardsUi?.areaCard || this.tutorialCameraFocus ||
         this.defenseFocusViewBlend > 1e-4 || this.defenseFocusZoomBlend > 1e-4 || this.placementViewBlend > 1e-4) return;
     this.resumeWaveCameraFromView();
     this.syncWaveCameraToggle();
@@ -4137,37 +4327,43 @@ export class GameApp {
 
   private syncWaveCameraToggle(): void {
     if (!this.waveCameraToggle) return;
+    const state = !this.waveCameraEnabled ? "off" : this.followingWaveCamera ? "on" : "paused";
+    const label = `Auto camera: ${state}`;
     this.waveCameraToggle.setAttribute("aria-pressed", String(this.waveCameraEnabled));
-    this.waveCameraToggle.textContent = !this.waveCameraEnabled ? "Auto camera: off"
-      : this.followingWaveCamera ? "Auto camera: on" : "Auto camera: paused";
+    this.waveCameraToggle.setAttribute("aria-label", label);
+    this.waveCameraToggle.title = label;
+    this.waveCameraToggle.dataset.cameraState = state;
+    this.waveCameraToggle.querySelector("span")!.textContent = label;
   }
 
   private waveCameraArea(): WaveCameraArea {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    if (width > 720) {
-      const half = Math.max(0.32, 1 - 2 * (Math.min(300, width * 0.42) + 12) / width);
-      return { left: -half, right: half, bottom: -0.84, top: 0.84 };
-    }
-    const mission = document.querySelector(".hud-mission-rail__panel")?.getBoundingClientRect();
-    const armory = document.querySelector(".hud-right-rail__panel--armory")?.getBoundingClientRect();
-    const top = THREE.MathUtils.clamp(1 - 2 * ((mission?.bottom ?? 0) + 12) / height, -0.66, 0.84);
-    const armoryTop = armory?.height ? armory.top : height;
-    const bottom = Math.max(-0.84, 1 - 2 * (armoryTop - 12) / height);
-    return { left: -0.88, right: 0.88, top, bottom: Math.min(bottom, top - 0.18) };
+    const view = this.renderer.domElement.getBoundingClientRect();
+    const fullFrame: WaveCameraArea = { left: -0.94, right: 0.94, bottom: -0.94, top: 0.94 };
+    if (this.captureSize || !view.width || !view.height) return fullFrame;
+    const safe = hudSafeBounds(view);
+    const vitals = document.querySelector(".hud-vitals")?.getBoundingClientRect();
+    const bottomPanels = ["#hudRightRail", "#hudUtilities"].map((selector) =>
+      document.querySelector(selector)?.getBoundingClientRect()).filter((rect): rect is DOMRect => !!rect?.height);
+    const topPx = Math.max(safe.top, vitals?.height ? vitals.bottom - view.top : safe.top) + 6;
+    const bottomPx = Math.min(safe.top + safe.height, ...bottomPanels.map((rect) => rect.top - view.top)) - 6;
+    const top = THREE.MathUtils.clamp(1 - 2 * topPx / view.height, -0.66, fullFrame.top);
+    const bottom = Math.min(top - 0.18, Math.max(fullFrame.bottom, 1 - 2 * bottomPx / view.height));
+    const left = Math.max(fullFrame.left, 2 * (safe.left + 6) / view.width - 1);
+    const right = Math.min(fullFrame.right, 2 * (safe.left + safe.width - 6) / view.width - 1);
+    return { left, right, top, bottom };
   }
 
   private placementBoardArea(): WaveCameraArea {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const area = this.waveCameraArea();
+    const view = this.renderer.domElement.getBoundingClientRect();
     const dock = document.getElementById("placementDock")?.getBoundingClientRect();
-    const area: WaveCameraArea = { left: -0.94, right: 0.94, bottom: -0.94, top: 0.94 };
-    if (!dock?.height) return area;
-    if (dock.left < width * 0.1 && dock.width < width * 0.4) {
-      // Short landscape layouts place the construction dock against the left edge.
-      area.left = Math.max(area.left, 2 * (dock.right + 12) / width - 1);
+    if (!dock?.height || !view.width || !view.height) return area;
+    if (dock.left < view.left + view.width * 0.1 && dock.width < view.width * 0.4) {
+      area.left = Math.min(area.right - 0.2, Math.max(area.left, 2 * (dock.right - view.left + 6) / view.width - 1));
+    } else if (dock.right > view.right - view.width * 0.1 && dock.width < view.width * 0.4) {
+      area.right = Math.max(area.left + 0.2, Math.min(area.right, 2 * (dock.left - view.left - 6) / view.width - 1));
     } else {
-      area.bottom = THREE.MathUtils.clamp(1 - 2 * (dock.top - 12) / height, area.bottom, area.top - 0.2);
+      area.bottom = THREE.MathUtils.clamp(1 - 2 * (dock.top - view.top - 6) / view.height, area.bottom, area.top - 0.2);
     }
     return area;
   }
@@ -4242,9 +4438,10 @@ export class GameApp {
 
     const focusPosition = snap?.position ?? this.tutorialCameraFocus?.position;
     const wantDefenseBlend = focusPosition ? 1 : 0;
-    const stepDef = 1 - Math.exp(
+    const stepDef = this.reduceMotion ? 1 : 1 - Math.exp(
       -DEFENSE_FOCUS_CAMERA_SMOOTH_RATE * Math.min(dt, 0.1),
     );
+    const wasDefenseZooming = this.defenseFocusZoomBlend > 1e-4;
     this.defenseFocusViewBlend = THREE.MathUtils.lerp(
       this.defenseFocusViewBlend,
       wantDefenseBlend,
@@ -4338,7 +4535,7 @@ export class GameApp {
     this.cameraCinematicPivot.lerp(this.tmpPlacementOrbitLookAt, easePlPivot);
 
     const wZoom = this.defenseFocusZoomBlend;
-    const shouldDriveDefenseZoom = snap || this.tutorialCameraFocus?.zoom || wZoom > 1e-4;
+    const shouldDriveDefenseZoom = snap || this.tutorialCameraFocus?.zoom || wZoom > 1e-4 || wasDefenseZooming;
     const shouldDrivePlacementZoom =
       !snap && (placementWant > 0 || wPl > 1e-4);
 
@@ -4782,6 +4979,49 @@ export class GameApp {
     }
   }
 
+  private syncEnemyVitalVisibility(): void {
+    if (!this.enemyObjects.size) return;
+    const enemies = this.session.getEnemies();
+    const candidates: { bar: BarBillboard; rect: ForecastRect; boss: boolean; progress: number }[] = [];
+    const view = this.renderer.domElement.getBoundingClientRect();
+    const scale = view.width * this.camera.zoom / (this.camera.right - this.camera.left);
+    const occupied: ForecastRect[] = [];
+    const tutorial = this.session.tutorial !== undefined || Boolean(this.activeTutorialLesson);
+    const noise = getHudPreferences().noise;
+    this.camera.updateMatrixWorld();
+    for (const [id, visual] of this.enemyObjects) {
+      const enemy = enemies.get(id);
+      const bar = visual.bar;
+      const boss = enemy?.enemyType === "abyssal_colossus";
+      const relevant = enemy && enemy.isAlive() && !visual.entrance && !this.mapBoardIntroActive &&
+        (tutorial || boss || noise === "detailed" || enemy.maxArmorHp > 0 ||
+          (noise === "minimal" ? enemy.hp <= enemy.maxHp / 2 : enemy.hp < enemy.maxHp));
+      bar.group.visible = Boolean(relevant);
+      if (!relevant) continue;
+      bar.group.quaternion.copy(this.camera.quaternion);
+      if (tutorial) continue;
+      const p = bar.group.getWorldPosition(this.enemyBarProjection).project(this.camera);
+      if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || Math.abs(p.z) > 1) {
+        bar.group.visible = false;
+        continue;
+      }
+      const x = (p.x + 1) * view.width / 2;
+      const y = (1 - p.y) * view.height / 2;
+      const width = (ENEMY_BAR_WIDTH + 0.02) * scale + 4;
+      const height = (ENEMY_BAR_HEIGHT + 0.02) * scale + 4;
+      const armorHeight = visual.armorBar?.group.visible ? ENEMY_ARMOR_BAR_OFFSET * scale : 0;
+      candidates.push({ bar, boss, progress: visual.pathProgress,
+        rect: { left: x - width / 2, top: y - height / 2 - armorHeight, width, height: height + armorHeight } });
+    }
+    // Keep the boss and enemies closest to the Citadel readable when bars would overlap.
+    candidates.sort((a, b) => Number(b.boss) - Number(a.boss) || b.progress - a.progress);
+    for (const { bar, rect } of candidates) {
+      const overlaps = occupied.some((other) => hudRectsOverlap(rect, other));
+      bar.group.visible = !overlaps;
+      if (!overlaps) occupied.push(rect);
+    }
+  }
+
   private startTutorialCombatLesson(cue: TutorialCombatCue): void {
     if (cue.kind === "armor") {
       const enemy = this.enemyObjects.get(cue.enemyId);
@@ -4874,6 +5114,7 @@ export class GameApp {
 
   private syncDefenses(dt: number, camera: THREE.Camera): void {
     const wanted = new Set<string>();
+    const noise = this.tutorialUi ? "balanced" : getHudPreferences().noise;
     const vibrationTime = this.session.getVibrationElapsedSec();
     this.vibrationRipples.beginEmitters();
     for (const d of this.session.map.getDefenses()) {
@@ -4943,6 +5184,8 @@ export class GameApp {
       vis.bar.group.quaternion.copy(camera.quaternion);
       const ready = THREE.MathUtils.clamp(1 - cdRatio, 0, 1);
       const selected = this.selectedDefenseId === d.id;
+      vis.bar.group.visible = !this.captureSize && (selected || noise === "detailed" ||
+        (noise === "balanced" && remaining > 0 && this.session.waveDirector.getPhase() !== "prep"));
       if (vis.tower instanceof ArcSpineTower) {
         vis.tower.updateMotion(this.clock.elapsedTime, ready, selected);
       } else if (vis.tower instanceof BubbleShotgunTower) {
@@ -5009,6 +5252,7 @@ export class GameApp {
     this.camera.updateMatrixWorld();
     const shells = this.session.economy.getShells();
     let selectedFound = false;
+    const showUpgradeMarkers = this.placementType === null && !this.supplyCardsUi?.areaCard;
     for (const snap of this.session.map.getDefenses()) {
       const visual = this.defenseObjects.get(snap.id);
       if (!visual) continue;
@@ -5016,11 +5260,16 @@ export class GameApp {
       const locked = cost !== null && this.session.isTutorialUpgradeLocked(snap);
       const position = visual.root.position;
       const topY = position.y + visual.bar.group.position.y;
-      this.defenseCellUi.syncUpgradeMarker(snap, !locked && cost !== null && shells >= cost, position, topY, this.camera);
+      this.defenseCellUi.syncUpgradeMarker(snap, showUpgradeMarkers && !locked && cost !== null && shells >= cost, position, topY, this.camera);
       if (snap.id === this.selectedDefenseId) {
         selectedFound = true;
         const anchor = visual.levelMarker.getBottomPosition(this.defenseActionsAnchor);
-        this.defenseCellUi.syncActions(snap, cost, shells, anchor, this.camera, locked);
+        this.defenseCellUi.syncActions(snap, {
+          upgradeCost: cost,
+          upgradeLocked: locked,
+          shells,
+          refund: this.session.getDefenseSalvageValue(snap),
+        }, anchor, this.camera);
       }
     }
     if (!selectedFound) this.defenseCellUi.hideActions();
@@ -5110,7 +5359,7 @@ export class GameApp {
         pts.push(
           worldFromGrid(h.position[0], h.position[1], this.doc, 0.6),
         );
-        this.spawnDamagePopup(h, snap.type);
+        this.combatFeedback?.damage(h, this.clock.elapsedTime);
         if (evt.chainLightningVfx === true) {
           spawnArcSpineHitSparkles(
             h.position[0],
@@ -5229,63 +5478,13 @@ export class GameApp {
     }
   }
 
-  private spawnDamagePopup(hit: TowerHitRecord, defenseType: DefenseTypeKey): void {
-    if (this.captureSize) return;
-    const layer = document.getElementById("damageLayer");
-    if (!layer) return;
-    const { damage, position: [gx, gz] } = hit;
-    const w = worldFromGrid(gx, gz, this.doc, 0.8);
-    const v = w.clone().project(this.camera);
-    const x = (v.x * 0.5 + 0.5) * window.innerWidth;
-    const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
-    const el = document.createElement("div");
-    el.className = "damage-pop" + (damage <= 1 ? " armor" : "");
-    el.textContent = defenseType === "tideheart_laser" ? damage.toFixed(1) : String(damage);
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
-    layer.appendChild(el);
-    window.setTimeout(() => el.remove(), DAMAGE_POP_DURATION_SEC * 1000);
-  }
-
   private applyKillShellFloats(kills: readonly KillShellPop[]): void {
     for (const pop of kills) {
       playMobDieSfx();
-      if (pop.shells > 0) this.spawnShellEarnPopup(pop);
+      this.combatFeedback?.reward(pop, this.clock.elapsedTime);
     }
   }
 
-  private spawnShellEarnPopup(pop: KillShellPop): void {
-    const layer = document.getElementById("damageLayer");
-    if (!layer) return;
-    const w = worldFromGrid(pop.gx, pop.gz, this.doc, 1.12);
-    const v = w.clone().project(this.camera);
-    const x = (v.x * 0.5 + 0.5) * window.innerWidth;
-    const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
-    const el = document.createElement("div");
-    el.className = "shell-earn-pop";
-    el.setAttribute("aria-label", `Earned ${pop.shells} shells`);
-    const icon = document.createElement("img");
-    icon.className = "shell-earn-pop__icon";
-    icon.src = `${import.meta.env.BASE_URL}icons/shell.svg`;
-    icon.alt = "";
-    icon.setAttribute("aria-hidden", "true");
-    const label = document.createElement("span");
-    label.className = "shell-earn-pop__value";
-    label.textContent = `+${pop.shells}`;
-    el.append(icon, label);
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
-    layer.appendChild(el);
-    window.setTimeout(
-      () => el.remove(),
-      SHELL_EARN_POP_DURATION_SEC * 1000,
-    );
-  }
-
-  /**
-   * Discrete wave bar: filled segments = current tide (1-based) up to total;
-   * release bar shows spawn progress; last segment pulses only while releasing.
-   */
   private syncWaveProgress(): void {
     const host = document.getElementById("waveProgressHost");
     const track = document.getElementById("waveProgressTrack");
@@ -5293,147 +5492,106 @@ export class GameApp {
     if (!host || !track || !fraction) return;
 
     const total = this.session.map.getWaves().length;
-    if (total === 0) {
-      host.hidden = true;
-      return;
-    }
-    host.hidden = false;
+    host.hidden = total === 0;
+    if (host.hidden) return;
 
-    const phase = this.session.waveDirector.getPhase();
-    const out = this.session.getOutcome();
-    const display = this.session.getTideDisplayNumber();
-    let filled: number;
-    if (out === "win" || phase === "completed") {
-      filled = total;
-    } else {
-      filled = Math.min(Math.max(0, display), total);
+    const director = this.session.waveDirector;
+    const phase = director.getPhase();
+    const outcome = this.session.getOutcome();
+    const filled = Math.min(this.session.getTideDisplayNumber(), total);
+    const count = `${filled} / ${total}`;
+    if (fraction.textContent !== count) {
+      fraction.textContent = count;
+      track.setAttribute("aria-valuemax", String(total));
+      track.setAttribute("aria-valuenow", String(filled));
     }
 
-    fraction.textContent = `${filled} / ${total}`;
-    track.setAttribute("aria-valuemax", String(total));
-    track.setAttribute("aria-valuenow", String(filled));
-
-    while (track.children.length < total) {
-      const seg = document.createElement("span");
-      seg.className = "wave-seg";
-      track.appendChild(seg);
-    }
-    while (track.children.length > total) {
-      track.lastElementChild?.remove();
-    }
-
-    const feedback: WaveFeedbackUiState =
-      out === "playing"
-        ? this.session.getWaveFeedbackState()
-        : "all_complete";
-
+    const feedback = outcome === "lose" ? "defeat"
+      : outcome === "win" ? "victory"
+      : this.session.getWaveFeedbackState();
+    const statusCopy = {
+      all_complete: "Complete",
+      not_started: "Preparation",
+      preparation: "Preparation",
+      started: "Spawning",
+      passed: "Clearing",
+      victory: "Victory",
+      defeat: "Defeat",
+    };
     host.dataset.waveState = feedback;
-    host.classList.toggle("wave--prep-pulse", feedback === "preparation");
+    const status = document.getElementById("waveProgressStatus");
+    const label = this.waveLaunch && outcome === "playing" ? "Releasing" : statusCopy[feedback];
+    if (status && status.textContent !== label) status.textContent = label;
 
-    const statusEl = document.getElementById("waveProgressStatus");
+    const timer = document.getElementById("wavePrepTimer");
+    if (timer) {
+      timer.hidden = outcome !== "playing" || phase !== "prep" || this.waveLaunch !== null;
+      if (!timer.hidden) {
+        const seconds = Math.ceil(director.getPrepRemaining());
+        const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+        const time = `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+        if (timer.textContent !== time) {
+          timer.textContent = time;
+          timer.setAttribute("aria-label", `${seconds} seconds of preparation remaining`);
+        }
+      }
+    }
+
     const releaseHost = document.getElementById("waveReleaseHost");
     const releaseFill = document.getElementById("waveReleaseFill");
     const releasePct = document.getElementById("waveReleasePct");
     const releaseBar = document.getElementById("waveReleaseBar");
-
-    const statusCopy: Record<WaveFeedbackUiState, string> = {
-      all_complete: "All waves complete.",
-      not_started: "Not started — place defenses, then send the tide.",
-      preparation: "In preparation — next tide forms after the countdown.",
-      started: "Tide releasing — enemies entering the trench.",
-      passed: "Spawn complete — clear remaining threats.",
-    };
-    if (statusEl) statusEl.textContent = statusCopy[feedback];
-
-    const releaseFrac = this.session.waveDirector.getWaveSpawnReleaseFraction();
-    const pctRounded = Math.round(releaseFrac * 100);
-    const showRelease =
-      out === "playing" &&
-      (feedback === "started" || feedback === "passed");
-
+    const showRelease = outcome === "playing" && phase === "active";
     if (releaseHost) releaseHost.hidden = !showRelease;
-    if (releaseFill) {
-      releaseFill.style.width = showRelease ? `${pctRounded}%` : "0%";
-    }
-    if (releasePct) {
-      releasePct.textContent = showRelease ? `${pctRounded}%` : "";
-    }
-    if (releaseBar) {
-      releaseBar.setAttribute("aria-valuenow", String(showRelease ? pctRounded : 0));
+    if (showRelease && releasePct) {
+      const pct = String(Math.round(director.getWaveSpawnReleaseFraction() * 100));
+      const percent = `${pct}%`;
+      if (releasePct.textContent !== percent) {
+        releasePct.textContent = percent;
+        if (releaseFill) releaseFill.style.width = percent;
+        releaseBar?.setAttribute("aria-valuenow", pct);
+      }
     }
 
-    const pulsing =
-      out === "playing" && feedback === "started" && filled > 0;
-
-    for (let i = 0; i < total; i++) {
-      const seg = track.children[i] as HTMLElement;
-      const isFilled = i < filled;
-      seg.classList.toggle("wave-seg--filled", isFilled);
-      seg.classList.toggle(
-        "wave-seg--active",
-        pulsing && isFilled && i === filled - 1,
-      );
-      seg.classList.toggle(
-        "wave-seg--spawn-complete",
-        out === "playing" &&
-          feedback === "passed" &&
-          isFilled &&
-          i === filled - 1,
-      );
+    while (track.children.length < total) {
+      const segment = document.createElement("span");
+      segment.className = "wave-seg";
+      track.appendChild(segment);
     }
+    while (track.children.length > total) track.lastElementChild?.remove();
+    Array.from(track.children).forEach((segment, index) => {
+      segment.classList.toggle("wave-seg--filled", index < filled);
+    });
   }
 
   private updateHud(): void {
     const statShells = document.getElementById("statShells");
     const statShellsRow = document.getElementById("statShellsRow");
     const castle = document.getElementById("statCastle");
+    const citadelHost = document.getElementById("citadelHudHost");
+    const now = this.clock.elapsedTime;
     const shells = this.session.economy.getShells();
-    if (statShells) {
-      if (
-        this.prevShells !== null &&
-        this.prevShells !== shells &&
-        statShellsRow
-      ) {
-        statShellsRow.classList.remove("stat--tick");
-        void statShellsRow.offsetWidth;
-        statShellsRow.classList.add("stat--tick");
-        window.setTimeout(() => {
-          statShellsRow.classList.remove("stat--tick");
-        }, 520);
+    if (statShells && this.prevShells !== shells) {
+      if (this.prevShells !== null && statShellsRow) {
+        statShellsRow.dataset.shellChange = shells > this.prevShells ? "gain" : "spend";
+        this.shellFeedbackUntil = now + 0.45;
       }
       this.prevShells = shells;
       statShells.textContent = String(shells);
     }
+    if (now >= this.shellFeedbackUntil) statShellsRow?.removeAttribute("data-shell-change");
     if (castle) {
       const c = this.session.castle;
       const hp = c.getCurrentHp();
       const maxHp = c.maxHp;
-      castle.textContent = `${hp} / ${maxHp}`;
-      this.syncCitadelHpSegments(hp, maxHp);
-
-      if (this.prevCastleHp !== null && hp < this.prevCastleHp) {
-        const pulseCitadelHit = (el: HTMLElement | null) => {
-          if (!el) return;
-          el.classList.remove("citadel-hud--hit");
-          void el.offsetWidth;
-          el.classList.add("citadel-hud--hit");
-          window.setTimeout(() => {
-            el.classList.remove("citadel-hud--hit");
-          }, 580);
-        };
-        pulseCitadelHit(document.getElementById("citadelHudHost"));
-        pulseCitadelHit(document.getElementById("btnMissionBarToggle"));
+      if (hp !== this.prevCastleHp) {
+        castle.textContent = `${hp} / ${maxHp}`;
+        this.syncCitadelHpSegments(hp, maxHp);
+        citadelHost?.classList.toggle("citadel-hud--critical", hp <= maxHp / 4);
+        if (this.prevCastleHp !== null && hp < this.prevCastleHp) this.citadelHitUntil = now + 0.65;
+        this.prevCastleHp = hp;
       }
-      this.prevCastleHp = hp;
-    }
-    const missionSummary = document.getElementById("missionBarCollapsedSummary");
-    if (missionSummary) {
-      missionSummary.textContent = castle?.textContent ?? "";
-    }
-    const hotkeyHint = document.getElementById("hudHotkeyHint");
-    if (hotkeyHint) {
-      const showHint = this.armoryDefenses.length > 0 && this.session.getOutcome() === "playing";
-      hotkeyHint.classList.toggle("hud-hotkey-hint--visible", showHint);
+      citadelHost?.classList.toggle("citadel-hud--hit", now < this.citadelHitUntil);
     }
   }
 
@@ -5457,43 +5615,9 @@ export class GameApp {
     }
   }
 
-  /** One segment per shell toward L1 build cost; same block pattern as citadel HP. */
-  private syncPlacementShellTrack(
-    shells: number,
-    cost: number,
-    shortOnShells: boolean,
-  ): void {
-    const track = document.getElementById("placementShellTrack");
-    if (!track) return;
-    if (cost <= 0) {
-      track.replaceChildren();
-      track.classList.remove("placement-shell-track--short");
-      return;
-    }
-
-    track.classList.toggle("placement-shell-track--short", shortOnShells);
-
-    while (track.children.length < cost) {
-      const seg = document.createElement("span");
-      seg.className = "placement-shell-seg";
-      track.appendChild(seg);
-    }
-    while (track.children.length > cost) {
-      track.lastElementChild?.remove();
-    }
-
-    const filled = Math.max(
-      0,
-      Math.min(Math.floor(shells), cost),
-    );
-    for (let i = 0; i < cost; i++) {
-      const seg = track.children[i] as HTMLElement;
-      seg.classList.toggle("placement-shell-seg--filled", i < filled);
-    }
-  }
-
   private updateUiState(): void {
     const out = this.session.getOutcome();
+    if (out !== "playing" || this.activeTutorialLesson) this.hudSettings?.close();
     if (this.mapRotateButton) this.mapRotateButton.disabled = !this.canRotateMapCamera();
     if (out !== "playing" && !this.missionResultReported && this.missionEndNav?.onResult) {
       this.missionResultReported = true;
@@ -5509,7 +5633,6 @@ export class GameApp {
       playCitadelDestroyedSfx();
     }
     const send = document.getElementById("sendWave") as HTMLButtonElement | null;
-    const hudSpeed = document.getElementById("hudSpeed") as HTMLSelectElement | null;
     const sendSub = document.getElementById("sendWaveSub");
     const phase = this.session.waveDirector.getPhase();
     if (send) {
@@ -5524,32 +5647,23 @@ export class GameApp {
           this.session.getDueTutorialObjective() === undefined,
       );
     }
-    if (hudSpeed) {
-      hudSpeed.disabled = out !== "playing" || this.activeTutorialLesson !== undefined;
-      if (this.tutorialUi || this.activeTutorialLesson) this.syncHudSpeedControl();
-    }
-    if (out !== "playing") {
-      this.simTimeScale = 1;
-      this.syncHudSpeedControl();
-    }
+    if (out !== "playing") this.simTimeScale = 1;
+    this.syncHudSpeedControl();
     if (sendSub) {
-      if (out !== "playing") {
-        sendSub.textContent = "Match ended";
-      } else if (phase === "completed") {
-        sendSub.textContent = "All waves complete.";
-      } else if (phase !== "prep") {
-        sendSub.textContent = "Wave in progress — available during next prep.";
-      } else if (this.waveLaunch) {
-        sendSub.textContent = "Releasing wave…";
-      } else {
-        sendSub.textContent = "";
-      }
+      const reason = out !== "playing" ? "Match ended."
+        : phase === "completed" ? "All waves complete."
+        : phase !== "prep" ? "Wave in progress. Available during next preparation."
+        : this.waveLaunch ? "Releasing wave."
+        : "";
+      if (sendSub.textContent !== reason) sendSub.textContent = reason;
+      if (send && send.title !== reason) send.title = reason;
     }
     if (out === "playing") {
       this.lastUiOutcome = out;
       return;
     }
     if (this.matchResult?.open) return;
+    if (this.defenseSellDialog?.open) this.defenseSellDialog.close();
     this.clearPlacementMode();
     this.clearSelection();
     if (out === "win" && this.enemyDeaths.length > 0) return;
@@ -5609,8 +5723,8 @@ export class GameApp {
         const balance = MATCH_STAT_FORMAT.format(result.balance);
         const record = MATCH_STAT_FORMAT.format(result.best);
         const banked = MATCH_STAT_FORMAT.format(result.banked);
-        savings.textContent = result.banked > 0 ? `+${banked} shells saved · Shop balance ${balance}` :
-          `Map record ${record} shells · Shop balance ${balance}`;
+        savings.textContent = result.banked > 0 ? `+${banked} shells saved · Total saved ${balance}` :
+          `Map record ${record} shells · Total saved ${balance}`;
       });
     }
     const stats = session.getMatchStats();
@@ -5623,21 +5737,24 @@ export class GameApp {
     const next = dialog.querySelector<HTMLButtonElement>("#overlayBtnNext")!;
     const retry = dialog.querySelector<HTMLButtonElement>("#overlayBtnRetry")!;
     const menu = dialog.querySelector<HTMLButtonElement>("#overlayBtnMenu")!;
-    const shop = dialog.querySelector<HTMLButtonElement>("#overlayBtnShop")!;
     const builder = dialog.querySelector<HTMLButtonElement>("#overlayBtnMapBuilder")!;
     campaign.hidden = !tutorialComplete;
     next.hidden = !won || !nav.hasNextMap || !!nav.returnToDescent;
     menu.hidden = tutorialComplete;
-    shop.hidden = !won || !nav.openShop;
     builder.hidden = !nav.returnToMapBuilder;
-    builder.textContent = won && nav.submitPlaytestVictory ? "Submit victory" : "Back to Map Builder";
-    retry.textContent = won ? "Replay mission" : "Retry mission";
-    menu.textContent = nav.returnToDescent ? "Return to the descent" : "Main menu";
+    builder.querySelector(".overlay-btn__label")!.textContent =
+      won && nav.submitPlaytestVictory ? "Submit victory" : "Back to Map Builder";
+    retry.querySelector(".overlay-btn__label")!.textContent = won ? "Replay mission" : "Retry mission";
+    menu.querySelector(".overlay-btn__label")!.textContent = nav.returnToDescent ? "Return to the descent" : "Main menu";
     const primary = tutorialComplete ? campaign : !next.hidden ? next :
       won ? (builder.hidden ? menu : builder) : retry;
-    for (const action of [campaign, next, retry, menu, builder]) {
+    const actions = [campaign, next, retry, menu, builder];
+    for (const action of actions) {
       action.classList.toggle("overlay-btn--primary", action === primary);
     }
+    const group = dialog.querySelector<HTMLElement>(".match-result__action-group")!;
+    group.dataset.count = String(actions.filter((action) => !action.hidden).length);
+    group.append(...actions.filter((action) => action !== primary), primary);
     dialog.showModal();
     dialog.scrollTop = 0;
     primary.focus({ preventScroll: true });

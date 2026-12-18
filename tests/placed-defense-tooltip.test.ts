@@ -39,6 +39,20 @@ describe("buildDefenseUpgradeCompare", () => {
     expect(by.Chain?.after).toContain("4 enemies");
   });
 
+  it("shows the additional effects of L3", () => {
+    const compare = (type: "arc_spine" | "vibration_zone" | "ink_veil") =>
+      buildDefenseUpgradeCompare({ id: "d", type, position: [0, 0], level: 2, targetMode: "first" })!;
+    expect(compare("arc_spine")).toContainEqual({
+      label: "Primary burn", before: "—", after: "2 every 0.5s for 3s", changed: true,
+    });
+    expect(compare("vibration_zone")).toContainEqual({
+      label: "Aura damage linger", before: "—", after: "1s", changed: true,
+    });
+    expect(compare("ink_veil")).toContainEqual({
+      label: "Armor reduction in aura", before: "—", after: "5", changed: true,
+    });
+  });
+
   it("vibration zone L1→L2 shows the aura radius and slow increase", () => {
     const rows = buildDefenseUpgradeCompare({
       id: "d",

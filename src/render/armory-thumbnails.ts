@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { isHudMotionReduced } from "./hud-preferences.js";
 import { ArcSpineTower } from "./arc-spine-tower.js";
 import { BubbleShotgunTower } from "./bubble-shotgun-tower.js";
 import { CurrentCannonTower } from "./current-cannon-tower.js";
@@ -8,7 +9,7 @@ import { VibrationZoneTower } from "./vibration-zone-models.js";
 import { VIBRATION_GONG_FIRST_APEX_SEC } from "./vibration-gong-timing.js";
 
 const FRAME_SIZE = 256;
-const FRAMES_PER_SECOND = 30;
+const FRAMES_PER_SECOND = 20;
 const FRAME_PADDING = 1.2;
 const CAMERA_POSITION = new THREE.Vector3(2.2, 1.45, 3.5);
 const CAMERA_YAW = Math.atan2(CAMERA_POSITION.x, CAMERA_POSITION.z);
@@ -65,14 +66,14 @@ type Thumbnail = {
   camera: THREE.OrthographicCamera;
   tower: DefenseTowerVisual;
   stepIdle: (time: number) => void;
+  lastFrame: number;
 };
 
 /** Renders all cards into one WebGL canvas and copies each tile into its card. */
 export class ArmoryThumbnails {
   private readonly thumbnails: Thumbnail[] = [];
-  private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   private renderer?: THREE.WebGLRenderer | null;
-  private lastFrame = -1;
+  private readonly hover = window.matchMedia("(hover: hover)");
 
   mount(host: HTMLElement, tower: DefenseTowerVisual): boolean {
     const stepIdle = getIdleStep(tower);
@@ -100,31 +101,34 @@ export class ArmoryThumbnails {
     scene.add(tower, key, rim, new THREE.HemisphereLight(0xe5f5ff, 0x667592, 1.9));
     stepIdle(0);
     const camera = frameTower(tower);
-    this.thumbnails.push({ host, context, scene, camera, tower, stepIdle });
+    this.thumbnails.push({ host, context, scene, camera, tower, stepIdle, lastFrame: -1 });
     return true;
   }
 
-  render(elapsed: number): void {
+  render(elapsed: number, browsing: boolean): void {
     const renderer = this.renderer;
     if (!renderer || this.thumbnails.length === 0 || renderer.getContext().isContextLost()) return;
-    const time = this.reducedMotion.matches ? 0 : elapsed;
-    const frame = Math.floor(time * FRAMES_PER_SECOND);
-    if (frame === this.lastFrame) return;
-    this.lastFrame = frame;
+    const animate = browsing && !isHudMotionReduced();
+    const focused = animate ? this.thumbnails.find(({ host }) => host.closest(".pick")?.matches(":focus-visible")) : undefined;
+    const preview = focused ?? (animate && this.hover.matches
+      ? this.thumbnails.find(({ host }) => host.closest(".pick")?.matches(":hover")) : undefined);
     const source = renderer.domElement;
     const width = this.thumbnails.length * FRAME_SIZE;
     if (source.width !== width) renderer.setSize(width, FRAME_SIZE, false);
 
-    this.thumbnails.forEach(({ scene, camera, stepIdle }, index) => {
+    this.thumbnails.forEach((thumbnail, index) => {
+      const time = thumbnail === preview ? elapsed : 0;
+      const frame = Math.floor(time * FRAMES_PER_SECOND);
+      if (thumbnail.lastFrame === frame) return;
+      thumbnail.lastFrame = frame;
+      const { host, context, scene, camera, stepIdle } = thumbnail;
       const x = index * FRAME_SIZE;
       stepIdle(time);
       renderer.setViewport(x, 0, FRAME_SIZE, FRAME_SIZE);
       renderer.setScissor(x, 0, FRAME_SIZE, FRAME_SIZE);
       renderer.render(scene, camera);
-    });
-    this.thumbnails.forEach(({ host, context }, index) => {
       context.clearRect(0, 0, FRAME_SIZE, FRAME_SIZE);
-      context.drawImage(source, index * FRAME_SIZE, 0, FRAME_SIZE, FRAME_SIZE, 0, 0, FRAME_SIZE, FRAME_SIZE);
+      context.drawImage(source, x, 0, FRAME_SIZE, FRAME_SIZE, 0, 0, FRAME_SIZE, FRAME_SIZE);
       if (context.canvas.parentElement !== host) host.replaceChildren(context.canvas);
     });
   }

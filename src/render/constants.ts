@@ -324,6 +324,6 @@ export const ARC_SPINE_TIER_FX = {
 } as const;
 /** Short persistence between damage ticks keeps a locked beam visually continuous. */
 export const TIDEHEART_BEAM_FX_DURATION = 0.14;
-export const DAMAGE_POP_DURATION_SEC = 0.9;
+export const DAMAGE_POP_DURATION_SEC = 0.65;
 /** Floating "+N" shell reward over kill position (HUD layer). */
-export const SHELL_EARN_POP_DURATION_SEC = 1.05;
+export const SHELL_EARN_POP_DURATION_SEC = 0.85;

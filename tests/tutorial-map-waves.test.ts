@@ -206,12 +206,12 @@ describe("Resonant Bend", () => {
         expect(session.tryPurchaseDefenseL1("bubble_shotgun", "trench_bubble", [10, 7])).toBe(true);
       }
       if (index === 2) {
+        expect(session.map.trySetDefenseTargetMode("trench_bubble", "strongest")).toBe(true);
         if (reinforceMerge) {
-          expect(session.tryPurchaseDefenseL1("vibration_zone", "merge_zone", [8, 9])).toBe(true);
           expect(session.tryPurchaseDefenseL1("bubble_shotgun", "merge_bubble", [10, 9])).toBe(true);
         } else {
-          expect(session.tryUpgradeDefense("trench_bubble")).toBe(true);
-          expect(session.map.trySetDefenseTargetMode("trench_bubble", "strongest")).toBe(true);
+          expect(session.tryPurchaseArcSpineL1("merge_arc", [10, 9])).toBe(true);
+          expect(session.tryPurchaseArcSpineL1("backup_arc", [11, 9])).toBe(true);
         }
       }
       const { peakSlowed, armoredKills } = playTutorialWave(session);

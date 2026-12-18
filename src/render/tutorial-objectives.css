@@ -1,16 +1,18 @@
 .tutorial-objectives {
   pointer-events: auto;
-  color: #effbff;
-  background: #071c2a;
-  border: 1px solid #386070;
-  border-radius: var(--radius);
-  box-shadow: 0 6px 24px #0006;
-  font: 500 0.82rem / 1.3 var(--font-ui);
+  color: var(--hud-text);
+  background: var(--hud-surface);
+  border: 1px solid var(--hud-edge);
+  border-radius: var(--hud-radius);
+  box-shadow: var(--hud-shadow);
+  -webkit-backdrop-filter: var(--hud-glass);
+  backdrop-filter: var(--hud-glass);
+  font: 500 calc(var(--hud-scale, 1) * 0.82rem) / 1.3 var(--font-ui);
 }
 
 .tutorial-objectives summary {
   padding: 8px 10px;
-  color: #b9deea;
+  color: var(--hud-muted);
   font-weight: 700;
   cursor: pointer;
 }
@@ -36,7 +38,7 @@
 }
 
 .tutorial-objectives li::before { content: "○"; }
-.tutorial-objectives li[data-state="done"] { color: #a9d5c4; }
+.tutorial-objectives li[data-state="done"] { color: var(--hud-positive); }
 .tutorial-objectives li[data-state="done"]::before { content: "✓"; }
 .tutorial-objectives li[data-state="next"] { color: #ffe496; }
 .tutorial-objectives li small { align-self: center; }
@@ -47,37 +49,37 @@
   gap: 4px 9px;
   align-items: center;
   padding: 8px 10px;
-  border-top: 1px solid #386070;
+  border-top: 1px solid var(--hud-divider);
 }
 
 .tutorial-objectives__image {
   width: 36px;
   height: 36px;
-  background: #143748;
+  background: var(--hud-control);
   border-radius: var(--radius);
 }
 
 .tutorial-objectives__image svg { width: 100%; height: 100%; }
-.tutorial-objectives__current p { margin: 2px 0 0; color: #b9deea; }
-.tutorial-objectives__current--done { display: block; color: #a9d5c4; }
+.tutorial-objectives__current p { margin: 2px 0 0; color: var(--hud-muted); }
+.tutorial-objectives__current--done { display: block; color: var(--hud-positive); }
 
 #defenseInventoryGrid > .tutorial-armory-target,
-.tutorial-armory-guided.hud-right-rail--armory-collapsed #btnDefensesToggle {
+.tutorial-armory-guided.hud-armory-dock--collapsed #btnDefensesToggle {
   border-color: #ffe496;
   outline: 3px solid #ffe496;
   outline-offset: -3px;
-  box-shadow: 0 0 0 2px #564415, 0 0 18px #ffde72a0, inset 0 0 16px #e4af3d44;
+  box-shadow: inset 0 -2px #ffe496;
 }
 
 #defenseInventoryGrid > .tutorial-armory-target .defense-inventory__thumb {
-  background: radial-gradient(ellipse, #67502288, #14263b);
+  background: #e7bd6e1c;
 }
 
 .tutorial-armory-guided #defenseInventoryGrid > button:disabled:not(.tutorial-armory-target) {
   opacity: 0.45;
 }
 
-.tutorial-armory-guided.hud-right-rail--armory-collapsed #btnDefensesToggle {
+.tutorial-armory-guided.hud-armory-dock--collapsed #btnDefensesToggle {
   position: relative;
 }
 
@@ -96,7 +98,7 @@
   border: 2px solid currentColor;
   border-radius: 50%;
   background: #332c1666;
-  box-shadow: 0 0 0 2px #271f12, 0 0 15px #ffde7299;
+  box-shadow: 0 0 0 1px #271f12;
   pointer-events: auto;
   cursor: pointer;
   touch-action: manipulation;
@@ -112,7 +114,7 @@
 
 .tutorial-target::after,
 #defenseInventoryGrid > .tutorial-armory-target::after,
-.tutorial-armory-guided.hud-right-rail--armory-collapsed #btnDefensesToggle::after {
+.tutorial-armory-guided.hud-armory-dock--collapsed #btnDefensesToggle::after {
   content: "";
   position: absolute;
   top: -16px;
@@ -135,7 +137,7 @@
   background: #ffe496;
 }
 
-.tutorial-armory-guided.hud-right-rail--armory-collapsed #btnDefensesToggle::after {
+.tutorial-armory-guided.hud-armory-dock--collapsed #btnDefensesToggle::after {
   top: -12px;
   background: #ffe496;
 }
@@ -151,8 +153,8 @@
 #rotateMapCamera.tutorial-rotate-target {
   border-color: #ffe496;
   color: #231b0b;
-  background: linear-gradient(180deg, #fff1b9, #ffc45b);
-  box-shadow: 0 0 0 2px #564415, 0 0 18px #ffde7299;
+  background: #dfc18a;
+  box-shadow: 0 0 0 1px #564415;
 }
 
 #sendWave.tutorial-send-wave-target:focus-visible,
@@ -171,11 +173,11 @@
   margin: 0;
   padding: 8px 10px;
   color: #ffe496;
-  background: #071c2a;
+  background: var(--hud-surface-deep);
   border: 1px solid currentColor;
   border-radius: var(--radius);
   box-shadow: 0 6px 24px #0006;
-  font: 600 0.82rem / 1.3 var(--font-ui);
+  font: 600 calc(var(--hud-scale, 1) * 0.82rem) / 1.3 var(--font-ui);
 }
 
 .tutorial-rotate-hint::after {
@@ -205,9 +207,5 @@
   .tutorial-objectives { margin-top: -4px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tutorial-target::after,
-  #defenseInventoryGrid > .tutorial-armory-target::after,
-  .tutorial-armory-guided.hud-right-rail--armory-collapsed #btnDefensesToggle::after { animation: none; }
-  #gameHud:has(.tutorial-objectives) :is(.defense-cell-action--upgrade, #defenseDetailUpgrade) { transition: none; }
-}
+#gameScreen[data-hud-motion="reduced"] :is(.tutorial-target, .tutorial-armory-target, #btnDefensesToggle)::after { animation: none; }
+#gameScreen[data-hud-motion="reduced"] #gameHud:has(.tutorial-objectives) :is(.defense-cell-action--upgrade, #defenseDetailUpgrade) { transition: none; }

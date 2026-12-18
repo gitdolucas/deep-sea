@@ -5,7 +5,6 @@ import { ARMOR_TRIAL_MAP } from "../game/armor-trial-map.js";
 import { CRACA_DEMO_MAP } from "../game/craca-demo-map.js";
 import { isValidMapDocument, validateMapDocument } from "../game/map-validation.js";
 import type { MapDocument } from "../game/map-types.js";
-import { SUPPLY_CARD_IDS, type SupplyCardId } from "../game/supply-cards.js";
 import { GameApp, type MissionEndNavigation } from "./GameApp.js";
 import { loadSceneAssets } from "./scene-assets.js";
 import { CAMPAIGNS, NIGHTMARE_LEVELS, NORMAL_LEVELS, campaignForDifficulty } from "./levels.js";
@@ -221,8 +220,7 @@ const descent = mainMenu
       sequential: tutorial || selectedCampaign.sequential,
       zones: tutorial ? 1 : selectedCampaign.zones,
       prerequisite,
-      onDive: (doc, card) => startMission(doc, { campaign: true, keepMenu: true, card }),
-      getOwnedCards: tutorial ? undefined : () => supplies.getSnapshot()?.cards,
+      onDive: (doc) => startMission(doc, { campaign: true, keepMenu: true }),
       onReveal: () => app?.start({ showMissionTip: tutorial }),
       onHidden: () => {
         if (gameScreen) gameScreen.inert = false;
@@ -234,12 +232,7 @@ const descent = mainMenu
 
 syncSkipLinkTarget();
 
-function buildMissionEndNav(
-  campaign: boolean,
-  builder?: BuilderMission,
-  card?: SupplyCardId,
-  autoReturnOnVictory = false,
-): MissionEndNavigation {
+function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, autoReturnOnVictory = false): MissionEndNavigation {
   const doc = activeMissionDoc;
   if (!doc) {
     return {
@@ -254,13 +247,7 @@ function buildMissionEndNav(
   const hasNext = idx >= 0 && idx < levels.length - 1;
   const playtestId = builder?.playtestId;
   return {
-    retry: () => {
-      const inventory = supplies.getSnapshot()?.cards;
-      if (campaign && !tutorial && descent && SUPPLY_CARD_IDS.some((id) => (inventory?.get(id) ?? 0) > 0)) {
-        showMainMenu();
-        descent.openMission(doc.id);
-      } else void startMission(doc, { campaign, builder, autoReturnOnVictory });
-    },
+    retry: () => void startMission(doc, { campaign, builder, autoReturnOnVictory }),
     nextMap: () => {
       if (!gameMount || idx < 0) return;
       const next = levels[idx + 1];
@@ -284,8 +271,7 @@ function buildMissionEndNav(
         }),
       };
     } : undefined,
-    openShop: campaign && shop ? () => showMainMenu(true) : undefined,
-    supplyCard: campaign && !tutorial && card ? { id: card, supplies } : undefined,
+    spellsEnabled: campaign && !tutorial,
     returnToDescent: campaign,
     autoReturnOnVictory,
     fixedCombatStep: campaign || Boolean(builder) || doc.id === pilotMap?.id || hasCameraDemo,
@@ -310,7 +296,7 @@ function buildMissionEndNav(
   };
 }
 
-function showMainMenu(openShop = false): void {
+function showMainMenu(): void {
   missionRequest++;
   const completedMission = winningMissionId;
   winningMissionId = undefined;
@@ -326,11 +312,10 @@ function showMainMenu(openShop = false): void {
   gameScreen?.setAttribute("hidden", "");
   if (gameScreen) gameScreen.inert = false;
   cracaDemoControls?.setAttribute("hidden", "");
-  if (descent) descent.show(completedMission, !openShop);
+  if (descent) descent.show(completedMission);
   else mainMenu?.classList.add("visible");
   syncSkipLinkTarget();
   shop?.refresh();
-  if (openShop) shop?.open();
 }
 
 function hideQuitDialog(): void {
@@ -355,7 +340,6 @@ async function startMission(
     keepMenu?: boolean;
     campaign?: boolean;
     builder?: BuilderMission;
-    card?: SupplyCardId;
     citadelOpening?: boolean;
     autoReturnOnVictory?: boolean;
   } = {},
@@ -387,7 +371,7 @@ async function startMission(
     const assets = await loadSceneAssets(doc.waves, [], playableDoc.decorations, useTerrainKit);
     if (request !== missionRequest) return false;
     const mission = new GameApp(playableDoc, gameMount,
-      buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.card, opts.autoReturnOnVictory), ...assets);
+      buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.autoReturnOnVictory), ...assets);
     app = mission;
     if (opts.keepMenu) await mission.prepareReveal();
     else {

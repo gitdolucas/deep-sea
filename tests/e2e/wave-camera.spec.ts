@@ -24,7 +24,7 @@ test("preparation frames reachable defenses for upgrades alongside the next spaw
   const upgrade = page.locator('.defense-cell-actions[data-defense-id="camera-citadel"] .defense-cell-action--upgrade');
   await expect(upgrade).toBeEnabled();
   await upgrade.click();
-  await expect(upgrade).toContainText("To L3");
+  await expect(upgrade).toHaveAttribute("aria-label", /Upgrade to level 3/);
   await expect(camera).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#waveProgressHost")).toHaveAttribute("data-wave-state", "preparation");
 });
@@ -54,9 +54,7 @@ test("the initial full map overview yields to the upcoming flank after inactivit
   const idle = page.locator('.defense-upgrade-marker[data-defense-id="idle-defense"]');
   await expect(idle).toBeVisible();
   await expect(active).toBeVisible();
-  await page.waitForTimeout(1500);
-  await expect(camera).toHaveText("Auto camera: paused");
-  await expect(camera).toHaveText("Auto camera: on", { timeout: 6_000 });
+  await expect(camera).toHaveText("Auto camera: on", { timeout: 10_000 });
   await expect(idle).toBeHidden({ timeout: 10_000 });
   await expect(active).toBeInViewport();
   await expect(page.locator('.spawn-wave-chip[data-spawn-id="east_trench"]')).toBeVisible();

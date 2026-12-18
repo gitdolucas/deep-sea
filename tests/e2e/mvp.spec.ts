@@ -3,7 +3,10 @@ import nightmareOpener from "../../data/campaign/map-01-tutorial.json" with { ty
 import normalOpener from "../../data/campaign/normal/map-01-lantern-bend.json" with { type: "json" };
 import normalFinale from "../../data/campaign/normal/map-15-trench-threshold.json" with { type: "json" };
 import hardFinale from "../../data/campaign/hard/map-15-abyssal-lock.json" with { type: "json" };
+import { buildCostL1 } from "../../src/game/defense-build-costs.js";
 import { CLEARED_MISSIONS_STORAGE_KEY } from "../../src/render/campaign-progress.js";
+import { CAMPAIGN_SUPPLIES_KEY } from "../../src/render/campaign-supplies.js";
+import { HUD_PREFERENCES_KEY } from "../../src/render/hud-preferences.js";
 import { hardMissionIds, normalMissionIds, seedHardProgress, seedTutorialProgress } from "./tutorial-progress.js";
 
 // Scene assets (GLB models) load behind the Descent cloud; headless loads can be slow.
@@ -23,10 +26,58 @@ async function beginMission(page: Page, url = "/play"): Promise<void> {
   await diveIntoNextMission(page);
 }
 
-test("MVP HUD shows shells and castle HP", async ({ page }) => {
+test("vital HUD stays usable during placement and on narrow screens", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await beginMission(page);
-  await expect(page.locator("#statShells")).toHaveText(/\d+/);
-  await expect(page.locator("#statCastle")).toContainText("/");
+  const vitals = page.getByRole("region", { name: "Mission controls" });
+  const shells = vitals.locator("#statShells");
+  await expect(shells).toHaveText(String(normalOpener.startingShells));
+  await expect(vitals.locator("#statCastle")).toContainText("/");
+  await expect(vitals.locator("#waveProgressStatus")).toHaveText("Preparation");
+  await expect(vitals.locator("#wavePrepTimer")).toHaveText(/^\d{2}:\d{2}$/);
+  const spells = page.getByRole("button", { name: "Spells", exact: true });
+  await spells.click();
+  const spellPanel = page.getByRole("region", { name: "Spells" });
+  await expect(spellPanel.getByRole("button")).toHaveCount(4);
+  await expect(spellPanel.getByRole("button", { name: "Aim Freeze" })).toBeEnabled();
+  const boost = spellPanel.getByRole("button", { name: "Aim Defense Boost" });
+  await expect(boost).toBeDisabled();
+  await expect(boost).toContainText("Need 95 more shells.");
+  await expect(spellPanel.getByRole("button", { name: "Use Citadel Repair" })).toContainText("Citadel is at full health.");
+  await page.keyboard.press("Escape");
+  await expect(spells).toBeFocused();
+  await expect(spells).toHaveAttribute("aria-expanded", "false");
+
+  const speed = vitals.getByLabel("Simulation speed");
+  const pause = vitals.getByRole("button", { name: "Pause", exact: true });
+  await speed.selectOption("2");
+  await pause.click();
+  await expect(speed).toHaveValue("0");
+  await expect(pause).toHaveAttribute("aria-pressed", "true");
+
+  const armory = page.getByRole("complementary", { name: "Armory" });
+  const arcSpine = armory.getByRole("button", { name: /^Arc Spine\./ });
+  await arcSpine.click();
+  await expect(arcSpine).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#placementDock")).toBeVisible();
+  await expect(shells).toHaveText(String(normalOpener.startingShells));
+
+  for (const viewport of [{ width: 844, height: 390 }, { width: 320, height: 640 }]) {
+    await page.setViewportSize(viewport);
+    await expect(vitals.locator("#statCastle")).toBeInViewport({ ratio: 1 });
+    await expect(shells).toBeInViewport({ ratio: 1 });
+    await expect(pause).toBeInViewport({ ratio: 1 });
+    await expect(speed).toBeInViewport({ ratio: 1 });
+    await expect(vitals.getByRole("button", { name: "Send wave" })).toBeInViewport({ ratio: 1 });
+  }
+
+  await pause.click();
+  await expect(speed).toHaveValue("2");
+  await expect(pause).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#placementDock")).toBeHidden();
+  await expect(arcSpine).toHaveAttribute("aria-pressed", "false");
+  await expect(shells).toHaveText(String(normalOpener.startingShells));
 });
 
 test("in-game HUD shows mission controls and upcoming enemies by spawn", async ({
@@ -46,30 +97,89 @@ test("in-game HUD shows mission controls and upcoming enemies by spawn", async (
   await expect(page.locator("#tutorialObjectives")).toHaveCount(0);
   await expect(page.locator("#gameplayTips")).toBeHidden();
   const preview = page.locator(".spawn-wave-preview");
-  await expect(preview.getByRole("list", { name: "Next wave at spawn 1" })).toContainText("×5");
-  await expect(preview.getByRole("list", { name: "Next wave at spawn 3" })).toContainText("×4");
+  const spawn1 = preview.getByRole("list", { name: "Next wave at spawn 1" });
+  const spawn3 = preview.getByRole("list", { name: "Next wave at spawn 3" });
+  await expect(spawn1.locator(".spawn-wave-chip__count")).toHaveText(["×5", "×3"]);
+  await expect(spawn1.getByRole("img", { name: "Stoneclaw" })).toBeVisible();
+  await expect(spawn3.locator(".spawn-wave-chip__count")).toHaveText(["×4", "×3"]);
+  await expect(spawn3.getByRole("img", { name: "Razoreel" })).toBeVisible();
   await expect(preview.locator(".spawn-wave-chip")).toHaveCount(2);
+  await expect(preview.locator(".spawn-wave-chip__frame:visible")).toHaveCount(2);
+  await expect(preview.locator(".spawn-wave-chip__progress:visible")).toHaveCount(2);
+  await expect(preview.locator("line, circle")).toHaveCount(0);
+  const inspect = preview.getByRole("button", { name: "Inspect next wave at spawn 3" });
+  await inspect.click();
+  const details = page.getByRole("region", { name: "Next wave details" });
+  await expect(details.getByRole("list", { name: "Spawn 3 roster" })).toContainText("Razoreel");
+  await expect(details.getByRole("list", { name: "Spawn 1 roster" })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await expect(inspect).toBeFocused();
 
   const armory = page.locator("#defenseInventoryGrid");
   await expect(armory.locator(".defense-inventory__title")).toHaveText([
-    "Arc Spine", "Bubble Shotgun", "Tideheart Laser", "Vibration Zone", "Pressure Nautilus",
+    "Arc Spine", "Bubble Shotgun", "Tideheart Laser", "Vibration Zone", "Pressure Nautilus", "Ink Veil",
   ]);
-  await expect(armory.locator("[data-defense-cost]")).toHaveText(["25", "32", "32", "35", "50"]);
+  await expect(armory.locator("[data-defense-cost]")).toHaveText(["25", "32", "32", "35", "50", String(buildCostL1("ink_veil"))]);
+  const inkVeil = armory.getByRole("button", { name: /^Ink Veil\./ });
+  await expect(inkVeil).toBeDisabled();
+  await page.keyboard.press("6");
+  await expect(armory.locator(".selected")).toHaveCount(0);
   const cannon = armory.locator('button[data-defense="current_cannon"]');
   await expect(cannon).toBeVisible();
   const thumbnail = cannon.locator(".defense-inventory__thumb canvas");
   await expect(thumbnail).toBeVisible();
   const initialFrame = await thumbnail.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.waitForTimeout(150);
+  expect(await thumbnail.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).toBe(initialFrame);
+  await cannon.hover();
   await expect.poll(() => thumbnail.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).not.toBe(initialFrame);
   await page.keyboard.press("5");
   await expect(cannon).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
 });
+
+const dialogViewports = [
+  [1920, 1080], [1280, 720], [768, 1024], [390, 844], [320, 640], [844, 390],
+] as const;
+
+async function assertDialogActions(page: Page, root: string, selectors: string[], insets: {
+  top: number; right: number; bottom: number; left: number;
+}): Promise<void> {
+  await expect.poll(() => page.evaluate(({ root, selectors, insets }) => {
+    const dialog = document.querySelector<HTMLElement>(root)!;
+    const errors: string[] = [];
+    for (const selector of selectors) {
+      const action = dialog.querySelector<HTMLElement>(selector)!;
+      if (action.hidden) continue;
+      const r = action.getBoundingClientRect();
+      if (r.width < 44 || r.height < 44) errors.push(`${selector} touch target`);
+      if (r.left < insets.left || r.right > innerWidth - insets.right ||
+          r.top < insets.top || r.bottom > innerHeight - insets.bottom) errors.push(`${selector} outside safe area`);
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (!action.contains(hit)) errors.push(`${selector} covered`);
+    }
+    const scroll = dialog.querySelector<HTMLElement>(".descent__brief-scroll") ?? dialog;
+    if (scroll.scrollWidth > scroll.clientWidth + 1) errors.push("horizontal overflow");
+    return errors;
+  }, { root, selectors, insets })).toEqual([]);
+}
+
+function dialogInsets(width: number, height: number) {
+  return width <= 850 ? (width > height ? { top: 0, bottom: 21, left: 44, right: 28 }
+    : { top: 25, bottom: 20, left: width === 320 ? 12 : 0, right: 0 })
+    : { top: 0, bottom: 0, left: 0, right: 0 };
+}
 
 test("all Nightmare missions are playable after Hard is complete", async ({
   page,
-}) => {
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await seedHardProgress(page);
+  await page.addInitScript((key) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ balance: 0, cards: { freeze: 1 } }));
+  }, CAMPAIGN_SUPPLIES_KEY);
   await page.goto("/play");
   await expect(page.getByRole("link", { name: "Normal" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".descent-node")).toHaveCount(15);
@@ -95,6 +205,41 @@ test("all Nightmare missions are playable after Hard is complete", async ({
   await expect(needlefin.locator(".descent__threat-stats")).toContainText("HP60–97");
   await expect(needlefin.locator(".descent__threat-stats")).toContainText("Shield8–12");
   await expect(needlefin.locator(".descent__threat-stats")).toContainText("Speed2.85–4.13 tiles/s");
+  await expect(briefing.getByLabel("Supply card")).toHaveCount(0);
+  const needlefinShare = await needlefin.locator(".descent__threat-durability").evaluate((el: HTMLElement) =>
+    parseFloat(el.style.getPropertyValue("--hp-share")));
+  expect(needlefinShare).toBeCloseTo(97 / (97 + 12) * 100, 2);
+  const unarmored = roster.locator(".descent__threat:not(.descent__threat--armored) .descent__threat-durability").first();
+  await expect(unarmored).toHaveCount(1);
+  expect(await unarmored.evaluate((el: HTMLElement) => el.style.getPropertyValue("--hp-share"))).toBe("100%");
+  const cdp = await page.context().newCDPSession(page);
+  const scroll = briefing.locator(".descent__brief-scroll");
+  for (const [width, height] of dialogViewports) {
+    await test.step(`Briefing ${width} × ${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      const insets = dialogInsets(width, height);
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
+      await scroll.evaluate((el) => { el.scrollTop = 0; });
+      await assertDialogActions(page, "#descentBrief", ["#btnPlay", "#descentBriefBack", "#descentBriefClose"], insets);
+      await expect.poll(() => briefing.locator(".descent__actions").evaluate((actions) => {
+        const back = actions.querySelector("#descentBriefBack")!.getBoundingClientRect();
+        const dive = actions.querySelector("#btnPlay")!.getBoundingClientRect();
+        return Math.abs(back.right - dive.left) < 1 && Math.abs(back.top - dive.top) < 1;
+      })).toBe(true);
+      await expect(briefing.locator(".descent__actions button svg")).toHaveCount(3);
+      await expect.poll(() => briefing.locator("#btnPlay").evaluate(button =>
+        button.querySelector(".descent__dive-arrow")!.getBoundingClientRect().left >=
+        button.querySelector(".descent__dive-label")!.getBoundingClientRect().right,
+      )).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`briefing-${width}x${height}.png`) });
+      await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      const lastThreat = roster.getByRole("listitem").last();
+      await expect(lastThreat).toBeInViewport({ ratio: 1 });
+      await assertDialogActions(page, "#descentBrief", ["#btnPlay", "#descentBriefBack", "#descentBriefClose"], insets);
+      if (width === 390) await page.screenshot({ path: testInfo.outputPath("briefing-mobile-roster.png") });
+    });
+  }
+  await briefing.locator("#btnPlay").focus();
   await page.keyboard.press("Escape");
   await expect(briefing).toBeHidden();
   await expect(missions.last()).toBeFocused();
@@ -109,13 +254,25 @@ test("mobile briefing keeps Dive in view and traps keyboard focus", async ({ pag
   await expect(dive).toBeFocused();
   await expect(dive).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
   await expect(page.locator("#descentBriefClose")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("region", { name: "Mission briefing details" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("group", { name: /Map preview/ })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#descentBriefBack")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dive).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#descentBriefBack")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator("#btnQuickDive")).toBeFocused();
 });
 
-test("Normal victory unlocks the next mission and preserves Nightmare saves", async ({ page }) => {
+test("Normal victory unlocks the next mission and preserves Nightmare saves", async ({ page }, testInfo) => {
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, JSON.stringify({ scale: 100, noise: "balanced", motion: "reduced" }));
+  }, HUD_PREFERENCES_KEY);
   const wave = normalOpener.waves[0]!;
   const group = wave.groups[0]!;
   await page.route(/\/data\/campaign\/normal\/map-01-lantern-bend\.json(?:\?.*)?$/, (route) =>
@@ -144,8 +301,43 @@ test("Normal victory unlocks the next mission and preserves Nightmare saves", as
   await expect(result.locator("#overlayWaves")).toHaveText("1 / 1");
   await expect(result.locator('[data-match-stat="enemiesLeaked"]')).toHaveText("1");
   await expect(result.locator('[data-match-stat="enemiesDestroyed"]')).toHaveText("0");
+  await expect(result.getByRole("button", { name: "Shell Shop" })).toHaveCount(0);
   const returnButton = result.getByRole("button", { name: "Return to the descent" });
   await expect(returnButton).toBeFocused();
+  await expect(result.locator(".match-result__action-group > .overlay-btn:not([hidden])").last()).toHaveAttribute("id", "overlayBtnMenu");
+  await expect.poll(() => result.locator("#overlayBtnMenu").evaluate(button =>
+    button.querySelector(".overlay-btn__icon")!.getBoundingClientRect().left >=
+    button.querySelector(".overlay-btn__label")!.getBoundingClientRect().right,
+  )).toBe(true);
+  await expect(result.locator(".overlay-btn:not([hidden]) .overlay-btn__icon")).toHaveCount(2);
+  await expect(result).toHaveCSS("animation-name", "none");
+  const originalViewport = page.viewportSize()!;
+  const cdp = await page.context().newCDPSession(page);
+  for (const [width, height] of dialogViewports) {
+    await test.step(`Result ${width} × ${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      const insets = dialogInsets(width, height);
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
+      const actions = [".overlay-btn--primary", "#overlayBtnRetry", "#overlayBtnMenu"];
+      await result.evaluate((el) => { el.scrollTop = 0; });
+      await assertDialogActions(page, "#overlay", actions, insets);
+      await expect.poll(() => result.locator(".match-result__action-group").evaluate((group) => {
+        const retry = group.querySelector("#overlayBtnRetry")!.getBoundingClientRect();
+        const primary = group.querySelector("#overlayBtnMenu")!.getBoundingClientRect();
+        return Math.abs(retry.right - primary.left) <= 1.5 && Math.abs(retry.top - primary.top) < 1;
+      })).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`result-${width}x${height}.png`) });
+      await result.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      const lastStat = result.locator('[data-match-stat="enemiesLeaked"]');
+      await expect(lastStat).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => lastStat.evaluate((el) =>
+        el.getBoundingClientRect().bottom <= document.querySelector(".match-result__actions")!.getBoundingClientRect().top)).toBe(true);
+      await assertDialogActions(page, "#overlay", actions, insets);
+      await expect(result.locator("#overlayWaves")).toHaveText("1 / 1");
+    });
+  }
+  await page.setViewportSize(originalViewport);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: dialogInsets(originalViewport.width, originalViewport.height) });
   await page.keyboard.press("Escape");
   await expect(result).toBeVisible();
   await returnButton.click();

@@ -44,6 +44,16 @@ test("a submitted playtest victory unlocks the tested snapshot, local play and e
   const victory = page.getByRole("dialog", { name: "Victory" });
   await expect(victory).toBeVisible({ timeout: 25_000 });
   await expect(victory.locator("#overlayWaves")).toHaveText("1 / 1");
+  const originalViewport = page.viewportSize()!;
+  const actions = victory.locator(".match-result__action-group > .overlay-btn:not([hidden])");
+  await expect(actions).toHaveCount(3);
+  await expect(actions.last()).toHaveAttribute("id", "overlayBtnMapBuilder");
+  await expect(actions.locator(".overlay-btn__icon")).toHaveCount(3);
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const action of await actions.all()) {
+    await expect(action).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize(originalViewport);
   await victory.getByRole("button", { name: "Submit victory" }).click();
 
   await expect(page.getByText("Victory recorded for this version of the map.")).toBeVisible();

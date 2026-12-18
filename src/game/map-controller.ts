@@ -38,6 +38,8 @@ function castleOccupiedCellKeys(castle: CastleDefinition): Set<string> {
   return set;
 }
 
+export type TowerTileBlockReason = "outside" | "route" | "decoration" | "citadel" | "slope";
+
 /**
  * Level layout + wave data from map JSON. Defenses are mutable runtime state;
  * geometry, paths, and waves are treated as fixed for the map.
@@ -122,12 +124,16 @@ export class MapController {
    * Checks the map's static placement rules (`docs/map-schema.md` — tower placement).
    */
   isLegalTowerTile(pos: GridPos): boolean {
-    if (!this.positionInBounds(pos)) return false;
+    return this.getTowerTileBlockReason(pos) === null;
+  }
+
+  getTowerTileBlockReason(pos: GridPos): TowerTileBlockReason | null {
+    if (!this.positionInBounds(pos)) return "outside";
     const key = this.posKeyFromGrid(pos);
-    if (this.pathOccupiedCellKeys.has(key)) return false;
-    if (this.decorationOccupiedCellKeys.has(key)) return false;
-    if (this.castleOccupiedCellKeys.has(key)) return false;
-    return !terrainRegionAt(this.terrain, pos)?.slope;
+    if (this.pathOccupiedCellKeys.has(key)) return "route";
+    if (this.decorationOccupiedCellKeys.has(key)) return "decoration";
+    if (this.castleOccupiedCellKeys.has(key)) return "citadel";
+    return terrainRegionAt(this.terrain, pos)?.slope ? "slope" : null;
   }
 
   getDefenseAt(pos: GridPos): DefenseSnapshot | undefined {

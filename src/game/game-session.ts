@@ -1,5 +1,5 @@
 import type { MapDocument } from "./map-types.js";
-import { MapController } from "./map-controller.js";
+import { MapController, type TowerTileBlockReason } from "./map-controller.js";
 import {
   EconomyController,
   type EconomyInitialState,
@@ -25,7 +25,7 @@ import {
 } from "./defense-economy.js";
 import { DefenseController } from "./defense-controller.js";
 import { MVP_STARTING_SHELLS } from "./mvp-constants.js";
-import { SUPPLY_CARDS, isInSupplyArea, type AreaSupplyCardId, type FrozenGround, type SupplyCardImpact } from "./supply-cards.js";
+import { SUPPLY_CARDS, isInSupplyArea, type AreaSupplyCardId, type FrozenGround, type SupplyCardId, type SupplyCardImpact } from "./supply-cards.js";
 import type { DefenseLevel, DefenseSnapshot, DefenseTypeKey, EnemyTypeKey, GridPos, TargetMode } from "./types.js";
 import { applyAurasFromDefenses } from "./aura-system.js";
 import { vibrationWavesInTick } from "./vibration-pulses.js";
@@ -89,6 +89,8 @@ type SupplyTargets = { defenses: readonly DefenseSnapshot[] } | { enemies: reado
 /** One orthogonal step when repositioning a defense from the focus UI (grid / map axes). */
 export type DefenseMoveStep = "up" | "down" | "left" | "right";
 
+export type DefensePlacementBlockReason = TowerTileBlockReason | "occupied" | "unavailable" | "tutorial" | "ended";
+
 /**
  * Headless game loop: waves, auras, DoTs, movement, leaks, tower fire, economy/castle.
  */
@@ -109,6 +111,7 @@ export class GameSession {
   private readonly defenseActions: DefenseAction[] = [];
   private supplyCardImpacts: SupplyCardImpact[] = [];
   private frozenGround?: FrozenGround;
+  private spellCast = false;
   private readonly matchStats: MatchStats = {
     damageDealt: 0,
     shellsSpent: 0,
@@ -221,12 +224,18 @@ export class GameSession {
   }
 
   canPlaceDefense(type: DefenseTypeKey, position: GridPos): boolean {
-    if (this.outcome !== "playing") return false;
-    if (this.availableDefenses && !this.availableDefenses.includes(type)) return false;
-    if (!this.map.isLegalTowerTile(position) || this.map.getDefenseAt(position)) return false;
-    if (!this.tutorial) return true;
+    return this.getDefensePlacementBlockReason(type, position) === null;
+  }
+
+  getDefensePlacementBlockReason(type: DefenseTypeKey, position: GridPos): DefensePlacementBlockReason | null {
+    if (this.outcome !== "playing") return "ended";
+    if (this.availableDefenses && !this.availableDefenses.includes(type)) return "unavailable";
+    const tileBlock = this.map.getTowerTileBlockReason(position);
+    if (tileBlock) return tileBlock;
+    if (this.map.getDefenseAt(position)) return "occupied";
+    if (!this.tutorial) return null;
     const target = this.getTutorialBuildTarget();
-    return target !== undefined && this.tutorial.matches(target, type, position);
+    return target && this.tutorial.matches(target, type, position) ? null : "tutorial";
   }
 
   isTutorialUpgradeLocked(defense: DefenseSnapshot): boolean {
@@ -239,6 +248,27 @@ export class GameSession {
 
   getEnemies(): ReadonlyMap<string, EnemyController> {
     return this.enemies;
+  }
+
+  hasCastSpell(): boolean {
+    return this.spellCast;
+  }
+
+  tryCastSpell(card: SupplyCardId, center?: GridPos): number {
+    if (this.spellCast || this.outcome !== "playing" || this.tutorial) return 0;
+    const valid = card === "citadelRepair" ? this.canUseRepairSupplyCard() :
+      center !== undefined && this.canUseAreaSupplyCard(card, center);
+    const { castCost } = SUPPLY_CARDS[card];
+    if (!valid || !this.economy.trySpend(castCost)) return 0;
+
+    const affected = card === "citadelRepair" ? this.useRepairSupplyCard() : this.useAreaSupplyCard(card, center!);
+    if (affected === 0) {
+      this.economy.refund(castCost);
+      return 0;
+    }
+    this.spellCast = true;
+    this.matchStats.shellsSpent += castCost;
+    return affected;
   }
 
   /** Simulation clock shared by the gong animation and its expanding waves. */

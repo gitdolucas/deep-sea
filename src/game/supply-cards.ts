@@ -7,10 +7,12 @@ const FREEZE_SECONDS = 3;
 const FROZEN_GROUND_SLOW = 0.5;
 export const FROZEN_GROUND_STEP_SEC = 1 / 30;
 
+// Campaign inventory uses cost. Match casts use castCost.
 export const SUPPLY_CARDS = {
   citadelRepair: {
     name: "Citadel Repair",
     cost: 400,
+    castCost: 60,
     mark: "+",
     healHp: REPAIR_HP,
     description: `Restore up to ${REPAIR_HP} Citadel HP.`,
@@ -18,12 +20,14 @@ export const SUPPLY_CARDS = {
   armorBreak: {
     name: "Armor Break",
     cost: 500,
+    castCost: 80,
     mark: "◇",
     description: `Remove enemy armor within ${AREA_SUPPLY_RADIUS_TILES} tiles.`,
   },
   freeze: {
     name: "Freeze",
     cost: 450,
+    castCost: 65,
     mark: "❄",
     seconds: FREEZE_SECONDS,
     groundSlow: FROZEN_GROUND_SLOW,
@@ -32,6 +36,7 @@ export const SUPPLY_CARDS = {
   defenseBoost: {
     name: "Defense Boost",
     cost: 750,
+    castCost: 160,
     mark: "↑",
     description: `Raise defenses within ${AREA_SUPPLY_RADIUS_TILES} tiles by one level, up to level 3.`,
   },

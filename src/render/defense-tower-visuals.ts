@@ -63,6 +63,7 @@ export function createDefenseTowerMesh(
     tower.position.y = MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y;
     tower.userData.kind = "defense_tower";
     tower.userData.defenseId = defenseId;
+    tower.userData.defenseVariant = "Bronze Gong";
     tower.userData.cooldownBarLocalY = tower.position.y + tower.getCurrentTopY() + 0.08;
     return tower;
   }
@@ -73,6 +74,7 @@ export function createDefenseTowerMesh(
     tower.position.y = MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y;
     tower.userData.kind = "defense_tower";
     tower.userData.defenseId = defenseId;
+    tower.userData.defenseVariant = "Astrolábio";
     tower.userData.cooldownBarLocalY = tower.position.y + tideheartModel.height + 0.08;
     return tower;
   }
@@ -83,6 +85,7 @@ export function createDefenseTowerMesh(
     tower.position.y = MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y;
     tower.userData.kind = "defense_tower";
     tower.userData.defenseId = defenseId;
+    tower.userData.defenseVariant = "Craca";
     tower.userData.cooldownBarLocalY = tower.position.y + bubbleModel.height + 0.08;
     return tower;
   }
@@ -91,6 +94,7 @@ export function createDefenseTowerMesh(
   if (model) {
     const tower = new ArcSpineTower(defenseId, model, level);
     tower.position.y = MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y;
+    tower.userData.defenseVariant = "Halo";
     tower.userData.cooldownBarLocalY = tower.position.y + model.height + 0.08;
     return tower;
   }

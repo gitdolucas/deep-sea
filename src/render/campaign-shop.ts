@@ -2,13 +2,10 @@ import { SUPPLY_CARD_IDS, SUPPLY_CARDS, type SupplyCardId } from "../game/supply
 import { CAMPAIGN_SUPPLIES_KEY, type CampaignSupplies } from "./campaign-supplies.js";
 import "./campaign-shop.css";
 
-const lowestPrice = Math.min(...SUPPLY_CARD_IDS.map((id) => SUPPLY_CARDS[id].cost));
 const format = new Intl.NumberFormat("en-US");
 const previewBase = `${import.meta.env.BASE_URL}assets/supply-cards/`;
 
 type ShopCard = {
-  buy: HTMLButtonElement;
-  owned: HTMLElement;
   preview: HTMLButtonElement;
   image: HTMLImageElement;
 };
@@ -16,10 +13,8 @@ type ShopCard = {
 export class CampaignShop {
   private readonly dialog = document.querySelector<HTMLDialogElement>("#campaignShop")!;
   private readonly trigger = document.querySelector<HTMLButtonElement>("#btnCampaignShop")!;
-  private readonly status = this.dialog.querySelector<HTMLElement>("#campaignShopStatus")!;
   private readonly cards = new Map<SupplyCardId, ShopCard>();
   private readonly reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  private buying = false;
 
   constructor(private readonly supplies: CampaignSupplies) {
     const template = this.dialog.querySelector<HTMLTemplateElement>("#campaignShopCardTemplate")!;
@@ -31,16 +26,12 @@ export class CampaignShop {
       article.querySelector(".campaign-shop__card-mark")!.textContent = card.mark;
       article.querySelector("h3")!.textContent = card.name;
       article.querySelector("[data-card-effect]")!.textContent = card.description;
-      const owned = article.querySelector<HTMLElement>("[data-card-owned]")!;
-      const buy = article.querySelector<HTMLButtonElement>(".campaign-shop__buy")!;
+      article.querySelector("[data-cast-price]")!.textContent = `${card.castCost} shells per cast`;
       const preview = article.querySelector<HTMLButtonElement>(".campaign-shop__preview")!;
       const image = preview.querySelector("img")!;
-      buy.textContent = `Buy · ${card.cost} shells`;
-      buy.setAttribute("aria-label", `Buy ${card.name} for ${card.cost} shells`);
-      buy.addEventListener("click", () => void this.buyCard(id, buy));
       preview.setAttribute("aria-label", `Animate ${card.name} preview`);
       preview.addEventListener("click", () => this.setPreview(id, preview.getAttribute("aria-pressed") !== "true"));
-      this.cards.set(id, { buy, owned, preview, image });
+      this.cards.set(id, { preview, image });
       this.setPreview(id, false);
       catalog.append(article);
     }
@@ -59,7 +50,6 @@ export class CampaignShop {
   }
 
   open(): void {
-    this.status.textContent = "";
     this.refresh();
     this.dialog.showModal();
     if (!this.reduceMotion.matches) for (const id of this.cards.keys()) this.setPreview(id, true);
@@ -78,22 +68,5 @@ export class CampaignShop {
     this.trigger.querySelector("#campaignShopMenuBalance")!.textContent = display;
     this.trigger.setAttribute("aria-label", state ? `Shop, ${display} saved shells` : "Shop");
     this.dialog.querySelector("#campaignShopBalance")!.textContent = display;
-    this.dialog.querySelector("#campaignShopHint")!.textContent = !state ? "Shop storage unavailable." :
-      balance < lowestPrice ? `Need ${format.format(lowestPrice - balance)} more shells to buy a card.` : "";
-    for (const [id, { buy, owned }] of this.cards) {
-      owned.textContent = `${state?.cards.get(id) ?? 0} owned`;
-      buy.setAttribute("aria-disabled", String(this.buying || !state || balance < SUPPLY_CARDS[id].cost));
-    }
-  }
-
-  private async buyCard(id: SupplyCardId, button: HTMLButtonElement): Promise<void> {
-    if (button.getAttribute("aria-disabled") === "true") return;
-    this.buying = true;
-    this.refresh();
-    const result = await this.supplies.buyCard(id);
-    this.buying = false;
-    this.refresh();
-    this.status.textContent = result === "bought" ? `${SUPPLY_CARDS[id].name} added to your cards.` :
-      result === "insufficient" ? "Need more shells." : "Purchase could not be saved.";
   }
 }

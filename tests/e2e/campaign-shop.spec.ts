@@ -76,8 +76,8 @@ test("shop fits a narrow tutorial menu and restores focus on close", async ({ pa
   await expect(page.locator("#btnQuickDive")).toBeInViewport({ ratio: 1 });
   await trigger.click();
   const shop = page.getByRole("dialog", { name: "Shell Shop" });
-  await expect(shop.getByRole("button", { name: /Buy Citadel Repair/ })).toBeInViewport({ ratio: 1 });
-  await expect(shop.getByRole("button", { name: /Buy Citadel Repair/ })).toBeDisabled();
+  await expect(shop.getByRole("heading", { name: "Citadel Repair" })).toBeInViewport({ ratio: 1 });
+  await expect(shop.getByText("60 shells per cast", { exact: true })).toBeVisible();
   await shop.getByRole("button", { name: "Close shop" }).click();
   await expect(trigger).toBeFocused();
 });
@@ -111,45 +111,35 @@ test("each shop card has a playable preview with a reduced-motion poster", async
   await expect(shop.locator('.campaign-shop__preview[aria-pressed="true"]')).toHaveCount(4);
 });
 
-test("a URL bankroll funds test purchases without touching the campaign wallet", async ({ page }) => {
+test("the catalog shows match prices without spending the campaign wallet", async ({ page }) => {
   await page.addInitScript((key) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ balance: 123, cards: { freeze: 2 } }));
   }, CAMPAIGN_SUPPLIES_KEY);
   await page.goto("/play?shopShells=1200");
   const shop = page.getByRole("dialog", { name: "Shell Shop" });
   const balance = shop.locator("#campaignShopBalance");
-  const owned = shop.locator('[data-card-id="freeze"] [data-card-owned]');
   await page.locator("#btnCampaignShop").click();
   await expect(balance).toHaveText("1,200");
-  await expect(owned).toHaveText("0 owned");
-  await shop.getByRole("button", { name: "Buy Freeze for 450 shells" }).click();
-  await expect(balance).toHaveText("750");
-  await expect(owned).toHaveText("1 owned");
+  await expect(shop.locator('[data-card-id="freeze"] [data-cast-price]')).toHaveText("65 shells per cast");
+  await expect(shop.getByRole("button", { name: /Buy/ })).toHaveCount(0);
 
-  await page.reload();
-  await page.getByRole("link", { name: "Tutorial" }).click();
-  await expect(page).toHaveURL(/\/tutorial\/\?shopShells=1200$/);
-  await page.locator("#btnCampaignShop").click();
-  await expect(balance).toHaveText("750");
-  await expect(owned).toHaveText("1 owned");
-
-  await page.goto("/play?shopShells=-1");
+  await page.goto("/play");
   await page.locator("#btnCampaignShop").click();
   await expect(balance).toHaveText("123");
-  await expect(owned).toHaveText("2 owned");
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), CAMPAIGN_SUPPLIES_KEY)).toEqual({
+    balance: 123, cards: { freeze: 2 },
+  });
 });
 
-test("winning shells buy cards, one selected card is spent, and equal replays earn nothing", async ({ page }) => {
+test("repair charges the match only after damage and reduces the shells banked on a win", async ({ page }) => {
   test.setTimeout(120_000);
   await seedTutorialProgress(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const wave = normalOpener.waves[0]!;
   const group = wave.groups[0]!;
-  const { cost, name } = SUPPLY_CARDS.citadelRepair;
-  const freeze = SUPPLY_CARDS.freeze;
-  const shells = cost + freeze.cost + 25;
-  const balance = shells - cost - freeze.cost;
-  await page.route(/\/data\/campaign\/normal\/map-01-lantern-bend\.json(?:\?.*)?$/, (route) =>
+  const { castCost } = SUPPLY_CARDS.citadelRepair;
+  const shells = castCost + 90;
+  await page.route(openerUrl, (route) =>
     route.fulfill({
       contentType: "text/javascript",
       body: `export default ${JSON.stringify({
@@ -169,46 +159,19 @@ test("winning shells buy cards, one selected card is spent, and equal replays ea
   await page.locator("#btnQuickDive").click();
   await page.locator("#btnPlay").click();
   await expect(page.locator("#mainMenu")).toBeHidden({ timeout: 60_000 });
+  const spells = page.getByRole("button", { name: "Spells", exact: true });
+  const repair = page.getByRole("button", { name: "Use Citadel Repair" });
+  const wallet = page.locator("#statShells");
+  await spells.click();
+  await expect(repair).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(spells).toHaveAttribute("aria-expanded", "false");
+  await expect(wallet).toHaveText(String(shells));
+
   const send = page.locator("#sendWave");
   await send.click();
   await expect(page.locator("#waveProgressHost")).toHaveAttribute("data-wave-state", "preparation", { timeout: 15_000 });
-  await send.click();
-  const result = page.getByRole("dialog", { name: "Victory" });
-  await expect(result.locator("#overlayShellsLeft")).toHaveText(String(shells), { timeout: 15_000 });
-  await expect(result.locator("#overlaySavings")).toHaveText(`+${shells} shells saved · Shop balance ${shells}`);
-  await result.getByRole("button", { name: "Shell Shop" }).click();
-
-  const shop = page.getByRole("dialog", { name: "Shell Shop" });
-  const buy = shop.getByRole("button", { name: `Buy ${name} for ${cost} shells` });
-  const repairOwned = shop.locator('[data-card-id="citadelRepair"] [data-card-owned]');
-  const freezeOwned = shop.locator('[data-card-id="freeze"] [data-card-owned]');
-  await expect(shop).toBeVisible();
-  await buy.click();
-  await expect(repairOwned).toHaveText("1 owned");
-  await shop.getByRole("button", { name: `Buy ${freeze.name} for ${freeze.cost} shells` }).click();
-  await expect(freezeOwned).toHaveText("1 owned");
-  await expect(shop.locator("#campaignShopBalance")).toHaveText(String(balance));
-  await expect(buy).toBeDisabled();
-
-  await page.reload();
-  const shopTrigger = page.getByRole("button", { name: `Shop, ${balance} saved shells` });
-  await shopTrigger.click();
-  await expect(repairOwned).toHaveText("1 owned");
-  await page.keyboard.press("Escape");
-  await expect(shopTrigger).toBeFocused();
-
-  await page.locator(".descent-node").first().click();
-  const supplyCard = page.getByLabel("Supply card");
-  await expect(supplyCard.locator("option")).toHaveText(["No card", `${name} · 1 owned`, `${freeze.name} · 1 owned`]);
-  await supplyCard.selectOption("citadelRepair");
-  await page.locator("#btnPlay").click();
-  await expect(page.locator("#mainMenu")).toBeHidden({ timeout: 60_000 });
-  const repair = page.locator("#btnUseSupplyCard");
   const maxHp = normalOpener.castle.hp;
-  await expect(repair).toHaveText(/Repair/);
-  await expect(repair).toBeDisabled();
-  await send.click();
-  await expect(repair).toBeEnabled({ timeout: 15_000 });
   await expect(page.locator("#statCastle")).not.toHaveText(`${maxHp} / ${maxHp}`);
   const missingHp = maxHp - Number((await page.locator("#statCastle").innerText()).split(" /")[0]);
   await page.evaluate(() => {
@@ -222,31 +185,35 @@ test("winning shells buy cards, one selected card is spent, and equal replays ea
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
   });
+  await spells.click();
   await repair.click();
   await expect(page.locator("#statCastle")).toHaveText(`${maxHp} / ${maxHp}`);
   await expect(page.locator("html")).toHaveAttribute("data-test-repair-pop", `+${missingHp}`);
   await expect(page.locator("html")).toHaveAttribute("data-test-repair-segments", String(missingHp));
-  await expect(repair).toBeHidden();
+  await expect(wallet).toHaveText("90");
+  await expect(page.getByRole("button", { name: "Spell used" })).toBeDisabled();
   await expect(page.locator("#supplyCardStatus")).toContainText("Citadel HP.");
   await send.click();
-  await expect(result.locator("#overlaySavings")).toHaveText(`Map record ${shells} shells · Shop balance ${balance}`, { timeout: 15_000 });
-  await result.getByRole("button", { name: "Shell Shop" }).click();
-  await expect(repairOwned).toHaveText("0 owned");
-  await expect(freezeOwned).toHaveText("1 owned");
+  const result = page.getByRole("dialog", { name: "Victory" });
+  await expect(result.locator("#overlaySavings")).toHaveText("+90 shells saved · Total saved 90", { timeout: 15_000 });
+  await expect(result.locator('[data-match-stat="shellsSpent"]')).toHaveText(String(castCost));
 });
 
-test("upgrade previews eligibility, preserves stock on a miss, and clears on replay", async ({ page }) => {
+test("boost previews eligibility, charges only on a hit, and resets on a new mission", async ({ page }) => {
   test.setTimeout(120_000);
   await seedTutorialProgress(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript((key) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ balance: 0, cards: { defenseBoost: 2 } }));
   }, CAMPAIGN_SUPPLIES_KEY);
+  const { castCost } = SUPPLY_CARDS.defenseBoost;
+  const startingShells = castCost + SUPPLY_CARDS.freeze.castCost;
   await page.route(openerUrl, (route) =>
     route.fulfill({
       contentType: "text/javascript",
       body: `export default ${JSON.stringify({
         ...normalOpener,
+        startingShells,
         defenses: [{ id: "center-tower", type: "arc_spine", position: [6, 5], level: 1, targetMode: "first" }],
         waves: normalOpener.waves.map((wave) => ({ ...wave, prepTime: 120 })),
       })}`,
@@ -256,14 +223,22 @@ test("upgrade previews eligibility, preserves stock on a miss, and clears on rep
   await page.goto("/play");
   await watchMission(page);
   await page.locator("#btnQuickDive").click();
-  await page.getByLabel("Supply card").selectOption("defenseBoost");
   await page.locator("#btnPlay").click();
   await expect(page.locator("#mainMenu")).toBeHidden({ timeout: 60_000 });
-  const boost = page.getByRole("button", { name: "Defense Boost", exact: true });
+  const spells = page.getByRole("button", { name: "Spells", exact: true });
+  const boost = page.getByRole("button", { name: "Aim Defense Boost" });
+  await spells.click();
   await boost.click();
-  await expect(boost).toHaveAttribute("aria-pressed", "true");
+  const cancelAim = page.getByRole("button", { name: "Cancel aim" });
+  await expect(cancelAim).toBeFocused();
+  const vitals = page.getByRole("region", { name: "Mission controls" });
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(cancelAim).toBeInViewport({ ratio: 1 });
+  await expect(vitals).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize(viewport);
   await page.keyboard.press("Escape");
-  await expect(boost).toHaveAttribute("aria-pressed", "false");
+  await expect(boost).toBeFocused();
   await boost.click();
 
   const miss = await tileAt(page, [3, 4]);
@@ -271,6 +246,7 @@ test("upgrade previews eligibility, preserves stock on a miss, and clears on rep
   const status = page.locator("#supplyCardStatus");
   await expect(status).toHaveText("No upgradable defenses in range.");
   await expect(status).toHaveAttribute("data-aim", "empty");
+  await expect(page.locator("#statShells")).toHaveText(String(startingShells));
   await expect.poll(() => targetEffectOffsets(page, "defenseBoost")).toEqual([]);
   const hit = await tileAt(page, [6, 5]);
   await page.mouse.move(hit.x, hit.y);
@@ -282,29 +258,26 @@ test("upgrade previews eligibility, preserves stock on a miss, and clears on rep
   const upgradePop = page.locator(".supply-card-pop--upgrade");
   await expect(upgradePop).toHaveText("+1");
   await expect(upgradePop).toBeVisible();
-  await expect(boost).toBeHidden();
-  await expect(page.locator("#statShells")).toHaveText(String(normalOpener.startingShells));
+  await expect(page.getByRole("button", { name: "Spell used" })).toBeDisabled();
+  await expect(page.locator("#statShells")).toHaveText(String(startingShells - castCost));
   const left = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).cards.defenseBoost, CAMPAIGN_SUPPLIES_KEY);
-  expect(left).toBe(1);
+  expect(left).toBe(2);
 
   await page.locator("#btnMainMenu").click();
   await page.locator("#quitConfirmYes").click();
   await expect(page.locator(".supply-card-pop")).toHaveCount(0);
   await page.locator("#btnQuickDive").click();
-  await expect(page.getByLabel("Supply card")).toHaveValue("");
-  await page.getByLabel("Supply card").selectOption("defenseBoost");
   await page.locator("#btnPlay").click();
   await expect(page.locator("#mainMenu")).toBeHidden({ timeout: 60_000 });
-  await expect(boost).toHaveAttribute("aria-pressed", "false");
+  await expect(spells).toBeEnabled();
   await expect(page.locator("#supplyCardStatus")).toHaveText("");
+  await spells.click();
+  await expect(boost).toBeEnabled();
 });
 
 async function prepareAreaTest(page: Page, card: "armorBreak" | "freeze"): Promise<void> {
   await seedTutorialProgress(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript(({ key, card }) => {
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ balance: 0, cards: { [card]: 1 } }));
-  }, { key: CAMPAIGN_SUPPLIES_KEY, card });
   const groupStarts: { position: GridPos; speedMultiplier: number; delay: number }[] = [
     { position: [6, 3], speedMultiplier: 0.2, delay: 0 },
     { position: [7, 3], speedMultiplier: 0.2, delay: 0 },
@@ -319,6 +292,7 @@ async function prepareAreaTest(page: Page, card: "armorBreak" | "freeze"): Promi
   const map: MapDocument = {
     ...normalOpener,
     difficulty: "normal",
+    startingShells: SUPPLY_CARDS[card].castCost,
     gridSize: [13, 11],
     decorations: [],
     castle: { ...normalOpener.castle, size: [1, 1], position: [10, 9] },
@@ -332,7 +306,6 @@ async function prepareAreaTest(page: Page, card: "armorBreak" | "freeze"): Promi
   await page.goto("/play");
   await watchMission(page);
   await page.locator("#btnQuickDive").click();
-  await page.getByLabel("Supply card").selectOption(card);
   await page.locator("#btnPlay").click();
   await expect(page.locator("#mainMenu")).toBeHidden({ timeout: 60_000 });
   await page.locator("#hudSpeed").selectOption("0");
@@ -352,7 +325,8 @@ async function prepareAreaTest(page: Page, card: "armorBreak" | "freeze"): Promi
 test("armor-break targets an armored enemy on the exact ring boundary", async ({ page }) => {
   test.setTimeout(90_000);
   await prepareAreaTest(page, "armorBreak");
-  await page.getByRole("button", { name: "Armor Break" }).click();
+  await page.getByRole("button", { name: "Spells", exact: true }).click();
+  await page.getByRole("button", { name: "Aim Armor Break" }).click();
   const target = await tileAt(page, [6, 5]);
   await page.mouse.move(target.x, target.y);
   await expect(page.locator("#supplyCardStatus")).toHaveText("1 target in range · Click to cast.");
@@ -377,20 +351,24 @@ test.describe("touch cards", () => {
       return { visible: mesh.visible, dazed: mesh.geometry.instanceCount, sliding: sliding.length };
     });
     expect(await dazeState()).toEqual({ visible: false, dazed: 0, sliding: 0 });
-    const button = page.getByRole("button", { name: "Freeze", exact: true });
-    await button.tap();
+    const spells = page.getByRole("button", { name: "Spells", exact: true });
+    const freeze = page.getByRole("button", { name: "Aim Freeze" });
+    await spells.tap();
+    await expect(page.getByRole("button", { name: "Aim Armor Break" })).toBeDisabled();
+    await freeze.tap();
     const target = await tileAt(page, [6, 5]);
     await page.touchscreen.tap(target.x, target.y);
     const status = page.locator("#supplyCardStatus");
     await expect(status).toHaveText("1 target in range · Tap again to cast.");
-    await expect(button).toBeVisible();
-    await button.tap();
-    await expect(button).toHaveAttribute("aria-pressed", "false");
-    await button.tap();
+    await expect(page.locator("#statShells")).toHaveText("65");
+    await page.getByRole("button", { name: "Cancel aim" }).tap();
+    await expect(freeze).toBeFocused();
+    await freeze.tap();
     await page.touchscreen.tap(target.x, target.y);
     await expect(status).toHaveText("1 target in range · Tap again to cast.");
     await page.touchscreen.tap(target.x, target.y);
     await expect(status).toHaveText("Froze 1 enemy.");
+    await expect(page.locator("#statShells")).toHaveText("0");
     const iceOnGround = () => page.evaluate(() => Boolean(window.cardTestGame.scene.getObjectByName("frozen-ground")));
     await expect.poll(iceOnGround).toBe(true);
     const state = () => page.evaluate(() => {

@@ -157,7 +157,7 @@ export class TutorialObjectivesUi {
   }
 
   revealArmoryTarget(): void {
-    if (!this.armory?.classList.contains("hud-right-rail--armory-collapsed")) {
+    if (!this.armory?.classList.contains("hud-armory-dock--collapsed")) {
       this.armoryTarget?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   }

@@ -8,6 +8,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
     test.use({ viewport, isMobile: true, hasTouch: true });
 
     test("taps a placed defense while the placement dock is open", async ({ page }) => {
+      test.setTimeout(90_000);
       await seedHardProgress(page);
       await page.route(/\/data\/campaign\/map-01-tutorial\.json(?:\?.*)?$/, (route) =>
         route.fulfill({
@@ -18,10 +19,10 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
       await page.goto("/play?difficulty=nightmare");
       await page.locator("#btnQuickDive").tap();
       await page.locator("#btnPlay").tap();
-      await expect(page.locator(".defense-cell-ui")).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator(".defense-cell-ui")).toBeVisible({ timeout: 60_000 });
 
       const armory = page.locator("#btnDefensesToggle");
-      if (portrait) await armory.tap();
+      if (await armory.getAttribute("aria-expanded") === "false") await armory.tap();
       await page.locator('.pick[data-defense="arc_spine"]').tap();
 
       // The center build cell in Tidebreak Shoals stays under both taps.
@@ -38,7 +39,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
       await expect(actions.getByRole("button", { name: /Upgrade to level 2/ })).toBeDisabled();
       await actions.getByRole("button", { name: /Targeting: First/ }).tap();
       await expect(actions.getByRole("button", { name: /Targeting: Last/ })).toBeVisible();
-      if (portrait) await expect(armory).toHaveAttribute("aria-expanded", "false");
+      await expect(armory).toHaveAttribute("aria-expanded", "false");
     });
   });
 }

@@ -1,13 +1,18 @@
 import {
+  ARC_BURN_DAMAGE_PER_TICK,
+  ARC_BURN_DURATION,
+  ARC_BURN_TICK_INTERVAL,
   CANNON_FIELD,
   CANNON_SPLASH_DAMAGE_FRAC,
   DIRECT_DAMAGE,
   TIDEHEART_DAMAGE_BONUS_PER_STACK,
   TIDEHEART_HITS_PER_DAMAGE_STACK,
+  VIBRATION_DOT_LINGER_SEC,
+  VIBRATION_DOT_TICK,
   VIBRATION_SLOW,
+  INK_ARMOR_SHRED_L3,
   VIBRATION_ARMOR_DAMAGE,
   VIBRATION_PULSE,
-  VIBRATION_DOT_TICK,
   INK_CITADEL_DAMAGE_MULT,
   BUBBLE_SPLASH_L3,
   attackRangeTiles,
@@ -91,7 +96,7 @@ function compareRow(
 
 function damageCoreValue(spec: PlacedDefenseTooltipSpec): string {
   const row = spec.core.find(
-    (r) => r.label === "Base damage" || r.label === "Direct damage",
+    (r) => r.label === "Base damage" || r.label === "Direct damage" || r.label === "Aura damage",
   );
   return row?.value ?? "—";
 }
@@ -112,6 +117,10 @@ function supplementalUpgradeRows(
       const bVal = `up to ${bN} enemies · ${bR} tile hops`;
       const aVal = `up to ${aN} enemies · ${aR} tile hops`;
       out.push(compareRow("Chain", bVal, aVal));
+      if (Ln === 3) {
+        out.push(compareRow("Primary burn", "—",
+          `${ARC_BURN_DAMAGE_PER_TICK} every ${ARC_BURN_TICK_INTERVAL}s for ${ARC_BURN_DURATION}s`));
+      }
       break;
     }
     case "tideheart_laser": {
@@ -152,6 +161,7 @@ function supplementalUpgradeRows(
         ),
         compareRow("Armor damage per wave", `${VIBRATION_ARMOR_DAMAGE[L]}`, `${VIBRATION_ARMOR_DAMAGE[Ln]}`),
       );
+      if (Ln === 3) out.push(compareRow("Aura damage linger", "—", `${VIBRATION_DOT_LINGER_SEC}s`));
       break;
     }
     case "current_cannon": {
@@ -175,6 +185,7 @@ function supplementalUpgradeRows(
           `${aPct}% · ${aM}× taken`,
         ),
       );
+      if (Ln === 3) out.push(compareRow("Armor reduction in aura", "—", String(INK_ARMOR_SHRED_L3)));
       break;
     }
     default:
@@ -237,7 +248,9 @@ export function buildPlacedDefenseTooltipSpec(
     { label: "Interval", value: `${cd}s` },
   ];
 
-  if (raw > 0) {
+  if (snap.type === "vibration_zone" && L === 3) {
+    core.push({ label: "Aura damage", value: `${raw} every ${VIBRATION_DOT_TICK}s`, tone: "accent" });
+  } else if (raw > 0) {
     core.push({
       label: "Base damage",
       value: `${raw} (pre-armor)`,
@@ -262,7 +275,7 @@ export function buildPlacedDefenseTooltipSpec(
         `Chain falloff: ×${CHAIN_DAMAGE_FALLOFF} per hop (floored vs armor)`,
       );
       if (L === 3) {
-        mechanics.push("L3: burn on primary hit (see combat doc)");
+        mechanics.push(`Primary hit burns for ${ARC_BURN_DAMAGE_PER_TICK} damage every ${ARC_BURN_TICK_INTERVAL}s for ${ARC_BURN_DURATION}s`);
       }
       break;
     }
@@ -285,7 +298,7 @@ export function buildPlacedDefenseTooltipSpec(
         `Two waves every ${VIBRATION_PULSE.cycleSec}s, each dazes enemies for ${VIBRATION_PULSE.dazeSec}s`,
         `Armor damage: ${VIBRATION_ARMOR_DAMAGE[L]} per wave`,
       );
-      if (L === 3) mechanics.push(`Damage over time every ${VIBRATION_DOT_TICK}s`);
+      if (L === 3) mechanics.push(`Aura damage every ${VIBRATION_DOT_TICK}s, lingering for ${VIBRATION_DOT_LINGER_SEC}s after leaving`);
       break;
     }
     case "current_cannon": {
@@ -300,10 +313,8 @@ export function buildPlacedDefenseTooltipSpec(
     case "ink_veil": {
       const mult = INK_CITADEL_DAMAGE_MULT[L];
       const pct = Math.round((1 - mult) * 100);
-      mechanics.push(
-        `Citadel leak reduction: ${pct}% (${mult}× damage taken)`,
-        "Aura: blind / armor shred at L3",
-      );
+      mechanics.push(`Citadel leak reduction: ${pct}% (${mult}× damage taken)`);
+      if (L === 3) mechanics.push(`Reduces enemy armor by ${INK_ARMOR_SHRED_L3} in aura`);
       break;
     }
     default:
@@ -326,7 +337,7 @@ function plainLinesFromSpec(spec: PlacedDefenseTooltipSpec): string[] {
   const rng = spec.core.find((r) => r.label === "Range")!;
   const ivl = spec.core.find((r) => r.label === "Interval")!;
   const dmg = spec.core.find(
-    (r) => r.label === "Base damage" || r.label === "Direct damage",
+    (r) => r.label === "Base damage" || r.label === "Direct damage" || r.label === "Aura damage",
   )!;
 
   const lines: string[] = [
@@ -339,6 +350,8 @@ function plainLinesFromSpec(spec: PlacedDefenseTooltipSpec): string[] {
   if (dmg.label === "Base damage") {
     const n = dmg.value.replace(/ \(pre-armor\)$/, "");
     lines.push(`Base damage: ${n} (before armor)`);
+  } else if (dmg.label === "Aura damage") {
+    lines.push(`Aura damage: ${dmg.value}`);
   } else {
     lines.push("Direct hit damage: 0 (utility / aura tick)");
   }

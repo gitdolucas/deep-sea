@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { isHudMotionReduced } from "./hud-preferences.js";
 import { AREA_SUPPLY_RADIUS_TILES } from "../game/supply-cards.js";
 import { createFrozenGroundFx } from "./frozen-ground-fx.js";
 import { SupplyTargetFx, type TargetFxCard } from "./supply-target-fx.js";
@@ -326,6 +327,7 @@ export class SupplyCardFx {
       } else effect.draw(effect.age / effect.duration);
     }
     if (this.labels.length) camera.updateMatrixWorld();
+    const reducedHudMotion = this.labels.length ? isHudMotionReduced() : this.reduceMotion;
     for (let i = this.labels.length - 1; i >= 0; i--) {
       const label = this.labels[i]!;
       label.age += dt;
@@ -337,11 +339,11 @@ export class SupplyCardFx {
         continue;
       }
       const point = this.projection.copy(label.anchor);
-      point.y += t * 0.54;
+      if (!reducedHudMotion) point.y += t * 0.32;
       point.project(camera);
       label.element.style.left = `${(point.x + 1) * 50}%`;
       label.element.style.top = `${(1 - point.y) * 50}%`;
-      label.element.style.opacity = String(Math.min(1, (1 - t) * 3));
+      label.element.style.opacity = String(reducedHudMotion ? 1 : Math.min(1, (1 - t) * 3));
       label.element.hidden = false;
     }
     if (this.repair) {
