@@ -244,7 +244,7 @@ export const VIBRATION_GONG_MOTION = {
   firstLift: 0.8,
   echoLift: 0.48,
   settleScale: 0.16,
-  discThickness: 0.5,
+  discThickness: 0.3,
   discTopHeightScale: 2.1,
   piston: {
     beamRadiusRatio: 0.14,
