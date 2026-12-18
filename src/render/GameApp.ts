@@ -4805,6 +4805,7 @@ export class GameApp {
         vis.bar.group.visible = !this.captureSize;
       }
       const isRazoreel = e.enemyType === "razoreel";
+      const spinsOnIce = !isRazoreel && e.enemyType !== "abyssal_colossus";
       const pathYaw = Math.atan2(heading.dx, heading.dz);
       const hadIceSlip = vis.iceSlip !== undefined || vis.iceRecoveryYaw !== undefined;
       let slipDt = 0;
@@ -4818,14 +4819,14 @@ export class GameApp {
           startAngle: THREE.MathUtils.euclideanModulo((vis.iceRecoveryYaw ?? pathYaw) - pathYaw, 2 * Math.PI),
         };
         slipDt = Math.max(0, slip.timeLeft - timeLeft);
-        if (!isRazoreel) slip.angle = iceSlipAngle(slip.startedAt - timeLeft, slip.startAngle);
+        if (spinsOnIce) slip.angle = iceSlipAngle(slip.startedAt - timeLeft, slip.startAngle);
         slip.timeLeft = timeLeft;
         slip.pathYaw = pathYaw;
         vis.iceRecoveryYaw = undefined;
       } else if (hadIceSlip) {
         const slip = vis.iceSlip;
         vis.iceSlip = undefined;
-        if (!isRazoreel) {
+        if (spinsOnIce) {
           const yaw = slip ? slip.pathYaw + slip.angle : (vis.iceRecoveryYaw ?? pathYaw);
           // Use the last rendered yaw on the exit frame, even if the path turned.
           const nextYaw = realignIceSlipYaw(yaw, pathYaw, slip ? 0 : simDt);

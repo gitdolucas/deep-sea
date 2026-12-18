@@ -105,6 +105,20 @@ describe("Colossus skeletal motion", () => {
     const ankle = joint("FootL");
     const other = joint("FootR");
     const position = new THREE.Vector3();
+    const mesh = model.getObjectByProperty("isSkinnedMesh", true) as THREE.SkinnedMesh;
+    const skin = mesh.geometry.getAttribute("skinIndex");
+    const feet = [ankle, other].map(foot => {
+      const id = mesh.skeleton.bones.indexOf(foot as THREE.Bone);
+      // Classify in bind space. When toes point up, the heel can swing ahead of the ankle.
+      const ankleZ = mesh.skeleton.boneInverses[id]!.clone().invert().elements[14]!;
+      const rest = mesh.geometry.getAttribute("position");
+      const vertices = Array.from({ length: skin.count }, (_, i) => i).filter(i => skin.getX(i) === id);
+      const heels = vertices.filter(i => rest.getZ(i) < ankleZ);
+      const toes = vertices.filter(i => rest.getZ(i) > ankleZ + .30);
+      expect(heels.length).toBeGreaterThan(0);
+      expect(toes.length).toBeGreaterThan(0);
+      return { foot, vertices, heels, toes, extended: false };
+    });
     const dt = 1 / 60;
     const step = (state: "slip" | "walk") => stepEnemyModelMotion(motion, .35 * dt, dt, state);
     for (let i = 0; i < 60; i++) step("walk");
@@ -124,9 +138,26 @@ describe("Colossus skeletal motion", () => {
       expect(motion.float!.action.getEffectiveWeight()).toBeCloseTo(1);
       expect(motion.float!.blend).toBe(0);
       expect(model.position.y).toBe(0);
-      const low = Math.min(ankle.getWorldPosition(position).y, other.getWorldPosition(position).y);
-      expect(low).toBeCloseTo(.1092, 3);
+      // Test the skinned boot, since the ankle moves vertically as the sole rolls.
+      model.updateMatrixWorld(true);
+      let support = Infinity;
+      for (const boot of feet) {
+        const ankleZ = boot.foot.getWorldPosition(position).z;
+        expect(ankleZ).toBeGreaterThan(joint("Pelvis").getWorldPosition(position).z);
+        const height = (i: number) => mesh.getVertexPosition(i, position).applyMatrix4(mesh.matrixWorld).y;
+        const heel = Math.min(...boot.heels.map(height));
+        const toe = Math.min(...boot.toes.map(height));
+        expect(Math.min(...boot.vertices.map(height))).toBeCloseTo(heel, 4);
+        expect(toe - heel).toBeGreaterThan(.06);
+        if (ankleZ > .50) {
+          boot.extended = true;
+          expect(heel).toBeGreaterThan(.07);
+        }
+        support = Math.min(support, heel);
+      }
+      expect(Math.abs(support)).toBeLessThan(.001);
     }
+    expect(feet.every(boot => boot.extended)).toBe(true);
     expect(crossings).toBe(3);
     // The shoulders return once while the feet complete three full cycles.
     expect(joint("ShoulderL").quaternion.angleTo(shoulder)).toBeLessThan(1e-5);
@@ -136,6 +167,49 @@ describe("Colossus skeletal motion", () => {
     for (let i = 0; i < 36; i++) step("walk");
     expect(motion.float!.action.getEffectiveWeight()).toBe(0);
     expect(motion.move.getEffectiveWeight()).toBe(1);
+  });
+
+  it("keeps facing down the lane while the chest shakes faster than the lateral skid", () => {
+    const { model, motion, joint } = actor();
+    const chest = joint("Chest"), pelvis = joint("Pelvis");
+    const heading = { dx: .6, dz: .8 };
+    const dt = 1 / 120;
+    const pitch: number[] = [], drift: number[] = [];
+    for (let frame = -60; frame < 240; frame++) {
+      faceEnemyModel(model, heading);
+      stepEnemyModelMotion(motion, .35 * dt, dt, "slip");
+      if (frame < 0) continue;
+      expect(model.rotation.y).toBeCloseTo(Math.atan2(heading.dx, heading.dz), 5);
+      pitch.push(chest.rotation.x);
+      drift.push(pelvis.position.x * model.scale.x);
+    }
+    const reversals = (values: number[]) => values.filter((v, i) =>
+      i > 0 && i + 1 < values.length && (v - values[i - 1]!) * (values[i + 1]! - v) < 0,
+    ).length;
+    // Two seconds of Stoneclaw's 5.5 Hz shake and 2.2 Hz side-to-side drift.
+    expect(Math.abs(reversals(pitch) - 22)).toBeLessThanOrEqual(1);
+    expect(Math.abs(reversals(drift) - 9)).toBeLessThanOrEqual(1);
+  });
+
+  it.each([false, true])("keeps both knees stable entering and leaving ice, armored = %s", (armored) => {
+    const { motion, joint } = actor(armored);
+    const knees = ["L", "R"].map(side => {
+      const knee = joint("Knee" + side);
+      return { knee, last: new THREE.Vector3() };
+    });
+    const dt = 1 / 120;
+    const p = new THREE.Vector3();
+    let maxStep = 0;
+    for (let frame = -60; frame <= 550; frame++) {
+      const state = frame >= 0 && frame < 504 ? "slip" : "walk";
+      stepEnemyModelMotion(motion, .35 * dt, dt, state);
+      for (const { knee, last } of knees) {
+        knee.getWorldPosition(p);
+        if (frame >= 0) maxStep = Math.max(maxStep, p.distanceTo(last));
+        last.copy(p);
+      }
+    }
+    expect(maxStep).toBeLessThan(.04);
   });
 
   it("holds a wide guard, sheds all 18 plates and accelerates the grounded march", () => {
