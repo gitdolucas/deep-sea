@@ -400,8 +400,10 @@ export async function mountEnemyPreview(
         if (!eel && hasTarget && Math.hypot(dx, dz) > Math.max(0.025, collider.radius * 0.38)) {
           const heading = model.rotation.y;
           faceEnemyModel(model, { dx, dz });
-          const turn = THREE.MathUtils.euclideanModulo(model.rotation.y - heading + Math.PI, 2 * Math.PI) - Math.PI;
-          model.rotation.y = heading + turn * (1 - Math.exp(-10 * dt));
+          if (!motion?.colossus) {
+            const turn = THREE.MathUtils.euclideanModulo(model.rotation.y - heading + Math.PI, 2 * Math.PI) - Math.PI;
+            model.rotation.y = heading + turn * (1 - Math.exp(-10 * dt));
+          }
         }
         if (motion && !eel) {
           const ideal = drive.length();

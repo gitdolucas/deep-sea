@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Deep Abyss — Colossus Motion Lab</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; color: #dcecf5; background: #050d1a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; display: flex; flex-direction: column; min-height: 100dvh; }
+    header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 16px 20px 8px; }
+    h1 { margin: 0; font-size: 18px; letter-spacing: .015em; }
+    #state { color: #a6c4d6; font: 12px ui-monospace, monospace; }
+    nav { padding: 8px 20px 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; border-bottom: 1px solid #263749; }
+    button, select { color: inherit; background: #112132; border: 1px solid #324a5d; border-radius: 6px; padding: 7px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+    button[aria-pressed="true"] { background: #513877; border-color: #b38be5; color: #fff; }
+    button:focus-visible, select:focus-visible { outline: 2px solid #bda2ee; outline-offset: 2px; }
+    label { font-size: 12px; color: #a6c4d6; display: inline-flex; align-items: center; gap: 5px; }
+    .options { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-left: auto; }
+    #viewport { position: relative; flex: 1; min-height: 380px; overflow: hidden; }
+    #viewport canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; touch-action: none; }
+    #loading { position: absolute; inset: 0; display: grid; place-content: center; font-size: 14px; color: #a6c4d6; }
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 10px 20px; border-top: 1px solid #263749; color: #a6c4d6; font-size: 12px; gap: 6px; }
+    footer a { color: #d4b4ff; }
+    @media (max-width: 600px) { header, nav, footer { padding-left: 12px; padding-right: 12px; } .options { margin-left: 0; } }
+  </style>
+</head>
+<body>
+  <header><h1>Abyssal Colossus · estudo de movimento</h1><span id="state" aria-live="off">Carregando…</span></header>
+  <nav aria-label="Movimento">
+    <button data-mode="walk">Marcha</button>
+    <button data-mode="turn">Curva</button>
+    <button data-mode="ramp" aria-pressed="true">Rampas</button>
+    <button data-mode="spawn">Entrada</button>
+    <button data-mode="stun">Dizzy</button>
+    <button data-mode="air">Suspenso</button>
+    <button data-mode="slip">Deslize</button>
+    <button data-mode="run">Fúria</button>
+    <button data-mode="death">Morte</button>
+    <div class="options">
+      <label>Rig <select id="rig"><option value="procedural">Procedural</option><option value="original">Original</option></select></label>
+      <label><input id="armor" type="checkbox"> <span id="armor-label">Armadura</span></label>
+      <label>Velocidade <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+      <button id="pause" aria-pressed="false">Pausar</button>
+      <button id="replay">Repetir</button>
+    </div>
+  </nav>
+  <main id="viewport" aria-label="Preview 3D do Colossus"><div id="loading">Carregando modelo…</div></main>
+  <footer><span id="hint">Subida, platô e descida a 24°.</span><span>Arraste para orbitar · scroll para zoom</span></footer>
+  <script type="module" src="/src/render/colossus-motion-lab.ts"></script>
+</body>
+</html>

@@ -39,7 +39,7 @@ export const ENEMY_BASE_SPEED_TILES_PER_SEC: Record<EnemyTypeKey, number> = {
 export const ENEMY_ENTRANCE_SECONDS: Readonly<Record<EnemyTypeKey, number>> = {
   stoneclaw: 1.25,
   razoreel: 3.25,
-  abyssal_colossus: 4.5,
+  abyssal_colossus: 5,
   skeleton_corsair: 2,
   abyssal_captain: 2.5,
 };

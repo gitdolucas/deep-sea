@@ -125,6 +125,8 @@ export function applyEnemyVariantSkin(model: THREE.Group, type: EnemyTypeKey, sk
   const accentCells = ACCENT_CELLS[type];
   model.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
+    // Preserve the Colossus steel, brass and luminous inlays in the shared atlas.
+    if (object.userData.kind === "enemy_armor" && type === "abyssal_colossus") return;
     const palette = object.userData.kind === "enemy_armor" ? armorPalette : skin;
     if (!palette) return;
     object.material = Array.isArray(object.material)
