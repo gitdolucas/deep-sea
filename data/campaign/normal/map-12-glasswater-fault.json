@@ -3,7 +3,7 @@
   "name": "Glasswater Fault",
   "description": "Split your opening between the western approach and the lower eastern channel. Check the wave preview before the north and south trenches open.",
   "difficulty": "normal",
-  "startingShells": 254,
+  "startingShells": 318,
   "gridSize": [23, 20],
   "castle": {"position": [11, 11], "hp": 42, "size": [1, 1]},
   "terrain": [
@@ -31,7 +31,7 @@
       "wave": 1,
       "prepTime": 32,
       "isBoss": false,
-      "shellBudget": 62,
+      "shellBudget": 78,
       "groups": [
         {"enemyType": "stoneclaw", "count": 10, "spawnId": "second_trench", "pathId": "second_channel", "interval": 0.68, "delay": 0, "hpMultiplier": 1.07, "speedMultiplier": 1},
         {"enemyType": "razoreel", "count": 7, "spawnId": "third_trench", "pathId": "third_channel", "interval": 1.13, "delay": 1.6, "hpMultiplier": 0.72, "speedMultiplier": 0.86}
@@ -41,7 +41,7 @@
       "wave": 2,
       "prepTime": 22,
       "isBoss": false,
-      "shellBudget": 92,
+      "shellBudget": 115,
       "groups": [
         {"enemyType": "stoneclaw", "variant": "guard", "count": 10, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.82, "delay": 0, "hpMultiplier": 1.05, "speedMultiplier": 1},
         {"enemyType": "razoreel", "count": 9, "spawnId": "fourth_trench", "pathId": "fourth_channel", "interval": 1.08, "delay": 1, "hpMultiplier": 0.73, "speedMultiplier": 0.86},
@@ -52,7 +52,7 @@
       "wave": 3,
       "prepTime": 22,
       "isBoss": false,
-      "shellBudget": 101,
+      "shellBudget": 127,
       "groups": [
         {"enemyType": "stoneclaw", "armored": true, "count": 8, "spawnId": "third_trench", "pathId": "third_channel", "interval": 0.92, "delay": 0, "hpMultiplier": 1.06, "speedMultiplier": 1},
         {"enemyType": "stoneclaw", "variant": "heavy", "count": 11, "spawnId": "second_trench", "pathId": "second_channel", "interval": 0.81, "delay": 1, "hpMultiplier": 0.93, "speedMultiplier": 1},
@@ -63,7 +63,7 @@
       "wave": 4,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 120,
+      "shellBudget": 150,
       "groups": [
         {"enemyType": "abyssal_colossus", "count": 1, "spawnId": "fourth_trench", "pathId": "fourth_channel", "interval": 1, "delay": 0, "hpMultiplier": 0.38, "speedMultiplier": 2.28},
         {"enemyType": "stoneclaw", "variant": "guard", "count": 11, "spawnId": "fourth_trench", "pathId": "fourth_channel", "interval": 0.78, "delay": 7.4, "hpMultiplier": 1.06, "speedMultiplier": 1},
@@ -75,7 +75,7 @@
       "wave": 5,
       "prepTime": 22,
       "isBoss": false,
-      "shellBudget": 140,
+      "shellBudget": 175,
       "groups": [
         {"enemyType": "stoneclaw", "armored": true, "count": 10, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.85, "delay": 0, "hpMultiplier": 1.15, "speedMultiplier": 1},
         {"enemyType": "razoreel", "variant": "swift", "count": 11, "spawnId": "third_trench", "pathId": "third_channel", "interval": 0.96, "delay": 1, "hpMultiplier": 0.83, "speedMultiplier": 0.86},

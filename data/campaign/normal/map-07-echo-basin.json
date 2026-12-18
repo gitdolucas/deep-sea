@@ -3,7 +3,7 @@
   "name": "Echo Basin",
   "description": "Use Vibration Zone to hold groups in the northern basin while nearby defenses fire. Reinforce the eastern trench before wave 2.",
   "difficulty": "normal",
-  "startingShells": 155,
+  "startingShells": 194,
   "gridSize": [19, 17],
   "castle": {"position": [9, 10], "hp": 36, "size": [1, 1]},
   "terrain": [
@@ -29,7 +29,7 @@
       "wave": 1,
       "prepTime": 32,
       "isBoss": false,
-      "shellBudget": 67,
+      "shellBudget": 84,
       "groups": [
         {"enemyType": "stoneclaw", "count": 10, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.74, "delay": 0, "hpMultiplier": 1.04, "speedMultiplier": 1},
         {"enemyType": "stoneclaw", "count": 9, "spawnId": "second_trench", "pathId": "second_channel", "interval": 0.77, "delay": 2.8, "hpMultiplier": 1, "speedMultiplier": 1}
@@ -39,7 +39,7 @@
       "wave": 2,
       "prepTime": 22,
       "isBoss": false,
-      "shellBudget": 67,
+      "shellBudget": 84,
       "groups": [
         {"enemyType": "razoreel", "count": 7, "spawnId": "third_trench", "pathId": "third_channel", "interval": 1.12, "delay": 0, "hpMultiplier": 0.65, "speedMultiplier": 0.86},
         {"enemyType": "stoneclaw", "count": 12, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.63, "delay": 2, "hpMultiplier": 1.1, "speedMultiplier": 1}
@@ -49,7 +49,7 @@
       "wave": 3,
       "prepTime": 22,
       "isBoss": false,
-      "shellBudget": 84,
+      "shellBudget": 105,
       "groups": [
         {"enemyType": "stoneclaw", "armored": true, "count": 6, "spawnId": "second_trench", "pathId": "second_channel", "interval": 1.06, "delay": 0, "hpMultiplier": 1.04, "speedMultiplier": 1},
         {"enemyType": "razoreel", "variant": "swift", "count": 7, "spawnId": "third_trench", "pathId": "third_channel", "interval": 1.05, "delay": 1.2, "hpMultiplier": 0.71, "speedMultiplier": 0.86},
@@ -60,7 +60,7 @@
       "wave": 4,
       "prepTime": 22,
       "isBoss": false,
-      "shellBudget": 106,
+      "shellBudget": 133,
       "groups": [
         {"enemyType": "stoneclaw", "variant": "heavy", "count": 12, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.8, "delay": 0, "hpMultiplier": 0.85, "speedMultiplier": 1},
         {"enemyType": "stoneclaw", "count": 13, "spawnId": "second_trench", "pathId": "second_channel", "interval": 0.6, "delay": 1.6, "hpMultiplier": 1.15, "speedMultiplier": 1},

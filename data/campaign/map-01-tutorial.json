@@ -3,7 +3,7 @@
   "name": "Tidebreak Shoals",
   "description": "Three channels cut through the shoals. The rising tide reaches the Citadel from both shores.",
   "difficulty": "nightmare",
-  "startingShells": 148,
+  "startingShells": 222,
   "gridSize": [
     19,
     17
@@ -47,7 +47,7 @@
       "wave": 1,
       "prepTime": 30,
       "isBoss": false,
-      "shellBudget": 59,
+      "shellBudget": 89,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":5,"spawnId":"trench_1","pathId":"route_1","interval":0.69,"delay":0,"hpMultiplier":0.77,"speedMultiplier":0.89},
         {"enemyType":"razoreel","variant":"standard","count":4,"spawnId":"trench_3","pathId":"route_3","interval":0.83,"delay":1.65,"hpMultiplier":0.77,"speedMultiplier":1.07},
@@ -59,7 +59,7 @@
       "wave": 2,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 83,
+      "shellBudget": 125,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":6,"spawnId":"trench_1","pathId":"route_1","interval":0.66,"delay":0,"hpMultiplier":0.84,"speedMultiplier":0.92},
         {"enemyType":"stoneclaw","variant":"standard","count":6,"spawnId":"trench_3","pathId":"route_3","interval":0.66,"delay":3.04,"hpMultiplier":0.84,"speedMultiplier":0.92},
@@ -71,7 +71,7 @@
       "wave": 3,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 218,
+      "shellBudget": 327,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":7,"spawnId":"trench_3","pathId":"route_3","interval":0.72,"delay":0,"hpMultiplier":0.91,"speedMultiplier":0.95},
         {"enemyType":"stoneclaw","variant":"standard","count":7,"spawnId":"trench_2","pathId":"route_2","interval":0.72,"delay":0.66,"hpMultiplier":0.91,"speedMultiplier":0.95},
@@ -83,7 +83,7 @@
       "wave": 4,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 80,
+      "shellBudget": 120,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"standard","count":1,"spawnId":"trench_3","pathId":"route_3","interval":1,"delay":0,"hpMultiplier":0.47,"speedMultiplier":2.68},
         {"enemyType":"stoneclaw","variant":"guard","count":8,"spawnId":"trench_1","pathId":"route_1","interval":0.6,"delay":0,"hpMultiplier":0.88,"speedMultiplier":0.98},
@@ -98,7 +98,7 @@
       "wave": 5,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 75,
+      "shellBudget": 113,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":9,"spawnId":"trench_1","pathId":"route_1","interval":0.57,"delay":0,"hpMultiplier":1.05,"speedMultiplier":1.01},
         {"enemyType":"stoneclaw","variant":"guard","count":9,"spawnId":"trench_2","pathId":"route_2","interval":0.57,"delay":0,"hpMultiplier":0.95,"speedMultiplier":1.01},
@@ -111,7 +111,7 @@
       "wave": 6,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 142,
+      "shellBudget": 213,
       "groups": [
         {"enemyType":"stoneclaw","variant":"guard","count":9,"spawnId":"trench_1","pathId":"route_1","interval":0.63,"delay":0,"hpMultiplier":1.01,"speedMultiplier":1.04},
         {"enemyType":"razoreel","variant":"guard","count":7,"spawnId":"trench_2","pathId":"route_2","interval":0.77,"delay":0.66,"hpMultiplier":1.01,"speedMultiplier":1.04},
@@ -126,7 +126,7 @@
       "wave": 7,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 91,
+      "shellBudget": 137,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"guard","count":1,"spawnId":"trench_3","pathId":"route_3","interval":1,"delay":0,"hpMultiplier":0.73,"speedMultiplier":2.68},
         {"enemyType":"stoneclaw","variant":"heavy","count":10,"spawnId":"trench_2","pathId":"route_2","interval":0.51,"delay":0,"hpMultiplier":1.08,"speedMultiplier":1.08},
@@ -141,7 +141,7 @@
       "wave": 8,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 337,
+      "shellBudget": 506,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"guard","count":1,"spawnId":"trench_3","pathId":"route_3","interval":1,"delay":0,"hpMultiplier":0.82,"speedMultiplier":2.68},
         {"enemyType":"stoneclaw","variant":"heavy","count":11,"spawnId":"trench_1","pathId":"route_1","interval":0.48,"delay":0,"hpMultiplier":1.15,"speedMultiplier":1.11},
@@ -156,7 +156,7 @@
       "wave": 9,
       "prepTime": 31,
       "isBoss": true,
-      "shellBudget": 98,
+      "shellBudget": 147,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"heavy","count":1,"spawnId":"trench_3","pathId":"route_3","interval":1,"delay":0,"hpMultiplier":0.92,"speedMultiplier":2.68},
         {"enemyType":"stoneclaw","variant":"guard","count":14,"spawnId":"trench_1","pathId":"route_1","interval":0.54,"delay":0.66,"hpMultiplier":1.22,"speedMultiplier":1.14},

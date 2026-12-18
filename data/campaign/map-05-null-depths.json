@@ -3,7 +3,7 @@
   "name": "Null Depths",
   "description": "A deep central trench splits the upper basin. Two lower mouths open beside the Citadel.",
   "difficulty": "nightmare",
-  "startingShells": 150,
+  "startingShells": 225,
   "gridSize": [
     23,
     21
@@ -64,7 +64,7 @@
       "wave": 1,
       "prepTime": 30,
       "isBoss": false,
-      "shellBudget": 86,
+      "shellBudget": 129,
       "groups": [
         {"enemyType":"razoreel","variant":"standard","count":4,"spawnId":"trench_2","pathId":"route_2","interval":0.83,"delay":0,"hpMultiplier":0.82,"speedMultiplier":1.1},
         {"enemyType":"razoreel","variant":"swift","count":4,"spawnId":"trench_4","pathId":"route_4","interval":0.83,"delay":0.66,"hpMultiplier":0.82,"speedMultiplier":1.1},
@@ -76,7 +76,7 @@
       "wave": 2,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 64,
+      "shellBudget": 96,
       "groups": [
         {"enemyType":"razoreel","variant":"guard","count":5,"spawnId":"trench_4","pathId":"route_4","interval":0.81,"delay":0,"hpMultiplier":0.77,"speedMultiplier":1.12},
         {"enemyType":"razoreel","variant":"swift","count":5,"spawnId":"trench_2","pathId":"route_2","interval":0.81,"delay":0.66,"hpMultiplier":0.87,"speedMultiplier":0.94},
@@ -88,7 +88,7 @@
       "wave": 3,
       "prepTime": 23,
       "isBoss": false,
-      "shellBudget": 232,
+      "shellBudget": 348,
       "groups": [
         {"enemyType":"stoneclaw","variant":"swift","count":7,"spawnId":"trench_2","pathId":"route_2","interval":0.64,"delay":1.99,"hpMultiplier":0.93,"speedMultiplier":0.97},
         {"enemyType":"razoreel","variant":"standard","count":5,"spawnId":"trench_1","pathId":"route_1","interval":0.78,"delay":5.91,"hpMultiplier":0.93,"speedMultiplier":0.97},
@@ -100,7 +100,7 @@
       "wave": 4,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 81,
+      "shellBudget": 122,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"swift","count":1,"spawnId":"trench_4","pathId":"route_4","interval":1,"delay":0,"hpMultiplier":0.47,"speedMultiplier":2.8},
         {"enemyType":"razoreel","variant":"standard","count":6,"spawnId":"trench_2","pathId":"route_2","interval":0.76,"delay":0,"hpMultiplier":0.98,"speedMultiplier":1.17},
@@ -117,7 +117,7 @@
       "wave": 5,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 75,
+      "shellBudget": 113,
       "groups": [
         {"enemyType":"razoreel","variant":"guard","count":6,"spawnId":"trench_1","pathId":"route_1","interval":0.73,"delay":0,"hpMultiplier":0.94,"speedMultiplier":1.2},
         {"enemyType":"razoreel","variant":"heavy","count":6,"spawnId":"trench_3","pathId":"route_3","interval":0.73,"delay":0.66,"hpMultiplier":0.94,"speedMultiplier":1.02},
@@ -130,7 +130,7 @@
       "wave": 6,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 123,
+      "shellBudget": 185,
       "groups": [
         {"enemyType":"stoneclaw","variant":"standard","count":9,"spawnId":"trench_1","pathId":"route_1","interval":0.57,"delay":0,"hpMultiplier":1.09,"speedMultiplier":1.04},
         {"enemyType":"razoreel","variant":"heavy","count":6,"spawnId":"trench_2","pathId":"route_2","interval":0.71,"delay":0,"hpMultiplier":0.99,"speedMultiplier":1.04},
@@ -145,7 +145,7 @@
       "wave": 7,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 227,
+      "shellBudget": 341,
       "groups": [
         {"enemyType":"razoreel","variant":"swift","count":7,"spawnId":"trench_4","pathId":"route_4","interval":0.69,"delay":0,"hpMultiplier":1.15,"speedMultiplier":1.25},
         {"enemyType":"razoreel","variant":"heavy","count":7,"spawnId":"trench_1","pathId":"route_1","interval":0.69,"delay":0.66,"hpMultiplier":1.05,"speedMultiplier":1.25},
@@ -161,7 +161,7 @@
       "wave": 8,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 294,
+      "shellBudget": 441,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"standard","count":1,"spawnId":"trench_4","pathId":"route_4","interval":1,"delay":0,"hpMultiplier":0.74,"speedMultiplier":2.8},
         {"enemyType":"razoreel","variant":"guard","count":7,"spawnId":"trench_1","pathId":"route_1","interval":0.66,"delay":0,"hpMultiplier":1.1,"speedMultiplier":1.27},
@@ -180,7 +180,7 @@
       "wave": 9,
       "prepTime": 26,
       "isBoss": true,
-      "shellBudget": 97,
+      "shellBudget": 146,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"guard","count":1,"spawnId":"trench_4","pathId":"route_4","interval":1,"delay":0,"hpMultiplier":0.81,"speedMultiplier":2.8},
         {"enemyType":"stoneclaw","variant":"guard","count":11,"spawnId":"trench_1","pathId":"route_1","interval":0.5,"delay":0,"hpMultiplier":1.16,"speedMultiplier":1.12},
@@ -199,7 +199,7 @@
       "wave": 10,
       "prepTime": 21,
       "isBoss": false,
-      "shellBudget": 267,
+      "shellBudget": 401,
       "groups": [
         {"enemyType":"razoreel","variant":"standard","count":8,"spawnId":"trench_2","pathId":"route_2","interval":0.61,"delay":0,"hpMultiplier":1.31,"speedMultiplier":1.32},
         {"enemyType":"razoreel","variant":"heavy","count":8,"spawnId":"trench_1","pathId":"route_1","interval":0.61,"delay":0.66,"hpMultiplier":1.21,"speedMultiplier":1.32},
@@ -217,7 +217,7 @@
       "wave": 11,
       "prepTime": 31,
       "isBoss": true,
-      "shellBudget": 103,
+      "shellBudget": 155,
       "groups": [
         {"enemyType":"abyssal_colossus","variant":"guard","count":1,"spawnId":"trench_4","pathId":"route_4","interval":1,"delay":0,"hpMultiplier":0.97,"speedMultiplier":2.8},
         {"enemyType":"razoreel","variant":"guard","count":11,"spawnId":"trench_1","pathId":"route_1","interval":0.59,"delay":0.66,"hpMultiplier":1.27,"speedMultiplier":1.17},

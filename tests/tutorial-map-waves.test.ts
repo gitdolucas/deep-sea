@@ -106,9 +106,9 @@ describe("Bubble Narrows", () => {
   });
 
   it.each([
-    { opening: "at the shared bend", bubble: [10, 8], startsAtBend: true },
-    { opening: "near the reef entrance", bubble: [2, 2], startsAtBend: false },
-  ] as const)("is winnable by reinforcing a shotgun $opening", ({ bubble, startsAtBend }) => {
+    { opening: "at the shared bend", bubble: [10, 8] },
+    { opening: "near the reef entrance", bubble: [2, 2] },
+  ] as const)("is winnable by reinforcing a machine gun $opening", ({ bubble }) => {
     const session = new GameSession({ ...doc, tutorialObjectives: undefined });
     expect(session.tryPurchaseDefenseL1("bubble_shotgun", "first_bubble", bubble)).toBe(true);
     expect(session.tryPurchaseArcSpineL1("arc", [8, 7])).toBe(true);
@@ -116,17 +116,15 @@ describe("Bubble Narrows", () => {
     for (const [index] of doc.waves.entries()) {
       expect(session.waveDirector.getWaveIndex()).toBe(index);
       if (index === 1) {
-        expect(session.tryPurchaseArcSpineL1("trench_arc", [10, 5])).toBe(true);
-        if (!startsAtBend) {
-          expect(session.tryPurchaseDefenseL1("bubble_shotgun", "choke_bubble", [10, 8])).toBe(true);
-        }
+        expect(session.tryPurchaseArcSpineL1("trench_arc", [10, 7])).toBe(true);
+        expect(session.tryPurchaseArcSpineL1("reef_arc", [7, 5])).toBe(true);
       }
       if (index === 2) {
-        if (startsAtBend) expect(session.tryUpgradeDefense("first_bubble")).toBe(true);
-        expect(session.tryPurchaseDefenseL1("bubble_shotgun", "backup_bubble", [10, 7])).toBe(true);
+        expect(session.tryPurchaseArcSpineL1("bend_arc", [7, 7])).toBe(true);
+        expect(session.tryPurchaseArcSpineL1("merge_arc", [8, 8])).toBe(true);
       }
       const { bubbleHits, eelKills, armoredKills } = playTutorialWave(session);
-      expect(bubbleHits).toBeGreaterThan(0);
+      if (index === 0) expect(bubbleHits).toBeGreaterThan(0);
       if (index === 1) expect(eelKills).toBe(5);
       if (index === 2) {
         expect(eelKills).toBeGreaterThanOrEqual(7);
@@ -164,7 +162,7 @@ describe("Resonant Bend", () => {
     ]);
   });
 
-  it("keeps a Razoreel alive after two direct L2 shotgun volleys", () => {
+  it("breaks a Razoreel armor before finishing it with a later volley", () => {
     const eelWave = doc.waves[1]!;
     const session = new GameSession({
       ...doc,
@@ -186,7 +184,7 @@ describe("Resonant Bend", () => {
     }
 
     assert(eel, "The Razoreel never entered combat");
-    expect(healthAtShot).toEqual([[50, 50], [31, 50], [12, 50], [0, 43], [0, 24]]);
+    expect(healthAtShot).toEqual([[33, 33], [14, 33], [0, 28]]);
     expect(eel.isAlive()).toBe(false);
     expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
   });
@@ -198,20 +196,23 @@ describe("Resonant Bend", () => {
     const session = new GameSession({ ...doc, tutorialObjectives: undefined });
     expect(session.tryPurchaseDefenseL1("vibration_zone", "slow", zone)).toBe(true);
     expect(session.tryPurchaseDefenseL1("bubble_shotgun", "hairpin_bubble", bubble)).toBe(true);
+    expect(session.tryPurchaseArcSpineL1("opening_arc", [5, 7])).toBe(true);
 
     for (const [index] of doc.waves.entries()) {
       expect(session.waveDirector.getWaveIndex()).toBe(index);
       if (index === 1) {
         expect(session.tryPurchaseArcSpineL1("trench_arc", [11, 5])).toBe(true);
-        expect(session.tryPurchaseDefenseL1("bubble_shotgun", "trench_bubble", [10, 7])).toBe(true);
+        expect(session.tryPurchaseDefenseL1("arc_spine", "trench_arc_two", [10, 7])).toBe(true);
       }
       if (index === 2) {
-        expect(session.map.trySetDefenseTargetMode("trench_bubble", reinforceMerge ? "first" : "strongest")).toBe(true);
+        expect(session.map.trySetDefenseTargetMode("trench_arc_two", "first")).toBe(true);
         if (reinforceMerge) {
-          expect(session.tryPurchaseDefenseL1("bubble_shotgun", "merge_bubble", [10, 9])).toBe(true);
+          expect(session.tryPurchaseDefenseL1("arc_spine", "merge_arc", [10, 9])).toBe(true);
+          expect(session.tryPurchaseArcSpineL1("backup_arc", [11, 6])).toBe(true);
         } else {
           expect(session.tryPurchaseArcSpineL1("merge_arc", [10, 9])).toBe(true);
           expect(session.tryPurchaseArcSpineL1("backup_arc", [11, 6])).toBe(true);
+          expect(session.tryPurchaseArcSpineL1("exit_arc", [12, 6])).toBe(true);
         }
       }
       const { peakSlowed, armoredKills } = playTutorialWave(session);
@@ -229,7 +230,7 @@ describe("Resonant Bend", () => {
     expect(session.tryPurchaseDefenseL1("bubble_shotgun", "hairpin_bubble", [5, 4])).toBe(true);
     playTutorialWave(session);
     expect(session.tryPurchaseArcSpineL1("trench_arc", [11, 5])).toBe(true);
-    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "trench_bubble", [10, 7])).toBe(true);
+    expect(session.tryPurchaseDefenseL1("arc_spine", "trench_arc_two", [10, 7])).toBe(true);
     playTutorialWave(session);
     playTutorialWave(session);
     expect(session.getOutcome()).toBe("lose");
@@ -253,7 +254,7 @@ describe("Tideheart Reach", () => {
     expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
 
     expect(session.tryUpgradeDefense("laser")).toBe(true);
-    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "flank", [12, 7])).toBe(true);
+    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "flank", [9, 7])).toBe(true);
     session.startWaveEarly();
     let sawArmorAbsorbDamage = false;
     let sawArmorBreak = false;
@@ -280,7 +281,7 @@ describe("Tideheart Reach", () => {
   });
 
   it.each([
-    { omitted: "laser upgrade", remainingHp: 1, outcome: "playing" },
+    { omitted: "laser upgrade", remainingHp: 0, outcome: "lose" },
     { omitted: "flank shotgun", remainingHp: 0, outcome: "lose" },
   ])("damages the Citadel in wave three without the $omitted", ({ omitted, remainingHp, outcome }) => {
     const session = new GameSession({ ...doc, tutorialObjectives: undefined });
@@ -290,7 +291,7 @@ describe("Tideheart Reach", () => {
 
     if (omitted !== "laser upgrade") expect(session.tryUpgradeDefense("laser")).toBe(true);
     if (omitted !== "flank shotgun") {
-      expect(session.tryPurchaseDefenseL1("bubble_shotgun", "flank", [12, 7])).toBe(true);
+      expect(session.tryPurchaseDefenseL1("bubble_shotgun", "flank", [9, 7])).toBe(true);
     }
     playTutorialWave(session);
     expect(session.castle.getCurrentHp()).toBe(remainingHp);
@@ -298,41 +299,39 @@ describe("Tideheart Reach", () => {
   });
 
   it.each([
-    { opening: "inside the long bend", position: [7, 6], late: false },
-    { opening: "across from the bend", position: [9, 5], late: true },
-  ] as const)("can clear all six waves after starting $opening", ({ position, late }) => {
+    { opening: "inside the long bend", builds: [
+      [["tideheart_laser", [7, 6]]], [],
+      [["upgrade", [7, 6]], ["bubble_shotgun", [9, 7]]],
+      [["tideheart_laser", [12, 7]], ["tideheart_laser", [6, 6]], ["arc_spine", [10, 7]], ["arc_spine", [10, 8]]],
+      [["tideheart_laser", [11, 5]], ["vibration_zone", [5, 5]], ["tideheart_laser", [10, 5]], ["upgrade", [5, 5]], ["vibration_zone", [6, 5]]],
+      [["tideheart_laser", [7, 5]], ["arc_spine", [6, 7]], ["tideheart_laser", [12, 5]], ["upgrade", [5, 5]]],
+    ] },
+    { opening: "across from the bend", builds: [
+      [["tideheart_laser", [9, 5]]], [["tideheart_laser", [7, 6]]],
+      [["bubble_shotgun", [9, 7]]],
+      [["arc_spine", [5, 5]], ["tideheart_laser", [7, 5]], ["tideheart_laser", [6, 7]], ["arc_spine", [10, 5]], ["vibration_zone", [7, 7]]],
+      [["tideheart_laser", [6, 6]], ["upgrade", [6, 7]], ["vibration_zone", [12, 7]]],
+      [["arc_spine", [12, 4]], ["upgrade", [5, 5]], ["arc_spine", [11, 5]], ["arc_spine", [10, 7]], ["upgrade", [11, 5]]],
+    ] },
+  ] as const)("can clear all six waves after starting $opening", ({ builds }) => {
     const session = new GameSession({ ...doc, tutorialObjectives: undefined });
-    const build = (type: DefenseTypeKey, id: string, tile: GridPos) => {
-      expect(session.tryPurchaseDefenseL1(type, id, tile)).toBe(true);
-    };
-    const upgrade = (id: string) => expect(session.tryUpgradeDefense(id)).toBe(true);
-    build("tideheart_laser", late ? "merge_laser" : "laser", position);
-    playTutorialWave(session);
-    if (late) build("tideheart_laser", "laser", [7, 6]);
-    playTutorialWave(session);
-    if (!late) upgrade("laser");
-    build("bubble_shotgun", "flank", [12, 7]);
-    playTutorialWave(session);
-
-    build("tideheart_laser", "trench_laser", [12, 4]);
-    build("arc_spine", "reach_arc", [6, 5]);
-    build("bubble_shotgun", "reach_bubble", [7, 5]);
-    expect(playTutorialWave(session).armoredKills).toBe(9);
-
-    upgrade("trench_laser");
-    upgrade("reach_bubble");
-    build("vibration_zone", "trench_zone", [12, 5]);
-    upgrade(late ? "laser" : "trench_zone");
-    playTutorialWave(session);
-
-    upgrade("laser");
-    upgrade("flank");
-    if (late) upgrade("trench_zone");
-    const finale = playTutorialWave(session);
-    expect(finale.peakLiving).toBeGreaterThanOrEqual(25);
-    expect(finale.eelKills).toBe(18);
-    expect(finale.armoredKills).toBe(17);
-    expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
+    for (const [index, orders] of builds.entries()) {
+      for (const [type, tile] of orders) {
+        if (type === "upgrade") {
+          expect(session.tryUpgradeDefense(session.map.getDefenseAt(tile)!.id)).toBe(true);
+        } else {
+          expect(session.tryPurchaseDefenseL1(type, `defense_${tile[0]}_${tile[1]}`, tile)).toBe(true);
+        }
+      }
+      const result = playTutorialWave(session);
+      if (index === 3) expect(result.armoredKills).toBe(9);
+      if (index === 5) {
+        expect(result.peakLiving).toBeGreaterThanOrEqual(25);
+        expect(result.eelKills).toBe(18);
+        expect(result.armoredKills).toBe(17);
+      }
+      expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
+    }
     expect(session.getOutcome()).toBe("win");
   });
 
@@ -342,7 +341,7 @@ describe("Tideheart Reach", () => {
     playTutorialWave(session);
     playTutorialWave(session);
     expect(session.tryUpgradeDefense("laser")).toBe(true);
-    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "flank", [12, 7])).toBe(true);
+    expect(session.tryPurchaseDefenseL1("bubble_shotgun", "flank", [9, 7])).toBe(true);
     playTutorialWave(session);
     expect(session.getOutcome()).toBe("playing");
     expect(session.waveDirector.getWaveIndex()).toBe(3);

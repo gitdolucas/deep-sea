@@ -28,8 +28,8 @@
       "isBoss": false,
       "shellBudget": 59,
       "groups": [
-        {"enemyType": "stoneclaw", "count": 10, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.75, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 1},
-        {"enemyType": "razoreel", "count": 6, "spawnId": "second_trench", "pathId": "second_channel", "interval": 1.25, "delay": 3, "hpMultiplier": 0.65, "speedMultiplier": 0.86}
+        {"enemyType": "stoneclaw", "count": 10, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.75, "delay": 0, "hpMultiplier": 0.9, "speedMultiplier": 1},
+        {"enemyType": "razoreel", "count": 6, "spawnId": "second_trench", "pathId": "second_channel", "interval": 1.25, "delay": 3, "hpMultiplier": 0.585, "speedMultiplier": 0.86}
       ]
     },
     {
@@ -38,8 +38,8 @@
       "isBoss": false,
       "shellBudget": 56,
       "groups": [
-        {"enemyType": "stoneclaw", "variant": "guard", "count": 8, "spawnId": "second_trench", "pathId": "second_channel", "interval": 0.85, "delay": 0, "hpMultiplier": 0.97, "speedMultiplier": 1},
-        {"enemyType": "razoreel", "count": 7, "spawnId": "first_trench", "pathId": "first_channel", "interval": 1.12, "delay": 2, "hpMultiplier": 0.66, "speedMultiplier": 0.86}
+        {"enemyType": "stoneclaw", "variant": "guard", "count": 8, "spawnId": "second_trench", "pathId": "second_channel", "interval": 0.85, "delay": 0, "hpMultiplier": 0.873, "speedMultiplier": 1},
+        {"enemyType": "razoreel", "count": 7, "spawnId": "first_trench", "pathId": "first_channel", "interval": 1.12, "delay": 2, "hpMultiplier": 0.594, "speedMultiplier": 0.86}
       ]
     },
     {
@@ -48,9 +48,9 @@
       "isBoss": false,
       "shellBudget": 81,
       "groups": [
-        {"enemyType": "stoneclaw", "armored": true, "count": 6, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.98, "delay": 0, "hpMultiplier": 1, "speedMultiplier": 1},
-        {"enemyType": "stoneclaw", "count": 9, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.61, "delay": 2.8, "hpMultiplier": 1.13, "speedMultiplier": 1},
-        {"enemyType": "razoreel", "count": 9, "spawnId": "second_trench", "pathId": "second_channel", "interval": 1.04, "delay": 1.2, "hpMultiplier": 0.68, "speedMultiplier": 0.86}
+        {"enemyType": "stoneclaw", "armored": true, "count": 6, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.98, "delay": 0, "hpMultiplier": 0.9, "speedMultiplier": 1},
+        {"enemyType": "stoneclaw", "count": 9, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.61, "delay": 2.8, "hpMultiplier": 1.017, "speedMultiplier": 1},
+        {"enemyType": "razoreel", "count": 9, "spawnId": "second_trench", "pathId": "second_channel", "interval": 1.04, "delay": 1.2, "hpMultiplier": 0.612, "speedMultiplier": 0.86}
       ]
     },
     {
@@ -59,8 +59,8 @@
       "isBoss": false,
       "shellBudget": 87,
       "groups": [
-        {"enemyType": "stoneclaw", "variant": "heavy", "count": 12, "spawnId": "second_trench", "pathId": "second_channel", "interval": 0.83, "delay": 0, "hpMultiplier": 0.86, "speedMultiplier": 1},
-        {"enemyType": "stoneclaw", "count": 14, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.6, "delay": 0.9, "hpMultiplier": 1.15, "speedMultiplier": 1}
+        {"enemyType": "stoneclaw", "variant": "heavy", "count": 12, "spawnId": "second_trench", "pathId": "second_channel", "interval": 0.83, "delay": 0, "hpMultiplier": 0.774, "speedMultiplier": 1},
+        {"enemyType": "stoneclaw", "count": 14, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.6, "delay": 0.9, "hpMultiplier": 1.035, "speedMultiplier": 1}
       ]
     },
     {
@@ -68,10 +68,10 @@
       "prepTime": 22,
       "isBoss": false,
       "groups": [
-        {"enemyType": "stoneclaw", "variant": "guard", "count": 10, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.78, "delay": 0, "hpMultiplier": 1.06, "speedMultiplier": 1},
-        {"enemyType": "stoneclaw", "armored": true, "count": 7, "spawnId": "second_trench", "pathId": "second_channel", "interval": 1.03, "delay": 0, "hpMultiplier": 1.07, "speedMultiplier": 1},
-        {"enemyType": "razoreel", "count": 9, "spawnId": "first_trench", "pathId": "first_channel", "interval": 1.06, "delay": 3, "hpMultiplier": 0.76, "speedMultiplier": 0.86},
-        {"enemyType": "stoneclaw", "count": 12, "spawnId": "second_trench", "pathId": "second_channel", "interval": 0.62, "delay": 4, "hpMultiplier": 1.15, "speedMultiplier": 1}
+        {"enemyType": "stoneclaw", "variant": "guard", "count": 10, "spawnId": "first_trench", "pathId": "first_channel", "interval": 0.78, "delay": 0, "hpMultiplier": 0.954, "speedMultiplier": 1},
+        {"enemyType": "stoneclaw", "armored": true, "count": 7, "spawnId": "second_trench", "pathId": "second_channel", "interval": 1.03, "delay": 0, "hpMultiplier": 0.963, "speedMultiplier": 1},
+        {"enemyType": "razoreel", "count": 9, "spawnId": "first_trench", "pathId": "first_channel", "interval": 1.06, "delay": 3, "hpMultiplier": 0.684, "speedMultiplier": 0.86},
+        {"enemyType": "stoneclaw", "count": 12, "spawnId": "second_trench", "pathId": "second_channel", "interval": 0.62, "delay": 4, "hpMultiplier": 1.035, "speedMultiplier": 1}
       ]
     }
   ],
