@@ -13,6 +13,7 @@ import corsairArmorUrl from "../../assets/enemies/skeleton-corsair/skeleton-cors
 import stoneclawUrl from "../../assets/enemies/stoneclaw/stoneclaw.glb?url";
 import { ENEMY_TYPE_KEYS, type EnemyTypeKey } from "../game/types.js";
 import { ENEMY_FLOAT } from "./constants.js";
+import { ColossusMotion, type GroundProfile } from "./colossus-motion.js";
 
 /** Longest horizontal dimension in tile units, plus clearance for the swimming eel. */
 const MODEL_CONFIG = {
@@ -48,6 +49,7 @@ interface EnemyModelAsset extends EnemyModelVariant {
 export type EnemyModels = Partial<Record<EnemyTypeKey, EnemyModelAsset>>;
 
 export interface EnemyModelMotion {
+  colossus?: ColossusMotion;
   mixer: THREE.AnimationMixer;
   move: THREE.AnimationAction;
   enraged?: { action: THREE.AnimationAction; stride: number; blend: number };
@@ -84,6 +86,7 @@ function loadEnemyModel(type: EnemyTypeKey): Promise<EnemyModelAsset | null> {
 
       const template = new THREE.Group();
       template.name = `Enemy model: ${type}`;
+      template.userData.enemyType = type;
       template.scale.setScalar(scale);
       template.add(scene);
 
@@ -228,18 +231,21 @@ export function createEnemyModel(asset: EnemyModelAsset, armored = false): {
   move.paused = true;
   idle.paused = true;
   mixer.update(0);
+  const colossus = model.userData.enemyType === "abyssal_colossus" ? new ColossusMotion(model) : undefined;
   return {
     model,
     hpBarY,
-    motion: { mixer, move, enraged, idle, float, death: clips.death, spawn: clips.spawn, stride: clips.stride, weight: 0 },
+    motion: { mixer, move, enraged, idle, float, colossus, death: clips.death, spawn: clips.spawn, stride: clips.stride, weight: 0 },
   };
 }
 
 function setLocomotionWeights(motion: EnemyModelMotion, weight: number): void {
-  const floatWeight = weight * (motion.float?.blend ?? 0);
+  // Ice borrows the Float pose, but the ground solver stays active at full weight.
+  const floatWeight = weight * Math.max(motion.float?.blend ?? 0, motion.colossus?.slideWeight ?? 0);
   motion.float?.action.setEffectiveWeight(floatWeight);
   const gaitWeight = weight - floatWeight;
-  const enragedBlend = motion.enraged?.blend ?? 0;
+  // Both Colossus gaits use Walk as the base. The baked run has a flight phase.
+  const enragedBlend = motion.colossus ? 0 : motion.enraged?.blend ?? 0;
   motion.move.setEffectiveWeight(gaitWeight * motion.weight * (1 - enragedBlend));
   motion.enraged?.action.setEffectiveWeight(gaitWeight * motion.weight * enragedBlend);
   motion.idle.setEffectiveWeight(gaitWeight * (1 - motion.weight));
@@ -247,19 +253,25 @@ function setLocomotionWeights(motion: EnemyModelMotion, weight: number): void {
 
 export function startEnemyModelEntrance(motion: EnemyModelMotion): THREE.AnimationAction | undefined {
   if (!motion.spawn) return;
-  const action = motion.mixer.clipAction(motion.spawn).reset().setEffectiveWeight(1).play();
-  action.paused = true;
+  motion.colossus?.restore();
   setLocomotionWeights(motion, 0);
+  // The climb solves all four contacts from the relaxed stance, including its final pose.
+  const action = motion.colossus ? motion.idle : motion.mixer.clipAction(motion.spawn);
+  action.reset().setEffectiveWeight(1).play();
+  action.paused = true;
   return action;
 }
 
 export function poseEnemyModelEntrance(motion: EnemyModelMotion, action: THREE.AnimationAction, progress: number): void {
-  action.time = progress * action.getClip().duration;
+  motion.colossus?.restore();
+  action.time = motion.colossus ? 0 : progress * action.getClip().duration;
   motion.mixer.update(0);
+  motion.colossus?.entrance(progress);
 }
 
 export function finishEnemyModelEntrance(motion: EnemyModelMotion, action: THREE.AnimationAction): void {
-  action.stop();
+  motion.colossus?.restore();
+  if (action !== motion.idle) action.stop();
   motion.move.time = 0;
   motion.idle.time = 0;
   motion.weight = 0;
@@ -274,7 +286,10 @@ export function stepEnemyModelMotion(
   dt: number,
   locomotion: EnemyLocomotion,
   floatElapsed?: number,
+  ground: GroundProfile = 0,
+  liftWeight = 1,
 ): void {
+  motion.colossus?.restore();
   const blendDelta = MOTION_BLEND_PER_SEC * dt;
   const { enraged, float } = motion;
   const airborne = locomotion === "air";
@@ -283,16 +298,19 @@ export function stepEnemyModelMotion(
   const sliding = locomotion === "slip";
   let stride = motion.stride;
   if (enraged) {
-    enraged.blend = gaitStopped || sliding ? 0 : THREE.MathUtils.clamp(
-      enraged.blend + (locomotion === "run" ? blendDelta : -blendDelta), 0, 1,
+    const delta = motion.colossus ? 2.8 * dt : blendDelta;
+    enraged.blend = !motion.colossus && (gaitStopped || sliding) ? 0 : THREE.MathUtils.clamp(
+      enraged.blend + (locomotion === "run" ? delta : -delta), 0, 1,
     );
     stride = THREE.MathUtils.lerp(stride, enraged.stride, enraged.blend);
   }
+  if (motion.colossus) stride = motion.colossus.stride(locomotion, dt, motion.stride, stride);
   if (float) {
     const duration = float.action.getClip().duration;
+    motion.colossus?.slide(sliding, dt, duration);
     if (floatElapsed !== undefined) float.action.time = floatElapsed % duration;
-    else if (airborne) float.action.time = (float.action.time + dt) % duration;
-    float.blend = floating ? 1 : 0;
+    else if (airborne || motion.colossus?.slideWeight) float.action.time = (float.action.time + dt) % duration;
+    float.blend = !floating ? 0 : motion.colossus ? THREE.MathUtils.smoothstep(liftWeight, 0, 0.9) : 1;
   }
 
   // Keep both gaits on the same stride phase during the crossfade.
@@ -303,25 +321,31 @@ export function stepEnemyModelMotion(
   if (enraged) enraged.action.time = phase * enraged.action.getClip().duration;
   motion.idle.time = (motion.idle.time + dt) % motion.idle.getClip().duration;
   const blend = distance > 1e-6 ? blendDelta : -blendDelta;
-  motion.weight = gaitStopped ? 0 : THREE.MathUtils.clamp(motion.weight + blend, 0, 1);
+  motion.weight = motion.colossus
+    ? THREE.MathUtils.clamp(motion.weight + (gaitStopped || sliding || distance <= 1e-6 ? -dt : dt) * 3.8, 0, 1)
+    : gaitStopped ? 0 : THREE.MathUtils.clamp(motion.weight + blend, 0, 1);
   setLocomotionWeights(motion, 1);
   motion.mixer.update(0);
+  motion.colossus?.step(phase, motion.weight, dt, locomotion, ground, float?.blend ?? 0);
 }
 
 export function seekEnemyModelMotion(motion: EnemyModelMotion, seconds: number): void {
+  motion.colossus?.restore();
   motion.move.time = seconds % motion.move.getClip().duration;
   motion.weight = 1;
   if (motion.enraged) motion.enraged.blend = 0;
   if (motion.float) {
     motion.float.action.time = seconds % motion.float.action.getClip().duration;
-    motion.float.blend = 1;
+    motion.float.blend = motion.colossus ? 0 : 1;
   }
   setLocomotionWeights(motion, 1);
   motion.mixer.update(0);
+  motion.colossus?.step(motion.move.time / motion.move.getClip().duration, 1, 0, "walk", 0, 0, seconds);
 }
 
 export function startEnemyModelDeath(motion: EnemyModelMotion): THREE.AnimationAction | undefined {
   if (!motion.death) return;
+  motion.colossus?.startDeath();
   const action = motion.mixer.clipAction(motion.death).reset().setEffectiveWeight(0).play();
   action.paused = true;
   return action;
@@ -334,6 +358,15 @@ export function stepEnemyModelDeath(
   seconds: number,
 ): boolean {
   const duration = action.getClip().duration;
+  if (motion.colossus) {
+    motion.colossus.restore();
+    setLocomotionWeights(motion, 0);
+    motion.idle.time = 0;
+    motion.idle.setEffectiveWeight(1);
+    motion.mixer.update(0);
+    motion.colossus.death(THREE.MathUtils.clamp(seconds / duration, 0, 1));
+    return seconds >= duration;
+  }
   const blend = Math.min(1, seconds / DEATH_BLEND_SECONDS);
   action.time = Math.min(seconds, duration);
   action.setEffectiveWeight(blend);

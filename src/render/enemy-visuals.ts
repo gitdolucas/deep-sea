@@ -87,6 +87,8 @@ export function poseEnemyOnSlope(
   heading: { dx: number; dz: number },
   camera: THREE.Camera,
 ): void {
+  // The Colossus solves grade per leg and keeps its path anchor upright.
+  if (visual.motion?.colossus) return;
   // Tilt the body in map axes, independently of the model's forward or sidestep yaw.
   visual.body.quaternion.premultiply(setEnemyGroundRotation(groundRotation, slope));
   if (visual.spriteBillboard) {
@@ -114,6 +116,7 @@ export function poseEnemyFloat(visual: EnemyVisualBuild, type: EnemyTypeKey, sec
 
 /** Rock the silhouette around its center while the model animates in the air. */
 export function poseEnemyCannonDaze(visual: EnemyVisualBuild, elapsedSec: number, liftWeight: number): void {
+  if (visual.motion?.colossus) return;
   const phase = elapsedSec * CANNON_DAZE_WOBBLE_RAD_PER_SEC + visual.root.id * ENEMY_FLOAT.phaseStep;
   const roll = .48 * Math.sin(phase) * liftWeight;
   const pitch = .24 * Math.cos(phase - .3) * liftWeight;
@@ -148,7 +151,7 @@ export function poseEnemyIceStun(
   const recovery = stun.recoverySec ?? 0;
   const weight = THREE.MathUtils.smoothstep(stun.elapsedSec, 0, ICE_STUN_BLEND_IN_SEC) *
     (1 - THREE.MathUtils.smoothstep(recovery, 0, ICE_STUN_RECOVERY_SEC));
-  if (!wobble) return weight;
+  if (!wobble || visual.motion?.colossus) return weight;
 
   const phase = stun.elapsedSec * ICE_STUN_WOBBLE_RAD_PER_SEC;
   const pitch = -0.20 + 0.12 * Math.sin(phase * 2);

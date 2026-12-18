@@ -134,6 +134,7 @@ import {
 } from "./enemy-visuals.js";
 import { createPreviewEel } from "./preview-eel.js";
 import { startEnemyEntranceVisual, type EnemyEntranceVisual } from "./enemy-entrance-visual.js";
+import { COLOSSUS_RIM_EXIT } from "./colossus-climb.js";
 import { SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
 import { EnemyArmorBreakFx } from "./enemy-armor-break-fx.js";
 import { EnemyDazeFx } from "./enemy-daze-fx.js";
@@ -274,7 +275,7 @@ const COMBAT_STEP_SEC = 1 / 30;
 const MAX_COMBAT_FRAME_SEC = 0.1;
 const STONECLAW_WALL_OFFSET = SPAWN_SHAFT_RADIUS - 0.14;
 const STONECLAW_RIM_EXIT = SPAWN_SHAFT_RADIUS + 0.06;
-const STONECLAW_ROUTE_JOIN_DISTANCE = 1.5;
+const RIM_ROUTE_JOIN_DISTANCE = 1.5;
 const MODEL_FROST_GLOW = 0.36;
 const FROST_GLOW_ENEMIES = new Set<EnemyTypeKey>(["stoneclaw", "skeleton_corsair", "abyssal_captain"]);
 type SimTimeScale = (typeof SIM_TIME_SCALES)[number];
@@ -4430,7 +4431,7 @@ export class GameApp {
     const slope = terrainSlopeAt(this.doc.terrain, [kill.gx, kill.gz]);
     const groundRotation = slope ? setEnemyGroundRotation(new THREE.Quaternion(), slope) : NEUTRAL_ENEMY_ROTATION;
     if (!live) body.quaternion.copy(groundRotation);
-    faceEnemyModel(model, kill.direction);
+    if (!live || !motion?.colossus) faceEnemyModel(model, kill.direction);
     if (armor?.visible) {
       this.enemyArmorBreakFx.shatter(root, armor, kill.enemyType, ground.y, armorBrokenByCard);
     }
@@ -4529,9 +4530,12 @@ export class GameApp {
         }
       }
       const pathLength = vis?.pathLength ?? e.totalPathLength();
-      const stoneclawEntrance = e.enemyType === "stoneclaw" && (entrance !== undefined || e.entranceId !== undefined);
-      const rimProgress = stoneclawEntrance && pathLength > 0 ? Math.min(1, STONECLAW_RIM_EXIT / pathLength) : 0;
-      const rimBlend = 1 - THREE.MathUtils.smoothstep(combatProgress * pathLength, 0, STONECLAW_ROUTE_JOIN_DISTANCE);
+      const emerging = entrance !== undefined || e.entranceId !== undefined;
+      const stoneclawEntrance = emerging && e.enemyType === "stoneclaw";
+      const colossusEntrance = emerging && e.enemyType === "abyssal_colossus" && this.enemyModels?.abyssal_colossus?.clips?.spawn;
+      const exitDistance = stoneclawEntrance ? STONECLAW_RIM_EXIT : colossusEntrance ? COLOSSUS_RIM_EXIT : 0;
+      const rimProgress = pathLength > 0 ? Math.min(1, exitDistance / pathLength) : 0;
+      const rimBlend = 1 - THREE.MathUtils.smoothstep(combatProgress * pathLength, 0, RIM_ROUTE_JOIN_DISTANCE);
       // Continue from the lip while the combat position catches up along the first tiles.
       const progress = Math.min(1, combatProgress + rimProgress * rimBlend);
       const pos = e.getGridPosition(progress);
@@ -4585,10 +4589,10 @@ export class GameApp {
           this.doc,
           MAP_TILE_SURFACE_Y,
         ));
-        if (stoneclawEntrance) {
-          const wall = (1 - join) * THREE.MathUtils.lerp(
+        if (exitDistance > 0) {
+          const wall = (1 - join) * (stoneclawEntrance ? THREE.MathUtils.lerp(
             STONECLAW_WALL_OFFSET, STONECLAW_RIM_EXIT, THREE.MathUtils.smoothstep(fraction, 0.48, 0.88),
-          );
+          ) : exitDistance);
           vis.root.position.x += heading.dx * wall;
           vis.root.position.z += heading.dz * wall;
         }
@@ -4656,7 +4660,7 @@ export class GameApp {
         vis.root.position.set(w.x, w.y + e.getCannonLiftYOffset(), w.z);
       }
       if (!frozen) {
-        if (isRazoreel) {
+        if (isRazoreel || vis.motion?.colossus) {
           vis.root.rotation.set(0, 0, 0);
         } else {
           const twist = e.getCannonLiftTwistEuler();
@@ -4705,7 +4709,13 @@ export class GameApp {
             const distance = scriptedTravel === undefined
               ? Math.max(0, progress - vis.pathProgress) * vis.pathLength
               : scriptedTravel - (vis.scriptedTravel ?? scriptedTravel);
-            stepEnemyModelMotion(vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, animation, floatElapsed);
+            const grade = slope && vis.motion.colossus
+              ? slope[0] * Math.sin(vis.model.rotation.y) + slope[1] * Math.cos(vis.model.rotation.y)
+              : 0;
+            stepEnemyModelMotion(
+              vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, animation, floatElapsed,
+              grade, cannonDaze === undefined ? undefined : e.getCannonLiftWeight(),
+            );
           }
         }
         const floating = (vis.motion?.float?.blend ?? 0) > 0;
