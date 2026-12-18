@@ -1,0 +1,22 @@
+{
+  "name": "hard-15",
+  "source": "Real game session; recorded with automated armory and wave-start UI interaction.",
+  "access": "Advanced maps unlocked via test progress.",
+  "startSec": 4.572,
+  "endSec": 28.637,
+  "actions": [
+    {
+      "type": "arc_spine",
+      "before": "320",
+      "after": "295",
+      "action": "placement via UI"
+    },
+    {
+      "type": "tideheart_laser",
+      "before": "295",
+      "after": "263",
+      "action": "placement via UI"
+    }
+  ],
+  "errors": []
+}
