@@ -90,7 +90,7 @@ function texturesForLevel(level: DefenseLevel): LevelTextures {
       for (let index = 0; index < 3; index++) {
         ctx.beginPath();
         ctx.roundRect(13 + index * 41, 11.5, 36, 41, 6);
-        ctx.fillStyle = index < level ? STYLE.lit : STYLE.unlit;
+        ctx.fillStyle = index < level ? STYLE.lit[index]! : STYLE.unlit;
         ctx.fill();
       }
     }
@@ -258,6 +258,9 @@ export class DefenseLevelMarker extends THREE.Group {
     this.position.z = -STYLE.offsetX * sin + STYLE.offsetZ * cos;
     this.rotation.y = yaw;
   }
+
+  /** Exclude this defense's marker from its own see-through effect. */
+  getSeeThroughMask(): THREE.Mesh { return this.stone; }
 
   getCenterPosition(target: THREE.Vector3): THREE.Vector3 {
     return this.panelAnchor.getWorldPosition(target);

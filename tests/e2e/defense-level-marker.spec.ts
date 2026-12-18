@@ -216,3 +216,36 @@ test("selected defense outline does not cross its level marker", async ({ page }
   }, { threeUrl, markerUrl, outlineUrl });
   expect(restored).toBeGreaterThan(0);
 });
+
+
+test("level segments light up blue, yellow, then red", async ({ page }) => {
+  await page.route("**/level-colors-test", (route) => route.fulfill({
+    contentType: "text/html", body: "<!doctype html><title>Level colors</title>",
+  }));
+  await page.goto("/level-colors-test");
+  const levels = await page.evaluate(async () => {
+    const markerUrl = "/src/render/defense-level-marker.ts";
+    const constantsUrl = "/src/render/constants.ts";
+    const threeUrl = (await (await fetch(markerUrl)).text()).match(/import \* as THREE from "([^"]+)"/)![1]!;
+    const THREE: typeof import("three") = await import(threeUrl);
+    const { DefenseLevelMarker } = await import(markerUrl) as typeof import("../../src/render/defense-level-marker.js");
+    const { DEFENSE_LEVEL_MARKER: style } = await import(constantsUrl) as typeof import("../../src/render/constants.js");
+    return ([1, 2, 3] as const).map((level) => {
+      const marker = new DefenseLevelMarker(level, new THREE.Mesh());
+      const material = (marker.children[0] as import("three").Mesh).material as import("three").MeshStandardMaterial;
+      const canvas = material.emissiveMap!.image as HTMLCanvasElement;
+      const context = canvas.getContext("2d")!;
+      const width = canvas.width * style.panel.width / style.stone.width;
+      const height = canvas.height * style.panel.height * Math.cos(style.pitch) / style.stone.depth;
+      return [31, 72, 113].map((x) => [...context.getImageData(
+        Math.round((canvas.width - width) / 2 + x / 144 * width),
+        Math.round((canvas.height - height) / 2 + height / 2), 1, 1,
+      ).data].slice(0, 3));
+    });
+  });
+  const blue = [181, 255, 240];
+  const yellow = [255, 226, 138];
+  const red = [255, 120, 129];
+  const unlit = [45, 77, 84];
+  expect(levels).toEqual([[blue, unlit, unlit], [blue, yellow, unlit], [blue, yellow, red]]);
+});

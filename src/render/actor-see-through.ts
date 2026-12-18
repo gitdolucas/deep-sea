@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { ACTOR_SEE_THROUGH as STYLE } from "./constants.js";
 import type { CartoonOutline } from "./cartoon-outline.js";
 
-export type SeeThroughTarget = { root: THREE.Object3D };
+export type SeeThroughTarget = { root: THREE.Object3D; protectedParts?: readonly THREE.Mesh[] };
 
 type ActorDraw = {
   object: THREE.Mesh | THREE.Sprite;
@@ -10,7 +10,7 @@ type ActorDraw = {
   group: THREE.GeometryGroup | null;
 };
 
-type ActorLayer = { draws: ActorDraw[]; bounds: THREE.Box2[] };
+type ActorLayer = { draws: ActorDraw[]; bounds: THREE.Box2[]; protectedParts: THREE.Mesh[] };
 
 function canDraw(material: THREE.Material): boolean {
   return material.visible && material.colorWrite && material.depthTest && material.opacity > 0;
@@ -128,19 +128,21 @@ export class ActorSeeThrough {
 
   private buildLayers(targets: Iterable<SeeThroughTarget>, camera: THREE.Camera): ActorLayer[] {
     const layers: ActorLayer[] = [];
-    for (const { root } of targets) {
+    for (const { root, protectedParts = [] } of targets) {
       const draws = this.collect(root, camera);
       if (!draws.length) continue;
       const bounds = this.screenBounds(root, camera);
+      for (const part of protectedParts) bounds.union(this.screenBounds(part, camera));
       // Non-overlapping actors can share a depth buffer. Give overlapping actors
       // separate layers so a defense can still reveal a mob behind it.
       let layer = layers.find((candidate) => candidate.bounds.every((other) => !other.intersectsBox(bounds)));
       if (!layer) {
-        layer = { draws: [], bounds: [] };
+        layer = { draws: [], bounds: [], protectedParts: [] };
         layers.push(layer);
       }
       layer.draws.push(...draws);
       layer.bounds.push(bounds);
+      layer.protectedParts.push(...protectedParts);
     }
     return layers;
   }
@@ -187,6 +189,31 @@ export class ActorSeeThrough {
     }
   }
 
+  /** Keep the owner's screen-space marker clear of its see-through composite. */
+  private protectParts(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, parts: readonly THREE.Mesh[], ref: number): void {
+    for (const part of parts) {
+      if (!part.visible || Array.isArray(part.material)) continue;
+      const material = part.material;
+      part.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, part.matrixWorld);
+      part.normalMatrix.getNormalMatrix(part.modelViewMatrix);
+      const restore = {
+        colorWrite: material.colorWrite, depthWrite: material.depthWrite, depthTest: material.depthTest,
+        stencilWrite: material.stencilWrite, stencilRef: material.stencilRef, stencilFunc: material.stencilFunc,
+        stencilZPass: material.stencilZPass, stencilZFail: material.stencilZFail, stencilFail: material.stencilFail,
+      };
+      try {
+        Object.assign(material, {
+          colorWrite: false, depthWrite: false, depthTest: false,
+          stencilWrite: true, stencilRef: ref, stencilFunc: THREE.AlwaysStencilFunc,
+          stencilZPass: THREE.ReplaceStencilOp, stencilZFail: THREE.KeepStencilOp, stencilFail: THREE.KeepStencilOp,
+        });
+        renderer.renderBufferDirect(camera, scene, part.geometry, material, part, null!);
+      } finally {
+        Object.assign(material, restore);
+      }
+    }
+  }
+
   private drawOriginalActors(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, draws: ActorDraw[]): void {
     renderer.setClearColor(0x000000, 0);
     renderer.state.buffers.color.setMask(true);
@@ -218,7 +245,7 @@ export class ActorSeeThrough {
     renderer.getClearColor(this.clearColor);
     let ref = 0;
     try {
-      for (const { draws } of layers) {
+      for (const { draws, protectedParts } of layers) {
         if (ref === 0 || ref === 255) {
           // Level totems also use stencil references.
           renderer.clearStencil();
@@ -226,6 +253,7 @@ export class ActorSeeThrough {
         }
         ref++;
         this.markVisible(renderer, scene, camera, draws, ref);
+        this.protectParts(renderer, scene, camera, protectedParts, ref);
 
         // Shade the real materials with normal depth ordering inside an isolated target.
         renderer.setRenderTarget(target);
