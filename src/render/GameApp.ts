@@ -908,18 +908,15 @@ export class GameApp {
     const ac = { signal: this.abortController.signal };
     this.bindMapRotateButton(ac);
     const cameraParams = new URLSearchParams(location.search);
-    const scriptedCamera = this.session.tutorial || cameraParams.has("armor") || cameraParams.has("craca");
-    if (!scriptedCamera || cameraParams.has("cameraDemo") || cameraParams.has("smartCamera")) {
-      this.waveCameraToggle = document.querySelector<HTMLButtonElement>("#waveCameraToggle") ?? undefined;
-      if (this.waveCameraToggle) {
-        this.waveCameraToggle.hidden = false;
-        this.waveCameraToggle.addEventListener("click", () => this.setWaveCameraEnabled(!this.waveCameraEnabled), ac);
-      }
-      this.setWaveCameraEnabled(cameraParams.get("smartCamera") !== "0");
-      // While manually navigating, any further input restarts the inactivity window.
-      for (const event of ["pointerdown", "pointermove", "pointerup", "wheel", "keydown"] as const) {
-        window.addEventListener(event, () => this.extendWaveCameraManualPause(), { ...ac, passive: true });
-      }
+    this.waveCameraToggle = document.querySelector<HTMLButtonElement>("#waveCameraToggle") ?? undefined;
+    if (this.waveCameraToggle) {
+      this.waveCameraToggle.hidden = false;
+      this.waveCameraToggle.addEventListener("click", () => this.setWaveCameraEnabled(!this.waveCameraEnabled), ac);
+    }
+    this.setWaveCameraEnabled(cameraParams.get("smartCamera") !== "0");
+    // While manually navigating, any further input restarts the inactivity window.
+    for (const event of ["pointerdown", "pointermove", "pointerup", "wheel", "keydown"] as const) {
+      window.addEventListener(event, () => this.extendWaveCameraManualPause(), { ...ac, passive: true });
     }
     this.renderer.domElement.addEventListener(
       "contextmenu",
@@ -1572,7 +1569,10 @@ export class GameApp {
     this.camera.lookAt(this.tmpCameraPivotWorld);
     this.camera.zoom = THREE.MathUtils.lerp(gateZoom, shot.mapZoom, blend);
     this.camera.updateProjectionMatrix();
-    if (blend === 1) this.finishCitadelOpening();
+    if (blend === 1) {
+      this.finishCitadelOpening();
+      if (this.followingWaveCamera) this.resumeWaveCameraFromView();
+    }
   }
 
   private finishCitadelOpening(): void {
@@ -3959,6 +3959,7 @@ export class GameApp {
     const lessonPhase = lesson?.phase;
     if (lesson?.stepCamera(Math.min(dt, MAX_COMBAT_FRAME_SEC))) {
       if (lesson.phase !== lessonPhase) this.syncHudSpeedControl();
+      if (!lesson.active && this.followingWaveCamera) this.resumeWaveCameraFromView();
       this.updateTideheartBeamFx();
     } else if (!this.citadelDefeatShot && !this.citadelOpening) {
       this.syncDefenseFocusCamera(dt);

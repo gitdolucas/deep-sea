@@ -59,6 +59,7 @@ test("Play opens at the Citadel gate and a First Spark victory returns to Bubble
   await expect(mount).toHaveAttribute("data-citadel-opening", "", { timeout: 20_000 });
   await expect(page.locator("#gameHud")).toBeHidden();
   await expect(mount).not.toHaveAttribute("data-citadel-opening", "", { timeout: 20_000 });
+  await expect(page.locator("#waveCameraToggle")).toHaveAttribute("aria-pressed", "true");
   const objectives = page.getByRole("region", { name: "Tutorial objectives" });
   await expect(objectives).toContainText("Build Arc Spine");
   await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
@@ -87,6 +88,7 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await page.goto("/tutorial/");
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", "tutorial_01_first_spark");
+  await expect(page.locator("#waveCameraToggle")).toHaveAttribute("aria-pressed", "true");
   const objectives = page.getByRole("region", { name: "Tutorial objectives" });
   const speed = page.locator("#hudSpeed");
   const armory = page.locator("#btnDefensesToggle");
