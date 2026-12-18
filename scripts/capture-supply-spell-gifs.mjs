@@ -105,7 +105,9 @@ try {
       }
     };
     await page.addStyleTag({ content: `.spawn-wave-preview { visibility: hidden !important; } #damageLayer > :not(.supply-card-pop) { visibility: hidden !important; } #damageLayer .supply-card-pop { font-size: 24px !important; }` });
+    const hideHud = await page.addStyleTag({ content: "#gameHud { visibility: hidden !important; }" });
     await capture(4);
+    await hideHud.evaluate((style) => style.remove());
     await page.getByRole("button", { name: "Spells", exact: true }).click();
     await page.getByRole("button", { name: spell === "citadelRepair" ? "Use Citadel Repair" : `Aim ${{
       armorBreak: "Armor Break", freeze: "Freeze", defenseBoost: "Defense Boost",
@@ -152,9 +154,13 @@ import os, sys
 centers = {'citadelRepair': (380, 420), 'armorBreak': (320, 320), 'freeze': (320, 320), 'defenseBoost': (320, 320)}
 cx, cy = centers[os.path.basename(sys.argv[1])]
 frames = []
-for path in sorted(glob(os.path.join(sys.argv[1], '*.png'))):
+for index, path in enumerate(sorted(glob(os.path.join(sys.argv[1], '*.png')))):
     source = Image.open(path).convert('RGB')
-    image = source.crop((cx - 160, cy - 160, cx + 160, cy + 160))
+    # The first four frames precede the cast. Move closer before it happens.
+    progress = min(index / 3, 1)
+    progress = progress * progress * (3 - 2 * progress)
+    half = round(160 - 64 * progress)
+    image = source.crop((cx - half, cy - half, cx + half, cy + half)).resize((320, 320), Image.Resampling.LANCZOS)
     frames.append(image)
 if not frames:
     raise SystemExit('No PNG frames found')
