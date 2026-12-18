@@ -5,15 +5,15 @@
 
 ## Description
 
-Ten pressurized bubbles fire sequentially along one route. Each burst tracks enemies behind the initial target; L3 bubbles deal splash damage on contact.
+Six pressurized bubbles fire sequentially along one route. Each burst tracks enemies behind the initial target; L3 bubbles deal splash damage on contact.
 
 ## Upgrade Tiers
 
 | Level | Visual                          | Shots  | Behavior                                |
 |-------|----------------------------------|--------|-----------------------------------------|
-| L1    | Small coral nozzle               | 10 bubbles | 9 damage per bubble               |
-| L2    | Wider barrel, barnacle details   | 10 bubbles | 19 damage per bubble               |
-| L3    | Multi-barrel cannon, glowing     | 10 bubbles | 31 damage and 9 splash per bubble |
+| L1    | Small coral nozzle               | 6 bubbles | 9 damage per bubble               |
+| L2    | Wider barrel, barnacle details   | 6 bubbles | 19 damage per bubble               |
+| L3    | Multi-barrel cannon, glowing     | 6 bubbles | 31 damage and 9 splash per bubble |
 
 ## Totem base (grid pedestal)
 

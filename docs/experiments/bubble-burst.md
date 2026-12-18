@@ -7,7 +7,7 @@ comparison lab at `/bubble-burst-lab.html?scenario=axial&mode=sweep` (or
 
 ## Mechanics
 
-- Ten straight shots at 90 ms intervals (0.81 seconds from first to last).
+- Six straight shots at 90 ms intervals (0.45 seconds from first to last).
 - Normal target priority for the first shot; then lock that enemy's route and
   track the nearest eligible enemy behind the current target in path order.
 - Yaw and elevation change together at up to 2.4 rad/s. Shots follow the actual
@@ -24,9 +24,9 @@ comparison lab at `/bubble-burst-lab.html?scenario=axial&mode=sweep` (or
 
 | Level | Spread count × direct damage | Burst count × direct damage | Cooldown (s) | Burst nominal direct DPS |
 | --- | --- | --- | --- | --- |
-| 1 | 3 × 16 | 10 × 9 | 1.875 | 48.0 |
-| 2 | 5 × 19 | 10 × 19 | 1.375 | 138.2 |
-| 3 | 7 × 22 | 10 × 31 | 0.9375 | 330.7 |
+| 1 | 3 × 16 | 6 × 9 | 1.875 | 28.8 |
+| 2 | 5 × 19 | 6 × 19 | 1.375 | 82.9 |
+| 3 | 7 × 22 | 6 × 31 | 0.9375 | 198.4 |
 
 DPS assumes all projectiles hit and excludes armor and splash. The burst
 uses individual hits; L3 splash is 9 per projectile.
