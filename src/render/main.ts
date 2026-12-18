@@ -394,6 +394,10 @@ async function startMission(
     if (request !== missionRequest) return false;
     const mission = new GameApp(playableDoc, gameMount,
       buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.autoReturnOnVictory), ...assets);
+    // Let the spell GIF capture script stage effects through the real game session.
+    if (new URLSearchParams(window.location.search).has("spellCapture")) {
+      (window as Window & { __supplyCaptureGame?: GameApp }).__supplyCaptureGame = mission;
+    }
     app = mission;
     if (opts.keepMenu) await mission.prepareReveal();
     else {

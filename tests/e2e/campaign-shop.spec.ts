@@ -113,6 +113,29 @@ test("each shop card has a playable preview with a reduced-motion poster", async
   await expect(shop.locator('.campaign-shop__preview[aria-pressed="true"]')).toHaveCount(4);
 });
 
+test("each in-game spell card shows its square preview", async ({ page }) => {
+  await seedTutorialProgress(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/play");
+  await page.locator("#btnQuickDive").click();
+  await page.locator("#btnPlay").click();
+  await expect(page.locator("#mainMenu")).toBeHidden({ timeout: 60_000 });
+
+  await page.getByRole("button", { name: "Spells", exact: true }).click();
+  const previews = page.locator(".hud-spells__preview-frame");
+  await expect(previews).toHaveCount(Object.keys(SUPPLY_CARDS).length);
+  for (const [index, id] of Object.keys(SUPPLY_CARDS).entries()) {
+    const preview = previews.nth(index);
+    await expect(preview.locator("img")).toHaveAttribute("src", `/assets/supply-cards/${id}.jpg`);
+    await expect.poll(() => preview.locator("img").evaluate((image: HTMLImageElement, cardId: string) =>
+      image.complete && image.naturalWidth === 320 && image.currentSrc.endsWith(`${cardId}.gif`), id,
+    )).toBe(true);
+    const bounds = await preview.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(Math.abs(bounds!.width - bounds!.height)).toBeLessThan(1);
+  }
+});
+
 test("the catalog shows match prices without spending the campaign wallet", async ({ page }) => {
   await page.addInitScript((key) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ balance: 123, cards: { freeze: 2 } }));
