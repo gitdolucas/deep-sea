@@ -2293,6 +2293,34 @@
         gap: 6px;
       }
 
+      /* Show the newly unlocked trail as a rightward sweep before navigation. */
+      .descent__trail-nav { position: relative; }
+      #mainMenu[data-trail-transition="hard"] .descent__trail-nav::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: calc((100% - 18px) / 4 + 6px);
+        width: calc((100% - 18px) / 4);
+        border: 2px solid var(--trail-light);
+        border-radius: var(--radius);
+        box-sizing: border-box;
+        box-shadow: 0 0 20px var(--trail-light), inset 0 0 14px var(--trail-light);
+        pointer-events: none;
+        animation: trail-unlock-sweep 1s cubic-bezier(.22, 1, .36, 1) forwards;
+      }
+      #mainMenu[data-trail-transition="hard"] [data-trail-link="hard"] {
+        animation: trail-unlock-glow 1s ease forwards;
+      }
+      @keyframes trail-unlock-sweep {
+        0%, 15% { transform: translateX(0); opacity: .8; }
+        75%, 100% { transform: translateX(calc(100% + 6px)); opacity: 1; }
+      }
+      @keyframes trail-unlock-glow {
+        0%, 45% { color: var(--d-glow); }
+        100% { color: #fff; background: rgba(47, 211, 192, .28); }
+      }
+
       .descent__trail-link {
         position: relative;
         min-height: 44px;

@@ -235,7 +235,7 @@ export class DescentMenu {
 
   /* ——— Public API ——— */
 
-  show(clearedMissionId?: string, animate = true): void {
+  show(clearedMissionId?: string, animate = true, afterVictory?: () => void): void {
     this.clearTimers();
     this.root.classList.add("visible");
     this.brief.close();
@@ -247,7 +247,16 @@ export class DescentMenu {
     if (wonIndex >= 0) this.cleared.add(this.levels[wonIndex]!.id);
     this.refreshProgress();
     this.root.focus({ preventScroll: true });
-    this.present(wonIndex, animate);
+    this.present(wonIndex, animate, afterVictory);
+  }
+
+  transitionToTrail(href: string): void {
+    if (this.reduceMotion()) {
+      window.location.assign(href);
+      return;
+    }
+    this.root.dataset.trailTransition = "hard";
+    this.later(1100, () => window.location.assign(href));
   }
 
   hide(): void {
@@ -272,7 +281,7 @@ export class DescentMenu {
     void this.open(index, this.nodeButtons[index]!);
   }
 
-  present(wonIndex = -1, animate = true): void {
+  present(wonIndex = -1, animate = true, afterVictory?: () => void): void {
     if (!this.isVisible() || this.phase !== "trail") return;
     cancelAnimationFrame(this.arrivalRaf);
     this.layoutTrail();
@@ -281,8 +290,10 @@ export class DescentMenu {
       this.scrollToMission(target);
       this.updateDepth();
       this.root.dataset.arrival = "ready";
-      if (wonIndex >= 0) this.celebrateVictory(wonIndex, target);
-      else if (document.activeElement === this.root && !this.btnQuick.hidden) {
+      if (wonIndex >= 0) {
+        this.celebrateVictory(wonIndex, target);
+        if (afterVictory) this.later(VICTORY_CELEBRATION_MS, afterVictory);
+      } else if (document.activeElement === this.root && !this.btnQuick.hidden) {
         this.btnQuick.focus({ preventScroll: true });
       }
     };
@@ -696,6 +707,7 @@ export class DescentMenu {
   private clearTimers(): void {
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
+    delete this.root.dataset.trailTransition;
     this.transitionId++;
   }
 
