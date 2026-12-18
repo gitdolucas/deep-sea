@@ -1,7 +1,8 @@
 import type { MapDocument } from "../game/map-types.js";
+import { regionHeightAt, terrainHeightAt } from "../game/map-terrain.js";
 import { countEnemyVariants, type EnemyVariantCount } from "../game/enemy-variant-counts.js";
 import { MVP_STARTING_SHELLS } from "../game/mvp-constants.js";
-import { pathCellKeySetUnion } from "../game/path-cells.js";
+import { cellsAlongSegment, pathCellConnectionMasks } from "../game/path-cells.js";
 import { MAP_CAMERA_OFFSET } from "./constants.js";
 
 /** Depth bands shown along the Descent trail (flavor only — not gameplay data). */
@@ -107,20 +108,46 @@ export interface MapPreviewGeometry {
   /** One sub-path per route, through cell centers in travel order. */
   pathD: string;
   pathCellsD: string;
+  pathMasks: ReadonlyMap<string, number>;
+  terrain: NonNullable<MapDocument["terrain"]>;
+  paths: MapDocument["paths"];
   spawns: { x: number; z: number }[];
   castle: { x: number; y: number; w: number; h: number };
 }
 
+const [camX, camY, camZ] = MAP_CAMERA_OFFSET;
+export const PREVIEW_YAW = Math.atan2(camX, camZ);
+export const PREVIEW_PITCH = Math.atan2(camY, Math.hypot(camX, camZ));
+
+/** Keep the top faces visible even when dragging all the way to the horizon. */
+export function clampPreviewPitch(pitch: number): number {
+  return Math.max(Math.PI / 18, Math.min(Math.PI / 2, pitch));
+}
+
+export type PreviewProjection = Pick<MapPreviewGeometry, "axes" | "verticalScale" | "viewBox">;
+
+/** Orbit the grid center at a fixed scale, including when a diagonal faces the viewer. */
+export function previewProjection(
+  width: number, depth: number, yaw = PREVIEW_YAW, pitch = PREVIEW_PITCH,
+): PreviewProjection {
+  const elevation = clampPreviewPitch(pitch);
+  const rightX = Math.cos(yaw);
+  const rightZ = -Math.sin(yaw);
+  const downX = -rightZ * Math.sin(elevation);
+  const downZ = rightX * Math.sin(elevation);
+  const verticalScale = Math.cos(elevation);
+  const size = Math.hypot(width, depth) + 1;
+  const cx = (rightX * width + rightZ * depth) / 2;
+  const cy = (downX * width + downZ * depth - verticalScale) / 2;
+  return {
+    axes: [rightX, downX, rightZ, downZ],
+    verticalScale,
+    viewBox: `${cx - size / 2} ${cy - size / 2} ${size} ${size}`,
+  };
+}
+
 export function mapPreviewGeometry(doc: MapDocument): MapPreviewGeometry {
   const [w, d] = doc.gridSize;
-  const [camX, camY, camZ] = MAP_CAMERA_OFFSET;
-  const groundLength = Math.hypot(camX, camZ);
-  const cameraLength = Math.hypot(camX, camY, camZ);
-  const rightX = camZ / groundLength;
-  const rightZ = -camX / groundLength;
-  const downX = (camX / groundLength) * (camY / cameraLength);
-  const downZ = (camZ / groundLength) * (camY / cameraLength);
-  const verticalScale = groundLength / cameraLength;
   const pathD = doc.paths
     .filter((p) => p.waypoints.length > 0)
     .map((p) =>
@@ -129,22 +156,64 @@ export function mapPreviewGeometry(doc: MapDocument): MapPreviewGeometry {
         .join(" "),
     )
     .join(" ");
-  const pathCellsD = [...pathCellKeySetUnion(doc.paths)]
+  const pathMasks = pathCellConnectionMasks(doc.paths);
+  const pathCellsD = [...pathMasks.keys()]
     .map((key) => `M${key.replace(",", " ")}h1v1h-1z`)
     .join(" ");
   const [cx, cz] = doc.castle.position;
   const [cw, ch] = doc.castle.size;
-  const pad = 0.9;
-  const top = -2 * verticalScale - pad;
   return {
     width: w,
     depth: d,
-    viewBox: `${rightZ * d - pad} ${top} ${rightX * w - rightZ * d + pad * 2} ${downX * w + downZ * d - top + pad + verticalScale}`,
-    axes: [rightX, downX, rightZ, downZ],
-    verticalScale,
+    ...previewProjection(w, d),
     pathD,
     pathCellsD,
+    pathMasks,
+    terrain: doc.terrain ?? [],
+    paths: doc.paths,
     spawns: doc.spawnPoints.map(({ position: [x, z] }) => ({ x, z })),
     castle: { x: cx, y: cz, w: cw, h: ch },
   };
+}
+
+/** Sample only the selected mission. Ramp direction and height relative to zero are independent. */
+export function previewRelief(terrain: MapPreviewGeometry["terrain"]) {
+  const levels = new Set([0]);
+  const cells: { x: number; z: number; height: number }[] = [];
+  for (const region of terrain) {
+    const { position: [x0, z0], size: [width, depth], height, slope } = region;
+    levels.add(height);
+    if (slope) levels.add(slope.endHeight);
+    for (let z = z0; z < z0 + depth; z++) {
+      for (let x = x0; x < x0 + width; x++) {
+        const center = regionHeightAt(region, x, z);
+        if (center !== 0) cells.push({ x, z, height: center });
+      }
+    }
+  }
+  return { levels: [...levels].sort((a, b) => a - b), cells };
+}
+
+/** Compress only the rise so steps remain readable from the board camera. */
+export const PREVIEW_LEVEL_HEIGHT = 0.75;
+
+/** Project the flow line at each cell center, including ramps between sparse waypoints. */
+export function reliefPathD(geo: MapPreviewGeometry): string {
+  const [rightX, downX, rightZ, downZ] = geo.axes;
+  const points: string[] = [];
+  for (const { waypoints } of geo.paths) {
+    for (let i = 1; i < waypoints.length; i++) {
+      const start = waypoints[i - 1]!;
+      const segment = cellsAlongSegment(start, waypoints[i]!);
+      // Axis-aligned segments are returned in coordinate order.
+      if (segment[0]![0] !== start[0] || segment[0]![1] !== start[1]) segment.reverse();
+      for (let j = i === 1 ? 0 : 1; j < segment.length; j++) {
+        const cell = segment[j]!;
+        const [x, z] = [cell[0] + 0.5, cell[1] + 0.5];
+        const rise = terrainHeightAt(geo.terrain, cell) * PREVIEW_LEVEL_HEIGHT * geo.verticalScale;
+        points.push(`${j === 0 ? "M" : "L"}${rightX * x + rightZ * z} ${downX * x + downZ * z - rise}`);
+      }
+    }
+  }
+  return points.join(" ");
 }

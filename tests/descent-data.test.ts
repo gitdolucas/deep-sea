@@ -14,6 +14,10 @@ import {
   depthAtMissionIndex,
   mapPreviewGeometry,
   missionDepths,
+  PREVIEW_LEVEL_HEIGHT,
+  previewProjection,
+  previewRelief,
+  reliefPathD,
   summarizeMission,
   zoneForDepth,
 } from "../src/render/descent-data.js";
@@ -188,6 +192,74 @@ describe("summarizeMission", () => {
 });
 
 describe("mapPreviewGeometry", () => {
+  it("leaves ordinary tiles and explicitly flat ground unmarked", () => {
+    const flat = { levels: [0], cells: [] };
+    expect(previewRelief(mapPreviewGeometry(makeDoc()).terrain)).toEqual(flat);
+    expect(previewRelief([{ position: [2, 1], size: [2, 3], height: 0 }])).toEqual(flat);
+  });
+
+  it("uses the height at each tile center, including descending ramps above zero", () => {
+    const geo = mapPreviewGeometry(makeDoc({
+      terrain: [
+        { position: [1, 0], size: [2, 1], height: 2, slope: { axis: "x", endHeight: 0 } },
+        { position: [3, 1], size: [1, 3], height: -1.5, slope: { axis: "z", endHeight: 1.5 } },
+        { position: [5, 4], size: [2, 1], height: 2, rock: true },
+      ],
+    }));
+    expect(previewRelief(geo.terrain)).toEqual({
+      levels: [-1.5, 0, 1.5, 2],
+      cells: [
+        { x: 1, z: 0, height: 1.5 }, { x: 2, z: 0, height: 0.5 },
+        { x: 3, z: 1, height: -1 }, { x: 3, z: 3, height: 1 },
+        { x: 5, z: 4, height: 2 }, { x: 6, z: 4, height: 2 },
+      ],
+    });
+  });
+
+  it("routes the flow over the stacks in travel order between waypoints", () => {
+    const geo = mapPreviewGeometry(makeDoc({
+      paths: [{ id: "p1", waypoints: [[2, 1], [0, 1], [0, 2]] }],
+      terrain: [
+        { position: [1, 1], size: [1, 1], height: 2 },
+        { position: [0, 2], size: [1, 1], height: -1 },
+      ],
+    }));
+    const [a, b, c, d] = geo.axes;
+    const coords = reliefPathD(geo).split(/[ML ]+/).slice(1).map(Number);
+    const points = [[2, 1, 0], [1, 1, 2], [0, 1, 0], [0, 2, -1]] as const;
+    expect(coords).toHaveLength(points.length * 2);
+    points.forEach(([x, z, height], i) => {
+      expect(coords[2 * i]).toBeCloseTo(a * (x + 0.5) + c * (z + 0.5));
+      expect(coords[2 * i + 1]).toBeCloseTo(b * (x + 0.5) + d * (z + 0.5) - height * PREVIEW_LEVEL_HEIGHT * geo.verticalScale);
+    });
+  });
+
+  it("keeps the grid centered and at the same scale through a full orbit", () => {
+    const [w, d] = makeDoc().gridSize;
+    const size = Math.hypot(w, d) + 1;
+    for (let turn = -4; turn <= 4; turn++) {
+      const { axes, verticalScale, viewBox } = previewProjection(w, d, turn * Math.PI / 4, Math.PI / 6);
+      const [a, b, c, e] = axes;
+      const [left, top, width, height] = viewBox.split(" ").map(Number);
+      expect([width, height]).toEqual([size, size]);
+      expect(left + width / 2).toBeCloseTo((a * w + c * d) / 2);
+      expect(top + height / 2).toBeCloseTo((b * w + e * d - verticalScale) / 2);
+      expect(a * e - c * b).toBeCloseTo(0.5);
+      expect(verticalScale).toBeCloseTo(Math.cos(Math.PI / 6));
+    }
+  });
+
+  it("stops at overhead and above the horizon without flipping the board", () => {
+    const high = previewProjection(10, 6, 0, Math.PI);
+    expect(high.verticalScale).toBeCloseTo(0);
+    expect(high.axes[0]).toBeCloseTo(1);
+    expect(high.axes[3]).toBeCloseTo(1);
+    const low = previewProjection(10, 6, Math.PI, -Math.PI);
+    expect(low.axes[0]).toBeCloseTo(-1);
+    expect(low.axes[3]).toBeCloseTo(-Math.sin(Math.PI / 18));
+    expect(low.verticalScale).toBeGreaterThan(0);
+  });
+
   it("uses the board camera's screen axes without mirroring asymmetric maps", () => {
     const geo = mapPreviewGeometry(makeDoc());
     const camera = new OrthographicCamera(-1, 1, 1, -1);
