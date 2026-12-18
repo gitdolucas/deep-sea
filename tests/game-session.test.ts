@@ -195,6 +195,29 @@ describe("GameSession", () => {
     expect(session.canUseRepairSupplyCard()).toBe(false);
   });
 
+  it("charges 65 shells for Freeze on a valid cast and consumes the shared spell slot", () => {
+    const doc = combatMap();
+    doc.startingShells = 64;
+    const session = combatSession(doc);
+    session.startWaveEarly();
+    expect(session.tryCastSpell("freeze", [0, 0])).toBe(0);
+    expect(session.economy.getShells()).toBe(64);
+    session.economy.earn(100);
+    expect(session.tryCastSpell("freeze", [7, 7])).toBe(0);
+    expect(session.economy.getShells()).toBe(164);
+    expect(session.hasCastSpell()).toBe(false);
+
+    expect(session.tryCastSpell("freeze", [0, 0])).toBe(1);
+    expect(session.economy.getShells()).toBe(99);
+    expect(session.getMatchStats().shellsSpent).toBe(65);
+    expect(session.hasCastSpell()).toBe(true);
+    session.castle.applyDamage(2);
+    expect(session.tryCastSpell("citadelRepair")).toBe(0);
+    expect(session.castle.getCurrentHp()).toBe(18);
+    expect(session.economy.getShells()).toBe(99);
+    expect(combatSession(doc).hasCastSpell()).toBe(false);
+  });
+
   it("compares the two armor variants under matching fire in Armor Trial", () => {
     const session = combatSession(ARMOR_TRIAL_MAP);
     const hitsByEnemy = new Map<string, { count: number; towers: Set<string> }>();

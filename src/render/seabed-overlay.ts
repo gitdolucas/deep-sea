@@ -1,16 +1,14 @@
 import * as THREE from "three";
 import type { MapDocument } from "../game/map-types.js";
-import { worldGroundGridSpan } from "./board.js";
+import { MAP_TILE_SURFACE_Y, worldGroundGridSpan } from "./board.js";
+import { VIBRATION_TILE_SHAKE } from "./constants.js";
 
 /**
  * Water turbulence / seabed murk (world-tiled domain).
  * Based on GLSL Sandbox — David Hoskins; original water turbulence by joltz0r.
  */
 
-/** Top surface of {@link buildMapBoard} cell boxes (`CELL_BOX` height). */
-const CELL_TOP_Y = 0.055;
-
-/** Caustic layer floats this far above the cell tops (translucent “water sheet”). */
+/** Caustic layer floats this far above the highest vibrating cell top. */
 const CAUSTIC_PLANE_Y_OFFSET = 0.05;
 
 const VERT = `
@@ -125,7 +123,7 @@ export function createSeabedOverlay(doc: MapDocument): SeabedOverlayResult {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = "SeabedOverlay";
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = CELL_TOP_Y + CAUSTIC_PLANE_Y_OFFSET;
+  mesh.position.y = MAP_TILE_SURFACE_Y + VIBRATION_TILE_SHAKE.amplitude + CAUSTIC_PLANE_Y_OFFSET;
   mesh.renderOrder = 1;
 
   return { mesh, material: mat };

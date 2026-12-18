@@ -6,8 +6,8 @@ import type { MapDocument } from "../game/map-types.js";
 import type { TutorialObjective } from "../game/tutorial-objectives.js";
 import type { EnemyKill, KillShellPop } from "../game/kill-shell-pop.js";
 import { GameSession, type DefenseAction, type GameOutcome, type MatchStats } from "../game/game-session.js";
-import { AREA_SUPPLY_RADIUS_TILES, isInSupplyArea, type AreaSupplyCardId, type SupplyCardId, type SupplyCardImpact } from "../game/supply-cards.js";
-import type { CampaignSupplies, MissionShellReward } from "./campaign-supplies.js";
+import { AREA_SUPPLY_RADIUS_TILES, isInSupplyArea, type AreaSupplyCardId, type SupplyCardImpact } from "../game/supply-cards.js";
+import type { MissionShellReward } from "./campaign-supplies.js";
 import { SupplyCardsUi } from "./supply-cards-ui.js";
 import { ARMOR_BAR_RETRACT_SEC, SUPPLY_FX_COLORS, SupplyCardFx, iceSlipAngle, realignIceSlipYaw } from "./supply-card-fx.js";
 import {
@@ -78,6 +78,7 @@ import { TutorialArmorLesson } from "./tutorial-armor-lesson.js";
 import { TutorialObjectivesUi } from "./tutorial-objectives-ui.js";
 import { buildDecorationsGroup } from "./decorations.js";
 import { CartoonOutline } from "./cartoon-outline.js";
+import { ActorSeeThrough, type SeeThroughTarget } from "./actor-see-through.js";
 import type { CitadelModels } from "./citadel-models.js";
 import { createDecorationMotion, type DecorationMotion } from "./decoration-motion.js";
 import type { MapTileModels } from "./map-tile-models.js";
@@ -92,6 +93,7 @@ import {
   SHELL_EARN_POP_DURATION_SEC,
   TIDEHEART_BEAM_FX_DURATION,
   TUTORIAL_ARMOR_LESSON,
+  TUTORIAL_CITADEL_OPENING,
 } from "./constants.js";
 import { BubbleAttackFx } from "./bubble-attack-fx.js";
 import { CannonAttackFx } from "./cannon-attack-fx.js";
@@ -120,6 +122,7 @@ import { createEnemyVisual, enemyAnimationState, poseEnemyCannonDaze, poseEnemyI
 import { createPreviewEel } from "./preview-eel.js";
 import { startEnemyEntranceVisual, type EnemyEntranceVisual } from "./enemy-entrance-visual.js";
 import { SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
+import { COLOSSUS_RIM_EXIT } from "./colossus-climb.js";
 import { EnemyArmorBreakFx } from "./enemy-armor-break-fx.js";
 import { EnemyDazeFx } from "./enemy-daze-fx.js";
 import {
@@ -257,7 +260,7 @@ const COMBAT_STEP_SEC = 1 / 30;
 const MAX_COMBAT_FRAME_SEC = 0.1;
 const STONECLAW_WALL_OFFSET = SPAWN_SHAFT_RADIUS - 0.14;
 const STONECLAW_RIM_EXIT = SPAWN_SHAFT_RADIUS + 0.06;
-const STONECLAW_ROUTE_JOIN_DISTANCE = 1.5;
+const RIM_ROUTE_JOIN_DISTANCE = 1.5;
 const MODEL_FROST_GLOW = 0.36;
 const FROST_GLOW_ENEMIES = new Set<EnemyTypeKey>(["stoneclaw", "skeleton_corsair", "abyssal_captain"]);
 type SimTimeScale = (typeof SIM_TIME_SCALES)[number];
@@ -380,8 +383,9 @@ export type MissionEndNavigation = {
   };
   onResult?: (outcome: Exclude<GameOutcome, "playing">, defenseActions: readonly DefenseAction[]) => void;
   openShop?: () => void;
-  supplyCard?: { id: SupplyCardId; supplies: CampaignSupplies };
+  spellsEnabled?: boolean;
   returnToDescent?: boolean;
+  autoReturnOnVictory?: boolean;
   /** Use the same combat timestep as the campaign balance simulations. */
   fixedCombatStep?: boolean;
   /** When supplied, teach the first armor break and record the player's acknowledgment. */
@@ -417,6 +421,7 @@ export class GameApp {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly cartoonOutline = new CartoonOutline();
+  private readonly actorSeeThrough: ActorSeeThrough;
   private readonly vibrationRipples = new VibrationZoneRipples(this.scene);
   private readonly enemyTrails = new EnemyTrails(this.scene);
   private readonly enemyDaze = new EnemyDazeFx(this.scene);
@@ -444,6 +449,12 @@ export class GameApp {
   private mapBoardIntroActive = false;
   private readonly mapBoardIntroScratchA = new THREE.Vector3();
   private readonly mapBoardIntroScratchB = new THREE.Vector3();
+  private citadelOpening?: {
+    position: THREE.Vector3;
+    focus: THREE.Vector3;
+    mapZoom: number;
+    elapsed: number;
+  };
   /** Previous session outcome for one-shot lose SFX in {@link updateUiState}. */
   private lastUiOutcome: GameOutcome | null = null;
   private missionResultReported = false;
@@ -664,11 +675,14 @@ export class GameApp {
       width: number;
       height: number;
       gameplayEffects?: boolean;
+      bubbleAttackMode?: import("../game/bubble-burst.js").BubbleAttackMode;
     },
   ) {
     this.doc = doc;
     // Older promo rails are timed to immediate spawns. Gameplay captures use the authored lead-in.
-    this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined);
+    const bubbleAttackMode = captureSize?.bubbleAttackMode ??
+      (new URLSearchParams(window.location.search).get("bubbleMode") === "sweep" ? "sweep" : "spread");
+    this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined, bubbleAttackMode);
     if (this.session.tutorial && !captureSize) {
       this.tutorialUi = new TutorialObjectivesUi(
         this.session.tutorial,
@@ -745,6 +759,7 @@ export class GameApp {
     this.scene.add(this.board.root);
     this.decorationsGroup = buildDecorationsGroup(doc, mapTileModels);
     this.scene.add(this.decorationsGroup);
+    this.actorSeeThrough = new ActorSeeThrough(this.scene, () => this.seeThroughTargets(), this.cartoonOutline);
     this.cellPickEntries = this.board.cells;
 
     this.rangePreviewGroup.visible = false;
@@ -957,16 +972,13 @@ export class GameApp {
     }
 
     const supplyHost = document.getElementById("supplyCards");
-    if (supplyHost && missionEndNav?.supplyCard) {
-      const { id, supplies } = missionEndNav.supplyCard;
+    if (supplyHost && missionEndNav?.spellsEnabled) {
       this.supplyCardFx = new SupplyCardFx(this.scene, document.getElementById("damageLayer"), this.reduceMotion);
-      if (id !== "citadelRepair") {
-        const radius = AREA_SUPPLY_RADIUS_TILES;
-        this.supplyAreaPreview = makeRangeRingMesh(radius - 0.08, radius, SUPPLY_FX_COLORS[id], 0.92);
-        this.supplyAreaPreview.visible = false;
-        this.scene.add(this.supplyAreaPreview);
-      }
-      this.supplyCardsUi = new SupplyCardsUi(supplyHost, this.session, supplies, id, ac.signal, (active) => {
+      const radius = AREA_SUPPLY_RADIUS_TILES;
+      this.supplyAreaPreview = makeRangeRingMesh(radius - 0.08, radius, SUPPLY_FX_COLORS.empty, 0.92);
+      this.supplyAreaPreview.visible = false;
+      this.scene.add(this.supplyAreaPreview);
+      this.supplyCardsUi = new SupplyCardsUi(supplyHost, this.session, ac.signal, (active) => {
         if (active) {
           this.clearPlacementMode();
           this.clearSelection();
@@ -1035,8 +1047,12 @@ export class GameApp {
     for (const { root } of this.mapBoardIntroPieces) root.visible = false;
   }
 
-  start({ showMissionTip = true }: { showMissionTip?: boolean } = {}): void {
+  start({ showMissionTip = true, citadelOpening = false }: {
+    showMissionTip?: boolean;
+    citadelOpening?: boolean;
+  } = {}): void {
     if (!this.tutorialUi) document.body.appendChild(this.stats.dom);
+    if (citadelOpening && this.mapBoardIntroActive) this.beginCitadelOpening();
     this.clock.start();
     if (showMissionTip && !this.tutorialUi && this.session.availableDefenses && this.doc.description) {
       this.startGameplayTips(this.doc.description);
@@ -1073,6 +1089,7 @@ export class GameApp {
    * Stop the render loop, release WebGL and Three.js resources, and remove listeners.
    */
   dispose(): void {
+    if (this.citadelOpening) this.finishCitadelOpening();
     if (!this.captureSize) {
       this.matchResult?.close();
       this.stopGameplayTips();
@@ -1127,6 +1144,7 @@ export class GameApp {
     this.vibrationRipples.dispose();
     this.enemyTrails.dispose();
     this.enemyDaze.dispose();
+    this.actorSeeThrough.dispose();
     this.mapBoardIntroPieces = [];
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
@@ -1224,6 +1242,11 @@ export class GameApp {
     }
     const wasFullyZoomedOut = this.camera.zoom <= this.mapFullFrameZoom + 1e-5;
     const startZoom = this.recomputeMapFraming(w, h);
+    if (this.citadelOpening) {
+      this.citadelOpening.mapZoom = startZoom;
+      this.stepCitadelOpening(0);
+      return;
+    }
     if (this.tutorialArmorLesson?.stepCamera(0)) return;
     this.camera.zoom = wasFullyZoomedOut ? this.mapFullFrameZoom : startZoom;
     this.camera.updateProjectionMatrix();
@@ -1393,6 +1416,50 @@ export class GameApp {
       .copy(this.tmpCameraPivotWorld)
       .add(this.pivotToCameraOffset);
     this.camera.lookAt(this.tmpCameraPivotWorld);
+  }
+
+  private beginCitadelOpening(): void {
+    stepMapBoardIntro(this.mapBoardIntroPieces, Infinity, this.mapBoardIntroPieceEaseSec);
+    this.finishMapBoardIntro();
+
+    const { gateCamera, gateFocusHeight } = TUTORIAL_CITADEL_OPENING;
+    const citadel = this.board.citadel.root;
+    const gate = citadel.getObjectByName("GateApproach100") ?? citadel;
+    const focus = gate.getWorldPosition(new THREE.Vector3());
+    focus.y += gateFocusHeight;
+    this.citadelOpening = {
+      position: citadel.localToWorld(new THREE.Vector3(...gateCamera)),
+      focus,
+      mapZoom: this.camera.zoom,
+      elapsed: 0,
+    };
+    this.mount.inert = true;
+    this.mount.setAttribute("data-citadel-opening", "");
+    this.stepCitadelOpening(0);
+  }
+
+  private stepCitadelOpening(dt: number): void {
+    const shot = this.citadelOpening;
+    if (!shot) return;
+    const { holdSec, riseSec, frameWidth, frameHeight } = TUTORIAL_CITADEL_OPENING;
+    shot.elapsed += Math.min(dt, 0.1);
+    const blend = THREE.MathUtils.smootherstep(shot.elapsed, holdSec, holdSec + riseSec);
+    const gateZoom = Math.min(
+      (this.camera.right - this.camera.left) / frameWidth,
+      (this.camera.top - this.camera.bottom) / frameHeight,
+    );
+    this.camera.position.copy(this.orbitRestTarget).add(this.pivotToCameraOffset).lerp(shot.position, 1 - blend);
+    this.tmpCameraPivotWorld.lerpVectors(shot.focus, this.orbitRestTarget, blend);
+    this.camera.lookAt(this.tmpCameraPivotWorld);
+    this.camera.zoom = THREE.MathUtils.lerp(gateZoom, shot.mapZoom, blend);
+    this.camera.updateProjectionMatrix();
+    if (blend === 1) this.finishCitadelOpening();
+  }
+
+  private finishCitadelOpening(): void {
+    this.citadelOpening = undefined;
+    this.mount.inert = false;
+    this.mount.removeAttribute("data-citadel-opening");
   }
 
   private stepCitadelDefeatCamera(dt: number): void {
@@ -1984,9 +2051,8 @@ export class GameApp {
     if (this.tutorialArmorLesson?.active || this.mount.closest("[inert]")) return;
     if (this.tabCycleDefenseDrawer(ev)) return;
     if (ev.key === "Escape") {
-      if (this.supplyCardsUi?.areaCard) {
-        this.supplyCardsUi.cancelAim();
-      } else if (this.placementType !== null) {
+      if (this.supplyCardsUi?.dismiss()) return;
+      if (this.placementType !== null) {
         this.clearPlacementMode();
       } else if (this.defenseDrawerOpen) {
         this.closeDefenseDrawer();
@@ -2006,7 +2072,7 @@ export class GameApp {
 
   private onArmoryDefenseClick(type: DefenseTypeKey): void {
     if (this.session.getOutcome() !== "playing") return;
-    this.supplyCardsUi?.cancelAim();
+    this.supplyCardsUi?.dismiss();
     if (this.placementType === type) {
       this.clearPlacementMode();
       return;
@@ -2391,7 +2457,7 @@ export class GameApp {
 
     if (!snap || !statsHost || !mechHost || !title || !sub || !iconHost) return;
 
-    const spec = buildPlacedDefenseTooltipSpec(snap);
+    const spec = buildPlacedDefenseTooltipSpec(snap, this.session.bubbleAttackMode);
     const hasTargetPriority = usesTargetPriority(snap.type);
     title.textContent = spec.title;
     sub.textContent = `Level ${spec.level} · [${snap.position[0]}, ${snap.position[1]}] · ${snap.id}`;
@@ -2504,7 +2570,7 @@ export class GameApp {
           hintEl.classList.remove("defense-detail-drawer__upgrade-hint--short");
         }
 
-        const cmp = buildDefenseUpgradeCompare(snap);
+        const cmp = buildDefenseUpgradeCompare(snap, this.session.bubbleAttackMode);
         compareEl.replaceChildren();
         if (cmp) {
           compareEl.hidden = false;
@@ -3141,7 +3207,7 @@ export class GameApp {
       const previous = this.supplyAimCell;
       const confirm = !start.touch || (previous?.[0] === cell?.gx && previous?.[1] === cell?.gz);
       this.setSupplyAimCell(cell, start.touch);
-      if (cell && confirm) void this.supplyCardsUi.cast([cell.gx, cell.gz]);
+      if (cell && confirm) this.supplyCardsUi.cast([cell.gx, cell.gz]);
       return;
     }
 
@@ -3229,7 +3295,7 @@ export class GameApp {
   private syncTutorialGuide(): void {
     if (!this.tutorialUi) return;
     const playing = this.session.getOutcome() === "playing";
-    const visible = playing && !this.mapBoardIntroActive;
+    const visible = playing && !this.mapBoardIntroActive && !this.citadelOpening;
     const objective = this.session.tutorial?.next;
     const due = visible ? this.session.getDueTutorialObjective() : undefined;
     const tower = this.tutorialUpgradeTarget(due);
@@ -3441,7 +3507,7 @@ export class GameApp {
     }
     let armorBreakEnemyId: string | undefined;
     let simDt = 0;
-    if (this.session.getOutcome() === "playing" && !this.mapBoardIntroActive && !this.stepWaveLaunch(dt)) {
+    if (this.session.getOutcome() === "playing" && !this.mapBoardIntroActive && !this.citadelOpening && !this.stepWaveLaunch(dt)) {
       const frameDt = this.fixedCombatStep ? Math.min(dt, MAX_COMBAT_FRAME_SEC) : dt;
       const baseDt = this.defenseDrawerOpen && !this.tutorialArmorLesson?.active
         ? frameDt * DEFENSE_FOCUS_TICK_SCALE : frameDt;
@@ -3563,6 +3629,7 @@ export class GameApp {
   private frame(): void {
     this.stats.begin();
     const dt = this.clock.getDelta();
+    this.stepCitadelOpening(dt);
     this.stepScene(dt, this.camera);
     if (!this.tutorialArmorLesson?.active) this.syncTutorialGuide();
     this.updateHud();
@@ -3590,7 +3657,7 @@ export class GameApp {
     if (this.tutorialArmorLesson?.stepCamera(Math.min(dt, MAX_COMBAT_FRAME_SEC))) {
       if (this.tutorialArmorLesson.phase !== armorLessonPhase) this.syncHudSpeedControl();
       this.updateTideheartBeamFx();
-    } else if (!this.citadelDefeatShot) {
+    } else if (!this.citadelDefeatShot && !this.citadelOpening) {
       this.syncDefenseFocusCamera(dt);
       this.applyCameraFromPivot();
       this.stepMapPanRecenter(dt);
@@ -3614,7 +3681,7 @@ export class GameApp {
   private syncSpawnWavePreview(): void {
     if (!this.spawnWavePreview) return;
     const director = this.session.waveDirector;
-    const previewWave = !this.mapBoardIntroActive && this.session.getOutcome() === "playing" &&
+    const previewWave = !this.mapBoardIntroActive && !this.citadelOpening && this.session.getOutcome() === "playing" &&
       director.getPhase() !== "completed"
       ? this.session.map.getWaves()[director.getWaveIndex()]
       : undefined;
@@ -3785,6 +3852,20 @@ export class GameApp {
     return visual;
   }
 
+  private *seeThroughTargets(): Iterable<SeeThroughTarget> {
+    if (this.mapBoardIntroActive || this.citadelOpening || this.session.getOutcome() !== "playing" ||
+      (this.captureSize && !this.captureSize.gameplayEffects)) return;
+    const { citadel } = this.board;
+    if (citadel.root.visible && citadel.model) yield { root: citadel.model };
+    for (const visual of this.defenseObjects.values()) {
+      if (visual.root.visible) yield { root: visual.tower };
+    }
+    for (const visual of this.enemyObjects.values()) {
+      // The spawn shaft intentionally hides the rising character until it reaches the path.
+      if (visual.root.visible && !visual.entrance) yield { root: visual.body };
+    }
+  }
+
   private clearEnemySupplyTint(visual: EnemyVisualBuild): void {
     this.supplyCardFx?.clearTint(visual.body);
     this.supplyCardFx?.clearTint(visual.model ?? visual.spriteBillboard ?? visual.root);
@@ -3807,7 +3888,7 @@ export class GameApp {
     const liftRotation = root.quaternion.clone();
     const position = worldFromGrid(kill.gx, kill.gz, this.doc, MAP_TILE_SURFACE_Y + liftY);
     root.position.copy(position);
-    faceEnemyModel(model, kill.direction);
+    if (!live || !motion?.colossus) faceEnemyModel(model, kill.direction);
     if (armor?.visible) {
       this.enemyArmorBreakFx.shatter(root, armor, kill.enemyType, MAP_TILE_SURFACE_Y, armorBrokenByCard);
     }
@@ -3877,6 +3958,7 @@ export class GameApp {
     for (const id of [...entrances.keys(), ...enemies.keys()]) {
       const entrance = entrances.get(id);
       const e = entrance?.enemy ?? enemies.get(id)!;
+      const vibrationArmorChips = e.consumeVibrationArmorChips();
       const scriptedTravel = e.getScriptedTravel();
       const onIce = frozenGround !== undefined && isInSupplyArea(frozenGround.center, e.getGridPosition());
       const cannonElapsed = e.getCannonLiftElapsedSec();
@@ -3894,7 +3976,8 @@ export class GameApp {
       if (animation === "dying") continue;
       const frozen = animation === "frost";
       const cannonDaze = animation === "air" ? cannonElapsed : undefined;
-      const combatProgress = frozen || stunElapsed !== undefined || aimingAtEnemies
+      const isRazoreel = e.enemyType === "razoreel";
+      const combatProgress = frozen || (stunElapsed !== undefined && !isRazoreel) || aimingAtEnemies
         ? e.getPathProgress() : e.getInterpolatedPathProgress(movementAlpha);
       let vis = this.enemyObjects.get(id);
       if (!vis && e.entranceId) {
@@ -3905,9 +3988,12 @@ export class GameApp {
         }
       }
       const pathLength = vis?.pathLength ?? e.totalPathLength();
-      const stoneclawEntrance = e.enemyType === "stoneclaw" && (entrance !== undefined || e.entranceId !== undefined);
-      const rimProgress = stoneclawEntrance && pathLength > 0 ? Math.min(1, STONECLAW_RIM_EXIT / pathLength) : 0;
-      const rimBlend = 1 - THREE.MathUtils.smoothstep(combatProgress * pathLength, 0, STONECLAW_ROUTE_JOIN_DISTANCE);
+      const emerging = entrance !== undefined || e.entranceId !== undefined;
+      const stoneclawEntrance = emerging && e.enemyType === "stoneclaw";
+      const colossusEntrance = emerging && e.enemyType === "abyssal_colossus" && this.enemyModels?.abyssal_colossus?.clips?.spawn;
+      const exitDistance = stoneclawEntrance ? STONECLAW_RIM_EXIT : colossusEntrance ? COLOSSUS_RIM_EXIT : 0;
+      const rimProgress = pathLength > 0 ? Math.min(1, exitDistance / pathLength) : 0;
+      const rimBlend = 1 - THREE.MathUtils.smoothstep(combatProgress * pathLength, 0, RIM_ROUTE_JOIN_DISTANCE);
       // Continue from the lip while the combat position catches up along the first tiles.
       const progress = Math.min(1, combatProgress + rimProgress * rimBlend);
       const pos = e.getGridPosition(progress);
@@ -3961,10 +4047,10 @@ export class GameApp {
           this.doc,
           MAP_TILE_SURFACE_Y,
         ));
-        if (stoneclawEntrance) {
-          const wall = (1 - join) * THREE.MathUtils.lerp(
+        if (exitDistance > 0) {
+          const wall = (1 - join) * (stoneclawEntrance ? THREE.MathUtils.lerp(
             STONECLAW_WALL_OFFSET, STONECLAW_RIM_EXIT, THREE.MathUtils.smoothstep(fraction, 0.48, 0.88),
-          );
+          ) : exitDistance);
           vis.root.position.x += heading.dx * wall;
           vis.root.position.z += heading.dz * wall;
         }
@@ -3979,7 +4065,6 @@ export class GameApp {
         vis.entrance = undefined;
         vis.bar.group.visible = !this.captureSize;
       }
-      const isRazoreel = e.enemyType === "razoreel";
       const pathYaw = Math.atan2(heading.dx, heading.dz);
       const hadIceSlip = vis.iceSlip !== undefined || vis.iceRecoveryYaw !== undefined;
       let slipDt = 0;
@@ -4031,7 +4116,7 @@ export class GameApp {
         vis.root.position.set(w.x, w.y + e.getCannonLiftYOffset(), w.z);
       }
       if (!frozen) {
-        if (isRazoreel) {
+        if (isRazoreel || vis.motion?.colossus) {
           vis.root.rotation.set(0, 0, 0);
         } else {
           const twist = e.getCannonLiftTwistEuler();
@@ -4043,13 +4128,15 @@ export class GameApp {
       }
       const groundedDaze = animation === "slip" ? slipElapsed : animation === "stun" ? stunElapsed : undefined;
       const dazeElapsed = cannonDaze ?? groundedDaze;
-      const floatElapsed = isRazoreel ? dazeElapsed : undefined;
+      const stoneclawStun = e.enemyType === "stoneclaw" && animation === "stun";
+      const floatElapsed = isRazoreel || stoneclawStun ? dazeElapsed : undefined;
       let dazeWeight = 0;
       if (cannonDaze !== undefined) {
         if (!isRazoreel) poseEnemyCannonDaze(vis, cannonDaze, e.getCannonLiftWeight());
         dazeWeight = 1;
       } else if (playing && !frozen) {
-        dazeWeight = poseEnemyIceStun(vis, groundedDaze, pathYaw + slipAngle, simDt, !isRazoreel);
+        const stunPose = isRazoreel ? "none" : stoneclawStun ? "stoneclawFloat" : "wobble";
+        dazeWeight = poseEnemyIceStun(vis, groundedDaze, pathYaw + slipAngle, simDt, stunPose);
       }
       if (frozen || cannonDaze !== undefined || !playing) vis.iceStun = undefined;
       const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 0;
@@ -4079,7 +4166,10 @@ export class GameApp {
             const distance = scriptedTravel === undefined
               ? Math.max(0, progress - vis.pathProgress) * vis.pathLength
               : scriptedTravel - (vis.scriptedTravel ?? scriptedTravel);
-            stepEnemyModelMotion(vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, animation, floatElapsed);
+            stepEnemyModelMotion(
+              vis.motion, distance / vis.root.scale.x, slip ? slipDt : dt, animation, floatElapsed,
+              0, cannonDaze === undefined ? undefined : e.getCannonLiftWeight(),
+            );
           }
         }
         const floating = (vis.motion?.float?.blend ?? 0) > 0;
@@ -4096,6 +4186,9 @@ export class GameApp {
         const armor = floating ? vis.armor : vis.scriptedEel?.armorMesh ?? vis.armor;
         if (armor) {
           if (scriptedTravel !== undefined && e.armorHp > 0) armor.visible = true;
+          for (let hit = 0; hit < vibrationArmorChips; hit++) {
+            this.enemyArmorBreakFx.chip(vis.root, armor, e.enemyType, w.y, vis.armor?.geometry);
+          }
           if (enraged && armor.visible) {
             this.clearEnemySupplyTint(vis);
             this.enemyArmorBreakFx.shatter(
@@ -4162,6 +4255,7 @@ export class GameApp {
 
   private syncDefenses(dt: number, camera: THREE.Camera): void {
     const wanted = new Set<string>();
+    const vibrationTime = this.session.getVibrationElapsedSec();
     this.vibrationRipples.beginEmitters();
     for (const d of this.session.map.getDefenses()) {
       wanted.add(d.id);
@@ -4234,7 +4328,7 @@ export class GameApp {
         vis.tower.updateMotion(this.clock.elapsedTime, ready, selected);
       } else if (vis.tower instanceof BubbleShotgunTower) {
         const aim = this.session.getBubbleShotgunAim(d.id);
-        if (aim) vis.tower.aimAt(d.position, aim, dt);
+        if (aim) vis.tower.aimAt(d.position, aim, this.session.isBubbleBurstActive(d.id) ? Infinity : dt);
         vis.tower.updateMotion(this.clock.elapsedTime, ready);
       } else if (vis.tower instanceof CurrentCannonTower) {
         const aim = this.session.getCannonAim(d.id);
@@ -4242,7 +4336,8 @@ export class GameApp {
       } else if (vis.tower instanceof TideheartLaserTower) {
         vis.tower.updateMotion(this.clock.elapsedTime, dt, ready, selected);
       } else if (vis.tower instanceof VibrationZoneTower) {
-        vis.tower.updateMotion(this.clock.elapsedTime);
+        vis.tower.updateMotion(vibrationTime);
+        vis.bar.group.position.y = vis.tower.getCooldownBarLocalY();
       } else if (vis.tower instanceof THREE.Sprite) {
         const glow = 0.8 + 0.2 * ready;
         const g = selected ? Math.min(1, glow + 0.14) : glow;
@@ -4268,8 +4363,12 @@ export class GameApp {
       }
     }
     this.vibrationRipples.commitEmitters();
-    const gongStomp = this.vibrationRipples.update(this.clock.elapsedTime, !this.mapBoardIntroActive);
-    if (gongStomp && this.session.getOutcome() === "playing") this.playBattleSfx("vibration-zone-pulse");
+    const gongStrike = this.vibrationRipples.update(
+      vibrationTime, !this.mapBoardIntroActive && this.session.getOutcome() === "playing", this.reduceMotion ? undefined : this.board,
+    );
+    if (gongStrike && this.session.getOutcome() === "playing") {
+      this.playBattleSfx("vibration-zone-pulse", 0, gongStrike === "echo" ? 1.25 : 1);
+    }
     for (const [id, vis] of [...this.defenseObjects]) {
       if (!wanted.has(id)) {
         this.disposeTideheartVolley(id);
@@ -4308,8 +4407,8 @@ export class GameApp {
     if (!selectedFound) this.defenseCellUi.hideActions();
   }
 
-  private playBattleSfx(id: CombatSfxId, delaySeconds = 0): boolean {
-    return !this.captureSize && playCombatSfx(id, delaySeconds);
+  private playBattleSfx(id: CombatSfxId, delaySeconds = 0, gainMultiplier = 1): boolean {
+    return !this.captureSize && playCombatSfx(id, delaySeconds, gainMultiplier);
   }
 
   private syncBubbleAttackFx(): void {
@@ -4322,7 +4421,17 @@ export class GameApp {
       const tower = this.defenseObjects.get(event.defenseId)?.tower;
       if (tower instanceof BubbleShotgunTower) {
         const muzzle = tower.attack(now, event.from, event.to);
-        (shots ??= new Map()).set(event.seed, { ...muzzle, index: 0 });
+        (shots ??= new Map()).set(event.seed, { ...muzzle, spread: event.singleProjectile ? [] : muzzle.spread, index: 0 });
+      }
+    }
+    // Recoil events sample the heading at launch. Restore the current simulated
+    // heading when another combat step has already rotated the turret.
+    if (this.session.bubbleAttackMode === "sweep") {
+      for (const d of this.session.map.getDefenses()) {
+        if (!this.session.isBubbleBurstActive(d.id)) continue;
+        const tower = this.defenseObjects.get(d.id)?.tower;
+        const aim = this.session.getBubbleShotgunAim(d.id);
+        if (tower instanceof BubbleShotgunTower && aim) tower.aimAt(d.position, aim);
       }
     }
     const projs = this.session.getBubbleProjectiles();
@@ -4825,6 +4934,13 @@ export class GameApp {
     if (out === "win" && this.enemyDeaths.length > 0) return;
     if (out === "lose" && this.board.citadel.isFinalCollapsePlaying()) {
       if (!awaitingShatter) this.lastUiOutcome = out;
+      return;
+    }
+    const nav = this.missionEndNav;
+    if (out === "win" && nav?.autoReturnOnVictory) {
+      queueMicrotask(() => {
+        if (!this.abortController.signal.aborted) nav.menu();
+      });
       return;
     }
     this.showMatchResult(out, tutorialFailed);

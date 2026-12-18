@@ -7,6 +7,7 @@ import {
 import type { EnemyController } from "./enemy-controller.js";
 import type { DefenseSnapshot } from "./types.js";
 import { tileDistanceSq } from "./spatial.js";
+import { vibrationElevationInRange } from "./vibration-pulses.js";
 
 /**
  * Resets per-enemy aura fields, then applies vibration + ink from all defenses.
@@ -29,7 +30,7 @@ export function applyAurasFromDefenses(
       const isL3 = d.level === 3;
       for (const e of enemies.values()) {
         if (!e.isAlive()) continue;
-        if (tileDistanceSq(d.position, e.getGridPosition()) <= rSq) {
+        if (vibrationElevationInRange(d.elevation, e.elevation) && tileDistanceSq(d.position, e.getGridPosition()) <= rSq) {
           e.applyVibrationAura(slow, isL3);
         }
       }

@@ -61,6 +61,7 @@ const spriteOutlineFragment = /* glsl */ `
 
 /** Adds a black outline to gameplay models and their sprite alternatives. */
 export class CartoonOutline {
+  private readonly outlinedMeshes = new WeakSet<THREE.Mesh>();
   private readonly viewportSize = new THREE.Vector2();
   private readonly viewportHeight = { value: 1 };
   private readonly hull = new THREE.ShaderMaterial({
@@ -116,22 +117,55 @@ export class CartoonOutline {
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         if (!materials.some(hasSolidDepth)) return;
         prepareOutlineNormals(object.geometry);
+        this.outlinedMeshes.add(object);
         // Redraw the same geometry so transforms, skinning and depth match the original.
         object.onAfterRender = (renderer, scene, camera, geometry, material, group) => {
-          if (!hasSolidDepth(material)) return;
           // Three passes a geometry draw group here, although the callback type declares Object3D.Group.
-          const drawGroup = group as unknown as THREE.GeometryGroup;
-          const shaft = material.userData.spawnShaft as THREE.Vector4 | undefined;
-          const hull = shaft ? this.spawnHull : this.hull;
-          if (shaft) {
-            this.shaft.copy(shaft);
-            hull.uniformsNeedUpdate = true;
-          }
-          hull.clippingPlanes = material.clippingPlanes;
-          renderer.renderBufferDirect(camera, scene, geometry, hull, object, drawGroup);
+          this.drawHull(renderer, scene, camera, object, material, group as unknown as THREE.GeometryGroup);
         };
       }
     });
+  }
+
+  /** Redraw this mesh's original cartoon hull into the current color/depth target. */
+  drawHull(
+    renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera,
+    object: THREE.Mesh, material: THREE.Material, group: THREE.GeometryGroup | null,
+  ): void {
+    if (!this.outlinedMeshes.has(object) || !hasSolidDepth(material)) return;
+    renderer.renderBufferDirect(camera, scene, object.geometry, this.hullFor(material), object, group!);
+  }
+
+  /** Include visible outline pixels in the actor's stencil mask, preserving its own black hull. */
+  maskVisibleHull(
+    renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera,
+    object: THREE.Mesh, material: THREE.Material, group: THREE.GeometryGroup | null, ref: number,
+  ): void {
+    if (!this.outlinedMeshes.has(object) || !hasSolidDepth(material)) return;
+    const hull = this.hullFor(material);
+    try {
+      Object.assign(hull, {
+        colorWrite: false, depthWrite: false, stencilWrite: true,
+        stencilRef: ref, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
+      });
+      renderer.renderBufferDirect(camera, scene, object.geometry, hull, object, group!);
+    } finally {
+      Object.assign(hull, {
+        colorWrite: true, depthWrite: true, stencilWrite: false,
+        stencilRef: 0, stencilZPass: THREE.KeepStencilOp,
+      });
+    }
+  }
+
+  private hullFor(material: THREE.Material): THREE.ShaderMaterial {
+    const shaft = material.userData.spawnShaft as THREE.Vector4 | undefined;
+    const hull = shaft ? this.spawnHull : this.hull;
+    if (shaft) {
+      this.shaft.copy(shaft);
+      hull.uniformsNeedUpdate = true;
+    }
+    hull.clippingPlanes = material.clippingPlanes;
+    return hull;
   }
 
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {
@@ -180,6 +214,5 @@ export class CartoonOutline {
 }
 
 function hasSolidDepth(material: THREE.Material): boolean {
-  // The board intro leaves transparent enabled after the Citadel reaches full opacity.
   return material.opacity >= 1 && material.alphaTest === 0 && material.depthWrite;
 }

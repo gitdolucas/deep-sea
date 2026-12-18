@@ -8,6 +8,20 @@ export const VIBRATION_DOT_DAMAGE_PER_TICK = 2;
 export const VIBRATION_DOT_TICK = 0.5;
 export const VIBRATION_DOT_LINGER_SEC = 1;
 
+/** One gong strike sends two expanding waves, followed by a long recovery. */
+export const VIBRATION_PULSE = {
+  cycleSec: 5,
+  stompSec: 36 / 30,
+  travelSec: 0.96,
+  echoDelaySec: 0.72,
+  startRadius: 0.53,
+  contactMargin: 0.32,
+  verticalReach: 1,
+} as const;
+
+/** Breakable armor HP removed by each wave contact. */
+export const VIBRATION_ARMOR_DAMAGE: Readonly<Record<DefenseLevel, number>> = { 1: 4, 2: 6, 3: 8 };
+
 export const TIDEHEART_HITS_PER_DAMAGE_STACK = 5;
 export const TIDEHEART_DAMAGE_BONUS_PER_STACK = 0.005;
 
@@ -28,6 +42,13 @@ export const DIRECT_DAMAGE: Record<DefenseTypeKey, Record<DefenseLevel, number>>
     arc_spine: { 1: 12, 2: 15, 3: 18 },
   };
 
+/** Ten-shot experimental burst: same unmitigated direct damage per cycle as the spread volley. */
+export const BUBBLE_BURST_DIRECT_DAMAGE: Readonly<Record<DefenseLevel, number>> = {
+  1: 7.5,
+  2: 15,
+  3: 24.5,
+};
+
 /** Bubble L3 extra splash damage (docs/combat.md §4). */
 export const BUBBLE_SPLASH_L3 = 15;
 
@@ -39,7 +60,7 @@ export const FIRE_COOLDOWN_SEC: Record<DefenseTypeKey, Record<DefenseLevel, numb
   {
     tideheart_laser: { 1: 0.1, 2: 0.1, 3: 0.08 },
     bubble_shotgun: BUBBLE_SHOTGUN_COOLDOWN_SEC,
-    vibration_zone: { 1: 0.5, 2: 0.5, 3: VIBRATION_DOT_TICK },
+    vibration_zone: { 1: VIBRATION_PULSE.cycleSec, 2: VIBRATION_PULSE.cycleSec, 3: VIBRATION_PULSE.cycleSec },
     current_cannon: {
       1: BUBBLE_SHOTGUN_COOLDOWN_SEC[1] * CANNON_COOLDOWN_MULTIPLIER,
       2: BUBBLE_SHOTGUN_COOLDOWN_SEC[2] * CANNON_COOLDOWN_MULTIPLIER,

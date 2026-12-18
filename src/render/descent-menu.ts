@@ -1,5 +1,4 @@
 import type { MapDocument } from "../game/map-types.js";
-import { SUPPLY_CARD_IDS, SUPPLY_CARDS, type SupplyCardId } from "../game/supply-cards.js";
 import type { EnemyStatRange } from "../game/enemy-variant-counts.js";
 import type { LevelEntry } from "./levels.js";
 import { loadClearedMissions } from "./campaign-progress.js";
@@ -41,8 +40,7 @@ export interface DescentMenuOptions {
   zones?: number;
   prerequisite?: { href: string; label: string; message: string };
   /** Prepare the mission behind the cloud. Resolve `true` once it can be revealed. */
-  onDive: (doc: MapDocument, card?: SupplyCardId) => Promise<boolean>;
-  getOwnedCards?: () => ReadonlyMap<string, number> | undefined;
+  onDive: (doc: MapDocument) => Promise<boolean>;
   /** Start the board intro on the first visible frame of the reveal. */
   onReveal?: () => void;
   /** Called after the menu finished dissolving and is hidden. */
@@ -212,7 +210,6 @@ export class DescentMenu {
   private readonly sequential: boolean;
   private readonly prerequisite?: DescentMenuOptions["prerequisite"];
   private readonly onDive: DescentMenuOptions["onDive"];
-  private readonly getOwnedCards?: DescentMenuOptions["getOwnedCards"];
   private readonly onReveal?: () => void;
   private readonly onHidden?: () => void;
 
@@ -242,7 +239,6 @@ export class DescentMenu {
   private readonly skipLink = document.querySelector<HTMLElement>("#skipToContent");
   private readonly btnDive: HTMLButtonElement;
   private readonly btnQuick: HTMLButtonElement;
-  private readonly supplyCard: HTMLSelectElement;
 
   private readonly nodeItems: HTMLDivElement[] = [];
   private readonly nodeButtons: HTMLButtonElement[] = [];
@@ -271,7 +267,6 @@ export class DescentMenu {
     this.sequential = opts.sequential;
     this.prerequisite = opts.prerequisite;
     this.onDive = opts.onDive;
-    this.getOwnedCards = opts.getOwnedCards;
     this.onReveal = opts.onReveal;
     this.onHidden = opts.onHidden;
     this.depths = missionDepths(this.levels.length, opts.zones);
@@ -304,7 +299,6 @@ export class DescentMenu {
     this.zoneLabel = q("#descentZone");
     this.btnDive = q("#btnPlay");
     this.btnQuick = q("#btnQuickDive");
-    this.supplyCard = q("#descentSupplyCard");
 
     this.buildTrail();
     this.buildCloud();
@@ -347,14 +341,6 @@ export class DescentMenu {
 
   isVisible(): boolean {
     return this.root.classList.contains("visible");
-  }
-
-  openMission(id: string): void {
-    const index = this.levels.findIndex((level) => level.id === id);
-    if (index < 0) return;
-    this.finishPresentation();
-    this.scrollToMission(index);
-    void this.open(index, this.nodeButtons[index]!);
   }
 
   present(wonIndex = -1, animate = true): void {
@@ -531,7 +517,6 @@ export class DescentMenu {
       void this.open(index, this.btnQuick);
     });
     this.btnDive.addEventListener("click", () => void this.dive());
-    this.supplyCard.addEventListener("change", () => this.updateSupplyCardEffect());
     this.root.querySelector("#descentBriefClose")?.addEventListener("click", () => this.closeBrief());
     this.root.querySelector("#descentBriefBack")?.addEventListener("click", () => this.closeBrief());
     this.root.addEventListener("keydown", (ev) => {
@@ -892,15 +877,6 @@ export class DescentMenu {
       stat("Citadel HP", String(info.citadelHp)),
     );
 
-    const inventory = this.getOwnedCards?.();
-    const options = SUPPLY_CARD_IDS.flatMap((id) => {
-      const count = inventory?.get(id) ?? 0;
-      return count > 0 ? [new Option(`${SUPPLY_CARDS[id].name} · ${count} owned`, id)] : [];
-    });
-    this.supplyCard.replaceChildren(new Option("No card", ""), ...options);
-    this.supplyCard.closest<HTMLElement>("#descentSupplyCardField")!.hidden = options.length === 0;
-    this.updateSupplyCardEffect();
-
     const threats = this.brief.querySelector("#descentBriefThreats");
     threats?.replaceChildren(
       ...info.threats.map((t) => {
@@ -970,15 +946,6 @@ export class DescentMenu {
     this.layoutPuffs("bloom");
     this.placeLens(w / 2, h / 2, Math.min(360, Math.min(w, h) * 0.42), 1);
     this.later(CLOUD_TO_BRIEF_MS, () => this.showBrief());
-  }
-
-  private selectedSupplyCard(): SupplyCardId | undefined {
-    return SUPPLY_CARD_IDS.find((id) => id === this.supplyCard.value);
-  }
-
-  private updateSupplyCardEffect(): void {
-    const card = this.selectedSupplyCard();
-    this.brief.querySelector("#descentSupplyEffect")!.textContent = card ? SUPPLY_CARDS[card].description : "Choose one card for this mission.";
   }
 
   private showBrief(): void {
@@ -1053,7 +1020,7 @@ export class DescentMenu {
 
     let started = false;
     try {
-      started = await this.onDive(level.document, this.selectedSupplyCard());
+      started = await this.onDive(level.document);
     } catch (err) {
       console.error(err);
     }

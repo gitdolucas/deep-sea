@@ -34,6 +34,8 @@ export interface DefenseSnapshot {
   id: string;
   type: DefenseTypeKey;
   position: GridPos;
+  /** Logical terrain floor index. Flat maps default to zero. */
+  elevation?: number;
   level: DefenseLevel;
   targetMode: TargetMode;
 }
@@ -46,6 +48,8 @@ export interface EnemyInstanceInput {
   pathId: string;
   waypoints: readonly GridPos[];
   pathProgress: number;
+  /** Logical terrain floor index, excluding temporary airborne effects. */
+  elevation?: number;
   hp: number;
   maxHp: number;
   maxArmorHp?: number;

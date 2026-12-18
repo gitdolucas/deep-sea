@@ -9,6 +9,7 @@ import {
   type EnemyModels,
 } from "./enemy-models.js";
 import { applyEnemyVariantSkin, recolorEnemyTexture } from "./enemy-variant-skins.js";
+import { stoneclawStunTuning } from "./stoneclaw-stun-tuning.js";
 import type { EntitySpriteAtlas } from "./entity-sprite-atlas.js";
 import {
   configurePixelArtTexture,
@@ -30,6 +31,8 @@ import {
   worldSizeForRazoreelFrame,
 } from "./razoreel-sprite-textures.js";
 
+type EnemyStunPose = "wobble" | "none" | "stoneclawFloat";
+
 export interface EnemyVisualBuild {
   root: THREE.Group;
   /** Carries the silhouette and its armor independently of the path anchor. */
@@ -43,7 +46,7 @@ export interface EnemyVisualBuild {
   armor?: THREE.SkinnedMesh;
   /** Fallback billboard faces the camera automatically. */
   spriteBillboard?: THREE.Sprite;
-  iceStun?: { elapsedSec: number; recoverySec?: number };
+  iceStun?: { elapsedSec: number; recoverySec?: number; pose: EnemyStunPose };
 }
 
 type EnemyAnimationState = "spawning" | "dying" | "frost" | EnemyLocomotion;
@@ -83,6 +86,7 @@ export function poseEnemyFloat(visual: EnemyVisualBuild, type: EnemyTypeKey, sec
 
 /** Rock the silhouette around its center while the model animates in the air. */
 export function poseEnemyCannonDaze(visual: EnemyVisualBuild, elapsedSec: number, liftWeight: number): void {
+  if (visual.motion?.colossus) return;
   const phase = elapsedSec * CANNON_DAZE_WOBBLE_RAD_PER_SEC + visual.root.id * ENEMY_FLOAT.phaseStep;
   const roll = .48 * Math.sin(phase) * liftWeight;
   const pitch = .24 * Math.cos(phase - .3) * liftWeight;
@@ -97,12 +101,13 @@ export function poseEnemyCannonDaze(visual: EnemyVisualBuild, elapsedSec: number
 
 /** Layer a stagger over the body during a slide or stun. */
 export function poseEnemyIceStun(
-  visual: EnemyVisualBuild, elapsedSec: number | undefined, yaw: number, simDt: number, wobble = true,
+  visual: EnemyVisualBuild, elapsedSec: number | undefined, yaw: number, simDt: number, pose: EnemyStunPose = "wobble",
 ): number {
   if (elapsedSec !== undefined) {
-    const stun = visual.iceStun ??= { elapsedSec };
+    const stun = visual.iceStun ??= { elapsedSec, pose };
     stun.elapsedSec = elapsedSec;
     stun.recoverySec = undefined;
+    stun.pose = pose;
   }
   const stun = visual.iceStun;
   if (!stun) return 0;
@@ -117,7 +122,24 @@ export function poseEnemyIceStun(
   const recovery = stun.recoverySec ?? 0;
   const weight = THREE.MathUtils.smoothstep(stun.elapsedSec, 0, ICE_STUN_BLEND_IN_SEC) *
     (1 - THREE.MathUtils.smoothstep(recovery, 0, ICE_STUN_RECOVERY_SEC));
-  if (!wobble) return weight;
+  if (stun.pose === "none" || visual.motion?.colossus) return weight;
+  if (stun.pose === "stoneclawFloat") {
+    const tuning = stoneclawStunTuning;
+    const time = stun.elapsedSec + recovery;
+    const driftPhase = time * tuning.lateralHz * 2 * Math.PI;
+    const shakePhase = time * tuning.shakeHz * 2 * Math.PI;
+    const sideways = Math.sin(driftPhase) * tuning.lateralTiles * weight;
+    visual.body.position.x += Math.cos(yaw) * sideways;
+    visual.body.position.z -= Math.sin(yaw) * sideways;
+    const lift = tuning.liftTiles + Math.sin(time * tuning.bobHz * 2 * Math.PI) * tuning.bobTiles;
+    visual.body.position.y += Math.max(0, lift) * weight;
+    const pitch = Math.sin(shakePhase) * THREE.MathUtils.degToRad(tuning.pitchDegrees) * weight;
+    const roll = Math.cos(shakePhase) * THREE.MathUtils.degToRad(tuning.rollDegrees) * weight;
+    visual.body.rotation.x += Math.cos(yaw) * pitch + Math.sin(yaw) * roll;
+    visual.body.rotation.z += Math.cos(yaw) * roll - Math.sin(yaw) * pitch;
+    if (visual.spriteBillboard) visual.spriteBillboard.material.rotation += roll;
+    return weight;
+  }
 
   const phase = stun.elapsedSec * ICE_STUN_WOBBLE_RAD_PER_SEC;
   const pitch = -0.20 + 0.12 * Math.sin(phase * 2);
@@ -239,6 +261,7 @@ export function createEnemyVisual(
   enemyModels?: EnemyModels,
   armored = false,
   variant: EnemyVariantKey = "standard",
+  preserveArmorPalette = false,
 ): EnemyVisualBuild {
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -250,7 +273,7 @@ export function createEnemyVisual(
   const asset = enemyModels?.[enemyType];
   if (asset) {
     const instance = createEnemyModel(asset, armored);
-    if (skin || armored) applyEnemyVariantSkin(instance.model, enemyType, skin);
+    if (skin || armored) applyEnemyVariantSkin(instance.model, enemyType, skin, preserveArmorPalette);
     body.add(instance.model);
     const head = ENEMY_DAZE_FX.enemy[enemyType];
     const joint = instance.model.getObjectByName(head.joint);

@@ -21,6 +21,8 @@ export interface BubbleColumnFxEvent {
   axis: BubbleColumnFxAxisMode;
   /** L3 splash styling on impact presets. */
   splash: boolean;
+  /** A sequential shot uses only the central nozzle, even at L3. */
+  singleProjectile?: boolean;
   durationScale?: number;
   intensity?: number;
 }

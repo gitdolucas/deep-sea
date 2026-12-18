@@ -3,7 +3,6 @@ import { ARMOR_TRIAL_MAP } from "../game/armor-trial-map.js";
 import { CRACA_DEMO_MAP } from "../game/craca-demo-map.js";
 import { validateMapDocument } from "../game/map-validation.js";
 import type { MapDocument } from "../game/map-types.js";
-import { SUPPLY_CARD_IDS, type SupplyCardId } from "../game/supply-cards.js";
 import { GameApp, type MissionEndNavigation } from "./GameApp.js";
 import { loadSceneAssets } from "./scene-assets.js";
 import { CAMPAIGNS, NIGHTMARE_LEVELS, campaignForDifficulty } from "./levels.js";
@@ -21,7 +20,6 @@ import { loadLocalMap, loadMapPlaytest, submitMapPlaytestVictory } from "./map-b
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
 import { shouldMountCannonDnaHelixLeva } from "./cannon-dna-helix-tuning.js";
 import { shouldMountInkVeilLeva } from "./ink-veil-tuning.js";
-import { mountLoreIntro } from "./lore-intro.js";
 import "./match-result.css";
 
 if (shouldMountInkVeilLeva()) {
@@ -215,8 +213,7 @@ const descent = mainMenu
       sequential: tutorial || selectedCampaign.sequential,
       zones: tutorial ? 1 : selectedCampaign.zones,
       prerequisite,
-      onDive: (doc, card) => startMission(doc, { campaign: true, keepMenu: true, card }),
-      getOwnedCards: tutorial ? undefined : () => supplies.getSnapshot()?.cards,
+      onDive: (doc) => startMission(doc, { campaign: true, keepMenu: true }),
       onReveal: () => app?.start({ showMissionTip: tutorial }),
       onHidden: () => {
         if (gameScreen) gameScreen.inert = false;
@@ -228,7 +225,7 @@ const descent = mainMenu
 
 syncSkipLinkTarget();
 
-function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: SupplyCardId): MissionEndNavigation {
+function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, autoReturnOnVictory = false): MissionEndNavigation {
   const doc = activeMissionDoc;
   if (!doc) {
     return {
@@ -243,13 +240,7 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: 
   const hasNext = idx >= 0 && idx < levels.length - 1;
   const playtestId = builder?.playtestId;
   return {
-    retry: () => {
-      const inventory = supplies.getSnapshot()?.cards;
-      if (campaign && !tutorial && descent && SUPPLY_CARD_IDS.some((id) => (inventory?.get(id) ?? 0) > 0)) {
-        showMainMenu();
-        descent.openMission(doc.id);
-      } else void startMission(doc, { campaign, builder });
-    },
+    retry: () => void startMission(doc, { campaign, builder, autoReturnOnVictory }),
     nextMap: () => {
       if (!gameMount || idx < 0) return;
       const next = levels[idx + 1];
@@ -274,8 +265,9 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: 
       };
     } : undefined,
     openShop: campaign && shop ? () => showMainMenu(true) : undefined,
-    supplyCard: campaign && !tutorial && card ? { id: card, supplies } : undefined,
+    spellsEnabled: campaign && !tutorial,
     returnToDescent: campaign,
+    autoReturnOnVictory,
     fixedCombatStep: campaign || Boolean(builder),
     onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialArmorLesson()
       ? markTutorialArmorLessonSeen
@@ -307,6 +299,7 @@ function showMainMenu(openShop = false): void {
   activeMissionDoc = null;
   activeBuilderMission = undefined;
   gameScreen?.removeAttribute("data-active-map");
+  gameScreen?.removeAttribute("data-loading-tutorial");
   gameScreen?.setAttribute("hidden", "");
   if (gameScreen) gameScreen.inert = false;
   cracaDemoControls?.setAttribute("hidden", "");
@@ -335,7 +328,13 @@ function showQuitDialog(): void {
  */
 async function startMission(
   doc: MapDocument,
-  opts: { keepMenu?: boolean; campaign?: boolean; builder?: BuilderMission; card?: SupplyCardId } = {},
+  opts: {
+    keepMenu?: boolean;
+    campaign?: boolean;
+    builder?: BuilderMission;
+    citadelOpening?: boolean;
+    autoReturnOnVictory?: boolean;
+  } = {},
 ): Promise<boolean> {
   if (!gameMount || (opts.campaign && prerequisite)) return false;
   const campaignMission = opts.campaign && !tutorial;
@@ -353,6 +352,7 @@ async function startMission(
   }
   gameScreen?.removeAttribute("hidden");
   gameScreen?.setAttribute("data-active-map", doc.id);
+  gameScreen?.toggleAttribute("data-loading-tutorial", opts.citadelOpening === true);
   if (gameScreen) gameScreen.inert = Boolean(opts.keepMenu);
   cracaDemoControls?.toggleAttribute("hidden", Boolean(opts.builder) || doc.id !== CRACA_DEMO_MAP.id);
   syncSkipLinkTarget();
@@ -362,10 +362,14 @@ async function startMission(
     const assets = await loadSceneAssets(doc.waves, [], playableDoc.decorations);
     if (request !== missionRequest) return false;
     const mission = new GameApp(playableDoc, gameMount,
-      buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.card), ...assets);
+      buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.autoReturnOnVictory), ...assets);
     app = mission;
     if (opts.keepMenu) await mission.prepareReveal();
-    else mission.start({ showMissionTip: !campaignMission });
+    else {
+      mission.start({ showMissionTip: !campaignMission, citadelOpening: opts.citadelOpening });
+      gameScreen?.removeAttribute("data-loading-tutorial");
+      if (opts.citadelOpening) gameScreen?.focus({ preventScroll: true });
+    }
     return request === missionRequest;
   } catch (error) {
     if (request !== missionRequest) return false;
@@ -437,4 +441,9 @@ if (!tutorial) {
   }
 }
 
-if (mainMenu && !mountLoreIntro(mainMenu, () => descent?.present())) descent?.present();
+const firstTutorial = TUTORIAL_LEVELS[0];
+if (tutorial && !standalone && params.get("start") === "1" && firstTutorial && !clearedAtLoad.has(firstTutorial.id)) {
+  void startMission(firstTutorial.document, { campaign: true, citadelOpening: true, autoReturnOnVictory: true });
+} else {
+  descent?.present();
+}

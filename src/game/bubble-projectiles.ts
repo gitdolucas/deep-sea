@@ -1,4 +1,5 @@
 import {
+  BUBBLE_BURST_DIRECT_DAMAGE,
   BUBBLE_PROJECTILE_SPEED,
   BUBBLE_SPLASH_L3,
   DIRECT_DAMAGE,
@@ -40,6 +41,8 @@ export type BubbleProjectileState = {
   vgx: number;
   vgz: number;
   directDamage: number;
+  /** Experimental burst preserves fractional direct damage instead of flooring each hit. */
+  directDamagePrecision?: "floor" | "exact";
   splash: number;
   traveled: number;
   maxTravel: number;
@@ -71,29 +74,52 @@ export function spawnBubbleVolley(
   const ux = dx / len;
   const uz = dz / len;
   const spreads = spreadAnglesForLevel(level);
-  const dmg = DIRECT_DAMAGE.bubble_shotgun[level];
-  const splash = level === 3 ? BUBBLE_SPLASH_L3 : 0;
-  const maxTravel = attackRangeTiles("bubble_shotgun", level);
   const guardedRazoreels = new WeakSet<EnemyController>();
   return spreads.map((s) => {
     const cos = Math.cos(s);
     const sin = Math.sin(s);
-    const rx = ux * cos - uz * sin;
-    const rz = ux * sin + uz * cos;
-    return {
-      volleyId,
-      guardedRazoreels,
-      origin: towerPos,
-      gx: towerPos[0],
-      gz: towerPos[1],
-      vgx: rx,
-      vgz: rz,
-      directDamage: dmg,
-      splash,
-      traveled: 0,
-      maxTravel,
-    };
+    return createBubble(towerPos, ux * cos - uz * sin, ux * sin + uz * cos, level, volleyId, guardedRazoreels);
   });
+}
+
+/** One straight burst bubble, with its own balanced direct damage and unchanged flight/splash. */
+export function spawnBubbleShot(
+  towerPos: GridPos,
+  aim: GridPos,
+  level: DefenseLevel,
+  volleyId: number,
+  guardedRazoreels: WeakSet<EnemyController>,
+): BubbleProjectileState {
+  const dx = aim[0] - towerPos[0];
+  const dz = aim[1] - towerPos[1];
+  const len = Math.hypot(dx, dz) || 1;
+  const bubble = createBubble(towerPos, dx / len, dz / len, level, volleyId, guardedRazoreels);
+  bubble.directDamage = BUBBLE_BURST_DIRECT_DAMAGE[level];
+  bubble.directDamagePrecision = "exact";
+  return bubble;
+}
+
+function createBubble(
+  origin: GridPos,
+  vgx: number,
+  vgz: number,
+  level: DefenseLevel,
+  volleyId: number | undefined,
+  guardedRazoreels: WeakSet<EnemyController>,
+): BubbleProjectileState {
+  return {
+    volleyId,
+    guardedRazoreels,
+    origin,
+    gx: origin[0],
+    gz: origin[1],
+    vgx,
+    vgz,
+    directDamage: DIRECT_DAMAGE.bubble_shotgun[level],
+    splash: level === 3 ? BUBBLE_SPLASH_L3 : 0,
+    traveled: 0,
+    maxTravel: attackRangeTiles("bubble_shotgun", level),
+  };
 }
 
 function collectKills(
@@ -161,7 +187,7 @@ export function tickBubbleProjectiles(
           // A Razoreel's plates absorb the rest of a burst that struck intact armor,
           // even if the leading bubble broke through.
           if (e.enemyType === "razoreel" && e.armorHp > 0) p.guardedRazoreels.add(e);
-          e.applyDamage(damageAfterArmorEffective(e, p.directDamage));
+          e.applyDamage(damageAfterArmorEffective(e, p.directDamage, p.directDamagePrecision));
         }
         if (p.splash > 0) {
           for (const o of enemies.values()) {

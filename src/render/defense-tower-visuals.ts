@@ -63,7 +63,7 @@ export function createDefenseTowerMesh(
     tower.position.y = MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y;
     tower.userData.kind = "defense_tower";
     tower.userData.defenseId = defenseId;
-    tower.userData.cooldownBarLocalY = tower.position.y + vibrationModel.height + 0.08;
+    tower.userData.cooldownBarLocalY = tower.getCooldownBarLocalY();
     return tower;
   }
 

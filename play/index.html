@@ -4131,10 +4131,6 @@
         pointer-events: auto;
       }
 
-      #btnReplayLore {
-        white-space: nowrap;
-      }
-
       #descentProgress {
         align-self: center;
         text-align: right;
@@ -4882,8 +4878,7 @@
         .descent__topbar-end {
           gap: 6px;
         }
-        .descent__map-builder,
-        #btnReplayLore {
+        .descent__map-builder {
           padding-inline: 8px;
         }
         .descent__where,
@@ -5034,6 +5029,25 @@
 
       #gameScreen[hidden] {
         display: none !important;
+      }
+
+      #tutorialLoading {
+        display: none;
+      }
+
+      #gameScreen[data-loading-tutorial] #tutorialLoading {
+        display: grid;
+        place-items: center;
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        margin: 0;
+        background: #060c17;
+      }
+
+      #gameScreen[data-loading-tutorial] #gameHud,
+      #gameMount[data-citadel-opening] ~ #gameHud {
+        visibility: hidden;
       }
 
       #gameMount {
@@ -5392,6 +5406,7 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="/src/render/play-glass.css" />
   </head>
   <body>
     <svg aria-hidden="true" focusable="false" width="0" height="0" style="position: absolute">
@@ -5473,9 +5488,6 @@
               <span class="campaign-shell-icon" aria-hidden="true"></span>
               <span>Shop</span>
               <span id="campaignShopMenuBalance" class="campaign-shop-trigger__balance">0</span>
-            </button>
-            <button type="button" id="btnReplayLore" class="descent__lore-replay" aria-haspopup="dialog" hidden>
-              Replay intro
             </button>
           </div>
         </div>
@@ -5571,11 +5583,6 @@
             <p class="descent__brief-desc" id="descentBriefDesc"></p>
             <ul class="descent__chips" id="descentBriefChips" aria-label="Conditions"></ul>
             <dl class="descent__stats" id="descentBriefStats"></dl>
-            <div class="descent-supply-card" id="descentSupplyCardField" hidden>
-              <label for="descentSupplyCard">Supply card</label>
-              <select id="descentSupplyCard" aria-describedby="descentSupplyEffect"></select>
-              <p id="descentSupplyEffect"></p>
-            </div>
             <div class="descent__threats-block">
               <p class="descent__eyebrow" id="descentThreatsLabel">Enemy variants</p>
               <ul class="descent__threats" id="descentBriefThreats" role="list" aria-labelledby="descentThreatsLabel"></ul>
@@ -5606,7 +5613,7 @@
           </dl>
         </header>
         <div class="campaign-shop__body">
-          <p id="campaignShopDescription" class="campaign-shop__intro">Use shells saved from your runs to buy single-use cards.</p>
+          <p id="campaignShopDescription" class="campaign-shop__intro">Cast one spell per campaign mission after the tutorial. Pay with shells from that mission when you cast.</p>
           <div id="campaignShopCards" class="campaign-shop__catalog"></div>
           <template id="campaignShopCardTemplate">
             <article class="campaign-shop__card">
@@ -5618,13 +5625,10 @@
               <div>
                 <h3></h3>
                 <p data-card-effect></p>
-                <p class="campaign-shop__card-stock">Single use <span aria-hidden="true">·</span> <span data-card-owned></span></p>
+                <p class="campaign-shop__card-price" data-cast-price></p>
               </div>
-              <button type="button" class="campaign-shop__buy"></button>
             </article>
           </template>
-          <p id="campaignShopHint" class="campaign-shop__hint"></p>
-          <p id="campaignShopStatus" class="campaign-shop__status" role="status"></p>
           <p class="campaign-shop__rule">Win to save leftover shells. Beat your best on a replay to save the difference.</p>
         </div>
       </dialog>
@@ -5635,6 +5639,7 @@
 
     <div id="gameScreen" hidden tabindex="-1">
     <div id="gameMount"></div>
+    <p id="tutorialLoading" role="status">Loading First Spark…</p>
     <nav id="cracaDemoControls" class="craca-demo-controls" aria-label="Bubble Shotgun demo" hidden>
       <button type="button" data-craca-defense="">Overview</button>
       <button type="button" data-craca-defense="craca-l1">L1</button>
@@ -5680,7 +5685,8 @@
               ></div>
             </div>
             <div id="supplyCards" class="supply-cards" hidden>
-              <button id="btnUseSupplyCard" class="supply-cards__use" type="button"></button>
+              <button id="btnSpells" class="supply-cards__toggle" type="button" aria-expanded="false" aria-controls="spellChoices">Spells</button>
+              <div id="spellChoices" class="supply-cards__choices" role="group" aria-label="Choose a spell" hidden></div>
               <p id="supplyCardStatus" class="supply-cards__status" role="status"></p>
             </div>
             <div class="wave-progress" id="waveProgressHost" data-wave-state="not_started" hidden>

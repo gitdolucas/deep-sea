@@ -8,13 +8,13 @@ import {
   type MapCellSurfaceKind,
 } from "../game/map-cell-surface.js";
 import type { PathCellVisualKind } from "../game/path-cells.js";
-import { COLORS, MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
+import { COLORS, MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, VIBRATION_TILE_SHAKE, WORLD_GROUND_GRID_EXTENT } from "./constants.js";
 import { createCellTopCapTexture, createLabelSpriteTexture } from "./cell-surface-visuals.js";
 import { buildCitadelVisual, type CitadelModels, type CitadelVisual } from "./citadel-models.js";
-import { createMapSandBorder } from "./map-sand-border.js";
+import { createMapSandBorder, createMapSandFoundation } from "./map-sand-border.js";
 import { createMapStoneBorder } from "./map-stone-border.js";
 import { selectMapTileModel, type MapTileModels, type MapTilePart } from "./map-tile-models.js";
-import { SPAWN_SHAFT_DEPTH, SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
+import { SPAWN_SHAFT_DEPTH } from "./spawn-shaft.js";
 
 export type SlotPick = { mesh: THREE.Mesh; gx: number; gz: number };
 
@@ -32,7 +32,10 @@ type ModelTile = {
   offsetY: number;
   yaw: number;
   introVisual?: THREE.Group;
+  instances?: { batch: THREE.InstancedMesh; index: number }[];
 };
+
+type TileSeam = { x: number; z: number; a: number; b: number; acrossX: boolean };
 
 export type MapBoard = {
   root: THREE.Group;
@@ -40,6 +43,7 @@ export type MapBoard = {
   citadel: CitadelVisual;
   settleTileIntro(cell: THREE.Object3D): void;
   finishTileIntro(): void;
+  updateTileShake(sample?: (x: number, z: number) => number): void;
   disposeTileVisuals(): void;
 };
 
@@ -94,18 +98,87 @@ const TOP_CAP_OFFSET = 0.002;
 const TOP_PLANE = new THREE.PlaneGeometry(1, 1);
 export const MAP_TILE_SURFACE_Y = CELL_BOX.parameters.height + TOP_CAP_OFFSET;
 export const MAP_SAND_SURFACE_Y = MAP_TILE_SURFACE_Y - MAP_SAND_BORDER.drop;
+// Keep sediment close to the gaps, just below the lowest vibrating tile surface.
+const MAP_SAND_FOUNDATION_Y = MAP_TILE_SURFACE_Y - VIBRATION_TILE_SHAKE.amplitude - 0.02;
+const TILE_SEAM_CLEARANCE = 0.002;
 const PICK_ONLY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
 
-const SPAWN_FLOOR_RADIUS = 0.35;
-const SPAWN_WALL = new THREE.CylinderGeometry(SPAWN_SHAFT_RADIUS, SPAWN_FLOOR_RADIUS, SPAWN_SHAFT_DEPTH, 48, 1, true);
-const SPAWN_WALL_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x34314e, side: THREE.BackSide, roughness: 1 });
-const SPAWN_FLOOR = new THREE.CircleGeometry(SPAWN_FLOOR_RADIUS, 48);
-const SPAWN_FLOOR_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x12182a, roughness: 1 });
-const SPAWN_CAP = (() => {
-  const square = new THREE.Shape().moveTo(0, 0).lineTo(1, 0).lineTo(1, 1).lineTo(0, 1).closePath();
-  square.holes.push(new THREE.Path().absarc(0.5, 0.5, SPAWN_SHAFT_RADIUS, 0, 2 * Math.PI, true));
-  return new THREE.ShapeGeometry(square, 24).translate(-0.5, -0.5, 0);
+const SPAWN_WALL = (() => {
+  const geometry = new THREE.BoxGeometry(1, SPAWN_SHAFT_DEPTH, 1);
+  // Only the four sides: the bottom would overlap the murk plane.
+  const index = geometry.getIndex()!;
+  const sides = [0, 1, 4, 5].flatMap((face) => Array.from({ length: 6 }, (_, i) => index.getX(face * 6 + i)));
+  geometry.setIndex(sides);
+  geometry.clearGroups();
+  return geometry;
 })();
+const SPAWN_WALL_MATERIAL = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv;
+    void main() {
+      float edge = min(min(vUv.x, 1.0 - vUv.x), vUv.y);
+      float border = 1.0 - smoothstep(.025, .045, edge);
+      gl_FragColor = vec4(mix(vec3(18.0, 22.0, 24.0) / 255.0, vec3(0.0), border), 1.0);
+    }
+  `,
+});
+const SPAWN_MURK = new THREE.ShaderMaterial({
+  depthWrite: true,
+  uniforms: { time: { value: 0 }, borderOnly: { value: false } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform float time;
+    uniform bool borderOnly;
+    float noise(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float smoothNoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(noise(i), noise(i+vec2(1.,0.)), f.x), mix(noise(i+vec2(0.,1.)), noise(i+vec2(1.)), f.x), f.y);
+    }
+    void main() {
+      vec2 p = vUv * 5.0;
+      float fog = smoothNoise(p + vec2(time * .10, -time * .07)) * .65
+        + smoothNoise(p * 2.1 + vec2(-time * .13, time * .09)) * .35;
+      float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+      if (borderOnly && edge > .18) discard;
+      float glow = exp(-edge * 12.0);
+      float line = 1.0 - smoothstep(.025, .045, edge);
+      if (borderOnly) {
+        gl_FragColor = vec4(vec3(1.0, .24, .25), clamp(line + glow * .55, 0.0, 1.0));
+        return;
+      }
+      vec3 color = mix(vec3(18.0, 22.0, 24.0) / 255.0, vec3(.24, .055, .065), smoothstep(.35, .82, fog) * .72);
+      color = mix(color, vec3(0.0), line);
+      gl_FragColor = vec4(color, 1.0);
+    }
+  `,
+});
+
+const SPAWN_FOG = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: { time: { value: 0 }, phase: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform float time;
+    uniform float phase;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(hash(i), hash(i+vec2(1.,0.)), f.x), mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.)), f.x), f.y);
+    }
+    void main() {
+      vec2 p = vUv * 4.0 + vec2(time * .07, -time * .045) + phase;
+      float cloud = noise(p) * .7 + noise(p * 2.1 - time * .05) * .3;
+      float fade = smoothstep(0.0, .12, min(min(vUv.x, 1.0-vUv.x), min(vUv.y, 1.0-vUv.y)));
+      gl_FragColor = vec4(mix(vec3(.07, .045, .05), vec3(.4, .12, .13), cloud), smoothstep(.3, .75, cloud) * .20 * fade);
+    }
+  `,
+});
+
 
 const CELL_MATERIALS: Record<
   PathCellVisualKind | "empty",
@@ -211,8 +284,10 @@ export function buildMapBoard(
   const [gw, gd] = doc.gridSize;
   const origin = gridXZ(gw, gd);
   const sandBorder = createMapSandBorder(doc.gridSize, MAP_SAND_SURFACE_Y);
+  const sandFoundation = createMapSandFoundation(doc, MAP_SAND_FOUNDATION_Y, sandBorder.material);
+  sandFoundation.visible = !options?.animateTiles;
   const stoneBorder = createMapStoneBorder(doc.gridSize, MAP_TILE_SURFACE_Y, options?.tileModels);
-  root.add(sandBorder, stoneBorder);
+  root.add(sandBorder, sandFoundation, stoneBorder);
 
   const surfaceCtx = createMapCellSurfaceContext(doc);
   const topTextureCache = new Map<string, THREE.CanvasTexture>();
@@ -277,7 +352,7 @@ export function buildMapBoard(
       const surface = classifyMapCellSurface(surfaceCtx, gx, gz);
       const floor = surface.surfaceKind === "castle" ? { ...surface, surfaceKind: "sand" as const } : surface;
       const spawn = floor.surfaceKind === "spawn";
-      const art = options?.tileModels && selectMapTileModel(options.tileModels, floor, gx, gz);
+      const art = !spawn && options?.tileModels && selectMapTileModel(options.tileModels, floor, gx, gz);
       const cell = new THREE.Mesh(CELL_BOX, art || spawn ? PICK_ONLY_MATERIAL : sideMaterialForSurface(floor));
       cell.position.set(gx - origin.x, halfLift, gz - origin.z);
       cell.userData.kind = "grid_cell";
@@ -298,20 +373,39 @@ export function buildMapBoard(
         }
         modelTiles.set(cell, tile);
       } else {
-        const topCap = new THREE.Mesh(spawn ? SPAWN_CAP : TOP_PLANE, topMaterialFor(floor));
+        const topCap = new THREE.Mesh(TOP_PLANE, spawn ? SPAWN_MURK : topMaterialFor(floor));
+        if (spawn) topCap.onBeforeRender = () => { SPAWN_MURK.uniforms.time.value = performance.now() / 1000; };
         topCap.name = "cell_top_cap";
         topCap.rotation.x = -Math.PI / 2;
-        topCap.position.y = halfLift + TOP_CAP_OFFSET;
+        topCap.position.y = halfLift + TOP_CAP_OFFSET - (spawn ? SPAWN_SHAFT_DEPTH : 0);
         topCap.raycast = () => {};
         cell.add(topCap);
 
         if (spawn) {
           const wall = new THREE.Mesh(SPAWN_WALL, SPAWN_WALL_MATERIAL);
-          wall.position.y = topCap.position.y - SPAWN_SHAFT_DEPTH / 2;
-          const floor = new THREE.Mesh(SPAWN_FLOOR, SPAWN_FLOOR_MATERIAL);
-          floor.rotation.x = -Math.PI / 2;
-          floor.position.y = topCap.position.y - SPAWN_SHAFT_DEPTH;
-          cell.add(wall, floor);
+          wall.position.y = halfLift + TOP_CAP_OFFSET - SPAWN_SHAFT_DEPTH / 2;
+          wall.raycast = () => {};
+          const rimMaterial = SPAWN_MURK.clone();
+          rimMaterial.uniforms.borderOnly.value = true;
+          rimMaterial.transparent = true;
+          rimMaterial.depthWrite = false;
+          const rim = new THREE.Mesh(TOP_PLANE, rimMaterial);
+          rim.rotation.x = -Math.PI / 2;
+          rim.position.y = halfLift + TOP_CAP_OFFSET + 0.003;
+          rim.raycast = () => {};
+          rim.onBeforeRender = () => { rimMaterial.uniforms.time.value = performance.now() / 1000; };
+          cell.add(wall, rim);
+          for (let layer = 0; layer < 10; layer++) {
+            const fogMaterial = SPAWN_FOG.clone();
+            fogMaterial.uniforms.phase.value = layer * 3.7;
+            const fog = new THREE.Mesh(TOP_PLANE, fogMaterial);
+            fog.name = "spawn_bottom_fog";
+            fog.rotation.x = -Math.PI / 2;
+            fog.position.y = topCap.position.y + 0.035 + layer * 0.12;
+            fog.raycast = () => {};
+            fog.onBeforeRender = () => { fogMaterial.uniforms.time.value = performance.now() / 1000; };
+            cell.add(fog);
+          }
         }
       }
 
@@ -347,12 +441,64 @@ export function buildMapBoard(
     const batch = new THREE.InstancedMesh(part.geometry, part.material, capacity);
     batch.count = 0;
     batch.frustumCulled = false;
-    if (options?.animateTiles) batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     batches.add(batch);
     instances.set(part, batch);
   }
   if (instances.size > 0) root.add(batches);
   const tileMatrix = new THREE.Matrix4();
+  const shakingCells = new Set<THREE.Mesh>();
+  const tileOffsets = new Float64Array(cells.length);
+  const seams: TileSeam[] = [];
+  for (const { mesh, gx, gz } of cells) {
+    const index = gx * gd + gz;
+    const { x, z } = mesh.position;
+    seams.push({ x: x + 0.5, z, a: index, b: gx + 1 < gw ? index + gd : -1, acrossX: true });
+    seams.push({ x, z: z + 0.5, a: index, b: gz + 1 < gd ? index + 1 : -1, acrossX: false });
+    if (gx === 0) seams.push({ x: x - 0.5, z, a: -1, b: index, acrossX: true });
+    if (gz === 0) seams.push({ x, z: z - 0.5, a: -1, b: index, acrossX: false });
+  }
+
+  // Only the exposed height difference needs sediment. One face per seam avoids coplanar walls.
+  const tileEdges = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: MAP_SAND_BORDER.innerColor, side: THREE.DoubleSide }),
+    seams.length,
+  );
+  tileEdges.name = "map_tile_edges";
+  tileEdges.count = 0;
+  tileEdges.visible = false;
+  tileEdges.frustumCulled = false;
+  tileEdges.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  tileEdges.raycast = () => {};
+  root.add(tileEdges);
+  const seamScale = new THREE.Vector3(1, 1, 1);
+
+  function updateTileEdges(): void {
+    let count = 0;
+    for (const seam of seams) {
+      const a = tileOffsets[seam.a] ?? 0;
+      const b = tileOffsets[seam.b] ?? 0;
+      const difference = a - b;
+      if (Math.abs(difference) < TILE_SEAM_CLEARANCE / 2) continue;
+
+      const height = Math.abs(difference) + TILE_SEAM_CLEARANCE;
+      const towardLower = Math.sign(difference) * TILE_SEAM_CLEARANCE;
+      seamScale.y = height;
+      tileMatrix.makeRotationY(seam.acrossX ? Math.PI / 2 : 0).scale(seamScale).setPosition(
+        seam.x + (seam.acrossX ? towardLower : 0),
+        MAP_TILE_SURFACE_Y + Math.max(a, b) - height / 2,
+        seam.z + (seam.acrossX ? 0 : towardLower),
+      );
+      tileEdges.setMatrixAt(count++, tileMatrix);
+    }
+    tileEdges.count = count;
+    tileEdges.visible = count > 0;
+    if (count > 0) {
+      tileEdges.instanceMatrix.addUpdateRange(0, count * 16);
+      tileEdges.instanceMatrix.needsUpdate = true;
+    }
+  }
 
   function disposeIntroVisual(tile: ModelTile): void {
     tile.introVisual?.children.forEach((child, i) => {
@@ -361,30 +507,71 @@ export function buildMapBoard(
       if (mesh.material !== tile.floor[i]?.material) mesh.material.dispose();
     });
     tile.introVisual?.removeFromParent();
+    tile.introVisual = undefined;
+  }
+
+  function writeTileMatrix(tile: ModelTile, offset: number): void {
+    if (!tile.instances) return;
+    tileMatrix.makeRotationY(tile.yaw).setPosition(
+      tile.cell.position.x, tile.cell.position.y + tile.offsetY + offset, tile.cell.position.z,
+    );
+    for (const { batch, index } of tile.instances) {
+      batch.setMatrixAt(index, tileMatrix);
+      batch.instanceMatrix.addUpdateRange(index * 16, 16);
+      batch.instanceMatrix.needsUpdate = true;
+    }
   }
 
   function settleTileIntro(cell: THREE.Object3D): void {
     const tile = modelTiles.get(cell);
-    if (!tile) return;
-    tileMatrix.makeRotationY(tile.yaw).setPosition(
-      tile.cell.position.x, tile.cell.position.y + tile.offsetY, tile.cell.position.z,
-    );
-    for (const part of tile.floor) {
+    if (!tile || tile.instances) return;
+    tile.instances = tile.floor.map((part) => {
       const batch = instances.get(part)!;
-      batch.setMatrixAt(batch.count, tileMatrix);
-      batch.instanceMatrix.addUpdateRange(batch.count * 16, 16);
-      batch.count++;
-      batch.instanceMatrix.needsUpdate = true;
-    }
+      return { batch, index: batch.count++ };
+    });
+    writeTileMatrix(tile, 0);
     disposeIntroVisual(tile);
-    modelTiles.delete(cell);
   }
 
   function finishTileIntro(): void {
     for (const cell of modelTiles.keys()) settleTileIntro(cell);
+    sandFoundation.visible = true;
+  }
+
+  function setCellShake(cell: THREE.Mesh, offset: number): void {
+    const tile = modelTiles.get(cell);
+    if (tile) writeTileMatrix(tile, offset);
+    else cell.position.y = halfLift + offset;
+    tileOffsets[(cell.userData.gx as number) * gd + (cell.userData.gz as number)] = offset;
+  }
+
+  function updateTileShake(sample?: (x: number, z: number) => number): void {
+    if (!sample) {
+      for (const cell of shakingCells) setCellShake(cell, 0);
+      shakingCells.clear();
+      tileEdges.count = 0;
+      tileEdges.visible = false;
+      return;
+    }
+    for (const { mesh } of cells) {
+      const offset = sample(mesh.position.x, mesh.position.z);
+      if (offset !== 0) {
+        setCellShake(mesh, offset);
+        shakingCells.add(mesh);
+      } else if (shakingCells.delete(mesh)) {
+        setCellShake(mesh, 0);
+      }
+    }
+    updateTileEdges();
   }
 
   function disposeTileVisuals(): void {
+    tileEdges.removeFromParent();
+    tileEdges.geometry.dispose();
+    tileEdges.material.dispose();
+    tileEdges.dispose();
+    sandFoundation.removeFromParent();
+    sandFoundation.geometry.dispose();
     sandBorder.removeFromParent();
     sandBorder.geometry.dispose();
     sandBorder.material.dispose();
@@ -392,6 +579,7 @@ export function buildMapBoard(
     stoneBorder.removeFromParent();
     for (const tile of modelTiles.values()) disposeIntroVisual(tile);
     modelTiles.clear();
+    shakingCells.clear();
     for (const batch of instances.values()) batch.dispose();
     instances.clear();
     batches.clear();
@@ -399,7 +587,7 @@ export function buildMapBoard(
   }
 
   if (!options?.animateTiles) finishTileIntro();
-  return { root, cells, citadel, settleTileIntro, finishTileIntro, disposeTileVisuals };
+  return { root, cells, citadel, settleTileIntro, finishTileIntro, updateTileShake, disposeTileVisuals };
 }
 
 export function worldFromGrid(

@@ -117,7 +117,7 @@ function skinMaterial(
 }
 
 /** Keep the rig and texture detail while applying the body palette and steel finish. */
-export function applyEnemyVariantSkin(model: THREE.Group, type: EnemyTypeKey, skin?: EnemyVariantSkin): void {
+export function applyEnemyVariantSkin(model: THREE.Group, type: EnemyTypeKey, skin?: EnemyVariantSkin, preserveArmorPalette = false): void {
   const armorColor = skin
     ? ARMOR_STEEL.clone().lerp(new THREE.Color(skin.color), ARMOR_TINT_STRENGTH).getStyle()
     : ARMOR_STEEL.getStyle();
@@ -125,7 +125,10 @@ export function applyEnemyVariantSkin(model: THREE.Group, type: EnemyTypeKey, sk
   const accentCells = ACCENT_CELLS[type];
   model.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
-    const palette = object.userData.kind === "enemy_armor" ? armorPalette : skin;
+    // The Colossus has separate steel, brass and emissive inlays in one atlas.
+    const palette = object.userData.kind === "enemy_armor"
+      ? (preserveArmorPalette || type === "abyssal_colossus" ? undefined : armorPalette)
+      : skin;
     if (!palette) return;
     object.material = Array.isArray(object.material)
       ? object.material.map((material) => skinMaterial(material, palette, accentCells))

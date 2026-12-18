@@ -107,7 +107,7 @@
 }
 
 .campaign-shop__close,
-.campaign-shop__buy,
+.supply-cards__toggle,
 .supply-cards__use {
   min-height: 44px;
   border: 1px solid var(--shop-gold-line);
@@ -207,8 +207,6 @@
 
 .campaign-shop__card p,
 .campaign-shop__intro,
-.campaign-shop__hint,
-.campaign-shop__status,
 .campaign-shop__rule {
   margin: 0;
   color: var(--shop-muted);
@@ -217,18 +215,9 @@
 }
 
 .campaign-shop__card p { margin-block-start: .24rem; }
-.campaign-shop__card .campaign-shop__card-stock { color: var(--shop-gold); }
+.campaign-shop__card .campaign-shop__card-price { color: var(--shop-gold); }
 
-.campaign-shop__buy {
-  grid-column: 1 / -1;
-  padding: .5rem 1rem;
-  background: var(--shop-gold);
-  color: #211b17;
-  text-align: start;
-  white-space: nowrap;
-}
-
-.campaign-shop__buy[aria-disabled="true"],
+.supply-cards__toggle:disabled,
 .supply-cards__use:disabled {
   background: #152031;
   color: var(--shop-muted);
@@ -237,24 +226,21 @@
 
 .campaign-shop-trigger:hover,
 .campaign-shop__close:hover,
+.supply-cards__toggle:not(:disabled):hover,
 .supply-cards__use:not(:disabled):hover { border-color: var(--shop-gold); }
-
-.campaign-shop__buy:not([aria-disabled="true"]):hover { background: #ffe1ab; }
 
 .campaign-shop-trigger:focus-visible,
 .campaign-shop button:focus-visible,
+.supply-cards__toggle:focus-visible,
 .supply-cards__use:focus-visible {
   outline: 2px solid var(--shop-ink);
   outline-offset: 2px;
 }
 
-.campaign-shop__hint:empty,
-.campaign-shop__status:empty,
 .supply-cards__status:empty,
 .supply-cards[hidden],
-.supply-cards__use[hidden] { display: none; }
+.supply-cards__choices[hidden] { display: none; }
 
-.campaign-shop__status,
 .supply-cards__status { color: var(--shop-gold); }
 
 .campaign-shop__rule {
@@ -263,21 +249,51 @@
   border-top: 1px solid #aa865547;
 }
 
+.supply-cards {
+  position: relative;
+}
+
+.supply-cards__toggle,
 .supply-cards__use {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .4rem;
   width: 100%;
-  padding: .4rem .55rem;
-  background: #262332;
+  padding: .5rem .65rem;
+  background: #192331;
   color: var(--shop-gold);
 }
 
-.supply-cards__use[aria-pressed="true"] {
-  border-color: var(--shop-gold);
-  background: var(--shop-gold);
-  color: #211b17;
+.supply-cards__choices {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0;
+  display: grid;
+  gap: .4rem;
+  max-height: min(24rem, 60dvh);
+  overflow-y: auto;
+  margin-top: .35rem;
+  padding: .4rem;
+  border: 1px solid var(--shop-gold-line);
+  border-radius: var(--radius);
+  background: #0d1927;
+  box-shadow: 0 12px 28px #020913a6;
+}
+
+.supply-cards__use {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: .2rem .45rem;
+  text-align: start;
+}
+
+.supply-cards__price { white-space: nowrap; }
+
+.supply-cards__price,
+.supply-cards__effect { font-size: .75rem; }
+
+.supply-cards__effect {
+  grid-column: 1 / -1;
+  color: var(--shop-muted);
+  font-weight: 400;
 }
 
 .supply-cards__status {
@@ -318,40 +334,6 @@
   }
 }
 
-.descent-supply-card {
-  padding: .65rem;
-  border: 1px solid #947751;
-  border-radius: var(--radius);
-  background: #192331;
-}
-
-.descent-supply-card label {
-  display: block;
-  margin-block-end: .35rem;
-  color: #f6d089;
-  font-weight: 700;
-}
-
-.descent-supply-card select {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding-inline: .5rem;
-  border: 1px solid #947751;
-  border-radius: var(--radius);
-  background: #0c1927;
-  color: #f4ecdb;
-  font: inherit;
-}
-
-.descent-supply-card select:focus-visible { outline: 2px solid #f6d089; }
-
-.descent-supply-card p {
-  margin: .4rem 0 0;
-  color: #c6bbab;
-  font-size: .82rem;
-}
-
 @media (max-width: 540px) {
   .campaign-shop__catalog { grid-template-columns: minmax(0, 1fr); }
 }
@@ -359,4 +341,6 @@
 @media (max-width: 720px) {
   .campaign-shop-trigger { padding-inline: 8px; }
   .supply-cards { order: 8; grid-column: 1 / -1; }
+  .supply-cards__choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .supply-cards__use { grid-template-columns: 1fr; }
 }

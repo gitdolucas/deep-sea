@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { defenseLevels, type PreviewDefenseType } from "./catalog.js";
 import { makePreviewAttack, type PreviewAttack } from "./defense-preview-attack.js";
 import { disposePreviewDefense, loadPreviewDefenses, previewWindup } from "./defense-preview-motion.js";
+import { VIBRATION_GONG_FIRST_APEX_SEC } from "../render/vibration-gong-timing.js";
+import { VibrationZoneTower } from "../render/vibration-zone-models.js";
 
 const restYaw = 0.25;
 const tileSize = 1;
@@ -67,7 +69,10 @@ export async function mountDefensePreview(
   rim.position.set(2, 3, -4);
   scene.add(new THREE.HemisphereLight(0xbadeff, 0x304257, 1.9), key, rim);
 
-  const bounds = defenses.map(({ model }) => visibleBounds(model));
+  const bounds = defenses.map(({ model }) => {
+    if (model instanceof VibrationZoneTower) model.updateMotion(VIBRATION_GONG_FIRST_APEX_SEC);
+    return visibleBounds(model);
+  });
   const radius = Math.max(...bounds.map(({ min, max }) => Math.hypot(
     Math.max(-min.x, max.x), Math.max(-min.z, max.z),
   )));

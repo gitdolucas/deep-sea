@@ -10,13 +10,20 @@ import {
   VIBRATION_DOT_DAMAGE_PER_TICK,
   VIBRATION_DOT_TICK,
   VIBRATION_DOT_LINGER_SEC,
+  VIBRATION_PULSE,
 } from "./combat-balance.js";
+import { vibrationWaveContact, type VibrationWave } from "./vibration-pulses.js";
 import { cannonFieldEntry, cannonFieldRemaining, isInCannonField, type CannonFieldState } from "./cannon-field.js";
 import { getCannonLiftFxTuning } from "./cannon-hit-fx-tuning.js";
-import { ENEMY_ARMOR, ENEMY_BASE_SPEED_TILES_PER_SEC, ENRAGED_ENEMY_SPEED_MULT } from "./enemy-stats.js";
+import { ENEMY_ARMOR, ENEMY_BASE_SPEED_TILES_PER_SEC, ENRAGED_ENEMY_SPEED_MULT, RAZOREEL_STUN_MOTION } from "./enemy-stats.js";
 import { FROZEN_GROUND_STEP_SEC, SUPPLY_CARDS, isInSupplyArea, type FrozenGround } from "./supply-cards.js";
 
 const ARC_BURN_TICK_COUNT = Math.round(ARC_BURN_DURATION / ARC_BURN_TICK_INTERVAL);
+// Wave and field contact sweeps use short linear segments while swimming speed changes.
+const STUN_RAMP_STEP_SEC = 1 / 120;
+
+type VibrationContact = { time: number; wave: VibrationWave };
+type MovementContact = { distance: number; time: number } & ({ hold: number } | { wave: VibrationWave });
 
 /** Cubic ease-in-out on [0, 1]. */
 function easeInOutCubic(u: number): number {
@@ -33,6 +40,7 @@ export class EnemyController {
   readonly enemyType: EnemyTypeKey;
   readonly variant: EnemyVariantKey;
   readonly pathId: string;
+  elevation: number;
 
   private readonly waypoints: readonly GridPos[];
   private pathProgress: number;
@@ -56,6 +64,10 @@ export class EnemyController {
 
   private stunRemaining = 0;
   private stunDuration = 0;
+  private stunSpeedFactor = 1;
+  private stunBrakeRate = 1 / RAZOREEL_STUN_MOTION.brakeSec;
+  private readonly vibrationHitCycle = [-1, -1];
+  private vibrationArmorChips = 0;
   private freezeRemaining = 0;
   private cannonHoldRemainingSec = 0;
   private cannonLift = 0;
@@ -76,6 +88,7 @@ export class EnemyController {
     this.enemyType = input.enemyType;
     this.variant = input.variant ?? "standard";
     this.pathId = input.pathId;
+    this.elevation = input.elevation ?? 0;
     this.waypoints = input.waypoints;
     this.pathProgress = input.pathProgress;
     this.previousPathProgress = input.pathProgress;
@@ -121,7 +134,9 @@ export class EnemyController {
   getPredictedGridPosition(secondsAhead: number): GridPos {
     const length = this.totalPathLength();
     if (length <= 0) return this.getGridPosition();
-    const movingSec = Math.max(0, secondsAhead - this.getMovementPauseSec());
+    const duration = Math.max(0, secondsAhead);
+    const hardPause = Math.min(duration, Math.max(this.freezeRemaining, this.getCannonMovementPauseSec()));
+    const movingSec = this.stunTravelSeconds(duration) - this.stunTravelSeconds(hardPause);
     return this.getGridPosition(this.pathProgress + this.effectiveSpeedTilesPerSec() * movingSec / length);
   }
 
@@ -217,6 +232,9 @@ export class EnemyController {
 
   addStun(seconds: number): void {
     if (seconds <= this.stunRemaining) return;
+    if (this.enemyType === "razoreel" && this.getStunElapsedSec() === undefined) {
+      this.stunBrakeRate = Math.max(1 / RAZOREEL_STUN_MOTION.brakeSec, this.stunSpeedFactor / seconds);
+    }
     this.stunDuration = (this.getStunElapsedSec() ?? 0) + seconds;
     this.stunRemaining = seconds;
   }
@@ -316,7 +334,10 @@ export class EnemyController {
     }
   }
 
-  tickMovement(deltaSeconds: number, fields: readonly CannonFieldState[] = [], frozenGround?: Readonly<FrozenGround>): void {
+  tickMovement(
+    deltaSeconds: number, fields: readonly CannonFieldState[] = [], frozenGround?: Readonly<FrozenGround>,
+    vibrationWaves: readonly VibrationWave[] = [],
+  ): void {
     this.previousPathProgress = this.pathProgress;
     if (!this.isAlive() || this.waypoints.length < 2) return;
     const pathLength = this.totalPathLength();
@@ -326,7 +347,12 @@ export class EnemyController {
       const iceTimeLeft = (frozenGround?.remainingSec ?? 0) - elapsed;
       const iceActive = iceTimeLeft > 1e-8;
       // Resample the field on long ticks, including the step where it expires.
-      const step = iceActive ? Math.min(remaining, iceTimeLeft, FROZEN_GROUND_STEP_SEC) : remaining;
+      let step = iceActive ? Math.min(remaining, iceTimeLeft, FROZEN_GROUND_STEP_SEC) : remaining;
+      if (this.enemyType === "razoreel" && (this.stunRemaining > 1e-8
+        ? this.stunSpeedFactor > 1e-8
+        : this.stunSpeedFactor < 1 - 1e-8)) {
+        step = Math.min(step, STUN_RAMP_STEP_SEC);
+      }
       if (fields.length) {
         const pos = this.getGridPosition();
         for (const field of fields) {
@@ -336,22 +362,21 @@ export class EnemyController {
       }
       const pause = Math.min(this.getMovementPauseSec(), step);
       if (pause > 1e-8) {
-        this.advanceMovementTimers(pause);
-        elapsed += pause;
+        elapsed += this.tickStationaryMovement(elapsed, pause, vibrationWaves);
         continue;
       }
       const iceSlow = frozenGround && iceActive && isInSupplyArea(frozenGround.center, this.getGridPosition())
         ? SUPPLY_CARDS.freeze.groundSlow : 0;
-      const speed = this.effectiveSpeedTilesPerSec(iceSlow);
+      const speed = this.effectiveSpeedTilesPerSec(iceSlow) * this.stunTravelSeconds(step) / step;
       if (pathLength <= 0 || speed <= 0 || this.pathProgress >= 1) {
-        this.advanceMovementTimers(remaining);
-        return;
+        elapsed += this.tickStationaryMovement(elapsed, step, vibrationWaves);
+        continue;
       }
 
       const from = this.pathProgress * pathLength;
       const nextProgress = this.clamp(this.pathProgress + this.clamp(speed * step / pathLength, 0, 1), 0, 1);
-      const contact = fields.length
-        ? this.firstCannonContact(from, nextProgress * pathLength, speed, elapsed, fields)
+      const contact = fields.length || vibrationWaves.length
+        ? this.firstMovementContact(from, nextProgress * pathLength, speed, elapsed, fields, vibrationWaves)
         : undefined;
       if (!contact) {
         this.pathProgress = nextProgress;
@@ -362,12 +387,67 @@ export class EnemyController {
       this.pathProgress = contact.distance / pathLength;
       this.advanceMovementTimers(contact.time - elapsed);
       elapsed = contact.time;
-      this.holdCannonLift(contact.hold);
+      if ("wave" in contact) this.applyVibrationHit(contact);
+      else this.holdCannonLift(contact.hold);
     }
   }
 
+  private firstVibrationContact(
+    from: GridPos, to: GridPos, fromSec: number, toSec: number, waves: readonly VibrationWave[],
+  ): VibrationContact | undefined {
+    let first: VibrationContact | undefined;
+    for (const wave of waves) {
+      if (this.vibrationHitCycle[wave.echo]! >= wave.cycle) continue;
+      const time = vibrationWaveContact(wave, from, to, fromSec, toSec, this.elevation);
+      if (time !== undefined && (!first || time < first.time)) first = { time, wave };
+    }
+    return first;
+  }
+
+  private applyVibrationHit({ wave, time }: VibrationContact): void {
+    // All zones share a cycle. Overlapping emitters cannot reapply either wave to this enemy.
+    this.vibrationHitCycle[wave.echo] = wave.cycle;
+    const remainingEchoDelay = wave.echo === 0 ? VIBRATION_PULSE.echoDelaySec : 0;
+    this.addStun(wave.startSec + remainingEchoDelay + VIBRATION_PULSE.travelSec - time);
+    if (this.armorHp > 0) {
+      this.applyDamage(Math.min(this.armorHp, wave.armorDamage));
+      // Full armor destruction uses the existing shatter effect.
+      if (this.armorHp > 0) this.vibrationArmorChips++;
+    }
+  }
+
+  /** Drain non-breaking wave hits for armor fragment effects. */
+  consumeVibrationArmorChips(): number {
+    const hits = this.vibrationArmorChips;
+    this.vibrationArmorChips = 0;
+    return hits;
+  }
+
+  private tickStationaryMovement(elapsed: number, duration: number, waves: readonly VibrationWave[]): number {
+    const position = this.getGridPosition();
+    const contact = waves.length && this.firstVibrationContact(position, position, elapsed, elapsed + duration, waves);
+    const step = contact ? contact.time - elapsed : duration;
+    this.advanceMovementTimers(step);
+    if (contact) this.applyVibrationHit(contact);
+    return step;
+  }
+
   private getMovementPauseSec(): number {
-    return Math.max(this.stunRemaining, this.freezeRemaining, this.getCannonMovementPauseSec());
+    const braking = this.enemyType === "razoreel" && this.stunSpeedFactor > 1e-8;
+    return Math.max(braking ? 0 : this.stunRemaining, this.freezeRemaining, this.getCannonMovementPauseSec());
+  }
+
+  /** Integrate the stun speed factor, including a partial brake or recovery. */
+  private stunTravelSeconds(dt: number): number {
+    if (this.enemyType !== "razoreel") return Math.max(0, dt - this.stunRemaining);
+    const stunned = Math.min(dt, this.stunRemaining);
+    const braking = Math.min(stunned, this.stunSpeedFactor / this.stunBrakeRate);
+    const stoppedFactor = Math.max(0, this.stunSpeedFactor - braking * this.stunBrakeRate);
+    const brakeTravel = (this.stunSpeedFactor + stoppedFactor) * braking / 2;
+    const released = dt - stunned;
+    const recovery = Math.min(released, (1 - stoppedFactor) * RAZOREEL_STUN_MOTION.recoverySec);
+    const recoveredFactor = stoppedFactor + recovery / RAZOREEL_STUN_MOTION.recoverySec;
+    return brakeTravel + (stoppedFactor + recoveredFactor) * recovery / 2 + released - recovery;
   }
 
   private getCannonMovementPauseSec(): number {
@@ -376,6 +456,11 @@ export class EnemyController {
   }
 
   private advanceMovementTimers(dt: number): void {
+    if (this.enemyType === "razoreel") {
+      const stunned = Math.min(dt, this.stunRemaining);
+      const stoppedFactor = Math.max(0, this.stunSpeedFactor - stunned * this.stunBrakeRate);
+      this.stunSpeedFactor = Math.min(1, stoppedFactor + (dt - stunned) / RAZOREEL_STUN_MOTION.recoverySec);
+    }
     this.stunRemaining = Math.max(0, this.stunRemaining - dt);
     this.freezeRemaining = Math.max(0, this.freezeRemaining - dt);
     if (this.cannonHoldRemainingSec === 0 && this.cannonLift === 0) return;
@@ -387,10 +472,11 @@ export class EnemyController {
     this.cannonLiftElapsedSec += dt;
   }
 
-  /** Sweep each traversed path segment so fast enemies can enter between simulation ticks. */
-  private firstCannonContact(
+  /** Sweep each traversed path segment for fields and moving vibration fronts. */
+  private firstMovementContact(
     from: number, to: number, speed: number, elapsed: number, fields: readonly CannonFieldState[],
-  ): { distance: number; time: number; hold: number } | undefined {
+    waves: readonly VibrationWave[],
+  ): MovementContact | undefined {
     let segmentStart = 0;
     for (let i = 1; i < this.waypoints.length; i++) {
       const a = this.waypoints[i - 1]!;
@@ -406,7 +492,7 @@ export class EnemyController {
         const dz = b[1] - a[1];
         const p: GridPos = [a[0] + dx * fromFrac, a[1] + dz * fromFrac];
         const q: GridPos = [a[0] + dx * toFrac, a[1] + dz * toFrac];
-        let first: { distance: number; time: number; hold: number } | undefined;
+        let first: MovementContact | undefined;
         for (const field of fields) {
           const expiresAt = cannonFieldRemaining(field);
           if (expiresAt <= elapsed + (start - from) / speed) continue;
@@ -416,7 +502,13 @@ export class EnemyController {
           const time = elapsed + (distance - from) / speed;
           const hold = expiresAt - time;
           if (hold <= 1e-8) continue;
-          if (!first || time < first.time || (time === first.time && hold > first.hold)) first = { distance, time, hold };
+          if (!first || time < first.time || (time === first.time && "hold" in first && hold > first.hold)) first = { distance, time, hold };
+        }
+        const startSec = elapsed + (start - from) / speed;
+        const endSec = elapsed + (end - from) / speed;
+        const vibration = this.firstVibrationContact(p, q, startSec, endSec, waves);
+        if (vibration && (!first || vibration.time < first.time)) {
+          first = { ...vibration, distance: start + (vibration.time - startSec) * speed };
         }
         if (first) return first;
       }

@@ -8,7 +8,8 @@ import { spawnBubbleVolley } from "../game/bubble-projectiles.js";
 import { attackRangeTiles, auraRadiusTiles, fireIntervalFor } from "../game/damage-resolver.js";
 import { sampleCannonFlight, spawnCannonProjectile, type CannonProjectileState } from "../game/cannon-projectiles.js";
 import type { DefenseLevel, EnemyTypeKey, GridPos } from "../game/types.js";
-import { CANNON_FIELD, CANNON_FIELD_FADE_SEC } from "../game/combat-balance.js";
+import { CANNON_FIELD, CANNON_FIELD_FADE_SEC, VIBRATION_PULSE } from "../game/combat-balance.js";
+import { vibrationCooldownRemainingSec } from "../game/vibration-pulses.js";
 import type { CannonFieldState } from "../game/cannon-field.js";
 import { cannonDnaHelixTuning } from "./cannon-dna-helix-tuning.js";
 import { validateMapDocument } from "../game/map-validation.js";
@@ -17,18 +18,21 @@ import {
   createMapGroundFog,
   createMapGroundGrid,
   createPathCellMesh,
+  MAP_SAND_SURFACE_Y,
   MAP_TILE_SURFACE_Y,
   type MapBoard,
   type PathCellMaterialKey,
   worldFromGrid,
 } from "./board.js";
 import { buildDecorationsGroup } from "./decorations.js";
+import { ActorSeeThroughPreview } from "./actor-see-through-preview.js";
+import type { SeeThroughTarget } from "./actor-see-through.js";
 import { CartoonOutline } from "./cartoon-outline.js";
 import type { CitadelModels } from "./citadel-models.js";
 import { createDecorationMotion, type DecorationMotion } from "./decoration-motion.js";
 import type { MapTileModels } from "./map-tile-models.js";
 import { createSeabedOverlay } from "./seabed-overlay.js";
-import { COLORS, TIDEHEART_BEAM_FX_DURATION } from "./constants.js";
+import { COLORS, MAP_STONE_BORDER_WIDTH, TIDEHEART_BEAM_FX_DURATION } from "./constants.js";
 import {
   createDefenseTowerMesh,
   DEFENSE_TOWER_ANCHOR_Y,
@@ -72,6 +76,8 @@ import type { TideheartLaserModels } from "./tideheart-laser-models.js";
 import { TideheartLaserTower } from "./tideheart-laser-tower.js";
 import { VibrationZoneTower, type VibrationZoneModels } from "./vibration-zone-models.js";
 import { VibrationZoneRipples } from "./vibration-zone-ripples.js";
+import { VibrationDazePreview } from "./vibration-daze-preview.js";
+import { createVibrationLedgePreview, type VibrationLedgeOptions } from "./vibration-ledge-preview.js";
 import { registerVisualShowcaseRuntime } from "./visual-showcase-runtime.js";
 import { getShowcaseFxLoopSeconds } from "./visual-showcase-tuning.js";
 
@@ -180,6 +186,7 @@ export class VisualShowcaseApp {
   private readonly scene = new THREE.Scene();
   private readonly cartoonOutline = new CartoonOutline();
   private readonly vibrationRipples = new VibrationZoneRipples(this.scene);
+  private readonly reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   private readonly enemyDaze = new EnemyDazeFx(this.scene);
   private readonly camera: THREE.PerspectiveCamera;
   private readonly mount: HTMLElement;
@@ -223,6 +230,9 @@ export class VisualShowcaseApp {
   >();
 
   private readonly board: MapBoard;
+  private readonly vibrationLedge?: ReturnType<typeof createVibrationLedgePreview>;
+  private readonly vibrationDaze?: VibrationDazePreview;
+  private readonly seeThroughPreview?: ActorSeeThroughPreview;
 
   constructor(
     doc: MapDocument,
@@ -239,6 +249,9 @@ export class VisualShowcaseApp {
     private readonly vibrationZoneModels?: VibrationZoneModels,
     private readonly currentCannonModels?: CurrentCannonModels,
     private readonly focusVibrationZone = false,
+    ledgeWall?: THREE.Group,
+    ledgeOptions: VibrationLedgeOptions = {},
+    private readonly seeThroughWall?: THREE.Group,
   ) {
     const issues = validateMapDocument(doc);
     if (issues.length > 0) {
@@ -250,7 +263,7 @@ export class VisualShowcaseApp {
     this.razoreelTextures = razoreelTextures ?? null;
     this.abyssalColossusTextures = abyssalColossusTextures ?? null;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: !!seeThroughWall });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -289,15 +302,27 @@ export class VisualShowcaseApp {
     this.camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 200);
     this.camera.position.set(10, 16, 14);
     const cameraTarget = new THREE.Vector3(8, 0, 6);
-    if (focusVibrationZone) {
+    let vibrationCenter: THREE.Vector3 | undefined;
+    if (seeThroughWall) {
+      cameraTarget.set(0, 0.45, -0.45);
+      this.camera.position.copy(cameraTarget).add(new THREE.Vector3(1.5, 6.8, 13.8));
+    } else if (focusVibrationZone) {
       const middle = doc.defenses.find((d) => d.type === "vibration_zone" && d.level === 2);
       if (middle) {
         cameraTarget.copy(worldFromGrid(middle.position[0], middle.position[1], doc, 0));
+        vibrationCenter = cameraTarget.clone();
         this.camera.position.copy(cameraTarget).add(new THREE.Vector3(-4.8, 5.35, 0));
+        if (ledgeWall) {
+          this.vibrationLedge = createVibrationLedgePreview(vibrationCenter, ledgeWall, mapTileModels, ledgeOptions);
+          this.scene.add(this.vibrationLedge.root);
+          const tall = ledgeOptions.height === 2;
+          cameraTarget.add(new THREE.Vector3(1.4, tall ? 0.95 : 0.5, 0));
+          this.camera.position.copy(cameraTarget).add(tall ? new THREE.Vector3(-6.4, 5.2, 4.2) : new THREE.Vector3(-5.8, 4.7, 3.8));
+        }
       }
     }
     this.camera.lookAt(cameraTarget);
-    if (focusVibrationZone) this.onResize();
+    if (focusVibrationZone || seeThroughWall) this.onResize();
 
     this.orbitControls = new OrbitControls(
       this.camera,
@@ -306,17 +331,44 @@ export class VisualShowcaseApp {
     this.orbitControls.target.copy(cameraTarget);
     this.orbitControls.enableDamping = true;
     this.orbitControls.dampingFactor = 0.08;
-    this.orbitControls.enableRotate = false;
-    this.orbitControls.mouseButtons.LEFT = THREE.MOUSE.PAN;
-    this.orbitControls.touches.ONE = THREE.TOUCH.PAN;
+    this.orbitControls.enableRotate = !!seeThroughWall;
+    this.orbitControls.mouseButtons.LEFT = seeThroughWall ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
+    this.orbitControls.touches.ONE = seeThroughWall ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
     this.orbitControls.screenSpacePanning = true;
     this.orbitControls.maxPolarAngle = Math.PI / 2 - 0.06;
     this.orbitControls.minDistance = 4;
     this.orbitControls.maxDistance = 72;
     this.orbitControls.update();
+    this.orbitControls.saveState();
 
-    if (focusVibrationZone) {
-      this.placeDefensesFromMap(cameraTarget);
+    if (seeThroughWall) {
+      this.placeDefensesFromMap();
+      const friendlies: SeeThroughTarget[] = [];
+      if (this.board.citadel.model) friendlies.push({ root: this.board.citadel.model });
+      for (const { tower, bar } of this.defenseRoots.values()) {
+        bar.group.visible = false;
+        friendlies.push({ root: tower });
+      }
+      this.seeThroughPreview = new ActorSeeThroughPreview(this.scene, seeThroughWall, mapTileModels, this.cartoonOutline,
+        friendlies, (type, armored) => createEnemyVisual(type, this.entitySpriteAtlas, this.razoreelTextures,
+          this.abyssalColossusTextures, this.enemyModels, armored));
+      this.wireSeeThroughControls(this.seeThroughPreview);
+    } else if (focusVibrationZone) {
+      this.placeDefensesFromMap(vibrationCenter ?? cameraTarget);
+      const ledge = this.vibrationLedge;
+      const zones = doc.defenses.filter((defense) => defense.type === "vibration_zone" && this.defenseRoots.has(defense.id)).map((defense) => {
+        const position = this.defenseRoots.get(defense.id)!.root.position;
+        return { ...defense, position: [position.x, position.z] as GridPos, elevation: ledge?.gongElevation ?? 0 };
+      });
+      this.vibrationDaze = new VibrationDazePreview(this.scene, zones, this.enemyDaze, (enemyType) => {
+        const visual = createEnemyVisual(enemyType, this.entitySpriteAtlas, this.razoreelTextures,
+          this.abyssalColossusTextures, this.enemyModels, true, "standard", enemyType === "razoreel");
+        this.cartoonOutline.apply(visual.root);
+        return visual;
+      }, ledge ? [
+        { waypoints: ledge.edgeLane, surfaceY: ledge.edgeSurfaceY, elevation: ledge.edgeElevation, onStun: ledge.relayEdgeStun },
+        { waypoints: ledge.lowerLane, surfaceY: MAP_TILE_SURFACE_Y, elevation: 0, enemyType: "razoreel" },
+      ] : undefined);
     } else {
       this.placePathCellGallery();
       this.placeDefensesFromMap();
@@ -360,7 +412,10 @@ export class VisualShowcaseApp {
     }
     this.decorationMotion.dispose();
     this.vibrationRipples.dispose();
+    this.vibrationDaze?.dispose();
     this.enemyDaze.dispose();
+    this.vibrationLedge?.dispose();
+    this.seeThroughPreview?.dispose();
     this.board.disposeTileVisuals();
     this.cartoonOutline.dispose();
     this.renderer.dispose();
@@ -405,18 +460,38 @@ export class VisualShowcaseApp {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.camera.aspect = w / h;
-    if (this.focusVibrationZone) this.camera.zoom = Math.min(1, this.camera.aspect);
+    if (this.focusVibrationZone || this.seeThroughWall) this.camera.zoom = Math.min(1, this.camera.aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+  }
+
+  private wireSeeThroughControls(preview: ActorSeeThroughPreview): void {
+    const ac = { signal: this.abortController.signal };
+    const effect = document.querySelector<HTMLButtonElement>("#showcaseSeeThroughToggle");
+    const pause = document.querySelector<HTMLButtonElement>("#showcaseSeeThroughPause");
+    const reset = document.querySelector<HTMLButtonElement>("#showcaseSeeThroughReset");
+    effect?.addEventListener("click", () => {
+      preview.enabled = !preview.enabled;
+      effect.setAttribute("aria-pressed", String(preview.enabled));
+      effect.textContent = preview.enabled ? "See-through on" : "See-through off";
+    }, ac);
+    pause?.addEventListener("click", () => {
+      preview.paused = !preview.paused;
+      pause.setAttribute("aria-pressed", String(preview.paused));
+      pause.textContent = preview.paused ? "Resume" : "Pause";
+    }, ac);
+    reset?.addEventListener("click", () => this.orbitControls.reset(), ac);
+    for (const button of [effect, pause, reset]) if (button) button.disabled = false;
   }
 
   private placePathCellGallery(): void {
     const doc = this.doc;
     let gx = 1;
-    const gz = 12;
+    // Keep the reference meshes on the outer sand band, clear of the animated map tiles.
+    const gz = doc.gridSize[1] + MAP_STONE_BORDER_WIDTH;
     for (const kind of PATH_GALLERY_KINDS) {
       const mesh = createPathCellMesh(kind);
-      const w = worldFromGrid(gx, gz, doc, 0);
+      const w = worldFromGrid(gx, gz, doc, MAP_SAND_SURFACE_Y);
       mesh.position.set(w.x, w.y + mesh.position.y, w.z);
       this.scene.add(mesh);
       gx += 2;
@@ -427,6 +502,7 @@ export class VisualShowcaseApp {
     this.vibrationRipples.beginEmitters();
     for (const d of this.doc.defenses) {
       if (focus && d.type !== "vibration_zone") continue;
+      if (this.vibrationLedge && d.level !== 3) continue;
       const w = worldFromGrid(
         d.position[0],
         d.position[1],
@@ -434,11 +510,16 @@ export class VisualShowcaseApp {
         DEFENSE_TOWER_ANCHOR_Y,
       );
       if (focus) {
-        w.x = focus.x;
-        w.z = focus.z + (d.level - 2) * 2.7;
+        if (this.vibrationLedge) {
+          const gong = this.vibrationLedge.gongPosition;
+          w.set(gong.x, DEFENSE_TOWER_ANCHOR_Y + gong.y, gong.z);
+        } else {
+          w.x = focus.x;
+          w.z = focus.z + (d.level - 2) * 2.7;
+        }
       }
-      if (d.type === "vibration_zone") {
-        this.vibrationRipples.addEmitter(w.x, w.z, auraRadiusTiles(d.type, d.level));
+      if (d.type === "vibration_zone" && this.vibrationLedge?.groundReachable !== false) {
+        this.vibrationRipples.addEmitter(w.x, w.z, auraRadiusTiles(d.type, d.level), this.vibrationLedge?.groundDelaySec ?? 0);
       }
       const root = new THREE.Group();
       const tower = createDefenseTowerMesh(
@@ -465,7 +546,7 @@ export class VisualShowcaseApp {
           ? tower.userData.cooldownBarLocalY
           : 0.44;
       bar.group.position.set(0, barY, 0);
-      bar.group.visible = !focus;
+      bar.group.visible = !focus || d.type === "vibration_zone";
       root.add(bar.group);
       bar.setFillRatio(0.35);
       root.position.set(w.x, w.y, w.z);
@@ -620,10 +701,30 @@ export class VisualShowcaseApp {
   }
 
   private frame(animationTime: number): void {
-    this.vibrationRipples.update(animationTime);
-    if (this.focusVibrationZone) {
+    if (this.seeThroughPreview) {
+      this.orbitControls.update();
+      const time = this.seeThroughPreview.update(animationTime, this.camera);
+      this.seabedMat.uniforms.uTime.value = time;
+      this.decorationMotion.update(time);
       for (const { tower } of this.defenseRoots.values()) {
-        if (tower instanceof VibrationZoneTower) tower.updateMotion(animationTime);
+        if (tower instanceof ArcSpineTower) tower.updateMotion(time, 1, false);
+        else if (tower instanceof BubbleShotgunTower) tower.updateMotion(time, 1);
+        else if (tower instanceof TideheartLaserTower) tower.updateMotion(time, 0, 1, false);
+      }
+      this.cartoonOutline.render(this.renderer, this.scene, this.camera);
+      return;
+    }
+    const vibrationTime = this.vibrationDaze?.update(animationTime) ?? animationTime;
+    this.vibrationRipples.update(vibrationTime, true, this.reduceMotion ? undefined : this.board);
+    this.vibrationLedge?.update(vibrationTime, !this.reduceMotion);
+    if (this.focusVibrationZone) {
+      for (const { tower, bar } of this.defenseRoots.values()) {
+        if (tower instanceof VibrationZoneTower) {
+          tower.updateMotion(vibrationTime);
+          bar.group.position.y = tower.getCooldownBarLocalY();
+        }
+        bar.setFillRatio(vibrationCooldownRemainingSec(vibrationTime) / VIBRATION_PULSE.cycleSec);
+        bar.group.quaternion.copy(this.camera.quaternion);
       }
       this.seabedMat.uniforms.uTime.value = animationTime;
       this.orbitControls.update();
@@ -667,7 +768,7 @@ export class VisualShowcaseApp {
     const enemyAngle = t * 0.5;
     const enemyDirection = { dx: Math.cos(enemyAngle), dz: Math.sin(enemyAngle) };
     for (const { type, visual, bar } of this.enemies) {
-      poseEnemyFloat(visual, type, animationTime);
+      if (!visual.motion?.colossus) poseEnemyFloat(visual, type, animationTime);
       bar.position.copy(visual.body.position).y += visual.hpBarY;
       bar.quaternion.copy(this.camera.quaternion);
       if (visual.model) {
@@ -686,6 +787,9 @@ export class VisualShowcaseApp {
       const vis = this.defenseRoots.get(d.id);
       if (!vis) continue;
       vis.bar.group.quaternion.copy(this.camera.quaternion);
+      if (d.type === "vibration_zone") {
+        vis.bar.setFillRatio(vibrationCooldownRemainingSec(animationTime) / VIBRATION_PULSE.cycleSec);
+      }
       if (vis.tower instanceof ArcSpineTower) {
         vis.tower.updateMotion(animationTime, this.fxTick, false);
       } else if (vis.tower instanceof BubbleShotgunTower) {
@@ -698,6 +802,7 @@ export class VisualShowcaseApp {
         vis.bar.setFillRatio(1 - ready);
       } else if (vis.tower instanceof VibrationZoneTower) {
         vis.tower.updateMotion(animationTime);
+        vis.bar.group.position.y = vis.tower.getCooldownBarLocalY();
       } else if (vis.tower instanceof THREE.Sprite) {
         vis.tower.material.color.setRGB(1, 1, 1);
       } else if (vis.tower instanceof THREE.Mesh) {

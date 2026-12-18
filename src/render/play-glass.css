@@ -1,0 +1,160 @@
+/* Shared glass language for the campaign and the playable HUD. */
+:root {
+  --glass-surface: rgba(5, 18, 35, 0.94);
+  --glass-inset: rgba(12, 37, 59, 0.68);
+  --glass-edge: rgba(126, 225, 246, 0.28);
+  --glass-highlight: rgba(221, 251, 255, 0.13);
+  --glass-shadow: 0 16px 44px rgba(0, 5, 16, 0.42), inset 0 1px 0 var(--glass-highlight);
+}
+
+/* Opaque fallback keeps text readable when backdrop filters are unavailable. */
+#gameHud .hud-mission-rail__panel,
+#gameHud .hud-right-rail__panel,
+#gameHud .defense-detail-drawer__inner,
+#gameHud .placement-dock,
+#gameHud .tutorial-objectives,
+#gameplayTips,
+#mainMenu .campaign-shop,
+#overlay.match-result {
+  background: var(--glass-surface);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  #gameHud .hud-mission-rail__panel,
+  #gameHud .hud-right-rail__panel,
+  #gameHud .defense-detail-drawer__inner,
+  #gameHud .placement-dock,
+  #gameHud .tutorial-objectives,
+  #gameplayTips,
+  #mainMenu .campaign-shop,
+  #overlay.match-result {
+    background: linear-gradient(145deg, rgba(19, 47, 69, 0.82), rgba(4, 15, 31, 0.88));
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
+  }
+}
+
+/* Keep the board visible between the rails; avoid blurring every small card. */
+#gameHud .hud-mission-rail__panel,
+#gameHud .hud-right-rail__panel,
+#gameHud .placement-dock,
+#gameHud .defense-detail-drawer__inner,
+#gameHud .tutorial-objectives,
+#gameplayTips {
+  border-radius: 10px;
+}
+
+#gameHud .defense-inventory-grid > .defense-inventory__btn.defense-card--inventory {
+  background: linear-gradient(135deg, rgba(24, 59, 80, 0.64), rgba(4, 20, 38, 0.76));
+  border-color: rgba(124, 209, 235, 0.26);
+  border-radius: 7px;
+  box-shadow: inset 0 1px 0 rgba(217, 250, 255, 0.08);
+}
+
+#gameHud .defense-inventory-grid > .defense-inventory__btn.defense-card--inventory:hover:not(:disabled),
+#gameHud .defense-inventory-grid > .defense-inventory__btn.defense-card--inventory.selected {
+  border-color: var(--inventory-cyan);
+}
+
+#gameHud .defense-inventory-grid > .defense-inventory__btn.defense-card--inventory.selected {
+  box-shadow: 0 0 0 1px var(--inventory-cyan), 0 0 14px var(--inventory-cyan-glow);
+}
+
+/* Tutorial gold is an action cue, and must win over the normal glass edge. */
+#gameHud #defenseInventoryGrid > .tutorial-armory-target {
+  border-color: #ffe496;
+  box-shadow: 0 0 0 2px #564415, 0 0 18px #ffde72a0, inset 0 0 16px #e4af3d44;
+}
+
+#gameHud .hud-defenses-toggle,
+#gameHud .hud-mission-bar-toggle {
+  background: rgba(25, 62, 83, 0.48);
+  border-color: rgba(126, 225, 246, 0.3);
+  border-radius: 7px;
+  box-shadow: inset 0 1px 0 rgba(221, 251, 255, 0.09);
+}
+
+#gameHud .hud-defenses-toggle:hover,
+#gameHud .hud-mission-bar-toggle:hover {
+  background: rgba(35, 82, 104, 0.62);
+}
+
+/* Descent chrome uses the same glass, while difficulty remains color-coded. */
+#mainMenu {
+  --d-panel: rgba(10, 30, 49, 0.78);
+  --d-line: rgba(134, 218, 241, 0.3);
+}
+
+#mainMenu .descent__topbar {
+  background: linear-gradient(180deg, rgba(5, 18, 35, 0.95), rgba(5, 18, 35, 0.83) calc(100% - 32px), transparent);
+}
+
+#mainMenu .descent__trail-link:not([aria-current="page"]),
+#mainMenu .descent__map-builder,
+#mainMenu .campaign-shop-trigger,
+#mainMenu .descent__ghost,
+#mainMenu .descent__close {
+  background: linear-gradient(145deg, rgba(31, 69, 91, 0.72), rgba(8, 27, 46, 0.86));
+  border-color: var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+#mainMenu .descent__trail-link[aria-disabled="true"] {
+  color: #a9bad0;
+  background: rgba(10, 29, 48, 0.84);
+}
+
+#mainMenu .descent__trail-link[aria-current="page"] {
+  box-shadow: 0 0 20px color-mix(in srgb, var(--trail-light) 30%, transparent), inset 0 1px 0 #ffffffa0;
+}
+
+#mainMenu .descent__stat,
+#mainMenu .descent__threat,
+#mainMenu .descent__chip:not(.descent__chip--difficulty) {
+  background: var(--glass-inset);
+  border-color: rgba(126, 225, 246, 0.2);
+  box-shadow: inset 0 1px 0 rgba(221, 251, 255, 0.07);
+}
+
+#mainMenu .campaign-shop,
+#overlay.match-result {
+  border-radius: 12px;
+}
+
+#mainMenu .campaign-shop__header,
+#overlay.match-result .match-result__header {
+  background: linear-gradient(115deg, rgba(42, 76, 100, 0.65), rgba(12, 28, 48, 0.7));
+}
+
+#mainMenu .campaign-shop__card,
+#overlay.match-result .match-result__stats > div {
+  background: rgba(24, 49, 69, 0.6);
+  border-color: rgba(143, 218, 234, 0.2);
+  box-shadow: inset 0 1px 0 rgba(221, 251, 255, 0.07);
+}
+
+/* Color stays meaningful: shop currency gold, result accent green/red. */
+#mainMenu .campaign-shop-trigger {
+  border-color: rgba(246, 208, 137, 0.45);
+}
+
+#overlay.match-result {
+  border-color: color-mix(in srgb, var(--result-accent) 38%, transparent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  #gameHud .hud-mission-rail__panel,
+  #gameHud .hud-right-rail__panel,
+  #gameHud .defense-detail-drawer__inner,
+  #gameHud .placement-dock,
+  #gameHud .tutorial-objectives,
+  #gameplayTips,
+  #mainMenu .campaign-shop,
+  #overlay.match-result {
+    background: #091b2e;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

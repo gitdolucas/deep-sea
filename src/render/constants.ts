@@ -1,3 +1,5 @@
+import { VIBRATION_PULSE } from "../game/combat-balance.js";
+
 /** Scene colors (docs/prd-mvp.md). */
 export const COLORS = {
   background: 0x050d1a,
@@ -62,6 +64,15 @@ export const COLORS = {
 /** Rest camera offset from the map center, also used by the campaign lens. */
 export const MAP_CAMERA_OFFSET = [6, 14, 12] as const;
 
+export const TUTORIAL_CITADEL_OPENING = {
+  holdSec: 0.55,
+  riseSec: 2.4,
+  gateCamera: [0.12, 1.05, 5] as const,
+  gateFocusHeight: 0.34,
+  frameWidth: 2.6,
+  frameHeight: 1.85,
+};
+
 /** Dimensions in tile units, at the camera-facing corner of a defense cell. */
 export const DEFENSE_LEVEL_MARKER = {
   offsetX: 0.303,
@@ -90,6 +101,13 @@ export const TUTORIAL_ARMOR_LESSON = {
   minFrameSize: 3.5,
   framePadding: 2.5,
   centerHeightRatio: 0.45,
+} as const;
+
+export const ACTOR_SEE_THROUGH = {
+  ditherPixelSize: 4,
+  ditherLowAlpha: 0.1,
+  depthBias: 0.0000002,
+  boundsPadding: 0.35,
 } as const;
 
 export const ENEMY_FLOAT = {
@@ -159,6 +177,60 @@ export const MAP_SAND_BORDER = {
 export const MAP_SAND_BORDER_WIDTH = MAP_SAND_BORDER.bands * MAP_SAND_BORDER.bandWidth;
 export const MAP_STONE_BORDER_WIDTH = 1;
 export const MAP_BOARD_BORDER_WIDTH = MAP_STONE_BORDER_WIDTH + MAP_SAND_BORDER_WIDTH;
+
+/** Damped floor-tile vibration as each gong ripple passes. */
+export const VIBRATION_TILE_SHAKE = {
+  amplitude: 0.045,
+  durationSec: 0.24,
+  oscillations: 2,
+  edgeStrength: 0.65,
+  echoStrength: 1.25,
+} as const;
+
+export const VIBRATION_RIPPLE = {
+  echoDelaySec: VIBRATION_PULSE.echoDelaySec,
+  travelSec: VIBRATION_PULSE.travelSec,
+  startRadius: VIBRATION_PULSE.startRadius,
+  echoWidthScale: 1.22,
+  echoStrength: 1.3,
+  floorClearance: 0.03,
+} as const;
+
+/** The bronze disc rides a luminous mechanical piston between gong strikes. */
+export const VIBRATION_GONG_MOTION = {
+  firstLift: 0.8,
+  echoLift: 0.48,
+  settleScale: 0.16,
+  discThickness: 0.3,
+  discTopHeightScale: 2.1,
+  piston: {
+    beamRadiusRatio: 0.14,
+    haloRadiusRatio: 0.31,
+    railRadiusRatio: 0.23,
+    railThicknessRatio: 0.065,
+    collarRadiusRatio: 0.34,
+    collarHeight: 0.075,
+    metalColor: 0x79756b,
+    collarColor: 0x67524a,
+    beamColor: 0xa3ff65,
+    haloColor: 0x39ff79,
+  },
+} as const;
+
+export const VIBRATION_LEDGE_FX = {
+  climbSecPerTile: 0.28,
+  surfaceStrength: 1.4,
+  wallShakeRatio: 0.45,
+  relay: { climbSec: 0.18, travelSec: 0.42, reach: 1.05, halfWidth: 0.14 },
+  sediment: {
+    count: 64,
+    faceClearance: 0.42,
+    gravity: 2.5,
+    minSize: 0.012,
+    maxSize: 0.035,
+    colors: [0xc8ac78, 0xafa28a, 0x63737b, 0xe0c696] as const,
+  },
+} as const;
 
 export const CHAIN_FX_DURATION = 0.15;
 export const ARC_SPINE_MOTION = {

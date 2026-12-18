@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import type { MapDocument } from "../game/map-types.js";
+import { gridCellKey } from "../game/path-cells.js";
 import { MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, MAP_STONE_BORDER_WIDTH } from "./constants.js";
 
 const VERTEX_SHADER = `
@@ -102,6 +104,32 @@ export function createMapSandBorder([width, depth]: readonly [number, number], y
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = "map_sand_border";
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = y;
+  mesh.raycast = () => {};
+  return mesh;
+}
+
+/** Continuous sediment below the animated tiles, with openings for the spawn shafts. */
+export function createMapSandFoundation(doc: MapDocument, y: number, material: THREE.ShaderMaterial) {
+  const [width, depth] = doc.gridSize;
+  const halfWidth = width / 2;
+  const halfDepth = depth / 2;
+  const holes = new Set(doc.spawnPoints.map(({ position: [gx, gz] }) => gridCellKey(gx, gz)));
+  const vertices: number[] = [];
+  for (let gx = 0; gx < width; gx++) {
+    for (let gz = 0; gz < depth; gz++) {
+      if (holes.has(gridCellKey(gx, gz))) continue;
+      const x0 = gx - halfWidth, x1 = x0 + 1;
+      const y1 = halfDepth - gz, y0 = y1 - 1;
+      vertices.push(x0, y0, 0, x1, y0, 0, x1, y1, 0,
+        x0, y0, 0, x1, y1, 0, x0, y1, 0);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = "map_sand_foundation";
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = y;
   mesh.raycast = () => {};

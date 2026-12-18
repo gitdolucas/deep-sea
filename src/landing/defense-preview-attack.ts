@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { auraRadiusTiles, CANNON_ARC_GRAVITY, CANNON_FIELD, CANNON_FIELD_FADE_SEC, CANNON_LAUNCH_ANGLE_RAD } from "../game/combat-balance.js";
+import { auraRadiusTiles, CANNON_ARC_GRAVITY, CANNON_FIELD, CANNON_FIELD_FADE_SEC, CANNON_LAUNCH_ANGLE_RAD, VIBRATION_PULSE } from "../game/combat-balance.js";
 import { spawnCannonProjectile } from "../game/cannon-projectiles.js";
 import { MINIMAL_MAP_DOCUMENT } from "../game/minimal-map-document.js";
 import type { DefenseLevel, GridPos } from "../game/types.js";
@@ -102,7 +102,7 @@ function makeVibrationAttack(scene: THREE.Scene, shots: readonly PreviewShot[]):
   }
   ripples.commitEmitters();
   return {
-    duration: 1.15, stillFrame: 0.31,
+    duration: VIBRATION_PULSE.travelSec + VIBRATION_PULSE.echoDelaySec, stillFrame: 0.31,
     update: (age) => { ripples.update(VIBRATION_GONG_STOMP_SEC + age); },
     dispose() {
       ripples.dispose();

@@ -25,9 +25,10 @@ import {
 } from "./defense-economy.js";
 import { DefenseController } from "./defense-controller.js";
 import { MVP_STARTING_SHELLS } from "./mvp-constants.js";
-import { SUPPLY_CARDS, isInSupplyArea, type AreaSupplyCardId, type FrozenGround, type SupplyCardImpact } from "./supply-cards.js";
+import { SUPPLY_CARDS, isInSupplyArea, type AreaSupplyCardId, type FrozenGround, type SupplyCardId, type SupplyCardImpact } from "./supply-cards.js";
 import type { DefenseLevel, DefenseSnapshot, DefenseTypeKey, EnemyTypeKey, GridPos, TargetMode } from "./types.js";
 import { applyAurasFromDefenses } from "./aura-system.js";
+import { vibrationCooldownRemainingSec, vibrationWavesInTick } from "./vibration-pulses.js";
 import {
   CANNON_FIELD_FADE_SEC,
   DIRECT_DAMAGE,
@@ -42,12 +43,14 @@ import {
   cycleTargetMode,
   type TargetingContext,
 } from "./targeting-system.js";
+import { BubbleBurst, type BubbleAttackMode } from "./bubble-burst.js";
 import type { BubbleColumnFxEvent } from "./bubble-column-fx-events.js";
 import type { EnemyKill, KillShellPop } from "./kill-shell-pop.js";
 import type { WaveFeedbackUiState } from "./wave-types.js";
 import { TutorialObjectives, type TutorialObjective } from "./tutorial-objectives.js";
 import {
   spawnBubbleVolley,
+  spawnBubbleShot,
   tickBubbleProjectiles,
   type BubblePopFx,
   type BubbleProjectileState,
@@ -101,10 +104,12 @@ export class GameSession {
   private readonly creditsByDefense = new Map<string, Map<DefenseLevel, number>>();
 
   private readonly enemies = new Map<string, EnemyController>();
+  private vibrationElapsedSec = 0;
   private defenseCooldowns = new Map<string, number>();
   private nextEnemyId = 1;
   private outcome: GameOutcome = "playing";
   private readonly defenseActions: DefenseAction[] = [];
+  private spellCast = false;
   private supplyCardImpacts: SupplyCardImpact[] = [];
   private frozenGround?: FrozenGround;
   private readonly matchStats: MatchStats = {
@@ -123,6 +128,7 @@ export class GameSession {
   private readonly laserBeamAccum = new Map<string, number>();
   private readonly tideheartHits = new Map<string, WeakMap<EnemyController, number>>();
   private bubbleProjectiles: BubbleProjectileState[] = [];
+  private readonly bubbleBursts = new Map<string, BubbleBurst>();
   private readonly bubbleShotgunAims = new Map<string, GridPos>();
   private readonly cannonAims = new Map<string, GridPos>();
   private bubblePopFx: BubblePopFx[] = [];
@@ -137,6 +143,7 @@ export class GameSession {
     doc: MapDocument,
     economy?: Partial<EconomyInitialState>,
     entranceSeconds?: Readonly<Partial<Record<EnemyTypeKey, number>>>,
+    readonly bubbleAttackMode: BubbleAttackMode = "spread",
   ) {
     this.map = new MapController(doc);
     this.availableDefenses = doc.availableDefenses;
@@ -239,6 +246,32 @@ export class GameSession {
     return this.enemies;
   }
 
+  /** The simulation clock also drives visible gong strikes and expanding waves. */
+  getVibrationElapsedSec(): number {
+    return this.vibrationElapsedSec;
+  }
+
+  hasCastSpell(): boolean {
+    return this.spellCast;
+  }
+
+  tryCastSpell(card: SupplyCardId, center?: GridPos): number {
+    if (this.spellCast || this.outcome !== "playing" || this.tutorial) return 0;
+    const valid = card === "citadelRepair" ? this.canUseRepairSupplyCard() :
+      center !== undefined && this.canUseAreaSupplyCard(card, center);
+    const { castCost } = SUPPLY_CARDS[card];
+    if (!valid || !this.economy.trySpend(castCost)) return 0;
+
+    const affected = card === "citadelRepair" ? this.useRepairSupplyCard() : this.useAreaSupplyCard(card, center!);
+    if (affected === 0) {
+      this.economy.refund(castCost);
+      return 0;
+    }
+    this.spellCast = true;
+    this.matchStats.shellsSpent += castCost;
+    return affected;
+  }
+
   canUseAreaSupplyCard(card: AreaSupplyCardId, center: GridPos): boolean {
     const targets = this.getAreaSupplyTargets(card, center);
     return targets !== undefined && ("defenses" in targets ? targets.defenses.length : targets.enemies.length) > 0;
@@ -326,6 +359,8 @@ export class GameSession {
   }
 
   getDefenseCooldownRemaining(defenseId: string): number {
+    const defense = this.map.getDefenses().find((d) => d.id === defenseId);
+    if (defense?.type === "vibration_zone") return vibrationCooldownRemainingSec(this.vibrationElapsedSec);
     return Math.max(0, this.defenseCooldowns.get(defenseId) ?? 0);
   }
 
@@ -354,6 +389,10 @@ export class GameSession {
 
   getBubbleShotgunAim(defenseId: string): GridPos | undefined {
     return this.bubbleShotgunAims.get(defenseId);
+  }
+
+  isBubbleBurstActive(defenseId: string): boolean {
+    return this.bubbleBursts.has(defenseId);
   }
 
   getCannonAim(defenseId: string): GridPos | undefined {
@@ -508,6 +547,7 @@ export class GameSession {
     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
     this.defenseActions.push({ action: "upgrade", type: after.type, position: [...after.position], level: after.level });
     this.recordDefenseCredit(after, normalCost - cost);
+    this.bubbleBursts.delete(defenseId);
     this.defenseCooldowns.set(
       defenseId,
       fireIntervalFor(after.type, after.level),
@@ -531,6 +571,7 @@ export class GameSession {
     this.economy.refund(refundAmt - (credits?.get(level) ?? 0));
     credits?.delete(level);
     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
+    this.bubbleBursts.delete(defenseId);
     this.defenseCooldowns.set(
       defenseId,
       fireIntervalFor(after.type, after.level),
@@ -550,6 +591,7 @@ export class GameSession {
     this.economy.refund(salvage);
     this.creditsByDefense.delete(defenseId);
     this.defenseCooldowns.delete(defenseId);
+    this.bubbleBursts.delete(defenseId);
     this.laserBeamAccum.delete(defenseId);
     this.tideheartHits.delete(defenseId);
     for (let i = this.cannonProjectiles.length - 1; i >= 0; i--) {
@@ -590,6 +632,7 @@ export class GameSession {
     const position: GridPos = [ngx, ngz];
     if (!this.map.tryMoveDefenseTo(defenseId, position)) return false;
     const after = this.map.getDefenses().find((x) => x.id === defenseId)!;
+    this.bubbleBursts.delete(defenseId);
     this.defenseCooldowns.set(
       defenseId,
       fireIntervalFor(after.type, after.level),
@@ -644,9 +687,12 @@ export class GameSession {
   private readonly tickCombat = (deltaSeconds: number): void => {
     if (this.outcome !== "playing") return;
 
+    const defenses = this.map.getDefenses();
+    const vibrationWaves = vibrationWavesInTick(defenses, this.vibrationElapsedSec, deltaSeconds);
+    this.vibrationElapsedSec += deltaSeconds;
     applyAurasFromDefenses(
       this.enemies,
-      this.map.getDefenses(),
+      defenses,
       deltaSeconds,
     );
 
@@ -663,7 +709,7 @@ export class GameSession {
         this.enemies.delete(enemy.id);
         continue;
       }
-      enemy.tickMovement(deltaSeconds, this.cannonFields, this.frozenGround);
+      enemy.tickMovement(deltaSeconds, this.cannonFields, this.frozenGround, vibrationWaves);
       if (enemy.getPathProgress() >= 1) {
         const base = ENEMY_LEAK_DAMAGE[enemy.enemyType];
         const armorMult = enemy.maxArmorHp > 0 ? ARMORED_ENEMY_LEAK_DAMAGE_MULT : 1;
@@ -809,6 +855,48 @@ export class GameSession {
     }
   }
 
+  private fireBurstBubble(snap: DefenseSnapshot, burst: BubbleBurst, aim: GridPos): void {
+    const seed = (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0;
+    this.bubbleProjectiles.push(spawnBubbleShot(snap.position, aim, snap.level, seed, burst.guardedRazoreels));
+    this.matchStats.bubblesFired++;
+    this.bubbleColumnFxEvents.push({
+      preset: "bubble_shotgun_muzzle",
+      seed,
+      defenseId: snap.id,
+      from: snap.position,
+      to: aim,
+      axis: "segment",
+      splash: false,
+      singleProjectile: true,
+      intensity: 0.45,
+      durationScale: 0.5,
+    });
+  }
+
+  private tickBubbleBurst(snap: DefenseSnapshot, dt: number, cooldown: number, ctx: TargetingContext): void {
+    const enemies = [...this.enemies.values()];
+    const burst = this.bubbleBursts.get(snap.id);
+    this.defenseCooldowns.set(snap.id, Math.max(0, cooldown));
+    if (burst) {
+      for (const aim of burst.tick(dt, enemies)) this.fireBurstBubble(snap, burst, aim);
+      this.bubbleShotgunAims.set(snap.id, burst.aim);
+      if (burst.finished) this.bubbleBursts.delete(snap.id);
+      return;
+    }
+    const range = attackRangeTiles(snap.type, snap.level);
+    const target = TargetingSystem.selectTarget(new DefenseController(snap), enemies, snap.targetMode,
+      { maxAttackRangeTiles: range }, ctx);
+    if (!target) return;
+    this.bubbleShotgunAims.set(snap.id, target.getGridPosition());
+    if (cooldown > 1e-8) return;
+
+    const nextBurst = new BubbleBurst(snap.position, range, target, enemies);
+    this.bubbleBursts.set(snap.id, nextBurst);
+    this.bubbleShotgunAims.set(snap.id, nextBurst.aim);
+    this.fireBurstBubble(snap, nextBurst, nextBurst.aim);
+    this.defenseCooldowns.set(snap.id, fireIntervalFor(snap.type, snap.level));
+  }
+
   private tickMainDefenses(dt: number): void {
     const ctx = this.targetingCtx();
     this.bubbleShotgunAims.clear();
@@ -824,6 +912,10 @@ export class GameSession {
 
       let cd = this.defenseCooldowns.get(snap.id) ?? 0;
       cd -= dt;
+      if (snap.type === "bubble_shotgun" && this.bubbleAttackMode === "sweep") {
+        this.tickBubbleBurst(snap, dt, cd, ctx);
+        continue;
+      }
       if (snap.type === "bubble_shotgun" || snap.type === "current_cannon") {
         const range = attackRangeTiles(snap.type, snap.level);
         const defense = new DefenseController(snap);

@@ -31,9 +31,10 @@ export async function loadSceneAssets(
   waves: readonly WaveDefinition[] = [],
   previewTypes: readonly EnemyTypeKey[] = [],
   decorations: readonly DecorationDefinition[] = [],
+  previewArmoredTypes: readonly EnemyTypeKey[] = [],
 ) {
-  const enemyTypes = new Set<EnemyTypeKey>(["stoneclaw", "razoreel", "abyssal_colossus", ...previewTypes]);
-  const armoredTypes = new Set<EnemyTypeKey>();
+  const enemyTypes = new Set<EnemyTypeKey>(["stoneclaw", "razoreel", "abyssal_colossus", ...previewTypes, ...previewArmoredTypes]);
+  const armoredTypes = new Set<EnemyTypeKey>(previewArmoredTypes);
   for (const wave of waves) {
     for (const group of wave.groups) {
       enemyTypes.add(group.enemyType);

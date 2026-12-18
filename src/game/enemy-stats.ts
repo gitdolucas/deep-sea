@@ -12,6 +12,9 @@ export const ENEMY_ARMOR_HP_FRACTION = 1;
 /** Movement bonus after breakable armor is destroyed. */
 export const ENRAGED_ENEMY_SPEED_MULT = 1.005;
 
+/** Razoreels coast to a stop when dazed and gradually swim back to full speed. */
+export const RAZOREEL_STUN_MOTION = { brakeSec: 0.28, recoverySec: 0.34 } as const;
+
 /** Citadel damage bonus for enemies spawned with armor, even after it breaks. */
 export const ARMORED_ENEMY_LEAK_DAMAGE_MULT = 1.5;
 
@@ -39,7 +42,7 @@ export const ENEMY_BASE_SPEED_TILES_PER_SEC: Record<EnemyTypeKey, number> = {
 export const ENEMY_ENTRANCE_SECONDS: Readonly<Record<EnemyTypeKey, number>> = {
   stoneclaw: 1.25,
   razoreel: 3.25,
-  abyssal_colossus: 4.5,
+  abyssal_colossus: 5,
   skeleton_corsair: 2,
   abyssal_captain: 2.5,
 };

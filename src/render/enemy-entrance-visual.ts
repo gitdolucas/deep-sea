@@ -9,11 +9,11 @@ import { applySpawnShaftMask } from "./spawn-shaft.js";
 
 export type EnemyEntranceVisual = ReturnType<typeof startEnemyEntranceVisual>;
 
-export function startEnemyEntranceVisual(visual: EnemyVisualBuild, shaft: THREE.Vector4) {
+export function startEnemyEntranceVisual(visual: EnemyVisualBuild, shaft?: THREE.Vector4) {
   const { body, motion, spriteBillboard } = visual;
   const action = motion && startEnemyModelEntrance(motion);
   const restore: (() => void)[] = [];
-  body.traverse((object) => {
+  if (shaft) body.traverse((object) => {
     if (object instanceof THREE.Mesh) {
       // Body and armor materials are shared with enemies already walking on the map.
       const material = object.material;
@@ -32,13 +32,16 @@ export function startEnemyEntranceVisual(visual: EnemyVisualBuild, shaft: THREE.
       });
     }
   });
-  if (spriteBillboard) {
+  if (spriteBillboard && shaft) {
     restore.push(applySpawnShaftMask(spriteBillboard.material, shaft));
   }
   return {
     pose(progress: number) {
-      if (motion && action) poseEnemyModelEntrance(motion, action, progress);
-      else body.position.y = -(visual.hpBarY + 0.28) * (1 - THREE.MathUtils.smoothstep(progress, 0, 1));
+      if (motion && action) {
+        // Start below the board and reach the authored ledge height before the first grip.
+        if (shaft && motion.colossus) body.position.y = -0.58 * (1 - THREE.MathUtils.smoothstep(progress, 0, 0.105));
+        poseEnemyModelEntrance(motion, action, progress);
+      } else body.position.y = -(visual.hpBarY + 0.28) * (1 - THREE.MathUtils.smoothstep(progress, 0, 1));
     },
     finish() {
       if (motion && action) finishEnemyModelEntrance(motion, action);
