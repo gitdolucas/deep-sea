@@ -1,10 +1,10 @@
 import {
-  DIRECT_DAMAGE,
   FIRE_COOLDOWN_SEC,
   VIBRATION_SLOW,
   attackRangeTiles,
   auraRadiusTiles,
 } from "../game/combat-balance.js";
+import { primaryDamageFor } from "../game/damage-resolver.js";
 import { ARMORY_DISPLAY_NAME } from "../game/defense-armory-meta.js";
 import { ARMORY_DEFENSE_ORDER, buildCostL1 } from "../game/defense-build-costs.js";
 import { totalInvestedShells } from "../game/defense-economy.js";
@@ -112,7 +112,7 @@ const defenses = previewDefenseOrder.map((type): CatalogEntry => {
       rows: defenseLevels.map((level) => [
         number(level),
         tiles(aura ? auraRadiusTiles(type, level) : attackRangeTiles(type, level)),
-        aura ? percent(VIBRATION_SLOW[level]) : number(DIRECT_DAMAGE[type][level]),
+        aura ? percent(VIBRATION_SLOW[level]) : number(primaryDamageFor(type, level)),
         aura ? shells(totalInvestedShells(type, level)) : `${number(FIRE_COOLDOWN_SEC[type][level])} s`,
       ]),
     },

@@ -21,8 +21,10 @@ describe("DamageResolver", () => {
   it("primaryDamageFor scales by level", () => {
     expect(primaryDamageFor("arc_spine", 1)).toBe(12);
     expect(primaryDamageFor("arc_spine", 3)).toBe(18);
-    expect(primaryDamageFor("bubble_shotgun", 1)).toBe(16);
-    expect(primaryDamageFor("bubble_shotgun", 3)).toBe(22);
+    expect(primaryDamageFor("bubble_shotgun", 1)).toBe(9);
+    expect(primaryDamageFor("bubble_shotgun", 3)).toBe(31);
+    expect(primaryDamageFor("bubble_shotgun", 1, "spread")).toBe(16);
+    expect(primaryDamageFor("bubble_shotgun", 3, "spread")).toBe(22);
     expect(primaryDamageFor("tideheart_laser", 1)).toBe(2);
     expect(primaryDamageFor("tideheart_laser", 2)).toBe(3);
     expect(primaryDamageFor("tideheart_laser", 3)).toBe(3);

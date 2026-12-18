@@ -2802,7 +2802,7 @@ export class GameApp {
           effect = ["Slow", `${Math.round(VIBRATION_SLOW[1] * 100)}%`];
           break;
         default:
-          effect = ["Base damage", String(primaryDamageFor(type, 1))];
+          effect = ["Base damage", String(primaryDamageFor(type, 1, this.session.bubbleAttackMode))];
       }
       for (const [label, value] of [effect, ["Range", `${range} tiles`]]) {
         stats.append(`${label}: ${value}. `);
