@@ -1349,7 +1349,7 @@
 }
 .defense-cell-actions {
   background: var(--hud-surface);
-  border-color: var(--hud-edge);
+  border-color: #fff;
   border-radius: var(--hud-radius);
   box-shadow: var(--hud-shadow);
   -webkit-backdrop-filter: var(--hud-glass);

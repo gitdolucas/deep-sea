@@ -3269,11 +3269,11 @@ export class GameApp {
       return;
     }
     const attackR = defenseEngagementRadius(type, level);
-    const primaryOp = emphasized ? 0.62 : 0.45;
-    const chainOp = emphasized ? 0.52 : 0.35;
+    const primaryOp = emphasized ? 0.9 : 0.45;
+    const chainOp = emphasized ? 0.75 : 0.35;
     const primaryRing = makeRangeRingMesh(
-      Math.max(0.04, attackR - 0.1),
-      attackR + 0.1,
+      Math.max(0.04, attackR - (emphasized ? 0.15 : 0.1)),
+      attackR + (emphasized ? 0.15 : 0.1),
       COLORS.rangePreviewPrimary,
       primaryOp,
     );
@@ -5194,6 +5194,7 @@ export class GameApp {
       vis.bar.group.quaternion.copy(camera.quaternion);
       const ready = THREE.MathUtils.clamp(1 - cdRatio, 0, 1);
       const selected = this.selectedDefenseId === d.id;
+      this.cartoonOutline.setSelected(vis.tower, selected);
       vis.bar.group.visible = !this.captureSize && (selected || noise === "detailed" ||
         (noise === "balanced" && remaining > 0 && this.session.waveDirector.getPhase() !== "prep"));
       if (vis.tower instanceof ArcSpineTower) {
@@ -5273,7 +5274,8 @@ export class GameApp {
       this.defenseCellUi.syncUpgradeMarker(snap, showUpgradeMarkers && !locked && cost !== null && shells >= cost, position, topY, this.camera);
       if (snap.id === this.selectedDefenseId) {
         selectedFound = true;
-        const anchor = visual.levelMarker.getBottomPosition(this.defenseActionsAnchor);
+        const anchor = this.defenseActionsAnchor.copy(position);
+        anchor.y = worldFromGrid(...snap.position, this.doc, MAP_TILE_SURFACE_Y).y;
         this.defenseCellUi.syncActions(snap, {
           upgradeCost: cost,
           upgradeLocked: locked,

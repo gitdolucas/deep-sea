@@ -2,10 +2,8 @@ import { Vector3, type Camera } from "three";
 import { ARMORY_DISPLAY_NAME } from "../game/defense-armory-meta.js";
 import type { DefenseSnapshot, TargetMode } from "../game/types.js";
 import type { MapDocument } from "../game/map-types.js";
-import { pathCellKeySetUnion } from "../game/path-cells.js";
 import { TARGET_MODE_CYCLE_ORDER } from "../game/targeting-system.js";
-import { MAP_TILE_SURFACE_Y, worldFromGrid } from "./board.js";
-import { placeBoardOverlay, type ForecastRect } from "./spawn-wave-layout.js";
+import type { ForecastRect } from "./spawn-wave-layout.js";
 import { hudSafeBounds, hudRectsOverlap, readHudRects, rectInsideHudBounds } from "./hud-layout.js";
 
 function icon(paths: string): string {
@@ -71,19 +69,13 @@ export class DefenseCellUi {
   private readonly upgradeLabel = document.createElement("span");
   private readonly markers = new Map<string, HTMLButtonElement>();
   private readonly projected = new Vector3();
-  private readonly routeCells: Vector3[][];
   private view?: DOMRect;
   private bounds?: ForecastRect;
   private blockers: ForecastRect[] = [];
   private targetMode: TargetMode | undefined;
 
-  constructor(host: HTMLElement | null, doc: MapDocument, private readonly handlers: DefenseCellActions) {
+  constructor(host: HTMLElement | null, _doc: MapDocument, private readonly handlers: DefenseCellActions) {
     this.scene = host?.closest<HTMLElement>("#gameScreen") ?? null;
-    this.routeCells = host ? [...pathCellKeySetUnion(doc.paths)].map((key) => {
-      const [gx, gz] = key.split(",").map(Number) as [number, number];
-      return [-0.5, 0.5].flatMap((dx) => [-0.5, 0.5].map((dz) =>
-        worldFromGrid(gx + dx, gz + dz, doc, MAP_TILE_SURFACE_Y)));
-    }) : [];
     this.layer.className = "defense-cell-ui";
     this.layer.hidden = true;
     this.actions.className = "defense-cell-actions";
@@ -219,26 +211,14 @@ export class DefenseCellUi {
     const view = this.view ?? this.layer.getBoundingClientRect();
     const x = (point.x + 1) * 0.5 * view.width;
     const y = (1 - point.y) * 0.5 * view.height;
-    const towerSpace = { left: x - 20, top: y - 42, width: 40, height: 42 };
-    const blockers = this.blockers;
     const bounds = this.bounds ?? hudSafeBounds(view);
-    const layout = [{ x, y }, this.actions.offsetWidth, this.actions.offsetHeight, bounds] as const;
-    const routes = this.routeCells.map((corners) => {
-      const projected = corners.map((corner) => {
-        const p = this.projected.copy(corner).project(camera);
-        return { x: (p.x + 1) * view.width / 2, y: (1 - p.y) * view.height / 2 };
-      });
-      const left = Math.min(...projected.map((p) => p.x));
-      const top = Math.min(...projected.map((p) => p.y));
-      return { left, top, width: Math.max(...projected.map((p) => p.x)) - left,
-        height: Math.max(...projected.map((p) => p.y)) - top };
-    });
-    const panel = placeBoardOverlay(...layout, [towerSpace, ...blockers], [], routes) ??
-      placeBoardOverlay(...layout, blockers, [], routes);
-    if (!panel) {
-      this.hideActions();
-      return;
-    }
+    // Keep the actions under the defense; clamp only where the viewport would clip them.
+    const width = this.actions.offsetWidth;
+    const height = this.actions.offsetHeight;
+    const panel = {
+      left: Math.max(bounds.left, Math.min(bounds.left + bounds.width - width, x - width / 2)),
+      top: Math.max(bounds.top, Math.min(bounds.top + bounds.height - height, y + 12)),
+    };
     this.actions.style.left = `${panel.left}px`;
     this.actions.style.top = `${panel.top}px`;
   }
