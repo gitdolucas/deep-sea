@@ -20,7 +20,7 @@ export class PrepDefenseHint {
   private key: string | undefined;
   private worker: Worker | undefined;
   private timer: number | undefined;
-  private hasTarget = false;
+  private targetPosition: GridPos | undefined;
   private hovering = false;
   private focused = false;
   private readonly onPointerEnter = () => { this.hovering = true; this.syncMarker(); };
@@ -28,8 +28,12 @@ export class PrepDefenseHint {
   private readonly onFocus = () => { this.focused = true; this.syncMarker(); };
   private readonly onBlur = () => { this.focused = false; this.syncMarker(); };
 
+  get focusPosition(): GridPos | undefined {
+    return this.hovering || this.focused ? this.targetPosition : undefined;
+  }
+
   private syncMarker(): void {
-    this.marker.visible = this.hasTarget && (this.hovering || this.focused);
+    this.marker.visible = this.focusPosition !== undefined;
   }
 
   constructor(
@@ -145,7 +149,7 @@ export class PrepDefenseHint {
     this.status.textContent = `${text} · Covers: ${labels.length ? labels.join(", ") : "none"}`;
     this.status.tabIndex = 0;
     this.marker.position.copy(worldFromGrid(...position, this.doc, TILE_MARKER_Y));
-    this.hasTarget = true;
+    this.targetPosition = position;
     this.syncMarker();
   }
 
@@ -157,7 +161,7 @@ export class PrepDefenseHint {
     this.key = undefined;
     this.status.hidden = true;
     this.status.textContent = "";
-    this.hasTarget = false;
+    this.targetPosition = undefined;
     this.status.removeAttribute("tabindex");
     this.syncMarker();
   }
