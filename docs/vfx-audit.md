@@ -32,8 +32,8 @@ Chrome headless 159, Apple M4 Pro, ANGLE/Metal, Three.js 0.183.2. Camera perspec
 
 | Efeito isolado | Draw calls 1 / 8 | Trabalho com 8 | GPU mediana 1 / 8 |
 |---|---:|---|---:|
-| Bubble Shotgun L3, voo | 7 / **56** | 728 pontos | 0,75 / **3,33 ms** |
-| Bubble Shotgun L3, todos os projéteis acertam | 21 / **136** | 2.304 pontos, 5.824 triângulos | 7,42 / **3,11 ms** |
+| Bubble Machine Gun L3, voo | 7 / **56** | 728 pontos | 0,75 / **3,33 ms** |
+| Bubble Machine Gun L3, todos os projéteis acertam | 21 / **136** | 2.304 pontos, 5.824 triângulos | 7,42 / **3,11 ms** |
 | Tideheart L3, três feixes | 3 / 24 | 48 triângulos | 0,29 / 0,24 ms |
 | Arc Spine L3, seis alvos | 7 / 56 | 1.056 pontos, 6.144 triângulos | 0,28 / 0,12 ms |
 | Current Cannon L3, voo | 10 / **80** | 6.696 segmentos, 512 triângulos | 0,32 / 0,73 ms |

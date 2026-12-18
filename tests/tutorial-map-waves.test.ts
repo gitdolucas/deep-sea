@@ -95,7 +95,7 @@ describe("Bubble Narrows", () => {
     readFileSync(join(__dirname, "../tutorial/03-bubble-narrows.json"), "utf8"),
   ) as MapDocument;
 
-  it("unlocks Bubble Shotgun and introduces Razoreels in the second wave", () => {
+  it("unlocks Bubble Machine Gun and introduces Razoreels in the second wave", () => {
     expect(validateMapDocument(doc)).toEqual([]);
     expect(doc.availableDefenses).toEqual(["arc_spine", "bubble_shotgun"]);
     expect(doc.defenses).toEqual([]);

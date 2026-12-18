@@ -7,7 +7,7 @@ export const GAMEPLAY_TIPS: readonly string[] = [
   "Arc Spine: chain lightning jumps to nearby foes—bunch enemies inside the chain ring for extra hops.",
   "Arc Spine chain damage falls off each hop, but every hit still respects the same armor rule.",
   "Tideheart Laser: steady beam damage—strong when a target stays in the beam on long path segments.",
-  "Bubble Shotgun: a burst sweeps along one route; watch for L3 splash on contact.",
+  "Bubble Machine Gun: a burst sweeps along one route; watch for L3 splash on contact.",
   "Vibration Zone: slows enemies and dazes them with two periodic ripples—great setup for chains and beams.",
   "Stoneclaw: light armor and slow pace—efficient feeds are chain hits and sustained chip.",
   "Razoreel: faster than Stoneclaw—layer slows or early damage so they do not stack on the citadel.",

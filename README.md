@@ -97,7 +97,7 @@ npm run build
 
 Beyond the MVP, the complete game includes:
 
-**6 Towers:** Tideheart Laser, Bubble Shotgun, Vibration Zone, Current Cannon, Ink Veil, Arc Spine — each with 3 upgrade tiers.
+**6 Towers:** Tideheart Laser, Bubble Machine Gun, Vibration Zone, Current Cannon, Ink Veil, Arc Spine — each with 3 upgrade tiers.
 
 **3 Enemies:** Stoneclaw (swarm), Razoreel (fast assassin), Abyssal Colossus (boss tank with tentacle hitboxes).
 

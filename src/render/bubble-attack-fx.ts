@@ -177,7 +177,7 @@ export class BubbleAttackFx {
 
   constructor(scene: THREE.Scene, private readonly doc: MapDocument) {
     this.origin = mapGridOrigin(doc);
-    this.root.name = "Bubble Shotgun FX";
+    this.root.name = "Bubble Machine Gun FX";
     this.root.add(this.flight.mesh, this.plume.mesh, this.pop.mesh);
     scene.add(this.root);
   }

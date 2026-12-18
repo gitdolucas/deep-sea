@@ -1,7 +1,7 @@
 {
   "id": "tutorial_05_tideheart_reach",
   "name": "Tideheart Reach",
-  "description": "Build Tideheart Laser on the pillar inside the long bend. It can track enemies as they descend the shelves. Upgrade it for the armored Colossus in wave 3 and cover the right route with Bubble Shotgun.",
+  "description": "Build Tideheart Laser on the pillar inside the long bend. It can track enemies as they descend the shelves. Upgrade it for the armored Colossus in wave 3 and cover the right route with Bubble Machine Gun.",
   "difficulty": "hard",
   "startingShells": 82,
   "availableDefenses": ["arc_spine", "bubble_shotgun", "vibration_zone", "tideheart_laser"],
