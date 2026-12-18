@@ -12,7 +12,7 @@ export function bubbleAttackModeFromQuery(value: string | null): BubbleAttackMod
 export type BubbleBurstShot = { aim: GridPos; pitchRad: number };
 
 export const BUBBLE_BURST = {
-  count: 10,
+  count: 6,
   intervalSec: 0.09,
   turnRateRadPerSec: 2.4,
   alignmentToleranceRad: 0.025,

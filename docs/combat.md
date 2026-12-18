@@ -26,7 +26,7 @@ Each tower uses a default targeting mode. The player can cycle through modes by 
 | Tower           | Targeting        | Notes                                                                                                         |
 | --------------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
 | Tideheart Laser | Single lock-on   | Locks onto one target, beam persists until target dies or exits range. L2 locks two. L3 locks three + pierce. |
-| Bubble Machine Gun  | Route sweep      | Fires ten sequential bubbles, tracking enemies behind its first target along the same route.                   |
+| Bubble Machine Gun  | Route sweep      | Fires six sequential bubbles, tracking enemies behind its first target along the same route.                   |
 | Vibration Zone  | Aura (no target) | Affects all enemies within radius. No targeting needed.                                                       |
 | Pressure Nautilus | Leads one target | Selects the landing point from the target's predicted movement when firing.                                |
 | Ink Veil        | Aura (no target) | Deploys cloud in radius. No targeting needed.                                                                 |
@@ -75,7 +75,7 @@ Each tower delivers damage differently. This affects how hits are resolved.
 | Tower           | Delivery       | Description                                                                                                                             |
 | --------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Tideheart Laser | **Hitscan**    | Instant beam — no travel time. Damage applies immediately per tick.                                                                     |
-| Bubble Machine Gun  | **Projectile** | Ten bubbles fire sequentially along a route. Each has independent travel and collision.                                             |
+| Bubble Machine Gun  | **Projectile** | Six bubbles fire sequentially along a route. Each has independent travel and collision.                                             |
 | Vibration Zone  | **Aura**       | Slows all enemies in radius. L3 adds periodic damage.                                                                                   |
 | Pressure Nautilus | **Projectile** | A segmented helix follows a parabolic path. It bursts into particles and leaves a circular field of orbiting mini-vortices on landing.   |
 | Ink Veil        | **Aura**       | Cloud field — debuff applies to all enemies in radius while they're inside.                                                             |

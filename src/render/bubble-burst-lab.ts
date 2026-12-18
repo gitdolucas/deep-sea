@@ -1,4 +1,5 @@
 import { OrthographicCamera, Vector3 } from "three";
+import { BUBBLE_BURST } from "../game/bubble-burst.js";
 import type { BubbleProjectileState } from "../game/bubble-projectiles.js";
 import type { EnemyController } from "../game/enemy-controller.js";
 import type { MapDocument } from "../game/map-types.js";
@@ -105,7 +106,7 @@ function compose(frame: HTMLCanvasElement): void {
   ctx.textAlign = "right";
   ctx.fillStyle = "#e6f7ff";
   ctx.font = "bold 20px system-ui";
-  ctx.fillText(`${shots} / ${mode === "sweep" ? 10 : 5}`, size.width - 20, 26);
+  ctx.fillText(`${shots} / ${mode === "sweep" ? BUBBLE_BURST.count : 5}`, size.width - 20, 26);
   ctx.font = "13px system-ui";
   ctx.fillStyle = "#a8bdd1";
   ctx.fillText("bolhas disparadas", size.width - 20, 46);
