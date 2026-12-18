@@ -2,7 +2,7 @@
 
 A primeira montagem usa partidas reais capturadas em 1280×720, com interações automatizadas de armário, posicionamento e início da onda. Os mapas avançados foram abertos com progresso de teste no armazenamento local; as ondas e recursos são os do jogo. Metadados por arquivo registram tentativas, horários e erros. A gravação contém inícios de missão, não a partida inteira nem o desfecho das fases. A captura do navegador não inclui áudio do jogo: a edição usa a música já presente no projeto.
 
-As duas composições duram 90 s, a 30 fps, com legendas em português ou inglês. A interface das gravações está em inglês. Não há locução. Esta primeira montagem ainda não cobre demonstrações individuais de cada defesa, magia ou inimigo; capture tomadas específicas antes de apresentar o vídeo como um catálogo completo.
+Os MP4 renderizados ficam locais e não são versionados; as gravações e a composição são versionadas. As duas composições duram 90 s, a 30 fps, com legendas em português ou inglês. A interface das gravações está em inglês. Não há locução. Esta primeira montagem ainda não cobre demonstrações individuais de cada defesa, magia ou inimigo; capture tomadas específicas antes de apresentar o vídeo como um catálogo completo.
 
 ## Reproduzir
 
