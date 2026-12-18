@@ -8,10 +8,10 @@ import { ColossusGuard, GUARD_STRIDE, guardFoot } from "./colossus-guard.js";
 const { clamp, damp, smoothstep } = THREE.MathUtils;
 const { sin, cos, PI } = Math;
 const TAU = PI * 2;
-// Stoneclaw's shake rhythm, applied above the planted heels instead of lifting the root.
+// Half of Stoneclaw's tempo for the heavier Colossus. Arm circles and kicks keep their own cadence.
 const ICE_SHAKE = {
-  drift: TAU * 2.2, lateral: 0.09,
-  shake: TAU * 5.5, pitch: THREE.MathUtils.degToRad(8.65), roll: THREE.MathUtils.degToRad(4.3),
+  drift: TAU * 1.1, lateral: 0.09,
+  shake: TAU * 2.75, pitch: THREE.MathUtils.degToRad(8.65), roll: THREE.MathUtils.degToRad(4.3),
 };
 const flatSole = new THREE.Quaternion(0, Math.SQRT1_2, Math.SQRT1_2, 0);
 const pitchAxis = new THREE.Vector3(1, 0, 0);
@@ -43,13 +43,14 @@ class Leg {
   private readonly upper = new THREE.Quaternion();
   private readonly lower = new THREE.Quaternion();
   private readonly sole = new THREE.Quaternion();
+  private kneeSwing = 0;
 
   constructor(
     readonly hip: THREE.Bone, readonly knee: THREE.Bone, readonly foot: THREE.Bone,
   ) {}
 
   sample(pelvis: THREE.Bone, centerZ: number, scale: number, ground: GroundProfile, grounded: number,
-    phase: number, guardWeight: number, marchScale: number, slide: number, kick: number): void {
+    phase: number, guardWeight: number, marchScale: number, slide: number, kick: number, shake: number): void {
     this.upper.multiplyQuaternions(pelvis.quaternion, this.hip.quaternion);
     this.lower.multiplyQuaternions(this.upper, this.knee.quaternion);
     this.sole.multiplyQuaternions(this.lower, this.foot.quaternion);
@@ -66,10 +67,14 @@ class Leg {
       // Both boots stay ahead of the hips. Lift before full extension and bring
       // the heel down on the return stroke, with both heels down at handoff.
       const lift = smoothstep(sweep, 0.05, 0.94);
+      // Stagger the two knees. Only the airborne boot follows, a beat later.
+      const pulse = shake - side * 0.48;
+      this.kneeSwing = -side * slide * 0.27 * sin(pulse);
+      const flutter = 0.024 * lift * sin(pulse - 0.78);
       const toesUp = 0.30 + 0.26 * lift;
       // Heel vertex relative to the ankle in the flat sole frame, in tiles.
       const ankleY = 0.10924 * cos(toesUp) + 0.03617 * sin(toesUp);
-      direction.set(side * (0.26 + 0.016 * lift), ankleY + 0.081 * lift, 0.357 + 0.156 * sweep)
+      direction.set(side * (0.26 + 0.016 * lift + flutter), ankleY + 0.081 * lift, 0.357 + 0.156 * sweep)
         .divideScalar(scale);
       direction.z -= centerZ;
       this.target.lerp(direction, slide);
@@ -117,7 +122,9 @@ class Leg {
     if (slide > 0) {
       // The slower Float thigh can point straight at the faster ankle. Establish
       // a forward bend before that alignment can flip the knee to the other side.
-      axis.set(0.32 * Math.sign(this.hip.position.x), 0, 1).setLength(this.thigh.length());
+      // Swing the bend plane around the hip-to-ankle axis to preserve heel contact.
+      axis.set(0.32 * Math.sign(this.hip.position.x), 0, 1)
+        .applyAxisAngle(direction, this.kneeSwing).setLength(this.thigh.length());
       hinge.lerp(axis, smoothstep(slide, 0, 0.38));
     }
     hinge.addScaledVector(direction, -hinge.dot(direction))
@@ -331,6 +338,7 @@ export class ColossusMotion {
     this.dizzyTime = this.daze > 0 ? this.dizzyTime + dt : 0;
     const stagger = smoothstep(this.daze, 0, 1);
     const slide = this.slideWeight * (1 - air);
+    const shake = this.slideTime * ICE_SHAKE.shake;
     const guardWeight = smoothstep(this.guardBlend, 0, 1) * (1 - stagger) * (1 - air);
     const sway = this.dizzyTime * 6.4;
     const beat = phase * TAU;
@@ -356,7 +364,7 @@ export class ColossusMotion {
       if (guardWeight > 0) this.guard.hips(beat, guardWeight);
       for (const { leg } of this.limbs) {
         leg.sample(this.pelvis, this.model.children[0]!.position.z, scale, ground, grounded,
-          phase, guardWeight, this.marchScale, slide, this.kick);
+          phase, guardWeight, this.marchScale, slide, this.kick, shake);
       }
       const balance = THREE.MathUtils.lerp(0.072 * sin(sway), -0.052 * sin(this.kick), slide);
       this.pelvis.position.x += (-0.087 * support + balance * stagger) * grounded;
@@ -369,7 +377,6 @@ export class ColossusMotion {
     }
     // Shift the solved stance sideways as a unit. Pitch and roll belong to the
     // chest so the supporting heel stays on the ice throughout each tremor.
-    const shake = this.slideTime * ICE_SHAKE.shake;
     const wobble = stagger * (1 - slide);
     this.pelvis.position.x += slide * ICE_SHAKE.lateral * sin(this.slideTime * ICE_SHAKE.drift) / scale;
     this.chest.rotateX(0.07 * weight + 0.07 * contact + lean * 0.64 + 0.016 * sin(this.elapsed * 2)
@@ -388,6 +395,7 @@ export class ColossusMotion {
       hand.rotateX(-sign * weight * 0.14 * sin(beat - 1.15) + 0.2 * stagger * sin(sway - sign));
     }
     if (guardWeight > 0) this.guard.brace(beat, guardWeight, this.turn, lean);
+    if (slide > 0) this.guard.circleArms(this.slideTime, slide);
     this.tentacles(this.elapsed, 0.62 + 0.46 * weight + 0.69 * stagger + 0.26 * guardWeight, 1);
     if (air < 1) this.clearGround(ground, 1 - air);
   }

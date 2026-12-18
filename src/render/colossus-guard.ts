@@ -4,6 +4,7 @@ import { TwoBoneLimb } from "./colossus-pose.js";
 // Distance advanced between two strikes of the same boot, in tiles.
 export const GUARD_STRIDE = 0.78;
 const STANCE = 0.585;
+const SLIDE_ARM_HZ = 2;
 const { sin, cos, PI } = Math;
 const { smootherstep } = THREE.MathUtils;
 const pitch = new THREE.Vector3(1, 0, 0);
@@ -37,6 +38,7 @@ export class ColossusGuard {
   private readonly lead: TwoBoneLimb;
   private readonly rear: TwoBoneLimb;
   private readonly leadShoulder: THREE.Bone;
+  private readonly rearShoulder: THREE.Bone;
   private readonly scale: number;
 
   constructor(
@@ -45,12 +47,31 @@ export class ColossusGuard {
   ) {
     this.scale = model.scale.x;
     this.leadShoulder = model.getObjectByName("ShoulderL") as THREE.Bone;
+    this.rearShoulder = model.getObjectByName("ShoulderR") as THREE.Bone;
     const arm = (side: string) => {
       const bone = (name: string) => model.getObjectByName(name + side) as THREE.Bone;
       return new TwoBoneLimb(bone("Shoulder"), bone("Elbow"), bone("Hand"), identity);
     };
     this.lead = arm("L");
     this.rear = arm("R");
+  }
+
+  circleArms(seconds: number, amount: number): void {
+    const phase = 2 * PI * SLIDE_ARM_HZ * seconds;
+    const up = sin(phase), forward = cos(phase);
+    this.circleArm(this.lead, this.leadShoulder, -1, -up, -forward, amount);
+    this.circleArm(this.rear, this.rearShoulder, 1, up, forward, amount);
+  }
+
+  private circleArm(arm: TwoBoneLimb, shoulder: THREE.Bone, side: number, up: number, forward: number, amount: number): void {
+    // Tilt the circle toward the lane so the fist clears the chest and back tentacles.
+    const radius = 0.39, reach = 0.535;
+    const out = cos(0.4), front = sin(0.4);
+    target.set(side * (reach * out - radius * front * forward), radius * up, reach * front + radius * out * forward)
+      .divideScalar(this.scale).add(shoulder.position);
+    // The elbow leads the wrist along the tangent throughout the turn.
+    pole.set(side * front * up, forward, -out * up);
+    arm.place(origin, identity, target, pole, undefined, amount);
   }
 
   hips(beat: number, amount: number): void {

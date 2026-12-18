@@ -31,7 +31,7 @@ const descriptions: Record<Mode, string> = {
   spawn: "Escalada de uma célula · apoio das mãos, impulso e apresentação de gladiador.",
   stun: "Caminhada → tontura no solo → retomada da marcha.",
   air: "Suspensão → busca de equilíbrio → pouso.",
-  slip: "Deslize no gelo · tronco chacoalha, pés à frente e apoio alternado nos calcanhares.",
+  slip: "Deslize nos calcanhares · braços alternados a 2 voltas/s, tronco e pernas chacoalhando.",
   run: "Guarda lateral → quebra da armadura → marcha acelerada.",
   death: "Morte · joelhos cedem, braços tentam segurar o peso e o peito toca o chão.",
 };

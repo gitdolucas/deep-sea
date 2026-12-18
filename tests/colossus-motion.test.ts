@@ -159,7 +159,7 @@ describe("Colossus skeletal motion", () => {
     }
     expect(feet.every(boot => boot.extended)).toBe(true);
     expect(crossings).toBe(3);
-    // The shoulders return once while the feet complete three full cycles.
+    // Five arm circles and three kick cycles share one Float loop.
     expect(joint("ShoulderL").quaternion.angleTo(shoulder)).toBeLessThan(1e-5);
     const still = ankle.getWorldPosition(position).clone();
     stepEnemyModelMotion(motion, 0, 0, "slip");
@@ -169,26 +169,67 @@ describe("Colossus skeletal motion", () => {
     expect(motion.move.getEffectiveWeight()).toBe(1);
   });
 
-  it("keeps facing down the lane while the chest shakes faster than the lateral skid", () => {
+  it.each([30, 60])("circles the arms twice per second, half a turn apart, at %i fps on ice", fps => {
+    const { model, motion, joint } = actor();
+    const chest = joint("Chest");
+    const wrist = (side: string) => {
+      const hand = joint("Hand" + side).getWorldPosition(new THREE.Vector3());
+      const offset = chest.worldToLocal(hand).sub(joint("Shoulder" + side).position).multiplyScalar(model.scale.x);
+      if (side === "L") offset.x *= -1;
+      return offset;
+    };
+    // Measure in mirrored shoulder space to exclude the shake and the motion down the lane.
+    const step = () => stepEnemyModelMotion(motion, 0, 1 / fps, "slip");
+    for (let i = 0; i < fps / 2; i++) step();
+    const center = wrist("R").lerp(wrist("L"), .5);
+    const start = wrist("R").sub(center);
+    const radius = start.length();
+    expect(radius).toBeGreaterThan(.3);
+    for (let i = 1; i <= fps; i++) {
+      step();
+      const phase = 4 * Math.PI * i / fps;
+      const right = wrist("R").sub(center);
+      const left = wrist("L").sub(center);
+      expect(left.clone().add(right).length()).toBeLessThan(1e-5);
+      expect(right.length()).toBeCloseTo(radius, 5);
+      expect(right.dot(start) / radius ** 2).toBeCloseTo(Math.cos(phase), 5);
+      expect(right.y / radius).toBeCloseTo(Math.sin(phase), 5);
+    }
+  });
+
+  it("keeps facing down the lane as both knees and the chest shake faster than the skid", () => {
     const { model, motion, joint } = actor();
     const chest = joint("Chest"), pelvis = joint("Pelvis");
     const heading = { dx: .6, dz: .8 };
     const dt = 1 / 120;
     const pitch: number[] = [], drift: number[] = [];
-    for (let frame = -60; frame < 240; frame++) {
+    const legs = ["L", "R"].map(side => ({
+      hip: joint("Hip" + side), knee: joint("Knee" + side), foot: joint("Foot" + side), swings: [] as number[],
+    }));
+    const p = new THREE.Vector3();
+    const sideways = (bone: THREE.Object3D) => model.worldToLocal(bone.getWorldPosition(p)).x * model.scale.x;
+    for (let frame = -60; frame < 480; frame++) {
       faceEnemyModel(model, heading);
       stepEnemyModelMotion(motion, .35 * dt, dt, "slip");
       if (frame < 0) continue;
       expect(model.rotation.y).toBeCloseTo(Math.atan2(heading.dx, heading.dz), 5);
       pitch.push(chest.rotation.x);
       drift.push(pelvis.position.x * model.scale.x);
+      for (const { hip, knee, foot, swings } of legs) {
+        // Measure the bend independently of the lateral translation of the body.
+        swings.push(sideways(knee) - (sideways(hip) + sideways(foot)) / 2);
+      }
     }
     const reversals = (values: number[]) => values.filter((v, i) =>
       i > 0 && i + 1 < values.length && (v - values[i - 1]!) * (values[i + 1]! - v) < 0,
     ).length;
-    // Two seconds of Stoneclaw's 5.5 Hz shake and 2.2 Hz side-to-side drift.
+    // Four seconds of 2.75 Hz shake and 1.1 Hz side-to-side drift, two reversals per cycle.
     expect(Math.abs(reversals(pitch) - 22)).toBeLessThanOrEqual(1);
     expect(Math.abs(reversals(drift) - 9)).toBeLessThanOrEqual(1);
+    for (const { swings } of legs) {
+      expect(Math.abs(reversals(swings) - 22)).toBeLessThanOrEqual(1);
+      expect(Math.max(...swings) - Math.min(...swings)).toBeGreaterThan(.06);
+    }
   });
 
   it.each([false, true])("keeps both knees stable entering and leaving ice, armored = %s", (armored) => {
