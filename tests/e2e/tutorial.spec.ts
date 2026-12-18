@@ -59,6 +59,7 @@ test("Play opens at the Citadel gate and a First Spark victory returns to Bubble
   await expect(mount).toHaveAttribute("data-citadel-opening", "", { timeout: 20_000 });
   await expect(page.locator("#gameHud")).toBeHidden();
   await expect(mount).not.toHaveAttribute("data-citadel-opening", "", { timeout: 20_000 });
+  await expect(page.locator("#waveCameraToggle")).toHaveText("Auto camera: paused");
   await expect(page.locator("#waveCameraToggle")).toHaveAttribute("aria-pressed", "true");
   const objectives = page.getByRole("region", { name: "Tutorial objectives" });
   await expect(objectives).toContainText("Build Arc Spine");

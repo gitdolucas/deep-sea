@@ -12,6 +12,7 @@ test("preparation frames reachable defenses for upgrades alongside the next spaw
   await expect(page.locator("#waveProgressHost")).toHaveAttribute("data-wave-state", "preparation", { timeout: 30_000 });
   await page.locator("#hudSpeed").selectOption("0");
   await expect(page.locator("#waveProgressFraction")).toHaveText("2 / 2");
+  await expect(camera).toHaveText("Auto camera: on", { timeout: 8_000 });
 
   // Allow the automatic transition to settle on the next wave's preparation frame.
   await page.waitForTimeout(2500);
@@ -28,7 +29,7 @@ test("preparation frames reachable defenses for upgrades alongside the next spaw
 });
 
 
-test("preparation focuses only the flank reached by the upcoming wave", async ({ page }) => {
+test("the initial full map overview yields to the upcoming flank after inactivity", async ({ page }) => {
   const wave = splitShoals.waves[0]!;
   const map = {
     ...splitShoals,
@@ -43,12 +44,18 @@ test("preparation focuses only the flank reached by the upcoming wave", async ({
   };
   await page.addInitScript(doc => localStorage.setItem("deepSeaPlaytestMap", JSON.stringify(doc)), map);
   await page.goto("/play?playtest=1");
-  await expect(page.locator("#waveCameraToggle")).toHaveAttribute("aria-pressed", "true");
+  const camera = page.locator("#waveCameraToggle");
+  await expect(camera).toHaveText("Auto camera: paused");
+  await expect(camera).toHaveAttribute("aria-pressed", "true");
   await page.locator("#hudSpeed").selectOption("0");
 
   const active = page.locator('.defense-upgrade-marker[data-defense-id="active-defense"]');
   const idle = page.locator('.defense-upgrade-marker[data-defense-id="idle-defense"]');
-  await expect(idle).toHaveCount(1);
+  await expect(idle).toBeVisible();
+  await expect(active).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(camera).toHaveText("Auto camera: paused");
+  await expect(camera).toHaveText("Auto camera: on", { timeout: 6_000 });
   await expect(idle).toBeHidden({ timeout: 10_000 });
   await expect(active).toBeInViewport();
   await expect(page.locator('.spawn-wave-chip[data-spawn-id="east_trench"]')).toBeVisible();

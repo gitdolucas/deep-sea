@@ -914,9 +914,9 @@ export class GameApp {
       this.waveCameraToggle.addEventListener("click", () => this.setWaveCameraEnabled(!this.waveCameraEnabled), ac);
     }
     this.setWaveCameraEnabled(cameraParams.get("smartCamera") !== "0");
-    // While manually navigating, any further input restarts the inactivity window.
+    // Any input during the initial overview or manual navigation restarts the inactivity window.
     for (const event of ["pointerdown", "pointermove", "pointerup", "wheel", "keydown"] as const) {
-      window.addEventListener(event, () => this.extendWaveCameraManualPause(), { ...ac, passive: true });
+      window.addEventListener(event, () => this.extendWaveCameraPause(), { ...ac, passive: true });
     }
     this.renderer.domElement.addEventListener(
       "contextmenu",
@@ -1146,6 +1146,8 @@ export class GameApp {
     citadelOpening?: boolean;
   } = {}): void {
     if (!this.tutorialUi) document.body.appendChild(this.stats.dom);
+    // Let the player see the full map before automatic framing begins.
+    this.pauseWaveCamera();
     if (citadelOpening && !this.reduceMotion && !this.captureSize) this.beginCitadelOpening();
     this.clock.start();
     if (showMissionTip && !this.tutorialUi && this.session.availableDefenses && this.doc.description) {
@@ -1572,6 +1574,7 @@ export class GameApp {
     if (blend === 1) {
       this.finishCitadelOpening();
       if (this.followingWaveCamera) this.resumeWaveCameraFromView();
+      else this.extendWaveCameraPause();
     }
   }
 
@@ -1620,7 +1623,7 @@ export class GameApp {
 
   private rotateMapCamera(): void {
     if (!this.canRotateMapCamera()) return;
-    this.pauseWaveCameraForManualInput();
+    this.pauseWaveCamera();
     this.mapTurn = {
       from: this.mapYaw,
       elapsed: 0,
@@ -1642,7 +1645,7 @@ export class GameApp {
     if (turn.elapsed !== MAP_CAMERA_TURN_SEC) return;
 
     this.mapTurn = undefined;
-    this.extendWaveCameraManualPause();
+    this.extendWaveCameraPause();
     if (turn.completesTutorial) this.tutorialRotationCompleted = true;
     const zoom = this.camera.zoom;
     this.syncCameraForMapFitProbe(this.orbitRestTarget);
@@ -1714,6 +1717,7 @@ export class GameApp {
     this.decorationMotion = createDecorationMotion(this.decorationsGroup);
     this.mapBoardIntroPieces = [];
     this.mapBoardIntroActive = false;
+    this.extendWaveCameraPause();
     for (const v of this.defenseObjects.values()) {
       v.root.visible = true;
     }
@@ -2112,7 +2116,7 @@ export class GameApp {
     const d = Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
     if (this.pinchStartSepPx < 1e-3) return;
     const ratio = d / this.pinchStartSepPx;
-    if (Math.abs(ratio - 1) > 0.01) this.pauseWaveCameraForManualInput();
+    if (Math.abs(ratio - 1) > 0.01) this.pauseWaveCamera();
     const prev = this.camera.zoom;
     const nextZoom = THREE.MathUtils.clamp(
       this.pinchStartZoom * ratio,
@@ -2211,7 +2215,7 @@ export class GameApp {
     this.mapPanDragLast = { x: e.clientX, y: e.clientY };
     if (dx === 0 && dy === 0) return;
 
-    this.pauseWaveCameraForManualInput();
+    this.pauseWaveCamera();
     this.mapPanRecenterActive = false;
     this.camera.updateMatrixWorld();
     const el = this.renderer.domElement;
@@ -2237,7 +2241,7 @@ export class GameApp {
   private onCanvasWheelZoom(e: WheelEvent): void {
     if (!this.mapZoomEnabled || this.mapTurn) return;
     e.preventDefault();
-    this.pauseWaveCameraForManualInput();
+    this.pauseWaveCamera();
     const scale = Math.pow(0.95, e.deltaY * 0.05);
     const zoomingOut = scale > 1;
     const prev = this.camera.zoom;
@@ -4053,7 +4057,7 @@ export class GameApp {
     this.syncWaveCameraToggle();
   }
 
-  private pauseWaveCameraForManualInput(): void {
+  private pauseWaveCamera(): void {
     if (!this.waveCameraEnabled) return;
     if (this.waveCameraResumeAt === 0) this.transferWaveCameraToManualView();
     this.waveCameraResumeAt = performance.now() + WAVE_CAMERA_IDLE_RESUME_MS;
@@ -4068,7 +4072,7 @@ export class GameApp {
     this.applyCameraFromPivot();
   }
 
-  private extendWaveCameraManualPause(): void {
+  private extendWaveCameraPause(): void {
     if (this.waveCameraResumeAt !== 0) {
       this.waveCameraResumeAt = performance.now() + WAVE_CAMERA_IDLE_RESUME_MS;
     }
@@ -4076,7 +4080,7 @@ export class GameApp {
 
   private resumeWaveCameraIfIdle(): void {
     if (this.waveCameraResumeAt === 0 || performance.now() < this.waveCameraResumeAt ||
-        this.mapTurn || this.mapPanActive || this.activeCanvasPointers.size !== 0 ||
+        this.mapBoardIntroActive || this.citadelOpening || this.mapTurn || this.mapPanActive || this.activeCanvasPointers.size !== 0 ||
         this.placementType !== null || this.defenseDrawerOpen || this.supplyCardsUi?.areaCard || this.tutorialCameraFocus ||
         this.defenseFocusViewBlend > 1e-4 || this.defenseFocusZoomBlend > 1e-4 || this.placementViewBlend > 1e-4) return;
     this.resumeWaveCameraFromView();
