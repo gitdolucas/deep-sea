@@ -63,9 +63,9 @@ describe("tutorial spell training", () => {
 
   it("teaches Defense Boost at the guided upgrade and records the objective", () => {
     const map = tideheart as unknown as MapDocument;
-    const session = new GameSession({ ...map, waves: [map.waves[2]!], tutorialObjectives: [
-      { wave: 3, action: "build", defense: "tideheart_laser", position: [7, 6] },
-      { wave: 3, action: "upgrade", defense: "tideheart_laser", position: [7, 6], level: 2 },
+    const session = new GameSession({ ...map, waves: [map.waves[4]!], tutorialObjectives: [
+      { wave: 5, action: "build", defense: "tideheart_laser", position: [7, 6] },
+      { wave: 5, action: "upgrade", defense: "tideheart_laser", position: [7, 6], level: 2 },
     ] });
     expect(session.unlockTutorialSpellIfReady()).toBe(false);
     expect(session.tryPurchaseDefenseL1("tideheart_laser", "laser", [7, 6])).toBe(true);
@@ -77,7 +77,41 @@ describe("tutorial spell training", () => {
     expect(session.economy.getShells()).toBe(shells);
   });
 
-  it("introduces Citadel Repair before it is needed but only casts after damage", () => {
+  it("unlocks Defense Boost after manual upgrades and affects every tower in range", () => {
+    const map = tideheart as unknown as MapDocument;
+    const session = new GameSession({ ...map, waves: [map.waves[4]!], tutorialObjectives: [
+      { wave: 5, action: "build", defense: "tideheart_laser", position: [7, 6] },
+      { wave: 5, action: "build", defense: "arc_spine", position: [6, 5] },
+      { wave: 5, action: "upgrade", defense: "tideheart_laser", position: [7, 6], level: 2 },
+      { wave: 6, action: "upgrade", defense: "arc_spine", position: [6, 5], level: 2 },
+    ] });
+    expect(session.tryPurchaseDefenseL1("tideheart_laser", "laser", [7, 6])).toBe(true);
+    expect(session.tryPurchaseDefenseL1("arc_spine", "arc", [6, 5])).toBe(true);
+    expect(session.tryUpgradeDefense("laser")).toBe(true);
+    expect(session.getDueTutorialObjective()).toBeUndefined();
+    expect(session.unlockTutorialSpellIfReady()).toBe(true);
+    expect(session.tryCastSpell("defenseBoost", [7, 6])).toBe(2);
+    expect(session.map.getDefenseAt([7, 6])?.level).toBe(3);
+    expect(session.map.getDefenseAt([6, 5])?.level).toBe(2);
+    expect(session.tutorial?.remaining).toBe(0);
+  });
+
+  it("records multiple upgrade objectives satisfied by one area spell", () => {
+    const map = tideheart as unknown as MapDocument;
+    const session = new GameSession({ ...map, waves: [map.waves[4]!], tutorialObjectives: [
+      { wave: 5, action: "build", defense: "tideheart_laser", position: [7, 6] },
+      { wave: 5, action: "build", defense: "arc_spine", position: [6, 5] },
+      { wave: 5, action: "upgrade", defense: "tideheart_laser", position: [7, 6], level: 2 },
+      { wave: 6, action: "upgrade", defense: "arc_spine", position: [6, 5], level: 2 },
+    ] });
+    expect(session.tryPurchaseDefenseL1("tideheart_laser", "laser", [7, 6])).toBe(true);
+    expect(session.tryPurchaseDefenseL1("arc_spine", "arc", [6, 5])).toBe(true);
+    expect(session.unlockTutorialSpellIfReady()).toBe(true);
+    expect(session.tryCastSpell("defenseBoost", [7, 6])).toBe(2);
+    expect(session.tutorial?.remaining).toBe(0);
+  });
+
+  it("unlocks Citadel Repair but only permits a cast after damage", () => {
     const map = crossroads as unknown as MapDocument;
     const session = new GameSession({ ...map, waves: [map.waves[1]!] });
     expect(session.unlockTutorialSpellIfReady()).toBe(true);

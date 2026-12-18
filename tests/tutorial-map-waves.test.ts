@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assert, describe, expect, it } from "vitest";
+import { REINFORCEMENTS } from "./fixtures/tutorial-reinforcements.js";
 import type { EnemyController } from "../src/game/enemy-controller.js";
 import { GameSession } from "../src/game/game-session.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
@@ -242,6 +243,32 @@ describe("Tideheart Reach", () => {
     readFileSync(join(__dirname, "../tutorial/05-tideheart-reach.json"), "utf8"),
   ) as MapDocument;
 
+  it("clears with optional reinforcements and the first guided upgrade in wave five", () => {
+    const upgrades = doc.tutorialObjectives!.filter((objective) => objective.action === "upgrade");
+    expect(Math.min(...upgrades.map((objective) => objective.wave))).toBe(5);
+    const session = new GameSession(doc);
+    for (let wave = 1; wave <= 6; wave++) {
+      let objective = session.getDueTutorialObjective();
+      while (objective) {
+        const success = objective.action === "build"
+          ? session.tryPurchaseDefenseL1(objective.defense, `guided_${objective.position.join("_")}`, objective.position)
+          : session.tryUpgradeDefense(session.map.getDefenseAt(objective.position)!.id);
+        expect(success).toBe(true);
+        objective = session.getDueTutorialObjective();
+      }
+      for (const extra of REINFORCEMENTS[doc.id]!.filter((step) => step.wave === wave)) {
+        const tower = session.map.getDefenseAt(extra.position);
+        const success = extra.action === "build"
+          ? session.tryPurchaseDefenseL1(extra.defense, `optional_${extra.position.join("_")}`, extra.position)
+          : tower && session.tryUpgradeDefense(tower.id);
+        expect(success).toBe(true);
+      }
+      playTutorialWave(session);
+      expect(session.getOutcome()).toBe(wave === 6 ? "win" : "playing");
+    }
+    expect(session.tutorial?.remaining).toBe(0);
+  });
+
   it("lets a laser defeat a base Colossus before teaching the armored fight", () => {
     expect(validateMapDocument(doc)).toEqual([]);
     expect(doc.availableDefenses).toEqual(["arc_spine", "bubble_shotgun", "vibration_zone", "tideheart_laser"]);
@@ -336,7 +363,7 @@ describe("Tideheart Reach", () => {
   });
 
   it("overruns the armor-wave defenses when mixed swarms hit both routes", () => {
-    const session = new GameSession(doc);
+    const session = new GameSession({ ...doc, tutorialObjectives: undefined });
     expect(session.tryPurchaseDefenseL1("tideheart_laser", "laser", [7, 6])).toBe(true);
     playTutorialWave(session);
     playTutorialWave(session);

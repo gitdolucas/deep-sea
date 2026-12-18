@@ -3,7 +3,7 @@
   "name": "Citadel Crossroads",
   "description": "Cover the northern and southern plateaus first, then fortify the eastern and western trenches. Use Vibration Zone to hold swarms in range along connected floors and ramps. Spread Tideheart Lasers before the final Colossi arrive.",
   "difficulty": "nightmare",
-  "startingShells": 172,
+  "startingShells": 272,
   "availableDefenses": [
     "arc_spine",
     "bubble_shotgun",
@@ -20,27 +20,7 @@
     { "wave": 2, "action": "build", "defense": "bubble_shotgun", "position": [12, 9] },
     { "wave": 2, "action": "build", "defense": "arc_spine", "position": [6, 11] },
     { "wave": 2, "action": "build", "defense": "bubble_shotgun", "position": [6, 13] },
-    { "wave": 2, "action": "upgrade", "defense": "tideheart_laser", "position": [14, 9], "level": 2 },
-    { "wave": 2, "action": "upgrade", "defense": "bubble_shotgun", "position": [6, 13], "level": 2 },
-    { "wave": 3, "action": "build", "defense": "tideheart_laser", "position": [11, 7] },
-    { "wave": 3, "action": "build", "defense": "vibration_zone", "position": [11, 13] },
-    { "wave": 3, "action": "upgrade", "defense": "tideheart_laser", "position": [11, 14], "level": 2 },
-    { "wave": 3, "action": "upgrade", "defense": "bubble_shotgun", "position": [9, 6], "level": 2 },
-    { "wave": 4, "action": "build", "defense": "tideheart_laser", "position": [8, 12] },
-    { "wave": 4, "action": "build", "defense": "vibration_zone", "position": [9, 7] },
-    { "wave": 4, "action": "upgrade", "defense": "tideheart_laser", "position": [11, 7], "level": 2 },
-    { "wave": 4, "action": "upgrade", "defense": "tideheart_laser", "position": [8, 12], "level": 2 },
-    { "wave": 4, "action": "upgrade", "defense": "bubble_shotgun", "position": [12, 9], "level": 2 },
-    { "wave": 5, "action": "upgrade", "defense": "bubble_shotgun", "position": [9, 6], "level": 3 },
-    { "wave": 5, "action": "upgrade", "defense": "bubble_shotgun", "position": [11, 15], "level": 2 },
-    { "wave": 6, "action": "upgrade", "defense": "vibration_zone", "position": [11, 13], "level": 2 },
-    { "wave": 7, "action": "upgrade", "defense": "bubble_shotgun", "position": [11, 15], "level": 3 },
-    { "wave": 7, "action": "upgrade", "defense": "bubble_shotgun", "position": [6, 13], "level": 3 },
-    { "wave": 8, "action": "upgrade", "defense": "tideheart_laser", "position": [14, 9], "level": 3 },
-    { "wave": 8, "action": "upgrade", "defense": "bubble_shotgun", "position": [12, 9], "level": 3 },
-    { "wave": 8, "action": "upgrade", "defense": "tideheart_laser", "position": [11, 7], "level": 3 },
-    { "wave": 8, "action": "upgrade", "defense": "vibration_zone", "position": [9, 7], "level": 2 },
-    { "wave": 8, "action": "build", "defense": "bubble_shotgun", "position": [9, 5] }
+    { "wave": 3, "action": "build", "defense": "vibration_zone", "position": [11, 13] }
   ],
   "gridSize": [21, 21],
   "terrain": [
@@ -124,7 +104,7 @@
     {
       "wave": 1,
       "prepTime": 28,
-      "shellBudget": 240,
+      "shellBudget": 390,
       "isBoss": false,
       "groups": [
         {
@@ -165,7 +145,7 @@
     {
       "wave": 2,
       "prepTime": 26,
-      "shellBudget": 210,
+      "shellBudget": 360,
       "isBoss": false,
       "groups": [
         {
@@ -217,7 +197,7 @@
     {
       "wave": 3,
       "prepTime": 25,
-      "shellBudget": 270,
+      "shellBudget": 420,
       "isBoss": false,
       "groups": [
         {
@@ -291,7 +271,7 @@
     {
       "wave": 4,
       "prepTime": 26,
-      "shellBudget": 170,
+      "shellBudget": 320,
       "isBoss": true,
       "groups": [
         {
@@ -365,7 +345,7 @@
     {
       "wave": 5,
       "prepTime": 23,
-      "shellBudget": 120,
+      "shellBudget": 270,
       "isBoss": false,
       "groups": [
         {
@@ -450,7 +430,7 @@
     {
       "wave": 6,
       "prepTime": 25,
-      "shellBudget": 200,
+      "shellBudget": 350,
       "isBoss": true,
       "groups": [
         {
@@ -546,7 +526,7 @@
     {
       "wave": 7,
       "prepTime": 23,
-      "shellBudget": 475,
+      "shellBudget": 625,
       "isBoss": false,
       "groups": [
         {
@@ -620,7 +600,7 @@
     {
       "wave": 8,
       "prepTime": 25,
-      "shellBudget": 200,
+      "shellBudget": 350,
       "isBoss": true,
       "groups": [
         {
@@ -716,7 +696,7 @@
     {
       "wave": 9,
       "prepTime": 22,
-      "shellBudget": 200,
+      "shellBudget": 350,
       "isBoss": false,
       "groups": [
         {
@@ -812,7 +792,7 @@
     {
       "wave": 10,
       "prepTime": 28,
-      "shellBudget": 200,
+      "shellBudget": 350,
       "isBoss": true,
       "groups": [
         {

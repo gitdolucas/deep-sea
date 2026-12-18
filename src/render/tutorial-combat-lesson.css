@@ -196,6 +196,17 @@
   box-sizing: border-box;
   padding: 8px 10px;
 }
+.hud-spells__panel .tutorial-spell-hint--arrow-only,
+.tutorial-spell-target__hint.tutorial-spell-hint--arrow-only {
+  width: 22px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0;
+}
+.hud-spells__panel .tutorial-spell-hint--arrow-only::after { left: 0; }
 .tutorial-spell-target__hint::after { left: calc(var(--target-arrow-x) - 11px); }
 
 .tutorial-spell-lesson {
@@ -222,3 +233,14 @@
 }
 
 #gameScreen:has(.tutorial-spell-lesson[open]) .tutorial-spell-hint { display: none; }
+
+.hud-spells__panel .tutorial-spell-hint--arrow-only::after,
+.tutorial-spell-target__hint.tutorial-spell-hint--arrow-only::after {
+  animation: tutorial-arrow-down 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-spells__panel .tutorial-spell-hint--arrow-only::after,
+  .tutorial-spell-target__hint.tutorial-spell-hint--arrow-only::after { animation: none; }
+}
+#gameScreen[data-hud-motion="reduced"] .hud-spells__panel .tutorial-spell-hint--arrow-only::after,
+#gameScreen[data-hud-motion="reduced"] .tutorial-spell-target__hint.tutorial-spell-hint--arrow-only::after { animation: none; }

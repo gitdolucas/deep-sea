@@ -2,6 +2,7 @@ import { Vector3, type Camera } from "three";
 import { SUPPLY_CARDS, type AreaSupplyCardId } from "../game/supply-cards.js";
 import type { MapDocument } from "../game/map-types.js";
 import type { GridPos } from "../game/types.js";
+import { claimTutorialHint } from "./tutorial-seen-hints.js";
 import { MAP_TILE_SURFACE_Y, worldFromGrid } from "./board.js";
 
 /** A non-intercepting, screen-space marker following a currently valid spell target. */
@@ -10,6 +11,7 @@ export class TutorialSpellTarget {
   private readonly hint = document.createElement("span");
   private readonly status = document.createElement("p");
   private readonly projected = new Vector3();
+  private hintShown = false;
 
   constructor(host: HTMLElement, private readonly doc: MapDocument) {
     this.marker.className = "tutorial-spell-target";
@@ -35,6 +37,10 @@ export class TutorialSpellTarget {
     if (this.status.textContent !== status) this.status.textContent = status;
     const screen = this.screenPosition(position, camera);
     if (!screen) { this.marker.hidden = true; return; }
+    if (!this.hintShown) {
+      this.hintShown = true;
+      this.hint.classList.toggle("tutorial-spell-hint--arrow-only", !claimTutorialHint("spell-target"));
+    }
     this.marker.hidden = false;
     this.marker.dataset.gridX = String(position[0]);
     this.marker.dataset.gridZ = String(position[1]);

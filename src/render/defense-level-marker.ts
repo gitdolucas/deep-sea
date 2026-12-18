@@ -3,6 +3,7 @@ import type { DefenseLevel } from "../game/types.js";
 import { MAP_TILE_SURFACE_Y } from "./board.js";
 import { DEFENSE_LEVEL_MARKER as STYLE } from "./constants.js";
 import { DEFENSE_TOWER_ANCHOR_Y } from "./defense-tower-visuals.js";
+import type { CartoonOutline } from "./cartoon-outline.js";
 
 type LevelTextures = {
   map: THREE.CanvasTexture;
@@ -41,7 +42,7 @@ function nextStencilRef(renderer: THREE.WebGLRenderer): number {
 /** Mark only the tower pixels that survived the opaque scene's depth test. */
 function drawTowerMask(
   renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera,
-  draws: readonly TowerDraw[], ref: number,
+  draws: readonly TowerDraw[], ref: number, outline?: CartoonOutline,
 ): void {
   for (const { part, geometry, material, group } of draws) {
     const { colorWrite, depthFunc, stencilWrite, stencilFunc, stencilRef, stencilZPass } = material;
@@ -55,6 +56,7 @@ function drawTowerMask(
     } finally {
       Object.assign(material, { colorWrite, depthWrite: true, depthFunc, stencilWrite, stencilFunc, stencilRef, stencilZPass });
     }
+    if (part instanceof THREE.Mesh) outline?.maskVisibleHull(renderer, scene, camera, part, material, group, ref);
   }
 }
 
@@ -161,7 +163,7 @@ export class DefenseLevelMarker extends THREE.Group {
   private towerRenderFrame = -1;
   private viewYaw = 0;
 
-  constructor(private level: DefenseLevel, tower: THREE.Object3D) {
+  constructor(private level: DefenseLevel, tower: THREE.Object3D, private readonly outline?: CartoonOutline) {
     super();
     this.name = "Defense level totem";
     this.position.set(STYLE.offsetX, MAP_TILE_SURFACE_Y - DEFENSE_TOWER_ANCHOR_Y, STYLE.offsetZ);
@@ -227,7 +229,7 @@ export class DefenseLevelMarker extends THREE.Group {
   private drawOverTower(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {
     if (this.towerRenderFrame !== renderer.info.render.frame) return;
     const ref = nextStencilRef(renderer);
-    drawTowerMask(renderer, scene, camera, this.towerDraws, ref);
+    drawTowerMask(renderer, scene, camera, this.towerDraws, ref, this.outline);
     const part = this.stone;
     const { material } = part;
     try {
@@ -255,6 +257,10 @@ export class DefenseLevelMarker extends THREE.Group {
     this.position.x = STYLE.offsetX * cos + STYLE.offsetZ * sin;
     this.position.z = -STYLE.offsetX * sin + STYLE.offsetZ * cos;
     this.rotation.y = yaw;
+  }
+
+  getCenterPosition(target: THREE.Vector3): THREE.Vector3 {
+    return this.panelAnchor.getWorldPosition(target);
   }
 
   getBottomPosition(target: THREE.Vector3): THREE.Vector3 {

@@ -14,6 +14,11 @@ test.beforeEach(async ({ page }) => {
   for (const name of ["Spell unlocked", "Vibration stun"]) {
     await page.addLocatorHandler(page.getByRole("dialog", { name }), async (dialog) => {
       await dialog.getByRole("button", { name: "Continue" }).click();
+      if (name === "Spell unlocked") {
+        await expect(dialog).toBeHidden();
+        const spells = page.locator("#btnSpells");
+        if (await spells.getAttribute("aria-expanded") === "true") await spells.click();
+      }
     });
   }
 });
@@ -144,17 +149,19 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(objectives).toContainText("1 / 2");
   await expect(speed).toHaveValue("0.15");
   await expect(callout).toContainText("Select the marked defense to upgrade it");
-  await page.getByRole("button", { name: "Select marked Arc Spine" }).click();
+  await page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target").click();
   await expect(callout).toContainText("Upgrade Arc Spine to level 2.");
+  await expect(callout).toBeVisible();
   const upgrade = page.locator(".tutorial-upgrade-target").filter({ visible: true });
   const upgradeArrowOffset = async () => {
     const box = (await callout.boundingBox())!;
     const button = (await upgrade.boundingBox())!;
     const arrowX = await callout.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--tutorial-arrow-x")));
-    return Math.abs(box.x + arrowX - (button.x + button.width / 2));
+    return box && button ? Math.abs(box.x + arrowX - (button.x + button.width / 2)) : Infinity;
   };
   await expect.poll(upgradeArrowOffset).toBeLessThan(2);
   await upgrade.click();
+  await page.getByRole("dialog", { name: "Defense level" }).getByRole("button", { name: "Got it" }).click();
   await expect(objectives).toContainText("2 / 2");
   await expect(objectives).not.toContainText("Cyan marks the route in range.");
   await expect(speed).toHaveValue("2");
@@ -164,6 +171,93 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(result.locator('[data-match-stat="upgrades"]')).toHaveText("1");
   await returnFromVictory(page);
   await expect(page.locator("#descentProgress")).toHaveText("1 / 4 cleared");
+});
+
+test("previously shown upgrade guidance keeps its highlight and arrow without text", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("deepSeaTutorialHint.select-upgrade", "1");
+    localStorage.setItem("deepSeaTutorialHint.upgrade-button", "1");
+    localStorage.setItem("deepSeaTutorialHint.send-wave", "1");
+  });
+  await shortenPhase(page, "01-first-spark.json", firstSpark, 20, {
+    objectives: [
+      { wave: 1, action: "build", defense: "arc_spine", position: [6, 3] },
+      { wave: 1, action: "upgrade", defense: "arc_spine", position: [6, 3], level: 2 },
+    ],
+  });
+  await page.goto("/tutorial/");
+  await page.locator("#btnQuickDive").click();
+  await dive(page, "First Spark", firstSpark.id);
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
+  const callout = page.locator(".tutorial-guide-callout");
+  await expect(callout).toBeVisible();
+  await expect(callout).toHaveClass(/tutorial-guide-callout--arrow-only/);
+  await expect(callout).toHaveCSS("font-size", "0px");
+  const green = page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target");
+  await expect(green).toBeVisible();
+  await expect(page.locator("#tutorialTarget")).toBeHidden();
+  await expect(green.locator(".defense-upgrade-marker__glyph")).toHaveCSS("outline-color", "rgb(255, 228, 150)");
+  const arrowOffset = async () => {
+    const box = (await callout.boundingBox())!;
+    const target = (await green.boundingBox())!;
+    const arrowX = await callout.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--tutorial-arrow-x")));
+    return Math.abs(box.x + arrowX - (target.x + target.width / 2));
+  };
+  await expect.poll(arrowOffset).toBeLessThan(2);
+  await expect.poll(() => callout.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(() => callout.evaluate((el) => getComputedStyle(el, "::after").animationName)).toMatch(/^tutorial-arrow-(up|down)$/);
+  await expect.poll(() => callout.evaluate((el) => getComputedStyle(el, "::after").backgroundColor))
+    .toBe("rgb(255, 228, 150)");
+  await page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target").click();
+  await expect(page.locator(".tutorial-upgrade-target").filter({ visible: true })).toBeVisible();
+  await expect(callout).toHaveClass(/tutorial-guide-callout--arrow-only/);
+  await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
+  const levelHint = page.getByRole("dialog", { name: "Defense level" });
+  await expect(levelHint).toBeVisible();
+  await expect(levelHint).toContainText("Two lights mean level 2");
+  const levelRing = page.locator(".tutorial-level-ring");
+  await expect(levelRing).toBeVisible();
+  await expect.poll(async () => {
+    const card = (await levelHint.boundingBox())!;
+    const ring = (await levelRing.boundingBox())!;
+    const arrow = await levelHint.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--level-hint-arrow-x")));
+    return Math.abs(card.x + arrow - (ring.x + ring.width / 2));
+  }).toBeLessThan(2);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaTutorialHint.level-marker"))).toBe("1");
+  await expect(callout).toBeHidden();
+  await expect(page.locator("#hudSpeed")).toHaveValue("0");
+  await expect(page.locator("#hudSpeed")).toBeDisabled();
+  await expect(levelHint.getByRole("button", { name: "Got it" })).toBeFocused();
+  await levelHint.getByRole("button", { name: "Got it" }).click();
+  await expect(levelHint).toBeHidden();
+  await expect(page.locator("#sendWave")).toHaveClass(/tutorial-send-wave-seen/);
+  await expect(page.locator(".tutorial-send-wave-hint")).toBeHidden();
+  await expect.poll(() => page.locator("#sendWave").evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("tutorial-arrow-up");
+  await page.getByRole("button", { name: "HUD settings" }).click();
+  await page.getByRole("button", { name: "Review tutorial tips" }).click();
+  await expect(page.locator("#hudTutorialTipsResetStatus")).toContainText("Tips restored");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaTutorialHint.select-upgrade"))).toBeNull();
+});
+
+test("building remains available after the guided objectives are complete", async ({ page }) => {
+  await shortenPhase(page, "01-first-spark.json", firstSpark, 20, {
+    startingShells: 100,
+    objectives: [{ wave: 1, action: "build", defense: "arc_spine", position: [6, 3] }],
+  });
+  await page.goto("/tutorial/");
+  await page.locator("#btnQuickDive").click();
+  await dive(page, "First Spark", firstSpark.id);
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
+  await expect(page.getByRole("region", { name: "Tutorial objectives" })).toContainText("Objectives complete");
+  const toggle = page.getByRole("button", { name: "DEFENSES" });
+  if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+  const tower = page.locator('#defenseInventoryGrid [data-defense="arc_spine"]');
+  await expect(tower).toBeEnabled();
+  await tower.click();
+  await expect(page.locator("#placementDock")).toBeVisible();
 });
 
 test("a shell shortfall keeps the guided build and upgrade available", async ({ page }) => {
@@ -184,7 +278,7 @@ test("a shell shortfall keeps the guided build and upgrade available", async ({ 
   await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
   await expect(page.locator("#statShells")).toHaveText("0");
   await expect(objectives).toContainText("Tutorial covers 50 shells");
-  await page.getByRole("button", { name: "Select marked Arc Spine" }).click();
+  await page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target").click();
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
   await expect(objectives).toContainText("2 / 2");
   await expect(page.locator("#statShells")).toHaveText("0");
@@ -264,8 +358,9 @@ test("the first armor break slows Bubble Narrows before pausing for Continue", a
   await speed.selectOption("5");
   await send.click();
   await build("arc_spine", "Arc Spine");
-  await page.getByRole("button", { name: "Select marked Bubble Machine Gun" }).click({ timeout: 30_000 });
+  await page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target").click({ timeout: 30_000 });
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
+  await page.getByRole("dialog", { name: "Defense level" }).getByRole("button", { name: "Got it" }).click();
   await build("bubble_shotgun", "Bubble Machine Gun");
 
   const lessonCard = page.locator(".tutorial-armor-lesson");
@@ -413,7 +508,7 @@ test("the pillar laser teaches the first blind spot during real combat", async (
   await page.locator('#defenseInventoryGrid [data-defense="tideheart_laser"]').click();
   await expect(page.getByText("Amber marks blind spots.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Build Tideheart Laser on marked tile" }).press("Enter");
-  await expect(page.locator("#tutorialObjectives")).toContainText("1 / 12");
+  await expect(page.locator("#tutorialObjectives")).toContainText("1 / 8");
 
   const dialog = page.getByRole("dialog", { name: "Blind spot" });
   const speed = page.locator("#hudSpeed");
@@ -456,9 +551,8 @@ test("Tideheart Reach requires a quarter turn before placing the wave four Arc S
   await page.locator("#hudSpeed").selectOption("5");
   await send.click();
   await expect(page.locator("#waveProgressFraction")).toHaveText(/2\s*\/\s*6/, { timeout: 30_000 });
+  await build("tideheart_laser", "Tideheart Laser");
   await send.click();
-  await page.getByRole("button", { name: "Select marked Tideheart Laser" }).click({ timeout: 30_000 });
-  await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
   await build("bubble_shotgun", "Bubble Machine Gun");
   await expect(hint).toBeHidden();
   await send.click();
@@ -478,14 +572,14 @@ test("Tideheart Reach requires a quarter turn before placing the wave four Arc S
   await marker.dispatchEvent("click");
   const before = (await marker.boundingBox())!;
   await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2);
-  await expect(objectives).toContainText("4 / 12");
+  await expect(objectives).toContainText("4 / 8");
 
   await rotate.click();
   await expect(hint).toBeHidden();
   await expect(marker).toBeEnabled();
   const { x, y, width, height } = (await marker.boundingBox())!;
   await page.mouse.click(x + width / 2, y + height / 2);
-  await expect(objectives).toContainText("5 / 12");
+  await expect(objectives).toContainText("5 / 8");
   await expect(tower("bubble_shotgun")).toBeVisible();
   await expect(hint).toBeHidden();
 });

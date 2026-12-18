@@ -7,7 +7,7 @@ declare global { interface Window { tutorialSpellTestGame: { session: GameSessio
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 test.describe.configure({ timeout: 90_000 });
 
-async function startFirstMission(page: Page) {
+async function startFirstMission(page: Page, mapId: string = firstSpark.id) {
   await page.goto("/tutorial/");
   await page.evaluate(async (path) => {
     const { GameApp } = await import(path);
@@ -19,7 +19,7 @@ async function startFirstMission(page: Page) {
   }, "/src/render/GameApp.ts");
   await page.locator("#btnQuickDive").click();
   await page.getByRole("button", { name: "Dive", exact: true }).click();
-  await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", firstSpark.id, { timeout: 40_000 });
+  await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", mapId, { timeout: 40_000 });
 }
 
 test("guides Freeze and keeps combat running while another enemy enters the ice", async ({ page }) => {
@@ -102,7 +102,7 @@ test("temporarily releases tutorial slow motion during the spell demonstration",
   await page.route((url) => url.pathname === "/tutorial/01-first-spark.json", (route) => route.fulfill({
     contentType: "text/javascript",
     body: `export default ${JSON.stringify({ ...firstSpark, tutorialObjectives: [
-      firstSpark.tutorialObjectives[0], { ...firstSpark.tutorialObjectives[1], wave: 1 }, firstSpark.tutorialObjectives[2],
+      firstSpark.tutorialObjectives[0], { wave: 1, action: "upgrade", defense: "arc_spine", position: [6, 3], level: 2 },
     ] })}`,
   }));
   await startFirstMission(page);
@@ -111,8 +111,19 @@ test("temporarily releases tutorial slow motion during the spell demonstration",
   await page.locator("#sendWave").click();
   const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
   await expect(lesson).toBeVisible({ timeout: 30_000 });
+  const upgradeHint = page.locator(".tutorial-guide-callout");
+  await expect(upgradeHint).toBeHidden();
   await lesson.getByRole("button", { name: "Continue" }).click();
   await expect(lesson).toBeHidden();
+  await expect(upgradeHint).toBeHidden();
+  await expect(page.locator(".defense-upgrade-marker:visible")).toHaveCount(0);
+  await page.getByRole("button", { name: "Spells", exact: true }).click();
+  await expect(upgradeHint).toBeVisible();
+  await expect(page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target")).toBeVisible();
+  await expect(upgradeHint).toContainText("Select the marked defense to upgrade it");
+  await page.getByRole("button", { name: "Spells", exact: true }).click();
+  await expect(upgradeHint).toBeHidden();
+  await expect(page.locator(".defense-upgrade-marker:visible")).toHaveCount(0);
   await expect(page.locator("#hudSpeed")).toHaveValue("0.15");
   await page.getByRole("button", { name: "Aim Freeze" }).click();
   const target = page.locator(".tutorial-spell-target");
@@ -121,8 +132,192 @@ test("temporarily releases tutorial slow motion during the spell demonstration",
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await expect(page.locator("#btnSpells")).toHaveText("Spell used");
   await expect(page.locator("#hudSpeed")).toHaveValue("1");
-  await expect(page.locator(".tutorial-spell-used-hint")).toBeVisible({ timeout: 5000 });
+  const usedHint = page.locator(".tutorial-spell-used-hint");
+  await expect(upgradeHint).toBeHidden();
+  await expect(usedHint).toBeVisible({ timeout: 5000 });
+  await expect(upgradeHint).toBeHidden();
   await expect(page.locator("#hudSpeed")).toHaveValue("0.15");
+  await usedHint.getByRole("button", { name: "Got it" }).click();
+  await expect(upgradeHint).toBeVisible();
+});
+
+
+test("later tutorial spells do not repeat the single-use notice", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("deepSeaTutorialHint.spell-select", "1");
+    localStorage.setItem("deepSeaTutorialHint.spell-target", "1");
+  });
+  const laterId = "tutorial_03_bubble_narrows";
+  const wave = firstSpark.waves[0]!;
+  await page.route((url) => url.pathname === "/tutorial/01-first-spark.json", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `export default ${JSON.stringify({ ...firstSpark, id: laterId,
+      tutorialObjectives: [firstSpark.tutorialObjectives[0]],
+      waves: [{ ...wave, wave: 3, groups: wave.groups.map((group) => ({ ...group, armored: true })) }],
+    })}`,
+  }));
+  await startFirstMission(page, laterId);
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
+  await page.locator("#sendWave").click();
+  const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
+  await expect(lesson).toBeVisible({ timeout: 30_000 });
+  await lesson.getByRole("button", { name: "Continue" }).click();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const choiceHint = page.locator(".tutorial-spell-choice-hint");
+  await expect(choiceHint).toHaveClass(/tutorial-spell-hint--arrow-only/);
+  await expect.poll(() => choiceHint.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("tutorial-arrow-down");
+  await page.getByRole("button", { name: "Aim Armor Break" }).click();
+  const target = page.locator(".tutorial-spell-target");
+  await expect(target).toBeVisible();
+  const targetHint = target.locator(".tutorial-spell-target__hint");
+  await expect(targetHint).toHaveClass(/tutorial-spell-hint--arrow-only/);
+  await expect.poll(() => targetHint.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("tutorial-arrow-down");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => targetHint.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
+  const bounds = (await target.boundingBox())!;
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await expect(page.locator("#btnSpells")).toHaveText("Spell used");
+  await page.waitForTimeout(3500);
+  await expect(page.locator(".tutorial-spell-used-hint")).toBeHidden();
+});
+
+test("introduces Citadel Repair without opening an unavailable spell", async ({ page }) => {
+  const laterId = "tutorial_06_citadel_crossroads";
+  const wave = firstSpark.waves[0]!;
+  await page.route((url) => url.pathname === "/tutorial/01-first-spark.json", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `export default ${JSON.stringify({ ...firstSpark, id: laterId,
+      defenses: [{ id: "prebuilt", type: "arc_spine", position: [6, 3], level: 1, targetMode: "first" }],
+      tutorialObjectives: [{ wave: 3, action: "upgrade", defense: "arc_spine", position: [6, 3], level: 2 }],
+      waves: [{ ...wave, wave: 2 }],
+    })}`,
+  }));
+  await startFirstMission(page, laterId);
+  await page.locator("#sendWave").click();
+  const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
+  await expect(lesson).toBeVisible({ timeout: 25_000 });
+  await expect(lesson).toContainText("Citadel Repair restores health");
+  await lesson.getByRole("button", { name: "Continue" }).click();
+  await expect(lesson).toBeHidden();
+  await expect(page.locator("#spellPanel")).toBeHidden();
+  await page.evaluate(() => window.tutorialSpellTestGame.session.castle.applyDamage(3));
+  await expect(page.locator(".tutorial-spell-hint")).toContainText("The Citadel is damaged");
+  await page.getByRole("button", { name: "Spells", exact: true }).click();
+  const repair = page.getByRole("button", { name: "Use Citadel Repair" });
+  await expect(repair).toBeEnabled();
+  await repair.click();
+  await expect(page.locator("#btnSpells")).toHaveText("Spell used");
+  await expect(page.locator("#citadelHudHost")).toContainText("23 / 23");
+});
+
+test("the highlighted green upgrade marker and the defense both open its actions", async ({ page }) => {
+  await page.route((url) => url.pathname === "/tutorial/01-first-spark.json", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `export default ${JSON.stringify({ ...firstSpark, tutorialObjectives: [
+      firstSpark.tutorialObjectives[0], { wave: 1, action: "upgrade", defense: "arc_spine", position: [6, 3], level: 2 },
+    ] })}`,
+  }));
+  await startFirstMission(page);
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
+  const green = page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target");
+  const actions = page.getByRole("group", { name: "Defense quick actions" });
+  await expect(green).toBeVisible();
+  await green.click();
+  await expect(actions).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeHidden();
+  await expect(green).toBeVisible();
+  const position = await page.evaluate(() => {
+    const game = window.tutorialSpellTestGame as any;
+    const tower = [...game.defenseObjects.values()][0] as any;
+    const point = tower.root.position.clone();
+    point.y += 0.2;
+    point.project(game.camera);
+    const rect = game.renderer.domElement.getBoundingClientRect();
+    return { x: rect.left + (point.x + 1) * rect.width / 2, y: rect.top + (1 - point.y) * rect.height / 2 };
+  });
+  await page.mouse.click(position.x, position.y);
+  await expect(actions).toBeVisible();
+});
+
+test("spell guidance takes priority over defense placement until dismissed", async ({ page }) => {
+  await page.route((url) => url.pathname === "/tutorial/01-first-spark.json", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `export default ${JSON.stringify({ ...firstSpark, tutorialObjectives: [
+      firstSpark.tutorialObjectives[0], { ...firstSpark.tutorialObjectives[1], wave: 1 },
+    ] })}`,
+  }));
+  await startFirstMission(page);
+  await page.locator("#sendWave").click();
+  const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
+  const callout = page.locator(".tutorial-guide-callout");
+  const marker = page.locator("#tutorialTarget");
+  const spellHint = page.locator(".tutorial-spell-hint");
+  await expect(lesson).toBeVisible({ timeout: 30_000 });
+  await expect(callout).toBeHidden();
+  await expect(marker).toBeHidden();
+  await expect(page.locator(".tutorial-armory-target")).toHaveCount(0);
+  await lesson.getByRole("button", { name: "Continue" }).click();
+  await expect(lesson).toBeHidden();
+  await expect(page.locator(".tutorial-spell-choice-hint")).toBeVisible();
+  await expect(callout).toBeHidden();
+  await expect(marker).toBeHidden();
+
+  const armory = page.getByRole("button", { name: "DEFENSES" });
+  if (await armory.getAttribute("aria-expanded") === "false") await armory.click();
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await expect(page.locator("#spellPanel")).toBeHidden();
+  await expect(spellHint).toBeVisible();
+  await expect(callout).toBeHidden();
+  await expect(marker).toBeHidden();
+  await expect(page.locator(".tutorial-armory-target")).toHaveCount(0);
+  await page.getByRole("button", { name: "Spells", exact: true }).click();
+  await expect(page.locator(".tutorial-spell-choice-hint")).toBeVisible();
+  await expect(spellHint).toBeHidden();
+  await expect(callout).toBeHidden();
+  await page.getByRole("button", { name: "Aim Freeze" }).click();
+  const target = page.locator(".tutorial-spell-target");
+  await expect(target).toBeVisible();
+  await expect(page.locator(".tutorial-spell-choice-hint")).toBeHidden();
+  await expect(callout).toBeHidden();
+  const bounds = (await target.boundingBox())!;
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await expect(page.locator("#btnSpells")).toHaveText("Spell used");
+  const usedHint = page.locator(".tutorial-spell-used-hint");
+  await expect(usedHint).toBeVisible({ timeout: 5000 });
+  await expect(callout).toBeHidden();
+  await usedHint.getByRole("button", { name: "Got it" }).click();
+  await expect(callout).toBeVisible();
+  await expect(page.locator(".tutorial-armory-target")).toHaveCount(1);
+});
+
+test("a pending spell reminder takes priority over Send Wave", async ({ page }) => {
+  await page.route((url) => url.pathname === "/tutorial/01-first-spark.json", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `export default ${JSON.stringify({ ...firstSpark, tutorialObjectives: [firstSpark.tutorialObjectives[0]] })}`,
+  }));
+  await startFirstMission(page);
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
+  await page.locator("#sendWave").click();
+  const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
+  await expect(lesson).toBeVisible({ timeout: 25_000 });
+  await lesson.getByRole("button", { name: "Continue" }).click();
+  await expect(lesson).toBeHidden();
+  const armory = page.getByRole("button", { name: "DEFENSES" });
+  if (await armory.getAttribute("aria-expanded") === "false") await armory.click();
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await expect(page.locator(".tutorial-spell-hint")).toBeVisible();
+  await expect(page.locator("#waveProgressFraction")).toHaveText(/2\s*\/\s*3/, { timeout: 35_000 });
+  const send = page.locator("#sendWave");
+  await expect(send).toBeEnabled();
+  await expect(send).not.toHaveClass(/tutorial-send-wave-target/);
+  const spells = page.getByRole("button", { name: "Spells", exact: true });
+  await spells.click();
+  await spells.click();
+  await expect(send).toHaveClass(/tutorial-send-wave-target/);
 });
 
 test("explains the first actual Vibration Zone stun and resumes on Continue", async ({ page }) => {

@@ -73,6 +73,7 @@ export class DefenseCellUi {
   private bounds?: ForecastRect;
   private blockers: ForecastRect[] = [];
   private targetMode: TargetMode | undefined;
+  private tutorialUpgradeMarkerId: string | undefined;
 
   constructor(host: HTMLElement | null, _doc: MapDocument, private readonly handlers: DefenseCellActions) {
     this.scene = host?.closest<HTMLElement>("#gameScreen") ?? null;
@@ -128,6 +129,18 @@ export class DefenseCellUi {
     this.upgrade.classList.toggle("tutorial-upgrade-target", highlighted);
   }
 
+  setTutorialUpgradeMarker(id: string | undefined): void {
+    this.tutorialUpgradeMarkerId = id;
+    for (const [markerId, marker] of this.markers) {
+      marker.classList.toggle("tutorial-green-upgrade-target", markerId === id);
+    }
+  }
+
+  getTutorialUpgradeMarker(id: string): HTMLElement | null {
+    const marker = this.markers.get(id);
+    return marker && !this.layer.hidden && !marker.hidden ? marker : null;
+  }
+
   syncUpgradeMarker(
     snap: DefenseSnapshot,
     affordable: boolean,
@@ -152,6 +165,7 @@ export class DefenseCellUi {
       this.layer.prepend(marker);
       this.markers.set(id, marker);
     }
+    marker.classList.toggle("tutorial-green-upgrade-target", id === this.tutorialUpgradeMarkerId);
     this.setMarkerHidden(marker, !this.positionAt(marker, position, topY, camera));
   }
 
