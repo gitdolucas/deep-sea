@@ -45,6 +45,18 @@ test("in-game HUD shows mission controls and upcoming enemies by spawn", async (
   await expect(preview.locator(".spawn-wave-chip")).toHaveCount(2);
 });
 
+test("shows a simulated tower and tile during preparation and clears it on launch", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await beginMission(page);
+
+  const hint = page.locator("#prepDefenseHint");
+  await expect(hint).toHaveText(/Place .+ at \(\d+, \d+\) · \d+ shells · (saves|blocks) ~/);
+  await expect(hint).toBeInViewport();
+  await page.locator("#sendWave").click();
+  await expect(hint).toBeHidden();
+});
+
 test("all campaign missions are playable after the tutorial before any campaign win", async ({
   page,
 }) => {

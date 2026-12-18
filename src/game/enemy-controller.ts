@@ -31,6 +31,8 @@ export class EnemyController {
   readonly pathId: string;
 
   private readonly waypoints: readonly GridPos[];
+  private readonly segmentLengths: number[] = [];
+  private readonly pathLength: number;
   private pathProgress: number;
   private previousPathProgress: number;
   hp: number;
@@ -68,6 +70,13 @@ export class EnemyController {
     this.variant = input.variant ?? "standard";
     this.pathId = input.pathId;
     this.waypoints = input.waypoints;
+    let pathLength = 0;
+    for (let i = 1; i < this.waypoints.length; i++) {
+      const length = this.segmentLength(this.waypoints[i - 1]!, this.waypoints[i]!);
+      this.segmentLengths.push(length);
+      pathLength += length;
+    }
+    this.pathLength = pathLength;
     this.pathProgress = input.pathProgress;
     this.previousPathProgress = input.pathProgress;
     this.hp = input.hp;
@@ -113,17 +122,16 @@ export class EnemyController {
     for (let i = 1; i < this.waypoints.length; i++) {
       const a = this.waypoints[i - 1]!;
       const b = this.waypoints[i]!;
-      const len = this.segmentLength(a, b);
+      const len = this.segmentLengths[i - 1]!;
       const isLast = i === this.waypoints.length - 1;
       if (remaining <= len || isLast) {
         const dx = b[0] - a[0];
         const dz = b[1] - a[1];
-        const d = Math.hypot(dx, dz);
-        if (d < 1e-8) {
+        if (len < 1e-8) {
           if (isLast) return { dx: 1, dz: 0 };
           continue;
         }
-        return { dx: dx / d, dz: dz / d };
+        return { dx: dx / len, dz: dz / len };
       }
       remaining -= len;
     }
@@ -322,12 +330,7 @@ export class EnemyController {
   }
 
   totalPathLength(): number {
-    if (this.waypoints.length < 2) return 0;
-    let sum = 0;
-    for (let i = 1; i < this.waypoints.length; i++) {
-      sum += this.segmentLength(this.waypoints[i - 1]!, this.waypoints[i]!);
-    }
-    return sum;
+    return this.pathLength;
   }
 
   private segmentLength(a: GridPos, b: GridPos): number {
@@ -348,7 +351,7 @@ export class EnemyController {
     for (let i = 1; i < this.waypoints.length; i++) {
       const a = this.waypoints[i - 1]!;
       const b = this.waypoints[i]!;
-      const len = this.segmentLength(a, b);
+      const len = this.segmentLengths[i - 1]!;
       if (remaining <= len || i === this.waypoints.length - 1) {
         const t = len > 0 ? Math.min(1, remaining / len) : 1;
         return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];

@@ -38,7 +38,8 @@ import type {
   EnemyTypeKey,
   GridPos,
 } from "../game/types.js";
-import type { WaveFeedbackUiState } from "../game/wave-types.js";
+import { COMBAT_STEP_SEC, type WaveFeedbackUiState } from "../game/wave-types.js";
+import { PrepDefenseHint } from "./prep-defense-hint.js";
 import {
   buildMapBoard,
   createMapGroundFog,
@@ -243,7 +244,6 @@ const SEND_WAVE_SWEEP_SEC = 0.24;
 /** User-selectable simulation speeds (real-time factor after focus scale). */
 const SIM_TIME_SCALES = [0, 0.15, 0.25, 0.5, 1, 2, 5, 10] as const;
 const TUTORIAL_SLOW_SCALE = SIM_TIME_SCALES[1];
-const COMBAT_STEP_SEC = 1 / 30;
 const MAX_COMBAT_FRAME_SEC = 0.1;
 type SimTimeScale = (typeof SIM_TIME_SCALES)[number];
 
@@ -392,6 +392,7 @@ export class GameApp {
   readonly session: GameSession;
   private readonly doc: MapDocument;
   private readonly armoryDefenses: readonly DefenseTypeKey[];
+  private readonly prepDefenseHint?: PrepDefenseHint;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly cartoonOutline = new CartoonOutline();
@@ -628,6 +629,10 @@ export class GameApp {
       );
     }
     this.armoryDefenses = this.session.availableDefenses ?? ARMORY_DEFENSE_ORDER;
+    const prepHint = document.getElementById("prepDefenseHint");
+    if (prepHint && !captureSize) {
+      this.prepDefenseHint = new PrepDefenseHint(prepHint, this.scene, this.session, doc);
+    }
     this.defenseCellUi = new DefenseCellUi(document.getElementById("gameHud"), {
       select: (id) => this.selectDefense(id),
       upgrade: () => this.onDefenseUpgrade(),
@@ -991,6 +996,7 @@ export class GameApp {
     this.renderer.setAnimationLoop(null);
     this.defenseCellUi.dispose();
     this.spawnWavePreview?.dispose();
+    this.prepDefenseHint?.dispose();
     this.syncDefenseDetailDrawerDom(null);
     this.armoryThumbnails.dispose(disposeObject3DTree);
     this.decorationMotion?.dispose();
@@ -3345,6 +3351,7 @@ export class GameApp {
     this.syncDefenseCellUi();
     this.syncTutorialMarker();
     this.syncSpawnWavePreview();
+    this.prepDefenseHint?.sync(!this.mapBoardIntroActive && !this.waveLaunch);
     this.updateSceneAtmosphere();
     if (!this.mapBoardIntroActive && this.armoryExpanded && this.placementType === null && !this.defenseDrawerOpen &&
         this.session.getOutcome() === "playing") {

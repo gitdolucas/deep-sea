@@ -3277,6 +3277,19 @@
         opacity: 0.92;
       }
 
+      #prepDefenseHint {
+        flex: 1 0 100%;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 6px 8px;
+        border-left: 2px solid #ffd989;
+        border-radius: 0 4px 4px 0;
+        background: rgba(255, 217, 137, 0.08);
+        color: #ffebc2;
+        font-size: 0.75rem;
+        line-height: 1.35;
+      }
+
       .send-wave-sub:empty {
         min-height: 0;
         margin-top: 4px;
@@ -5375,6 +5388,7 @@
               </svg>
               <span class="btn-leave-mission__label">Leave mission</span>
             </button>
+            <p id="prepDefenseHint" role="status" hidden></p>
           </div>
           </div>
           <button
