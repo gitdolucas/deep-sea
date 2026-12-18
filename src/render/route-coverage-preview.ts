@@ -77,9 +77,10 @@ export class ArcBlockedHopsPreview {
 }
 
 function makeTerrainRangeOutline(
-  doc: MapDocument, from: GridPos, radius: number, color: number,
+  doc: MapDocument, from: GridPos, radius: number, color: number, emphasized: boolean,
 ): THREE.Mesh {
-  const geometry = new THREE.RingGeometry(radius - OUTLINE_HALF_WIDTH, radius + OUTLINE_HALF_WIDTH, 96);
+  const width = emphasized ? OUTLINE_HALF_WIDTH * 2 : OUTLINE_HALF_WIDTH;
+  const geometry = new THREE.RingGeometry(Math.max(0, radius - width), radius + width, 96);
   geometry.rotateX(-Math.PI / 2);
   const centerHeight = terrainHeightAt(doc.terrain, from);
   const positions = geometry.getAttribute("position");
@@ -89,7 +90,7 @@ function makeTerrainRangeOutline(
     positions.setY(i, terrainHeightAt(doc.terrain, [x, z]) - centerHeight);
   }
   const material = new THREE.MeshBasicMaterial({
-    color, opacity: 0.28, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    color, opacity: emphasized ? 0.85 : 0.28, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = "terrain-range-outline";
@@ -121,11 +122,10 @@ export function addRouteCoverage(
       surface.name = "vibration-terrain-coverage";
       surface.renderOrder = 7;
       group.add(surface);
-    } else {
-      group.add(makeTerrainRangeOutline(doc, from, radius, COLORS.rangePreviewPrimary));
     }
+    group.add(makeTerrainRangeOutline(doc, from, radius, COLORS.rangePreviewPrimary, emphasized));
     if (type === "arc_spine") {
-      group.add(makeTerrainRangeOutline(doc, from, arcSpineChainSearchRadius(level), COLORS.rangePreviewChain));
+      group.add(makeTerrainRangeOutline(doc, from, arcSpineChainSearchRadius(level), COLORS.rangePreviewChain, emphasized));
     }
   }
   const vertices = { covered: [] as number[], blocked: [] as number[] };

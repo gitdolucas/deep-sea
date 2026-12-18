@@ -49,6 +49,7 @@ const spriteOutlineVaryings = /* glsl */ `
 
 const spriteOutlineFragment = /* glsl */ `
   ${spriteOutlineVaryings}
+  uniform float selectionOutline;
   uniform mat3 mapTransform;
   #include <map_pars_fragment>
 
@@ -62,13 +63,14 @@ const spriteOutlineFragment = /* glsl */ `
 /** Adds a black outline to gameplay models and their sprite alternatives. */
 export class CartoonOutline {
   private readonly outlinedMeshes = new WeakSet<THREE.Mesh>();
+  private readonly selectionStates = new WeakMap<THREE.Object3D, boolean>();
   private readonly viewportSize = new THREE.Vector2();
   private readonly viewportHeight = { value: 1 };
   private readonly hull = new THREE.ShaderMaterial({
     name: "Cartoon outline",
     side: THREE.BackSide,
     clipping: true,
-    uniforms: { outlineViewportHeight: this.viewportHeight },
+    uniforms: { outlineViewportHeight: this.viewportHeight, outlineColor: { value: new THREE.Color(0x000000) } },
     vertexShader: /* glsl */ `
       #include <common>
       #include <morphtarget_pars_vertex>
@@ -93,9 +95,10 @@ export class CartoonOutline {
     `,
     fragmentShader: /* glsl */ `
       #include <clipping_planes_pars_fragment>
+      uniform vec3 outlineColor;
       void main() {
         #include <clipping_planes_fragment>
-        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        gl_FragColor = vec4(outlineColor, 1.0);
       }
     `,
   });
@@ -127,13 +130,29 @@ export class CartoonOutline {
     });
   }
 
+  /** Toggle the selection outline on each rendered part of a defense. */
+  setSelected(root: THREE.Object3D, selected: boolean): void {
+    if (this.selectionStates.get(root) === selected) return;
+    this.selectionStates.set(root, selected);
+    root.traverse((part) => {
+      part.userData.selectionOutline = selected;
+      if (part instanceof THREE.Sprite) {
+        const uniform = part.material.userData.selectionOutlineUniform as { value: number } | undefined;
+        if (uniform) uniform.value = selected ? 1 : 0;
+      }
+    });
+  }
+
   /** Redraw this mesh's original cartoon hull into the current color/depth target. */
   drawHull(
     renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera,
     object: THREE.Mesh, material: THREE.Material, group: THREE.GeometryGroup | null,
   ): void {
     if (!this.outlinedMeshes.has(object) || !hasSolidDepth(material)) return;
-    renderer.renderBufferDirect(camera, scene, object.geometry, this.hullFor(material), object, group!);
+    const hull = this.hullFor(material);
+    hull.uniforms.outlineColor.value.setHex(object.userData.selectionOutline ? 0xffffff : 0x000000);
+    hull.uniformsNeedUpdate = true;
+    renderer.renderBufferDirect(camera, scene, object.geometry, hull, object, group!);
   }
 
   /** Include visible outline pixels in the actor's stencil mask, preserving its own black hull. */
@@ -179,8 +198,11 @@ export class CartoonOutline {
   }
 
   private applySprite(material: THREE.SpriteMaterial): void {
+    const selectionOutline = { value: 0 };
+    material.userData.selectionOutlineUniform = selectionOutline;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.outlineViewportHeight = this.viewportHeight;
+      shader.uniforms.selectionOutline = selectionOutline;
       shader.vertexShader = `${outlineWidth}${spriteOutlineVaryings}${shader.vertexShader}`.replace(
         "vec2 alignedPosition = ( position.xy - ( center - vec2( 0.5 ) ) ) * scale;",
         /* glsl */ `
@@ -204,7 +226,7 @@ export class CartoonOutline {
               }
             }
           }
-          diffuseColor.rgb *= art.rgb * (art.a / max(coverage, 0.0001));
+          diffuseColor.rgb *= (art.rgb * art.a + vec3(selectionOutline) * (coverage - art.a)) / max(coverage, 0.0001);
           diffuseColor.a *= coverage;
         `);
     };
