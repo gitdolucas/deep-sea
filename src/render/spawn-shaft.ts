@@ -2,7 +2,7 @@ import type * as THREE from "three";
 
 /** Dimensions in world tile units, shared with both authored spawn tiles. */
 export const SPAWN_SHAFT_RADIUS = 0.40;
-export const SPAWN_SHAFT_DEPTH = 0.36;
+export const SPAWN_SHAFT_DEPTH = 1;
 
 /** Keep submerged fragments only when they sit in the shaft and are seen through its mouth. */
 export function applySpawnShaftMask(material: THREE.Material, shaft: THREE.Vector4): () => void {
@@ -31,15 +31,15 @@ export function applySpawnShaftMask(material: THREE.Material, shaft: THREE.Vecto
       float depthInShaft = spawnShaft.y - spawnWorldPosition.y;
       if (depthInShaft > 0.0) {
         vec2 offsetFromShaft = spawnWorldPosition.xz - spawnShaft.xz;
-        float radiusSquared = spawnShaft.w * spawnShaft.w;
-        if (dot(offsetFromShaft, offsetFromShaft) > radiusSquared) discard;
+        float halfWidth = 0.5;
+        if (max(abs(offsetFromShaft.x), abs(offsetFromShaft.y)) > halfWidth) discard;
 
         vec3 eyeRay = isOrthographic
           ? vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z)
           : cameraPosition - spawnWorldPosition;
         if (eyeRay.y <= 0.0) discard;
         vec2 mouthIntersection = offsetFromShaft + eyeRay.xz * (depthInShaft / eyeRay.y);
-        if (dot(mouthIntersection, mouthIntersection) > radiusSquared) discard;
+        if (max(abs(mouthIntersection.x), abs(mouthIntersection.y)) > halfWidth) discard;
       }
       `,
     );

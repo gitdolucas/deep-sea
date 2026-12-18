@@ -26,7 +26,7 @@ import { buildCitadelVisual, type CitadelModels, type CitadelVisual } from "./ci
 import { createMapSandBorder, createMapSandFoundation } from "./map-sand-border.js";
 import { createMapStoneBorder } from "./map-stone-border.js";
 import { selectMapTileModel, type MapTileModels, type MapTilePart } from "./map-tile-models.js";
-import { SPAWN_SHAFT_DEPTH, SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
+import { SPAWN_SHAFT_DEPTH } from "./spawn-shaft.js";
 import { applyTerrainHeightTint } from "./terrain-height-tint.js";
 
 export type SlotPick = { mesh: THREE.Mesh; gx: number; gz: number };
@@ -132,16 +132,82 @@ export const MAP_SAND_SURFACE_Y = MAP_TILE_SURFACE_Y - MAP_SAND_BORDER.drop;
 const TILE_SEAM_CLEARANCE = 0.002;
 const PICK_ONLY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
 
-const SPAWN_FLOOR_RADIUS = 0.35;
-const SPAWN_WALL = new THREE.CylinderGeometry(SPAWN_SHAFT_RADIUS, SPAWN_FLOOR_RADIUS, SPAWN_SHAFT_DEPTH, 48, 1, true);
-const SPAWN_WALL_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x34314e, side: THREE.BackSide, roughness: 1 });
-const SPAWN_FLOOR = new THREE.CircleGeometry(SPAWN_FLOOR_RADIUS, 48);
-const SPAWN_FLOOR_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x12182a, roughness: 1 });
-const SPAWN_CAP = (() => {
-  const square = new THREE.Shape().moveTo(0, 0).lineTo(1, 0).lineTo(1, 1).lineTo(0, 1).closePath();
-  square.holes.push(new THREE.Path().absarc(0.5, 0.5, SPAWN_SHAFT_RADIUS, 0, 2 * Math.PI, true));
-  return new THREE.ShapeGeometry(square, 24).translate(-0.5, -0.5, 0);
+const SPAWN_WALL = (() => {
+  const geometry = new THREE.BoxGeometry(1, SPAWN_SHAFT_DEPTH, 1);
+  // Only the four sides: the bottom would overlap the murk plane.
+  const index = geometry.getIndex()!;
+  const sides = [0, 1, 4, 5].flatMap((face) => Array.from({ length: 6 }, (_, i) => index.getX(face * 6 + i)));
+  geometry.setIndex(sides);
+  geometry.clearGroups();
+  return geometry;
 })();
+const SPAWN_WALL_MATERIAL = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv;
+    void main() {
+      float edge = min(min(vUv.x, 1.0 - vUv.x), vUv.y);
+      float border = 1.0 - smoothstep(.025, .045, edge);
+      gl_FragColor = vec4(mix(vec3(18.0, 22.0, 24.0) / 255.0, vec3(0.0), border), 1.0);
+    }
+  `,
+});
+const SPAWN_MURK = new THREE.ShaderMaterial({
+  depthWrite: true,
+  uniforms: { time: { value: 0 }, borderOnly: { value: false } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform float time;
+    uniform bool borderOnly;
+    float noise(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float smoothNoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(noise(i), noise(i+vec2(1.,0.)), f.x), mix(noise(i+vec2(0.,1.)), noise(i+vec2(1.)), f.x), f.y);
+    }
+    void main() {
+      vec2 p = vUv * 5.0;
+      float fog = smoothNoise(p + vec2(time * .10, -time * .07)) * .65
+        + smoothNoise(p * 2.1 + vec2(-time * .13, time * .09)) * .35;
+      float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+      if (borderOnly && edge > .18) discard;
+      float glow = exp(-edge * 12.0);
+      float line = 1.0 - smoothstep(.025, .045, edge);
+      if (borderOnly) {
+        gl_FragColor = vec4(vec3(1.0, .24, .25), clamp(line + glow * .55, 0.0, 1.0));
+        return;
+      }
+      vec3 color = mix(vec3(18.0, 22.0, 24.0) / 255.0, vec3(.24, .055, .065), smoothstep(.35, .82, fog) * .72);
+      color = mix(color, vec3(0.0), line);
+      gl_FragColor = vec4(color, 1.0);
+    }
+  `,
+});
+
+const SPAWN_FOG = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: { time: { value: 0 }, phase: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform float time;
+    uniform float phase;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(hash(i), hash(i+vec2(1.,0.)), f.x), mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.)), f.x), f.y);
+    }
+    void main() {
+      vec2 p = vUv * 4.0 + vec2(time * .07, -time * .045) + phase;
+      float cloud = noise(p) * .7 + noise(p * 2.1 - time * .05) * .3;
+      float fade = smoothstep(0.0, .12, min(min(vUv.x, 1.0-vUv.x), min(vUv.y, 1.0-vUv.y)));
+      gl_FragColor = vec4(mix(vec3(.07, .045, .05), vec3(.4, .12, .13), cloud), smoothstep(.3, .75, cloud) * .20 * fade);
+    }
+  `,
+});
+
 
 const CELL_MATERIALS: Record<
   PathCellVisualKind | "empty",
@@ -333,7 +399,7 @@ export function buildMapBoard(
       const rampHasModel = ramp && terrainKit?.rampRegions.has(ramp);
       const rampPath = Boolean(ramp) && floor.surfaceKind === "path";
       const rock = terrain?.rock;
-      const art = (!ramp || rampPath) && !rock && options?.tileModels && selectMapTileModel(options.tileModels, floor, gx, gz);
+      const art = !spawn && (!ramp || rampPath) && !rock && options?.tileModels && selectMapTileModel(options.tileModels, floor, gx, gz);
       let geometry: THREE.BufferGeometry = CELL_BOX;
       let material = art || spawn ? PICK_ONLY_MATERIAL : sideMaterialForSurface(floor);
       if (ramp) {
@@ -375,21 +441,39 @@ export function buildMapBoard(
         modelTiles.set(cell, tile);
       } else if (!ramp) {
         const pillarArt = rock && pillarTopMaterial;
-        const capGeometry = spawn ? SPAWN_CAP : pillarArt ? PILLAR_TOP : TOP_PLANE;
-        const topCap = new THREE.Mesh(capGeometry, pillarArt || topMaterialFor(floor));
+        const topCap = new THREE.Mesh(spawn ? TOP_PLANE : pillarArt ? PILLAR_TOP : TOP_PLANE, spawn ? SPAWN_MURK : pillarArt || topMaterialFor(floor));
+        if (spawn) topCap.onBeforeRender = () => { SPAWN_MURK.uniforms.time.value = performance.now() / 1000; };
         topCap.name = "cell_top_cap";
         topCap.rotation.x = -Math.PI / 2;
-        topCap.position.y = halfLift + TOP_CAP_OFFSET;
+        topCap.position.y = halfLift + TOP_CAP_OFFSET - (spawn ? SPAWN_SHAFT_DEPTH : 0);
         topCap.raycast = () => {};
         cell.add(topCap);
 
         if (spawn) {
           const wall = new THREE.Mesh(SPAWN_WALL, SPAWN_WALL_MATERIAL);
-          wall.position.y = topCap.position.y - SPAWN_SHAFT_DEPTH / 2;
-          const floor = new THREE.Mesh(SPAWN_FLOOR, SPAWN_FLOOR_MATERIAL);
-          floor.rotation.x = -Math.PI / 2;
-          floor.position.y = topCap.position.y - SPAWN_SHAFT_DEPTH;
-          cell.add(wall, floor);
+          wall.position.y = halfLift + TOP_CAP_OFFSET - SPAWN_SHAFT_DEPTH / 2;
+          wall.raycast = () => {};
+          const rimMaterial = SPAWN_MURK.clone();
+          rimMaterial.uniforms.borderOnly.value = true;
+          rimMaterial.transparent = true;
+          rimMaterial.depthWrite = false;
+          const rim = new THREE.Mesh(TOP_PLANE, rimMaterial);
+          rim.rotation.x = -Math.PI / 2;
+          rim.position.y = halfLift + TOP_CAP_OFFSET + 0.003;
+          rim.raycast = () => {};
+          rim.onBeforeRender = () => { rimMaterial.uniforms.time.value = performance.now() / 1000; };
+          cell.add(wall, rim);
+          for (let layer = 0; layer < 10; layer++) {
+            const fogMaterial = SPAWN_FOG.clone();
+            fogMaterial.uniforms.phase.value = layer * 3.7;
+            const fog = new THREE.Mesh(TOP_PLANE, fogMaterial);
+            fog.name = "spawn_bottom_fog";
+            fog.rotation.x = -Math.PI / 2;
+            fog.position.y = topCap.position.y + 0.035 + layer * 0.12;
+            fog.raycast = () => {};
+            fog.onBeforeRender = () => { fogMaterial.uniforms.time.value = performance.now() / 1000; };
+            cell.add(fog);
+          }
         }
       }
 
