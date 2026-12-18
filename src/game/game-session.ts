@@ -294,6 +294,11 @@ export class GameSession {
     if (tileBlock) return tileBlock;
     if (this.map.getDefenseAt(position)) return "occupied";
     if (!this.tutorial) return null;
+    if (!this.getDueTutorialObjective()) {
+      const reserved = this.tutorial.objectives.find((objective) => !this.tutorial!.isDone(objective) &&
+        objective.action === "build" && objective.position[0] === position[0] && objective.position[1] === position[1]);
+      return reserved && reserved.defense !== type ? "tutorial" : null;
+    }
     const target = this.getTutorialBuildTarget();
     return target && this.tutorial.matches(target, type, position) ? null : "tutorial";
   }
@@ -301,7 +306,12 @@ export class GameSession {
   isTutorialUpgradeLocked(defense: DefenseSnapshot): boolean {
     if (!this.tutorial?.remaining) return false;
     const objective = this.getDueTutorialObjective();
-    return objective?.action !== "upgrade" ||
+    if (!objective) {
+      const firstUpgrade = this.tutorial.objectives.find((step) => step.action === "upgrade");
+      const wave = this.map.getWaves()[this.waveDirector.getWaveIndex()]?.wave ?? 0;
+      return firstUpgrade !== undefined && wave < firstUpgrade.wave;
+    }
+    return objective.action !== "upgrade" ||
       !this.tutorial.matches(objective, defense.type, defense.position) ||
       defense.level >= objective.level;
   }
@@ -322,10 +332,9 @@ export class GameSession {
     const wave = this.map.getWaves()[this.waveDirector.getWaveIndex()]?.wave;
     if (!lesson || this.tutorialSpellUnlocked || this.outcome !== "playing" || !wave || wave < lesson.wave) return false;
     const enemies = [...this.enemies.values()].filter((enemy) => enemy.isAlive());
-    const due = this.getDueTutorialObjective();
     const ready = lesson.card === "freeze" ? enemies.length > 0
       : lesson.card === "armorBreak" ? enemies.some((enemy) => enemy.armorHp > 0)
-      : lesson.card === "defenseBoost" ? due?.action === "upgrade" && !!this.map.getDefenseAt(due.position)
+      : lesson.card === "defenseBoost" ? this.map.getDefenses().some((defense) => defense.level < 3)
       : true;
     if (!ready) return false;
     this.tutorialSpellUnlocked = true;
@@ -397,7 +406,7 @@ export class GameSession {
     if (this.outcome !== "playing" || !this.spellAllowed(card) || !this.map.positionInBounds(center)) return;
     const inRange = (pos: GridPos) => isInSupplyArea(center, pos);
     if (card === "defenseBoost") {
-      return { defenses: this.map.getDefenses().filter((defense) => defense.level < 3 && !this.isTutorialUpgradeLocked(defense) && inRange(defense.position)) };
+      return { defenses: this.map.getDefenses().filter((defense) => defense.level < 3 && inRange(defense.position)) };
     }
     return {
       enemies: [...this.enemies.values()].filter((enemy) => enemy.isAlive() &&
@@ -630,7 +639,7 @@ export class GameSession {
   private upgradeDefense(defenseId: string, coveredByCard = false): boolean {
     if (this.outcome !== "playing") return false;
     const before = this.map.getDefenses().find((d) => d.id === defenseId);
-    if (!before || before.level >= 3 || this.isTutorialUpgradeLocked(before)) return false;
+    if (!before || before.level >= 3 || (!coveredByCard && this.isTutorialUpgradeLocked(before))) return false;
     const normalCost = DefenseController.upgradeShellCost(before.level, buildCostL1(before.type));
     const cost = coveredByCard ? 0 : this.getDefenseUpgradeCost(before);
     if (normalCost === null || cost === null || !this.economy.trySpend(cost)) return false;

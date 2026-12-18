@@ -1305,6 +1305,18 @@
   overscroll-behavior: contain;
   padding: 8px;
 }
+.hud-settings-panel__tutorial-reset {
+  margin: 8px 4px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--hud-edge);
+  border-radius: var(--hud-radius);
+  background: var(--hud-control);
+  color: var(--hud-text);
+  font: inherit;
+  cursor: pointer;
+}
+.hud-settings-panel__tutorial-reset[hidden] { display: none; }
+.hud-settings-panel__tutorial-reset:focus-visible { outline: 2px solid var(--biolume); outline-offset: 2px; }
 .hud-settings-panel__note {
   margin: 8px 4px 2px;
   color: var(--hud-muted);

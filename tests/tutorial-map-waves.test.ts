@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assert, describe, expect, it } from "vitest";
+import { REINFORCEMENTS } from "./fixtures/tutorial-reinforcements.js";
 import type { EnemyController } from "../src/game/enemy-controller.js";
 import { GameSession } from "../src/game/game-session.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
@@ -242,7 +243,7 @@ describe("Tideheart Reach", () => {
     readFileSync(join(__dirname, "../tutorial/05-tideheart-reach.json"), "utf8"),
   ) as MapDocument;
 
-  it("clears the guided path with the first upgrades scheduled for wave five", () => {
+  it("clears with optional reinforcements and the first guided upgrade in wave five", () => {
     const upgrades = doc.tutorialObjectives!.filter((objective) => objective.action === "upgrade");
     expect(Math.min(...upgrades.map((objective) => objective.wave))).toBe(5);
     const session = new GameSession(doc);
@@ -254,6 +255,13 @@ describe("Tideheart Reach", () => {
           : session.tryUpgradeDefense(session.map.getDefenseAt(objective.position)!.id);
         expect(success).toBe(true);
         objective = session.getDueTutorialObjective();
+      }
+      for (const extra of REINFORCEMENTS[doc.id]!.filter((step) => step.wave === wave)) {
+        const tower = session.map.getDefenseAt(extra.position);
+        const success = extra.action === "build"
+          ? session.tryPurchaseDefenseL1(extra.defense, `optional_${extra.position.join("_")}`, extra.position)
+          : tower && session.tryUpgradeDefense(tower.id);
+        expect(success).toBe(true);
       }
       playTutorialWave(session);
       expect(session.getOutcome()).toBe(wave === 6 ? "win" : "playing");

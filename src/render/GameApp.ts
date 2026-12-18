@@ -1015,7 +1015,7 @@ export class GameApp {
       return;
     }
     const ac = { signal: this.abortController.signal };
-    this.hudSettings = new HudSettings(ac.signal);
+    this.hudSettings = new HudSettings(ac.signal, this.session.tutorial !== undefined);
     this.bindMapRotateButton(ac);
     this.waveCameraToggle = document.querySelector<HTMLButtonElement>("#waveCameraToggle") ?? undefined;
     if (this.waveCameraToggle) {
@@ -2680,9 +2680,8 @@ export class GameApp {
       this.clearPlacementMode();
       return;
     }
-    if (this.session.tutorial && (
-      this.mapBoardIntroActive || this.session.getTutorialBuildTarget()?.defense !== type
-    )) return;
+    if (this.session.tutorial && (this.mapBoardIntroActive ||
+      (this.session.getDueTutorialObjective() && this.session.getTutorialBuildTarget()?.defense !== type))) return;
     this.clearSelection();
     if (this.armoryNarrowMql?.matches && this.armoryExpanded) {
       this.armoryExpanded = false;
@@ -3897,6 +3896,7 @@ export class GameApp {
     const lessonPhase = this.activeTutorialLesson?.phase;
     if (lessonPhase) return lessonPhase === "paused" ? 0 : TUTORIAL_SLOW_SCALE;
     if (this.tutorialSpellDemoActive && this.simTimeScale > 0 && this.simTimeScale < 1) return 1;
+    if (this.supplyCardsUi?.isTutorialSpellGuidanceVisible && this.simTimeScale > TUTORIAL_SLOW_SCALE) return TUTORIAL_SLOW_SCALE;
     return this.tutorialSlowActive() && this.simTimeScale > TUTORIAL_SLOW_SCALE
       ? TUTORIAL_SLOW_SCALE
       : this.simTimeScale;
@@ -4024,7 +4024,7 @@ export class GameApp {
         : cost;
       const credit = cost - guidedCost;
       const canAfford = shells >= guidedCost;
-      const tutorialLocked = this.session.tutorial !== undefined && buildTarget?.defense !== type;
+      const tutorialLocked = this.session.getDueTutorialObjective() !== undefined && buildTarget?.defense !== type;
       const missionLocked = !this.armoryDefenses.includes(type);
       const locked = tutorialLocked || missionLocked;
       const selected = selectedType === type;
@@ -4045,7 +4045,7 @@ export class GameApp {
       } else if (!canAfford) {
         statusText = `Need ${guidedCost - shells} more shells`;
       } else if (selected) {
-        statusText = this.session.tutorial ? "Build on the marked tile" : `Click map to place (${cost} shells)`;
+        statusText = buildTarget ? "Build on the marked tile" : `Click map to place (${cost} shells)`;
       } else {
         statusText = `Available · ${cost} shells`;
       }
@@ -4228,7 +4228,8 @@ export class GameApp {
       const enemy = [...this.session.getEnemies().values()].find((e) => e.isAlive() &&
         (spell !== "armorBreak" || e.armorHp > 0));
       const position = spell === "citadelRepair" ? this.doc.castle.position
-        : spell === "defenseBoost" ? this.session.getDueTutorialObjective()?.position
+        : spell === "defenseBoost" ? this.session.getDueTutorialObjective()?.position ??
+          this.session.map.getDefenses().find((defense) => defense.level < 3)?.position
         : enemy?.getGridPosition();
       return { kind: "spell", position: position ?? this.doc.castle.position };
     }

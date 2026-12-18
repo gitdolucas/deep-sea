@@ -8,7 +8,7 @@ export const GAMEPLAY_TIPS: readonly string[] = [
   "Arc Spine chain damage falls off each hop, but every hit still respects the same armor rule.",
   "Tideheart Laser: steady beam damage—strong when a target stays in the beam on long path segments.",
   "Bubble Machine Gun: a burst sweeps along one route; watch for L3 splash on contact.",
-  "Vibration Zone: slows enemies and dazes them with two periodic ripples—great setup for chains and beams.",
+  "Vibration Zone: slows enemies and stuns them with two periodic ripples—great setup for chains and beams.",
   "Stoneclaw: light armor and slow pace—efficient feeds are chain hits and sustained chip.",
   "Razoreel: faster than Stoneclaw—layer slows or early damage so they do not stack on the citadel.",
   "Abyssal Colossus has heavy armor. Focus your strongest hits on it.",

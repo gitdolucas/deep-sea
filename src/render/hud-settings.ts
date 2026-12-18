@@ -1,3 +1,6 @@
+import { resetTutorialHints } from "./tutorial-seen-hints.js";
+import { resetTutorialLessons } from "./tutorial-levels.js";
+
 /** The player-facing HUD panel is lazy mounted, independently of developer Leva panels. */
 export class HudSettings {
   private readonly trigger = document.querySelector<HTMLButtonElement>("#btnHudSettings");
@@ -8,7 +11,18 @@ export class HudSettings {
   private loading = false;
   private disposed = false;
 
-  constructor(signal: AbortSignal) {
+  constructor(signal: AbortSignal, tutorial = false) {
+    const replay = document.querySelector<HTMLButtonElement>("#hudTutorialTipsReset");
+    const result = document.getElementById("hudTutorialTipsResetStatus");
+    if (replay) {
+      replay.hidden = !tutorial;
+      replay.addEventListener("click", () => {
+        resetTutorialHints();
+        resetTutorialLessons();
+        if (result) result.textContent = "Tips restored. Replay a mission to see its lessons again.";
+      }, { signal });
+    }
+    if (result) result.textContent = "";
     this.trigger?.addEventListener("click", () => this.open ? this.close(true) : this.show(), { signal });
     this.dismiss?.addEventListener("click", () => this.close(true), { signal });
     signal.addEventListener("abort", () => this.dispose(), { once: true });
