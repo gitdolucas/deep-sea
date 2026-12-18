@@ -43,6 +43,19 @@ for (const beat of beats) {
     assert.equal(take.follow,item.subject);
     if(take.cast) assert.ok(item.castCount>0,beat.id);
     if(beat.id==='quake' || beat.id==='stun') assert.ok(item.maxStuns>0,beat.id);
+    // Measure the actual field after the take, including any active upgrade spell.
+    const towers = item.towers;
+    assert.ok(towers?.length,beat.id+' needs a fresh capture');
+    const lasers = towers.filter(t=>t.type==='tideheart_laser');
+    assert.ok(lasers.length*10 <= towers.length*3,beat.id+' exceeds 30% Tideheart');
+    assert.ok(lasers.every(t=>t.level===3),beat.id+' has an underleveled laser');
+    if (take.map!=='t01') assert.ok(towers.every(t=>t.level>=2),beat.id+' has a level-one tower');
+    if (take.formation==='crossfire' || take.formation==='siege') {
+      assert.equal(lasers.length,3,beat.id);
+      assert.equal(towers.length,10,beat.id);
+      assert.equal(new Set(towers.map(t=>t.type)).size,5,beat.id);
+      assert.ok(towers.every(t=>t.level===3),beat.id);
+    }
     maps.add(item.map);
     count++;
     peak=Math.max(peak,item.peak);

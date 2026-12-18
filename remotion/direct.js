@@ -4,44 +4,9 @@ import {loadSceneAssets} from '../src/render/scene-assets.ts';
 import {mapGridOrigin} from '../src/render/board.ts';
 import {terrainHeightAt} from '../src/game/map-terrain.ts';
 import {fps} from './edit.js';
+import {prepare} from './formations.js';
 
 const step = 1 / fps;
-
-// Use the same economy, spawn clock and targeting as the campaign balance replays.
-function prepare(session, take, plan) {
-  function advance() {
-    session.tick(step);
-    session.consumeCombatEvents();
-    session.consumeKillShellPops();
-    session.consumeBubbleColumnFxEvents();
-    session.consumeBubblePopFx();
-    session.consumeArmorFeedback();
-    session.consumeSupplyCardImpacts();
-  }
-  for (let wave = 1; wave <= take.wave; wave++) {
-    if (session.getOutcome() !== 'playing' || session.getTideDisplayNumber() !== wave)
-      throw Error(`Did not reach wave ${wave}`);
-    for (const [type,x,z,level,mode] of (wave === take.wave && take.build) || plan[wave-1]) {
-      const id = `defense_${x}_${z}`;
-      const applied = type === 'defenseBoost' ? session.tryCastSpell(type,[x,z])
-        : level === 1 ? session.tryPurchaseDefenseL1(type,id,[x,z]) : session.tryUpgradeDefense(id);
-      if (!applied) throw Error(`Invalid action ${type} ${x},${z} on wave ${wave}`);
-      if (mode) session.map.trySetDefenseTargetMode(id, mode);
-    }
-    session.startWaveEarly();
-    if (wave < take.wave) {
-      let budget = 240 * fps;
-      while (session.getOutcome() === 'playing' && session.waveDirector.getPhase() === 'active') {
-        if (!budget--) throw Error('Wave timed out');
-        advance();
-      }
-    }
-  }
-  // Run only the simulation until one second before the cut. Let ephemeral FX warm up.
-  const frames = Math.round(take.start * fps);
-  for (let i = 0; i < frames - fps; i++) advance();
-  return Math.min(frames, fps);
-}
 
 export async function direct({doc, plan, take, frames, width}) {
   const height = width * 9 / 16;
@@ -110,7 +75,8 @@ export async function direct({doc, plan, take, frames, width}) {
       return render ? canvas.toDataURL('image/jpeg', .96).split(',')[1] : null;
     },
     report() {
-      return {map:doc.name,wave:take.wave,frames,peak,maxStuns,castCount,subject:actor?.enemyType,
+      const towers = session.map.getDefenses().map(({type,level,position})=>({type,level,position}));
+      return {towers,map:doc.name,wave:take.wave,frames,peak,maxStuns,castCount,subject:actor?.enemyType,
         shells:session.economy.getShells(),outcome:session.getOutcome()};
     },
   };

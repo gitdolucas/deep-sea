@@ -90,7 +90,7 @@ try {
       }
       if(offset !== beat.seconds*fps) throw Error('Incorrect duration');
       await encoder?.finish();
-      console.log(beat.id,JSON.stringify(report));
+      console.log(beat.id,JSON.stringify(report.map(({towers,...stats})=>({...stats,levels:towers.map(t=>t.type[0]+t.level).join(' ')}))));
       await writeFile(join(output,beat.id+'.json'),JSON.stringify(report,null,2)+'\n');
     } finally {encoder?.stop()}
   }

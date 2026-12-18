@@ -14,7 +14,14 @@ Dois filmes de 90 segundos em 1920 × 1080, a 30 fps, com títulos em português
 ## Como funciona
 
 - `remotion/edit.js` define mapas, ondas, posicionamento, órbitas, alvos, feitiços, cortes e impactos. Cada feitiço aparece em uma partida separada. A abertura intercala três mapas. A sequência final termina antes da tela de resultado.
-- `remotion/direct.js` avança sessões reais do jogo a passos fixos. As decisões usam os planos de campanha de `tests/fixtures/` ou compras específicas da tomada. As ondas anteriores rodam sem renderização. Não há inimigos injetados. Os planos da Zona de Vibração rodam a 0,8× e 0,9× para destacar os dois pulsos.
+- `remotion/formations.js` avança sessões reais do jogo a passos fixos. As decisões usam os planos de campanha de `tests/fixtures/` ou compras específicas da tomada. As ondas anteriores rodam sem renderização. Não há inimigos injetados. Os planos da Zona de Vibração rodam a 0,8× e 0,9× para destacar os dois pulsos.
 - `GameApp.captureFrame` desenha a partida sem HUD. A câmera de captura desativa as silhuetas quadriculadas de oclusão. As regras de combate e a câmera normal permanecem iguais.
 - `remotion/Showcase.tsx` compõe texto central, desfoque, cor, zoom e tremor. `scripts/score-showcase.mjs` cria uma trilha instrumental estéreo de 120 BPM e sincroniza amostras de `assets/audios/combat/` com a mesma lista de impactos. Sem locução. O áudio é mixado na edição.
-- O JSON por cena registra mapa, onda, contagem de quadros, pico de inimigos vivos, máximo de atordoados amostrado a cada três quadros, efeito do feitiço, alvo seguido, saldo e estado da partida. O efeito é a quantidade de alvos ou, no reparo, a vida restaurada.
+- O JSON por cena registra tipo, posição e nível final de cada torre, mapa, onda, contagem de quadros, pico de inimigos vivos, máximo de atordoados amostrado a cada três quadros, efeito do feitiço, alvo seguido, saldo e estado da partida. O efeito é a quantidade de alvos ou, no reparo, a vida restaurada.
+
+## Reproduzir as formações
+
+A captura usa as compras dos testes de campanha nas ondas anteriores. Quando o plano pede economia, algumas ondas passam sem novas compras. Na preparação da onda filmada, o script mantém torres compatíveis, rebaixa e vende as demais, compra as novas e aplica as melhorias. As formações com `boost` usam o feitiço de área uma vez. Na cena sobre o próprio feitiço, a melhoria acontece em quadro. Todas as transações usam o saldo da sessão.
+
+- `node --import tsx --test remotion/formations.test.mjs` joga as ondas finais do Difícil 01, Difícil 15 e Pesadelo 17 até o resultado e exige vitória.
+- `npm run showcase:check -- --sources` valida o limite de 30% de Tideheart por tomada, os níveis registrados e a presença dos cinco tipos de torre nas formações de dez defesas. Só a primeira torre do tutorial fica no nível 1. Use o relatório da captura em resolução integral, pois as prévias de ângulo ficam separadas em `output/contact/`.
