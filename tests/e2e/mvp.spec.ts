@@ -386,9 +386,9 @@ async function recordClears(page: Page, ids: readonly string[]): Promise<void> {
   }, { key: CLEARED_MISSIONS_STORAGE_KEY, ids });
 }
 
-test("the final Normal victory unlocks the first Hard mission", async ({ page }) => {
+for (const reducedMotion of [false, true]) test(`the final Normal victory opens Hard (reduced motion: ${reducedMotion})`, async ({ page }) => {
   await shortenFinale(page, /\/data\/campaign\/normal\/map-15-trench-threshold\.json(?:\?.*)?$/, normalFinale);
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.emulateMedia({ reducedMotion: reducedMotion ? "reduce" : "no-preference" });
   await page.goto("/play?difficulty=hard");
   await expect(page.locator(".descent-node:disabled")).toHaveCount(15);
   await expect(page.locator("#descentTrailRequirement")).toHaveText("Complete Normal to unlock.");
@@ -407,8 +407,8 @@ test("the final Normal victory unlocks the first Hard mission", async ({ page })
   await expect(hard).toBeEnabled();
   await expect(hard.locator(".descent__trail-badge use")).toHaveAttribute("href", "#trailUnlocked");
   await expect(nightmare).toBeDisabled();
-  await hard.click();
-  await expect(page).toHaveURL(/\?difficulty=hard$/);
+  if (!reducedMotion) await expect(page.locator("#mainMenu")).toHaveAttribute("data-trail-transition", "hard");
+  await expect(page).toHaveURL(/\?difficulty=hard$/, { timeout: 10_000 });
   await expect(page.locator("#descentProgress")).toHaveText("0 / 15 cleared");
   await expect(page.locator(".descent-node:enabled")).toHaveCount(1);
   await expect(page.locator(".descent__zone-name")).toHaveText(["Twilight Reef", "Midnight Trench"]);

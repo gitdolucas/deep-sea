@@ -212,6 +212,7 @@ skipToContent?.addEventListener("click", () => {
 let app: GameApp | null = null;
 let missionRequest = 0;
 let winningMissionId: string | undefined;
+let advanceToHard = false;
 /** Map for the active run (retry / nav); set whenever a mission starts. */
 let activeMissionDoc: MapDocument | null = null;
 let activeBuilderMission: BuilderMission | undefined;
@@ -268,6 +269,8 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, autoRet
       markMissionCleared(doc.id);
       updateTrailLinks(loadClearedMissions());
       winningMissionId = doc.id;
+      advanceToHard = !tutorial && selectedCampaign.difficulty === "normal" &&
+        idx === levels.length - 1 && hasClearedTrail(levels, loadClearedMissions());
       return {
         tutorialComplete: tutorial && idx === TUTORIAL_LEVELS.length - 1 && hasCompletedTutorial(),
         reward: supplies.recordVictory(doc.id, shellsLeft).then((reward) => {
@@ -305,6 +308,8 @@ function showMainMenu(): void {
   missionRequest++;
   const completedMission = winningMissionId;
   winningMissionId = undefined;
+  const transitionToHard = advanceToHard;
+  advanceToHard = false;
   hideQuitDialog();
   if (app) {
     app.dispose();
@@ -317,7 +322,11 @@ function showMainMenu(): void {
   gameScreen?.setAttribute("hidden", "");
   if (gameScreen) gameScreen.inert = false;
   cracaDemoControls?.setAttribute("hidden", "");
-  if (descent) descent.show(completedMission);
+  if (descent) descent.show(completedMission, !transitionToHard, transitionToHard ? () => {
+    const hard = mainMenu?.querySelector<HTMLAnchorElement>('[data-trail-link="hard"]');
+    if (!hard?.href || hard.getAttribute("aria-disabled") === "true") return;
+    descent.transitionToTrail(hard.href);
+  } : undefined);
   else mainMenu?.classList.add("visible");
   syncSkipLinkTarget();
   shop?.refresh();
@@ -357,6 +366,7 @@ async function startMission(
   const request = ++missionRequest;
   hideQuitDialog();
   winningMissionId = undefined;
+  advanceToHard = false;
   activeMissionDoc = doc;
   activeBuilderMission = opts.builder;
   if (!opts.keepMenu) {
