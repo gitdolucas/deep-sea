@@ -23,7 +23,7 @@ export const ARMORY_ROLE_TAGS: Record<DefenseTypeKey, readonly string[]> = {
   arc_spine: ["Chain DPS", "Multi-target"],
   tideheart_laser: ["Beam DPS", "Focus fire"],
   bubble_shotgun: ["Burst DPS", "Close range"],
-  vibration_zone: ["Crowd control", "Aura slow"],
+  vibration_zone: ["Aura slow", "Daze pulses"],
   current_cannon: ["Crowd control", "Area stun"],
   ink_veil: ["Support", "Leak reduction"],
 };
@@ -44,7 +44,7 @@ export const ARMORY_DISPLAY_NAME: Record<DefenseTypeKey, string> = {
 export const ARMORY_CARD_PERK: Record<DefenseTypeKey, string> = {
   arc_spine: "Chain lightning to nearby targets",
   bubble_shotgun: "Close-range bubble volley",
-  vibration_zone: "Slows enemies in its aura",
+  vibration_zone: "Slows, periodically dazes and chips enemy armor",
   current_cannon: "Lifts enemies around the impact",
   ink_veil: "Leak reduction aura",
   tideheart_laser: "Sustained beam damage",

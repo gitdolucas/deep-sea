@@ -5,6 +5,9 @@ import {
   TIDEHEART_DAMAGE_BONUS_PER_STACK,
   TIDEHEART_HITS_PER_DAMAGE_STACK,
   VIBRATION_SLOW,
+  VIBRATION_ARMOR_DAMAGE,
+  VIBRATION_PULSE,
+  VIBRATION_DOT_TICK,
   INK_CITADEL_DAMAGE_MULT,
   BUBBLE_SPLASH_L3,
   attackRangeTiles,
@@ -147,6 +150,7 @@ function supplementalUpgradeRows(
           `${Math.round(VIBRATION_SLOW[L] * 100)}%`,
           `${Math.round(VIBRATION_SLOW[Ln] * 100)}%`,
         ),
+        compareRow("Armor damage per wave", `${VIBRATION_ARMOR_DAMAGE[L]}`, `${VIBRATION_ARMOR_DAMAGE[Ln]}`),
       );
       break;
     }
@@ -278,8 +282,10 @@ export function buildPlacedDefenseTooltipSpec(
       const slow = VIBRATION_SLOW[L];
       mechanics.push(
         `Slow: ${Math.round(slow * 100)}% in aura`,
-        "DoT at L3 on pulse cadence",
+        `Two waves every ${VIBRATION_PULSE.cycleSec}s, each dazes enemies for ${VIBRATION_PULSE.dazeSec}s`,
+        `Armor damage: ${VIBRATION_ARMOR_DAMAGE[L]} per wave`,
       );
+      if (L === 3) mechanics.push(`Damage over time every ${VIBRATION_DOT_TICK}s`);
       break;
     }
     case "current_cannon": {

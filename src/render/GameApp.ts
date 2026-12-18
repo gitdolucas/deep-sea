@@ -4424,6 +4424,7 @@ export class GameApp {
     for (const id of [...entrances.keys(), ...enemies.keys()]) {
       const entrance = entrances.get(id);
       const e = entrance?.enemy ?? enemies.get(id)!;
+      const vibrationArmorChips = e.consumeVibrationArmorChips();
       const scriptedTravel = e.getScriptedTravel();
       const onIce = frozenGround !== undefined && isInSupplyArea(frozenGround.center, e.getGridPosition());
       const cannonElapsed = e.getCannonLiftElapsedSec();
@@ -4645,6 +4646,9 @@ export class GameApp {
         const armor = floating ? vis.armor : vis.scriptedEel?.armorMesh ?? vis.armor;
         if (armor) {
           if (scriptedTravel !== undefined && e.armorHp > 0) armor.visible = true;
+          for (let hit = 0; hit < vibrationArmorChips; hit++) {
+            this.enemyArmorBreakFx.chip(vis.root, armor, e.enemyType, w.y, vis.armor?.geometry);
+          }
           if (enraged && armor.visible) {
             this.clearEnemySupplyTint(vis);
             this.enemyArmorBreakFx.shatter(
@@ -4784,6 +4788,7 @@ export class GameApp {
 
   private syncDefenses(dt: number, camera: THREE.Camera): void {
     const wanted = new Set<string>();
+    const vibrationTime = this.session.getVibrationElapsedSec();
     this.vibrationRipples.beginEmitters();
     for (const d of this.session.map.getDefenses()) {
       wanted.add(d.id);
@@ -4864,7 +4869,8 @@ export class GameApp {
       } else if (vis.tower instanceof TideheartLaserTower) {
         vis.tower.updateMotion(this.clock.elapsedTime, dt, ready, selected);
       } else if (vis.tower instanceof VibrationZoneTower) {
-        vis.tower.updateMotion(this.clock.elapsedTime);
+        vis.tower.updateMotion(vibrationTime);
+        vis.bar.group.position.y = vis.tower.position.y + vis.tower.getCurrentTopY() + 0.08;
       } else if (vis.tower instanceof THREE.Sprite) {
         const glow = 0.8 + 0.2 * ready;
         const g = selected ? Math.min(1, glow + 0.14) : glow;
@@ -4890,8 +4896,12 @@ export class GameApp {
       }
     }
     this.vibrationRipples.commitEmitters();
-    const gongStomp = this.vibrationRipples.update(this.clock.elapsedTime, !this.mapBoardIntroActive);
-    if (gongStomp && this.session.getOutcome() === "playing") this.playBattleSfx("vibration-zone-pulse");
+    const gongStrike = this.vibrationRipples.update(
+      vibrationTime, !this.mapBoardIntroActive && this.session.getOutcome() === "playing", this.reduceMotion ? undefined : this.board,
+    );
+    if (gongStrike && this.session.getOutcome() === "playing") {
+      this.playBattleSfx("vibration-zone-pulse", 0, gongStrike === "echo" ? 1.25 : 1);
+    }
     for (const [id, vis] of [...this.defenseObjects]) {
       if (!wanted.has(id)) {
         this.disposeTideheartVolley(id);
@@ -4936,8 +4946,8 @@ export class GameApp {
     for (const visual of this.defenseObjects.values()) visual.levelMarker.setViewYaw(yaw);
   }
 
-  private playBattleSfx(id: CombatSfxId, delaySeconds = 0): boolean {
-    return !this.captureSize && playCombatSfx(id, delaySeconds);
+  private playBattleSfx(id: CombatSfxId, delaySeconds = 0, gainMultiplier = 1): boolean {
+    return !this.captureSize && playCombatSfx(id, delaySeconds, gainMultiplier);
   }
 
   private syncBubbleAttackFx(): void {

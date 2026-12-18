@@ -90,6 +90,7 @@ function makeFragment(
   center: THREE.Vector3,
   floorY: number,
   profile: BreakProfile,
+  scale = 1,
 ): Fragment {
   const positions = new Float32Array(vertices.length * 3);
   const sourceUv = armor.geometry.getAttribute("uv");
@@ -129,7 +130,7 @@ function makeFragment(
   const landing = new THREE.Quaternion().setFromUnitVectors(normal.normalize(), UP);
   let bottom = 0;
   for (let i = 0; i < positions.length; i += 3) {
-    point.fromArray(positions, i).sub(origin).toArray(positions, i);
+    point.fromArray(positions, i).sub(origin).multiplyScalar(scale).toArray(positions, i);
     bottom = Math.min(bottom, point.applyQuaternion(landing).y);
   }
   const floor = floorY - bottom + 0.012;
@@ -165,6 +166,23 @@ export class EnemyArmorBreakFx {
 
   constructor(private readonly scene: THREE.Scene) {}
 
+  /** Small pieces from the posed armor fly off while the plates stay attached. */
+  chip(
+    root: THREE.Group, armor: THREE.Mesh, type: EnemyTypeKey, floorY: number,
+    bindGeometry = armor.geometry,
+  ): void {
+    if (!armor.visible) return;
+    root.updateMatrixWorld(true);
+    const center = root.getWorldPosition(new THREE.Vector3());
+    const profile = PROFILES[type];
+    const parts = getArmorParts(bindGeometry).slice(0, profile.pieces);
+    for (let i = 0; i < 5 && parts.length > 0; i++) {
+      const index = Math.floor(Math.random() * parts.length);
+      const [vertices] = parts.splice(index, 1);
+      this.add(makeFragment(armor, vertices!, center, floorY, profile, 0.35 + Math.random() * 0.2));
+    }
+  }
+
   shatter(
     root: THREE.Group,
     armor: THREE.Mesh,
@@ -179,12 +197,16 @@ export class EnemyArmorBreakFx {
     const center = root.getWorldPosition(new THREE.Vector3());
     const profile = PROFILES[type];
     for (const vertices of getArmorParts(bindGeometry).slice(0, profile.pieces)) {
-      if (this.fragments.length >= MAX_FRAGMENTS) this.remove(0);
       const fragment = makeFragment(armor, vertices, center, floorY, profile);
       fragment.fromCard = fromCard;
-      this.scene.add(fragment.mesh);
-      this.fragments.push(fragment);
+      this.add(fragment);
     }
+  }
+
+  private add(fragment: Fragment): void {
+    if (this.fragments.length >= MAX_FRAGMENTS) this.remove(0);
+    this.scene.add(fragment.mesh);
+    this.fragments.push(fragment);
   }
 
   update(dt: number): void {

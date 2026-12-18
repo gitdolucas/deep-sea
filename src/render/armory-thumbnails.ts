@@ -5,6 +5,7 @@ import { CurrentCannonTower } from "./current-cannon-tower.js";
 import type { DefenseTowerVisual } from "./defense-tower-visuals.js";
 import { TideheartLaserTower } from "./tideheart-laser-tower.js";
 import { VibrationZoneTower } from "./vibration-zone-models.js";
+import { VIBRATION_GONG_FIRST_APEX_SEC } from "./vibration-gong-timing.js";
 
 const FRAME_SIZE = 256;
 const FRAMES_PER_SECOND = 30;
@@ -32,6 +33,7 @@ function frameTower(tower: DefenseTowerVisual): THREE.OrthographicCamera {
   camera.position.copy(CAMERA_POSITION);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
+  if (tower instanceof VibrationZoneTower) tower.updateMotion(VIBRATION_GONG_FIRST_APEX_SEC);
   tower.updateMatrixWorld(true);
 
   const bounds = new THREE.Box3();
@@ -44,6 +46,7 @@ function frameTower(tower: DefenseTowerVisual): THREE.OrthographicCamera {
     modelView.multiplyMatrices(camera.matrixWorldInverse, object.matrixWorld);
     bounds.union(meshBounds.copy(geometry.boundingBox!).applyMatrix4(modelView));
   });
+  if (tower instanceof VibrationZoneTower) tower.updateMotion(0);
   const center = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
   const half = Math.max(size.x, size.y) * FRAME_PADDING / 2;

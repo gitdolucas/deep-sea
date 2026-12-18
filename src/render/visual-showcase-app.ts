@@ -17,6 +17,7 @@ import {
   createMapGroundFog,
   createMapGroundGrid,
   createPathCellMesh,
+  MAP_SAND_SURFACE_Y,
   MAP_TILE_SURFACE_Y,
   type MapBoard,
   type PathCellMaterialKey,
@@ -28,7 +29,7 @@ import type { CitadelModels } from "./citadel-models.js";
 import { createDecorationMotion, type DecorationMotion } from "./decoration-motion.js";
 import type { MapTileModels } from "./map-tile-models.js";
 import { createSeabedOverlay } from "./seabed-overlay.js";
-import { COLORS, TIDEHEART_BEAM_FX_DURATION } from "./constants.js";
+import { COLORS, MAP_STONE_BORDER_WIDTH, TIDEHEART_BEAM_FX_DURATION } from "./constants.js";
 import {
   createDefenseTowerMesh,
   DEFENSE_TOWER_ANCHOR_Y,
@@ -72,6 +73,8 @@ import type { TideheartLaserModels } from "./tideheart-laser-models.js";
 import { TideheartLaserTower } from "./tideheart-laser-tower.js";
 import { VibrationZoneTower, type VibrationZoneModels } from "./vibration-zone-models.js";
 import { VibrationZoneRipples } from "./vibration-zone-ripples.js";
+import { VibrationDazePreview } from "./vibration-daze-preview.js";
+import { createVibrationLedgePreview, type VibrationLedgeOptions } from "./vibration-ledge-preview.js";
 import { registerVisualShowcaseRuntime } from "./visual-showcase-runtime.js";
 import { getShowcaseFxLoopSeconds } from "./visual-showcase-tuning.js";
 
@@ -180,6 +183,7 @@ export class VisualShowcaseApp {
   private readonly scene = new THREE.Scene();
   private readonly cartoonOutline = new CartoonOutline();
   private readonly vibrationRipples = new VibrationZoneRipples(this.scene);
+  private readonly reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   private readonly enemyDaze = new EnemyDazeFx(this.scene);
   private readonly camera: THREE.PerspectiveCamera;
   private readonly mount: HTMLElement;
@@ -223,6 +227,8 @@ export class VisualShowcaseApp {
   >();
 
   private readonly board: MapBoard;
+  private readonly vibrationLedge?: ReturnType<typeof createVibrationLedgePreview>;
+  private readonly vibrationDaze?: VibrationDazePreview;
 
   constructor(
     doc: MapDocument,
@@ -239,6 +245,8 @@ export class VisualShowcaseApp {
     private readonly vibrationZoneModels?: VibrationZoneModels,
     private readonly currentCannonModels?: CurrentCannonModels,
     private readonly focusVibrationZone = false,
+    ledgeWall?: THREE.Group,
+    ledgeOptions: VibrationLedgeOptions = {},
   ) {
     const issues = validateMapDocument(doc);
     if (issues.length > 0) {
@@ -289,11 +297,20 @@ export class VisualShowcaseApp {
     this.camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 200);
     this.camera.position.set(10, 16, 14);
     const cameraTarget = new THREE.Vector3(8, 0, 6);
+    let vibrationCenter: THREE.Vector3 | undefined;
     if (focusVibrationZone) {
       const middle = doc.defenses.find((d) => d.type === "vibration_zone" && d.level === 2);
       if (middle) {
         cameraTarget.copy(worldFromGrid(middle.position[0], middle.position[1], doc, 0));
+        vibrationCenter = cameraTarget.clone();
         this.camera.position.copy(cameraTarget).add(new THREE.Vector3(-4.8, 5.35, 0));
+        if (ledgeWall) {
+          this.vibrationLedge = createVibrationLedgePreview(vibrationCenter, ledgeWall, mapTileModels, ledgeOptions);
+          this.scene.add(this.vibrationLedge.root);
+          const tall = ledgeOptions.height === 2;
+          cameraTarget.add(new THREE.Vector3(1.4, tall ? 0.95 : 0.5, 0));
+          this.camera.position.copy(cameraTarget).add(tall ? new THREE.Vector3(-6.4, 5.2, 4.2) : new THREE.Vector3(-5.8, 4.7, 3.8));
+        }
       }
     }
     this.camera.lookAt(cameraTarget);
@@ -316,7 +333,21 @@ export class VisualShowcaseApp {
     this.orbitControls.update();
 
     if (focusVibrationZone) {
-      this.placeDefensesFromMap(cameraTarget);
+      this.placeDefensesFromMap(vibrationCenter ?? cameraTarget);
+      const ledge = this.vibrationLedge;
+      const zones = doc.defenses.filter((defense) => defense.type === "vibration_zone" && this.defenseRoots.has(defense.id)).map((defense) => {
+        const position = this.defenseRoots.get(defense.id)!.root.position;
+        return { ...defense, position: [position.x, position.z] as GridPos, elevation: ledge?.gongElevation ?? 0 };
+      });
+      this.vibrationDaze = new VibrationDazePreview(this.scene, zones, this.enemyDaze, () => {
+        const visual = createEnemyVisual("stoneclaw", this.entitySpriteAtlas, this.razoreelTextures,
+          this.abyssalColossusTextures, this.enemyModels, true);
+        this.cartoonOutline.apply(visual.root);
+        return visual;
+      }, ledge ? [
+        { waypoints: ledge.edgeLane, surfaceY: ledge.edgeSurfaceY, elevation: ledge.edgeElevation, onStun: ledge.relayEdgeStun },
+        { waypoints: ledge.lowerLane, surfaceY: MAP_TILE_SURFACE_Y, elevation: 0 },
+      ] : undefined);
     } else {
       this.placePathCellGallery();
       this.placeDefensesFromMap();
@@ -360,7 +391,9 @@ export class VisualShowcaseApp {
     }
     this.decorationMotion.dispose();
     this.vibrationRipples.dispose();
+    this.vibrationDaze?.dispose();
     this.enemyDaze.dispose();
+    this.vibrationLedge?.dispose();
     this.board.disposeTileVisuals();
     this.cartoonOutline.dispose();
     this.renderer.dispose();
@@ -413,10 +446,11 @@ export class VisualShowcaseApp {
   private placePathCellGallery(): void {
     const doc = this.doc;
     let gx = 1;
-    const gz = 12;
+    // Keep the reference meshes on the outer sand band, clear of the animated map tiles.
+    const gz = doc.gridSize[1] + MAP_STONE_BORDER_WIDTH;
     for (const kind of PATH_GALLERY_KINDS) {
       const mesh = createPathCellMesh(kind);
-      const w = worldFromGrid(gx, gz, doc, 0);
+      const w = worldFromGrid(gx, gz, doc, MAP_SAND_SURFACE_Y);
       mesh.position.set(w.x, w.y + mesh.position.y, w.z);
       this.scene.add(mesh);
       gx += 2;
@@ -427,6 +461,7 @@ export class VisualShowcaseApp {
     this.vibrationRipples.beginEmitters();
     for (const d of this.doc.defenses) {
       if (focus && d.type !== "vibration_zone") continue;
+      if (this.vibrationLedge && d.level !== 3) continue;
       const w = worldFromGrid(
         d.position[0],
         d.position[1],
@@ -434,11 +469,16 @@ export class VisualShowcaseApp {
         DEFENSE_TOWER_ANCHOR_Y,
       );
       if (focus) {
-        w.x = focus.x;
-        w.z = focus.z + (d.level - 2) * 2.7;
+        if (this.vibrationLedge) {
+          const gong = this.vibrationLedge.gongPosition;
+          w.set(gong.x, DEFENSE_TOWER_ANCHOR_Y + gong.y, gong.z);
+        } else {
+          w.x = focus.x;
+          w.z = focus.z + (d.level - 2) * 2.7;
+        }
       }
-      if (d.type === "vibration_zone") {
-        this.vibrationRipples.addEmitter(w.x, w.z, auraRadiusTiles(d.type, d.level));
+      if (d.type === "vibration_zone" && this.vibrationLedge?.groundReachable !== false) {
+        this.vibrationRipples.addEmitter(w.x, w.z, auraRadiusTiles(d.type, d.level), this.vibrationLedge?.groundDelaySec ?? 0);
       }
       const root = new THREE.Group();
       const tower = createDefenseTowerMesh(
@@ -620,10 +660,12 @@ export class VisualShowcaseApp {
   }
 
   private frame(animationTime: number): void {
-    this.vibrationRipples.update(animationTime);
+    const vibrationTime = this.vibrationDaze?.update(animationTime) ?? animationTime;
+    this.vibrationRipples.update(vibrationTime, true, this.reduceMotion ? undefined : this.board);
+    this.vibrationLedge?.update(vibrationTime, !this.reduceMotion);
     if (this.focusVibrationZone) {
       for (const { tower } of this.defenseRoots.values()) {
-        if (tower instanceof VibrationZoneTower) tower.updateMotion(animationTime);
+        if (tower instanceof VibrationZoneTower) tower.updateMotion(vibrationTime);
       }
       this.seabedMat.uniforms.uTime.value = animationTime;
       this.orbitControls.update();
@@ -698,6 +740,7 @@ export class VisualShowcaseApp {
         vis.bar.setFillRatio(1 - ready);
       } else if (vis.tower instanceof VibrationZoneTower) {
         vis.tower.updateMotion(animationTime);
+        vis.bar.group.position.y = vis.tower.position.y + vis.tower.getCurrentTopY() + 0.08;
       } else if (vis.tower instanceof THREE.Sprite) {
         vis.tower.material.color.setRGB(1, 1, 1);
       } else if (vis.tower instanceof THREE.Mesh) {

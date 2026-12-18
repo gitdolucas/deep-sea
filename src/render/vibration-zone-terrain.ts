@@ -3,8 +3,9 @@ import { regionHeightAt, terrainGroundBarrier, terrainRegionAt, type GroundBarri
 import type { TerrainRegion } from "../game/map-types.js";
 import type { GridPos } from "../game/types.js";
 import { MAP_TILE_SURFACE_Y } from "./board.js";
+import { VIBRATION_RIPPLE, VIBRATION_TILE_SHAKE } from "./constants.js";
 
-const WAVE_LIFT = MAP_TILE_SURFACE_Y + 0.03;
+const WAVE_LIFT = MAP_TILE_SURFACE_Y + VIBRATION_TILE_SHAKE.amplitude + VIBRATION_RIPPLE.floorClearance;
 const RAYS = 64;
 const TAU = 2 * Math.PI;
 const CORNER_EPSILON = 1e-5;

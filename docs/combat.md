@@ -180,6 +180,7 @@ Towers can apply effects beyond raw damage. Effects have a **source** and a **du
 | Effect              | Source                                   | Duration                            | Behavior                                                            |
 | ------------------- | ---------------------------------------- | ----------------------------------- | ------------------------------------------------------------------- |
 | **Slow**            | Vibration Zone (all levels)              | While in radius                     | Reduces move speed by a percentage                                  |
+| **Daze (Vibration)** | Vibration Zone (all levels)             | 0.5s per wave, two waves per 7s cycle | Stops movement; once per wave per enemy                              |
 | **DoT (Vibration)** | Vibration Zone L3                        | While in radius + 1s after leaving  | 2 damage every 0.5s                                                 |
 | **Burn**            | Arc Spine L3                             | 3s after hit                        | Damage per tick, does not stack — refreshes duration                |
 | **Blind**           | Ink Veil (all levels)                    | While in cloud + 0.5s after leaving | Reduces enemy damage to Citadel                                     |
@@ -190,14 +191,14 @@ Towers can apply effects beyond raw damage. Effects have a **source** and a **du
 ### Slow Values
 
 
-| Vibration Zone Level | Slow Amount |
-| -------------------- | ----------- |
-| L1                   | 30%         |
-| L2                   | 40%         |
-| L3                   | 50%         |
+| Vibration Zone Level | Slow Amount | Armor damage per wave |
+| -------------------- | ----------- | --------------------- |
+| L1                   | 30%         | 4                     |
+| L2                   | 40%         | 6                     |
+| L3                   | 50%         | 8                     |
 
 
-Overlapping Vibration Zones apply the strongest slow and share one L3 damage effect per enemy.
+Overlapping Vibration Zones apply the strongest slow and share one L3 damage effect per enemy. The two dazing waves are 0.72 seconds apart, and overlapping emitters share the same per-enemy hit limit each cycle. Each wave also damages breakable armor up to the enemy's remaining armor HP.
 
 ### Blind Values
 

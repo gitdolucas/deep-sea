@@ -28,6 +28,7 @@ import { MVP_STARTING_SHELLS } from "./mvp-constants.js";
 import { SUPPLY_CARDS, isInSupplyArea, type AreaSupplyCardId, type FrozenGround, type SupplyCardImpact } from "./supply-cards.js";
 import type { DefenseLevel, DefenseSnapshot, DefenseTypeKey, EnemyTypeKey, GridPos, TargetMode } from "./types.js";
 import { applyAurasFromDefenses } from "./aura-system.js";
+import { vibrationWavesInTick } from "./vibration-pulses.js";
 import {
   CANNON_FIELD_FADE_SEC,
   DIRECT_DAMAGE,
@@ -101,6 +102,7 @@ export class GameSession {
   private readonly creditsByDefense = new Map<string, Map<DefenseLevel, number>>();
 
   private readonly enemies = new Map<string, EnemyController>();
+  private vibrationElapsedSec = 0;
   private defenseCooldowns = new Map<string, number>();
   private nextEnemyId = 1;
   private outcome: GameOutcome = "playing";
@@ -237,6 +239,11 @@ export class GameSession {
 
   getEnemies(): ReadonlyMap<string, EnemyController> {
     return this.enemies;
+  }
+
+  /** Simulation clock shared by the gong animation and its expanding waves. */
+  getVibrationElapsedSec(): number {
+    return this.vibrationElapsedSec;
   }
 
   canUseAreaSupplyCard(card: AreaSupplyCardId, center: GridPos): boolean {
@@ -644,9 +651,12 @@ export class GameSession {
   private readonly tickCombat = (deltaSeconds: number): void => {
     if (this.outcome !== "playing") return;
 
+    const defenses = this.map.getDefenses();
+    const vibrationWaves = vibrationWavesInTick(defenses, this.vibrationElapsedSec, deltaSeconds, this.map.terrain);
+    this.vibrationElapsedSec += deltaSeconds;
     applyAurasFromDefenses(
       this.enemies,
-      this.map.getDefenses(),
+      defenses,
       deltaSeconds,
       this.map.terrain,
     );
@@ -664,7 +674,7 @@ export class GameSession {
         this.enemies.delete(enemy.id);
         continue;
       }
-      enemy.tickMovement(deltaSeconds, this.cannonFields, this.frozenGround);
+      enemy.tickMovement(deltaSeconds, this.cannonFields, this.frozenGround, vibrationWaves);
       if (enemy.getPathProgress() >= 1) {
         const base = ENEMY_LEAK_DAMAGE[enemy.enemyType];
         const armorMult = enemy.maxArmorHp > 0 ? ARMORED_ENEMY_LEAK_DAMAGE_MULT : 1;

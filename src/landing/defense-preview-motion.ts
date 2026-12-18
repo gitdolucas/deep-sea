@@ -131,7 +131,7 @@ const loaders = {
         pose(time, age) {
           const windup = previewWindup.vibration_zone;
           const phase = age < 0 ? THREE.MathUtils.lerp(idlePhase(time - age - windup), VIBRATION_GONG_STOMP_SEC, 1 + age / windup)
-            : age < 0.59 ? VIBRATION_GONG_STOMP_SEC + age
+            : Number.isFinite(age) ? VIBRATION_GONG_STOMP_SEC + age
               : idlePhase(time);
           model.updateMotion(phase);
         },

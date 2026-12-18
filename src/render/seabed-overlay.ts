@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { regionHeightAt, terrainHeightBounds, terrainRegionAt } from "../game/map-terrain.js";
 import type { MapDocument, TerrainRegion } from "../game/map-types.js";
-import { mapGridOrigin, worldGroundGridSpan } from "./board.js";
-import { MAP_STONE_BORDER_WIDTH, campaignAtmosphereFor } from "./constants.js";
+import { MAP_TILE_SURFACE_Y, mapGridOrigin, worldGroundGridSpan } from "./board.js";
+import { MAP_STONE_BORDER_WIDTH, VIBRATION_TILE_SHAKE, campaignAtmosphereFor } from "./constants.js";
 
 /**
  * Water turbulence / seabed murk (world-tiled domain).
@@ -10,7 +10,6 @@ import { MAP_STONE_BORDER_WIDTH, campaignAtmosphereFor } from "./constants.js";
  */
 
 /** Top surface of {@link buildMapBoard} cell boxes (`CELL_BOX` height). */
-const CELL_TOP_Y = 0.055;
 
 /** Caustic layer floats this far above the cell tops (translucent “water sheet”). */
 const CAUSTIC_PLANE_Y_OFFSET = 0.05;
@@ -197,7 +196,7 @@ export function createSeabedOverlay(doc: MapDocument): SeabedOverlayResult {
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = "SeabedOverlay";
-  mesh.position.y = CELL_TOP_Y + CAUSTIC_PLANE_Y_OFFSET;
+  mesh.position.y = MAP_TILE_SURFACE_Y + VIBRATION_TILE_SHAKE.amplitude + CAUSTIC_PLANE_Y_OFFSET;
   mesh.renderOrder = 1;
 
   return { mesh, material: mat };

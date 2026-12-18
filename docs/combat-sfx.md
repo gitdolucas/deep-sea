@@ -19,7 +19,7 @@ Cada nome recebe os sufixos `-01.ogg`, `-02.ogg` e `-03.ogg`. Ganhos na escala l
 | Elos da Arc Spine · `arc-spine-chain` | 112 ms | 0,049 | 3 | 2 | No mesmo evento, um estalo curto por elo adicional até o limite de vozes. |
 | Bubble Shotgun · `bubble-shotgun-fire` | 244 ms | 0,080 | 3 | 3 | `GameApp.syncBubbleAttackFx`, uma vez por rajada no evento `bubble_shotgun_muzzle`. |
 | Estouro da Bubble Shotgun · `bubble-shotgun-impact` | 153 ms | 0,051 | 3 | 2 | Na mesma função, agrupar os contatos de `consumeBubblePopFx()` da janela de áudio. |
-| Vibration Zone · `vibration-zone-pulse` | 592 ms | 0,069 | 3 | 1 | `GameApp.syncDefenses`, um som no início da ondulação de `VibrationZoneRipples`, compartilhado pelos emissores. O clipe inclui o eco de 180 ms. |
+| Vibration Zone · `vibration-zone-pulse` | 592 ms | 0,069 | 3 | 2 | `GameApp.syncDefenses`, nas duas batidas do gongo, compartilhadas pelos emissores. A segunda batida tem ganho 25% maior. |
 | Current Cannon · `current-cannon-fire` | 319 ms | 0,093 | 3 | 2 | `GameApp.syncCannonAttackFx`, na primeira observação do projétil em voo. |
 | Impacto do Current Cannon · `current-cannon-impact` | 414 ms | 0,083 | 3 | 2 | `GameApp.applyCombatVfx`, quando houver `evt.cannonBlast`, inclusive quando o campo cair fora dos inimigos. |
 | Ink Veil · `ink-veil-release` | 473 ms | 0,067 | 3 | 2 | `GameApp.syncDefenses`, uma vez por névoa criada, ao ficar visível com áudio disponível. A aura é contínua. |

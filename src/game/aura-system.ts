@@ -9,6 +9,7 @@ import type { TerrainRegion } from "./map-types.js";
 import type { EnemyController } from "./enemy-controller.js";
 import type { DefenseSnapshot } from "./types.js";
 import { tileDistanceSq } from "./spatial.js";
+import { vibrationElevationInRange } from "./vibration-pulses.js";
 
 /**
  * Resets per-enemy aura fields, then applies vibration + ink from all defenses.
@@ -31,7 +32,8 @@ export function applyAurasFromDefenses(
       const isL3 = d.level === 3;
       for (const e of enemies.values()) {
         if (!e.isAlive()) continue;
-        if (defenseCoverageAt(d.type, d.position, e.getGridPosition(), r, terrain) === "covered") {
+        if (vibrationElevationInRange(d.elevation, e.elevation) &&
+            defenseCoverageAt(d.type, d.position, e.getGridPosition(), r, terrain) === "covered") {
           e.applyVibrationAura(slow, isL3);
         }
       }

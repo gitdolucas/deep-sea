@@ -57,7 +57,7 @@ const COMBAT_SFX = {
   "arc-spine-chain": { gain: 0.049, voices: 2 },
   "bubble-shotgun-fire": { gain: 0.080, voices: 3 },
   "bubble-shotgun-impact": { gain: 0.051, voices: 2, gap: 0.065 },
-  "vibration-zone-pulse": { gain: 0.069, voices: 1 },
+  "vibration-zone-pulse": { gain: 0.069, voices: 2 },
   "current-cannon-fire": { gain: 0.093, voices: 2 },
   "current-cannon-impact": { gain: 0.083, voices: 2 },
   "ink-veil-release": { gain: 0.067, voices: 2 },
@@ -214,7 +214,7 @@ function playSfx(id: SfxId, rateJitter = 0): void {
   }
 }
 
-export function playCombatSfx(id: CombatSfxId, delaySeconds = 0): boolean {
+export function playCombatSfx(id: CombatSfxId, delaySeconds = 0, gainMultiplier = 1): boolean {
   const ctx = audioContext;
   if (!ctx || ctx.state !== "running") return false;
   // Reserve two slots for ordinary armor hits and two more for armor breaks.
@@ -235,7 +235,7 @@ export function playCombatSfx(id: CombatSfxId, delaySeconds = 0): boolean {
     const buffer = buffers.get(combatSfxPath(id, COMBAT_TAKES[take]!));
     if (!buffer) continue;
     const playback = state;
-    if (!playBuffer(ctx, buffer, cue.gain, {
+    if (!playBuffer(ctx, buffer, cue.gain * gainMultiplier, {
       startAt,
       onEnd: () => {
         playback.voices--;

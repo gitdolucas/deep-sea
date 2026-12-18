@@ -18,11 +18,12 @@ import {
   MAP_SAND_BORDER,
   MAP_TILE_TOP_UV,
   WORLD_GROUND_GRID_EXTENT,
+  VIBRATION_TILE_SHAKE,
   campaignAtmosphereFor,
 } from "./constants.js";
 import { createCellTopCapTexture, createLabelSpriteTexture, type CellTopCapOptions } from "./cell-surface-visuals.js";
 import { buildCitadelVisual, type CitadelModels, type CitadelVisual } from "./citadel-models.js";
-import { createMapSandBorder } from "./map-sand-border.js";
+import { createMapSandBorder, createMapSandFoundation } from "./map-sand-border.js";
 import { createMapStoneBorder } from "./map-stone-border.js";
 import { selectMapTileModel, type MapTileModels, type MapTilePart } from "./map-tile-models.js";
 import { SPAWN_SHAFT_DEPTH, SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
@@ -44,7 +45,10 @@ type ModelTile = {
   offsetY: number;
   yaw: number;
   introVisual?: THREE.Group;
+  instances?: { batch: THREE.InstancedMesh; index: number }[];
 };
+
+type TileSeam = { x: number; z: number; a: number; b: number; acrossX: boolean; baseY: number };
 
 export type MapBoard = {
   root: THREE.Group;
@@ -53,6 +57,7 @@ export type MapBoard = {
   citadel: CitadelVisual;
   settleTileIntro(cell: THREE.Object3D): void;
   finishTileIntro(): void;
+  updateTileShake(sample?: (x: number, z: number) => number): void;
   disposeTileVisuals(): void;
 };
 
@@ -124,6 +129,7 @@ const PILLAR_TOP = (() => {
 })();
 export const MAP_TILE_SURFACE_Y = CELL_BOX.parameters.height + TOP_CAP_OFFSET;
 export const MAP_SAND_SURFACE_Y = MAP_TILE_SURFACE_Y - MAP_SAND_BORDER.drop;
+const TILE_SEAM_CLEARANCE = 0.002;
 const PICK_ONLY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
 
 const SPAWN_FLOOR_RADIUS = 0.35;
@@ -241,8 +247,11 @@ export function buildMapBoard(
   const [gw, gd] = doc.gridSize;
   const origin = gridXZ(gw, gd);
   const sandBorder = createMapSandBorder(doc, MAP_SAND_SURFACE_Y);
+  const foundationY = MAP_TILE_SURFACE_Y + terrainHeightBounds(doc.terrain).min - VIBRATION_TILE_SHAKE.amplitude - 0.02;
+  const sandFoundation = createMapSandFoundation(doc, foundationY, sandBorder.material);
+  sandFoundation.visible = !options?.animateTiles;
   const stoneBorder = createMapStoneBorder(doc.gridSize, MAP_TILE_SURFACE_Y, options?.tileModels);
-  root.add(sandBorder, stoneBorder);
+  root.add(sandBorder, sandFoundation, stoneBorder);
   const terrainKit = makeTerrainKit(doc, MAP_TILE_SURFACE_Y, options?.tileModels);
   const terrainWalls = terrainKit?.terrainWalls ?? (doc.terrain?.length
     ? makeTerrainWalls(doc.terrain, doc.gridSize, MAP_TILE_SURFACE_Y)
@@ -310,6 +319,8 @@ export function buildMapBoard(
 
   const halfLift = CELL_BOX.parameters.height / 2;
   const cells: SlotPick[] = [];
+  const fixedTiles = new Set<THREE.Mesh>();
+  const baseYs: number[] = [];
   const modelTiles = new Map<THREE.Object3D, ModelTile>();
   for (let gx = 0; gx < gw; gx++) {
     for (let gz = 0; gz < gd; gz++) {
@@ -346,6 +357,8 @@ export function buildMapBoard(
       cell.userData.kind = "grid_cell";
       cell.userData.gx = gx;
       cell.userData.gz = gz;
+      baseYs.push(cell.position.y);
+      if (ramp) fixedTiles.add(cell);
 
       if (art && !ramp) {
         // Bury the thicker bases so both variants share the walking and building plane.
@@ -412,12 +425,73 @@ export function buildMapBoard(
     const batch = new THREE.InstancedMesh(part.geometry, part.material, capacity);
     batch.count = 0;
     batch.frustumCulled = false;
-    if (options?.animateTiles) batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     batches.add(batch);
     instances.set(part, batch);
   }
   if (instances.size > 0) root.add(batches);
   const tileMatrix = new THREE.Matrix4();
+  const shakingCells = new Set<THREE.Mesh>();
+  const tileOffsets = new Float64Array(cells.length);
+  const seams: TileSeam[] = [];
+  function addSeam(x: number, z: number, a: number, b: number, acrossX: boolean): void {
+    const cellA = cells[a]?.mesh;
+    const cellB = cells[b]?.mesh;
+    if ((cellA && fixedTiles.has(cellA)) || (cellB && fixedTiles.has(cellB))) return;
+    const heightA = cellA ? baseYs[a]! - halfLift : 0;
+    const heightB = cellB ? baseYs[b]! - halfLift : 0;
+    if (heightA !== heightB) return;
+    seams.push({ x, z, a, b, acrossX, baseY: MAP_TILE_SURFACE_Y + heightA });
+  }
+  for (const { mesh, gx, gz } of cells) {
+    const index = gx * gd + gz;
+    const { x, z } = mesh.position;
+    addSeam(x + 0.5, z, index, gx + 1 < gw ? index + gd : -1, true);
+    addSeam(x, z + 0.5, index, gz + 1 < gd ? index + 1 : -1, false);
+    if (gx === 0) addSeam(x - 0.5, z, -1, index, true);
+    if (gz === 0) addSeam(x, z - 0.5, -1, index, false);
+  }
+
+  // Only the exposed height difference needs sediment. One face per seam avoids coplanar walls.
+  const tileEdges = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: campaignAtmosphereFor(doc.difficulty)?.innerSand ?? MAP_SAND_BORDER.innerColor, side: THREE.DoubleSide }),
+    seams.length,
+  );
+  tileEdges.name = "map_tile_edges";
+  tileEdges.count = 0;
+  tileEdges.visible = false;
+  tileEdges.frustumCulled = false;
+  tileEdges.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  tileEdges.raycast = () => {};
+  root.add(tileEdges);
+  const seamScale = new THREE.Vector3(1, 1, 1);
+
+  function updateTileEdges(): void {
+    let count = 0;
+    for (const seam of seams) {
+      const a = tileOffsets[seam.a] ?? 0;
+      const b = tileOffsets[seam.b] ?? 0;
+      const difference = a - b;
+      if (Math.abs(difference) < TILE_SEAM_CLEARANCE / 2) continue;
+
+      const height = Math.abs(difference) + TILE_SEAM_CLEARANCE;
+      const towardLower = Math.sign(difference) * TILE_SEAM_CLEARANCE;
+      seamScale.y = height;
+      tileMatrix.makeRotationY(seam.acrossX ? Math.PI / 2 : 0).scale(seamScale).setPosition(
+        seam.x + (seam.acrossX ? towardLower : 0),
+        seam.baseY + Math.max(a, b) - height / 2,
+        seam.z + (seam.acrossX ? 0 : towardLower),
+      );
+      tileEdges.setMatrixAt(count++, tileMatrix);
+    }
+    tileEdges.count = count;
+    tileEdges.visible = count > 0;
+    if (count > 0) {
+      tileEdges.instanceMatrix.addUpdateRange(0, count * 16);
+      tileEdges.instanceMatrix.needsUpdate = true;
+    }
+  }
 
   function disposeIntroVisual(tile: ModelTile): void {
     tile.introVisual?.children.forEach((child, i) => {
@@ -426,31 +500,73 @@ export function buildMapBoard(
       if (mesh.material !== tile.floor[i]?.material) mesh.material.dispose();
     });
     tile.introVisual?.removeFromParent();
+    tile.introVisual = undefined;
+  }
+
+  function writeTileMatrix(tile: ModelTile, offset: number): void {
+    if (!tile.instances) return;
+    tileMatrix.makeRotationY(tile.yaw).setPosition(
+      tile.cell.position.x, tile.cell.position.y + tile.offsetY + offset, tile.cell.position.z,
+    );
+    for (const { batch, index } of tile.instances) {
+      batch.setMatrixAt(index, tileMatrix);
+      batch.instanceMatrix.addUpdateRange(index * 16, 16);
+      batch.instanceMatrix.needsUpdate = true;
+    }
   }
 
   function settleTileIntro(cell: THREE.Object3D): void {
     const tile = modelTiles.get(cell);
-    if (!tile) return;
-    tileMatrix.makeRotationY(tile.yaw).setPosition(
-      tile.cell.position.x, tile.cell.position.y + tile.offsetY, tile.cell.position.z,
-    );
-    for (const part of tile.floor) {
+    if (!tile || tile.instances) return;
+    tile.instances = tile.floor.map((part) => {
       const batch = instances.get(part)!;
-      batch.setMatrixAt(batch.count, tileMatrix);
-      batch.instanceMatrix.addUpdateRange(batch.count * 16, 16);
-      batch.count++;
-      batch.instanceMatrix.needsUpdate = true;
-    }
+      return { batch, index: batch.count++ };
+    });
+    writeTileMatrix(tile, 0);
     disposeIntroVisual(tile);
-    modelTiles.delete(cell);
   }
 
   function finishTileIntro(): void {
     for (const cell of modelTiles.keys()) settleTileIntro(cell);
+    sandFoundation.visible = true;
+  }
+
+  function setCellShake(cell: THREE.Mesh, offset: number): void {
+    const tile = modelTiles.get(cell);
+    if (tile) writeTileMatrix(tile, offset);
+    else cell.position.y = baseYs[(cell.userData.gx as number) * gd + (cell.userData.gz as number)]! + offset;
+    tileOffsets[(cell.userData.gx as number) * gd + (cell.userData.gz as number)] = offset;
+  }
+
+  function updateTileShake(sample?: (x: number, z: number) => number): void {
+    if (!sample) {
+      for (const cell of shakingCells) setCellShake(cell, 0);
+      shakingCells.clear();
+      tileEdges.count = 0;
+      tileEdges.visible = false;
+      return;
+    }
+    for (const { mesh } of cells) {
+      if (fixedTiles.has(mesh)) continue;
+      const offset = sample(mesh.position.x, mesh.position.z);
+      if (offset !== 0) {
+        setCellShake(mesh, offset);
+        shakingCells.add(mesh);
+      } else if (shakingCells.delete(mesh)) {
+        setCellShake(mesh, 0);
+      }
+    }
+    updateTileEdges();
   }
 
   function disposeTileVisuals(): void {
     disposeHeightTint?.();
+    tileEdges.removeFromParent();
+    tileEdges.geometry.dispose();
+    tileEdges.material.dispose();
+    tileEdges.dispose();
+    sandFoundation.removeFromParent();
+    sandFoundation.geometry.dispose();
     sandBorder.removeFromParent();
     sandBorder.geometry.dispose();
     sandBorder.material.dispose();
@@ -458,6 +574,7 @@ export function buildMapBoard(
     stoneBorder.removeFromParent();
     for (const tile of modelTiles.values()) disposeIntroVisual(tile);
     modelTiles.clear();
+    shakingCells.clear();
     for (const batch of instances.values()) batch.dispose();
     instances.clear();
     batches.clear();
@@ -480,10 +597,10 @@ export function buildMapBoard(
 
   if (!options?.animateTiles) finishTileIntro();
   const disposeHeightTint = doc.terrain?.length ? applyTerrainHeightTint(
-    root.children.filter((child) => child !== sandBorder && child !== stoneBorder && child !== citadel.root),
+    root.children.filter((child) => child !== sandBorder && child !== sandFoundation && child !== tileEdges && child !== stoneBorder && child !== citadel.root),
     MAP_TILE_SURFACE_Y,
   ) : undefined;
-  return { root, cells, citadel, terrainWalls, settleTileIntro, finishTileIntro, disposeTileVisuals };
+  return { root, cells, citadel, terrainWalls, settleTileIntro, finishTileIntro, updateTileShake, disposeTileVisuals };
 }
 
 export function worldFromGrid(

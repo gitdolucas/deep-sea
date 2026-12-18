@@ -1,19 +1,21 @@
 # Vibration Zone
 
-**Type:** Slow / Utility (Radius)
+**Type:** Slow / Daze / Utility (Radius)
 **Best Against:** Abyssal Colossus
 
 ## Description
 
 Resonance emitters embedded in the coral floor pulse with low-frequency waves, disrupting muscle tissue and slowing anything caught in the radius. The Colossus hates these.
 
+Every 7 seconds, the gong sends two expanding waves, 0.72 seconds apart. Contact stops an enemy and dazes it for 0.5 seconds. Each wave removes breakable armor HP, scattering fragments from the armor. Wave damage is capped at remaining armor HP. An enemy can be hit once by each wave per cycle, even in overlapping Vibration Zones.
+
 ## Upgrade Tiers
 
 | Level | Visual                           | Radius | Behavior                                |
 |-------|-----------------------------------|--------|-----------------------------------------|
-| L1    | Small embedded emitter            | 2 tiles | 30% slow                                |
-| L2    | Larger emitter, crystal ring      | 3 tiles | 40% slow                                |
-| L3    | Pulsing resonance array           | 4 tiles | 50% slow + 2 damage every 0.5s          |
+| L1    | Small embedded emitter            | 2 tiles | 30% slow, 4 armor damage per wave       |
+| L2    | Larger emitter, crystal ring      | 3 tiles | 40% slow, 6 armor damage per wave       |
+| L3    | Pulsing resonance array           | 4 tiles | 50% slow, 8 armor damage per wave + 2 damage every 0.5s |
 
 ## Totem base (grid pedestal)
 

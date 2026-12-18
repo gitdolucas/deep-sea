@@ -1,24 +1,50 @@
 import * as THREE from "three";
 import type { MapDocument } from "../game/map-types.js";
-import { MAP_TILE_SURFACE_Y, mapGridOrigin } from "./board.js";
-import { VIBRATION_GONG_IDLE_SEC, VIBRATION_GONG_STOMP_SEC } from "./vibration-gong-timing.js";
+import { MAP_TILE_SURFACE_Y, mapGridOrigin, type MapBoard } from "./board.js";
+import { VIBRATION_RIPPLE, VIBRATION_TILE_SHAKE } from "./constants.js";
+import { VIBRATION_PULSE } from "../game/combat-balance.js";
+import { terrainGroundBarrier } from "../game/map-terrain.js";
+import { vibrationArrivalSec, vibrationPulseAge } from "../game/vibration-pulses.js";
+
+export { vibrationPulseAge } from "../game/vibration-pulses.js";
 import { buildVibrationWaveSurface, VibrationWallChips, type WaveWallHit } from "./vibration-zone-terrain.js";
 
-const ECHO_DELAY_SEC = 0.18;
-const TRAVEL_SEC = 0.96;
+const { echoDelaySec: ECHO_DELAY_SEC, travelSec: TRAVEL_SEC, startRadius: START_RADIUS } = VIBRATION_RIPPLE;
 const SEGMENTS = 56;
-const FLOOR_Y = MAP_TILE_SURFACE_Y + 0.03;
+const FLOOR_Y = MAP_TILE_SURFACE_Y + VIBRATION_TILE_SHAKE.amplitude + VIBRATION_RIPPLE.floorClearance;
 
-const BAND = /* glsl */ `
-vec2 rippleBand(float travel, vec2 radial, float echo, float reach) {
-  float halfWidth = mix(0.15, 0.19, travel) * mix(1.0, 0.82, echo);
-  float flutter = sin(dot(radial, vec2(9.0, 12.0)) - travel * 11.0 + echo);
-  float bend = 0.13 * (flutter - 1.0) * sin(3.14159 * travel);
-  return vec2(mix(0.53, reach - halfWidth, travel) + bend, halfWidth);
+export const VIBRATION_RIPPLE_SHAPE_GLSL = /* glsl */ `
+float vibrationHalfWidth(float travel, float echo) {
+  return mix(0.15, 0.19, travel) * mix(1.0, ${VIBRATION_RIPPLE.echoWidthScale}, echo);
 }
 
-float rippleStrength(float travel, float echo) {
-  return smoothstep(0.0, 0.055, travel) * (1.0 - smoothstep(0.67, 1.0, travel)) * mix(1.0, 0.64, echo);
+float vibrationRadius(vec2 radial, float travel, float echo, float reach, float halfWidth) {
+  float flutter = sin(dot(radial, vec2(9.0, 12.0)) - travel * 11.0 + echo);
+  float bend = 0.13 * (flutter - 1.0) * sin(3.14159 * travel);
+  return mix(${START_RADIUS}, reach - halfWidth, travel) + bend;
+}
+
+float vibrationStrength(float travel, float echo) {
+  return smoothstep(0.0, 0.055, travel) * (1.0 - smoothstep(0.67, 1.0, travel)) * mix(1.0, ${VIBRATION_RIPPLE.echoStrength}, echo);
+}
+`;
+
+export const VIBRATION_RIPPLE_COLOR_GLSL = /* glsl */ `
+float vibrationRidge(float coordinate) {
+  return 1.0 - 2.0 * abs(fract(coordinate) - 0.5);
+}
+
+vec4 vibrationColor(vec2 ground, vec2 radial, float across, float strength) {
+  float envelope = smoothstep(0.0, 0.18, across) * (1.0 - smoothstep(0.82, 1.0, across));
+  float slope = (2.0 * across - 1.0) * envelope;
+  vec2 shear = radial * (slope * 0.72);
+  vec2 phase = vec2(dot(ground, vec2(2.4, 1.3)), dot(ground, vec2(-1.5, 2.1)));
+  vec2 shifted = phase + vec2(dot(shear, vec2(2.4, 1.3)), dot(shear, vec2(-1.5, 2.1)));
+  float bend = vibrationRidge(shifted.x) * vibrationRidge(shifted.y) - vibrationRidge(phase.x) * vibrationRidge(phase.y);
+  float contrast = slope * 0.93 + bend * 0.85;
+  vec3 dark = vec3(0.017, 0.021, 0.026);
+  vec3 light = vec3(0.78, 0.87, 0.91);
+  return vec4(mix(dark, light, step(0.0, contrast)), min(0.36, abs(contrast) * 0.59) * envelope * strength);
 }
 `;
 
@@ -26,9 +52,9 @@ const VERTEX = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
 
-attribute vec3 aEmitter;
+attribute vec4 aEmitter;
 uniform float uPulseAge;
-${BAND}
+${VIBRATION_RIPPLE_SHAPE_GLSL}
 
 varying vec2 vGround;
 varying vec2 vRadial;
@@ -37,46 +63,24 @@ varying float vStrength;
 
 void main() {
   float echo = uv.y;
-  float travel = (uPulseAge - echo * ${ECHO_DELAY_SEC}) / ${TRAVEL_SEC};
+  float travel = (uPulseAge - aEmitter.w - echo * ${ECHO_DELAY_SEC}) / ${TRAVEL_SEC};
   if (travel <= 0.0 || travel >= 1.0) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
 
   vec2 radial = position.xz;
-  vec2 band = rippleBand(travel, radial, echo, aEmitter.z);
-  float radius = band.x + (uv.x * 2.0 - 1.0) * band.y;
+  float halfWidth = vibrationHalfWidth(travel, echo);
+  float radius = vibrationRadius(radial, travel, echo, aEmitter.z, halfWidth) + (uv.x * 2.0 - 1.0) * halfWidth;
   vGround = aEmitter.xy + radial * radius;
   vRadial = radial;
   vAcross = uv.x;
-  vStrength = rippleStrength(travel, echo);
+  vStrength = vibrationStrength(travel, echo);
 
   float crest = 4.0 * uv.x * (1.0 - uv.x);
   vec4 mvPosition = modelViewMatrix * vec4(vGround.x, position.y + 0.015 * crest, vGround.y, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
-}
-`;
-
-const SHADING = /* glsl */ `
-
-float ridge(float coordinate) {
-  return 1.0 - 2.0 * abs(fract(coordinate) - 0.5);
-}
-
-vec4 shadeRipple(vec2 ground, vec2 radial, float across, float strength) {
-  // Push the caustic pattern in opposite directions along the crest and trough.
-  float envelope = smoothstep(0.0, 0.18, across) * (1.0 - smoothstep(0.82, 1.0, across));
-  float slope = (2.0 * across - 1.0) * envelope;
-  vec2 shear = radial * (slope * 0.72);
-  vec2 phase = vec2(dot(ground, vec2(2.4, 1.3)), dot(ground, vec2(-1.5, 2.1)));
-  vec2 shifted = phase + vec2(dot(shear, vec2(2.4, 1.3)), dot(shear, vec2(-1.5, 2.1)));
-  float bend = ridge(shifted.x) * ridge(shifted.y) - ridge(phase.x) * ridge(phase.y);
-  float contrast = slope * 0.93 + bend * 0.85;
-  vec3 dark = vec3(0.017, 0.021, 0.026);
-  vec3 light = vec3(0.78, 0.87, 0.91);
-  return vec4(mix(dark, light, step(0.0, contrast)),
-              min(0.36, abs(contrast) * 0.59) * envelope * strength);
 }
 `;
 
@@ -95,10 +99,10 @@ varying vec2 vGround;
 varying vec2 vRadial;
 varying float vAcross;
 varying float vStrength;
-${SHADING}
+${VIBRATION_RIPPLE_COLOR_GLSL}
 
 void main() {
-  gl_FragColor = shadeRipple(vGround, vRadial, vAcross, vStrength);
+  gl_FragColor = vibrationColor(vGround, vRadial, vAcross, vStrength);
   ${FRAGMENT_END}
 }
 `;
@@ -125,16 +129,17 @@ uniform float uPulseAge;
 uniform float uReach;
 varying vec2 vGround;
 varying vec2 vOffset;
-${BAND}
-${SHADING}
+${VIBRATION_RIPPLE_SHAPE_GLSL}
+${VIBRATION_RIPPLE_COLOR_GLSL}
 
 vec4 echoAt(float echo, float distance, vec2 radial) {
   float travel = (uPulseAge - echo * ${ECHO_DELAY_SEC}) / ${TRAVEL_SEC};
   if (travel <= 0.0 || travel >= 1.0) return vec4(0.0);
-  vec2 band = rippleBand(travel, radial, echo, uReach);
-  float across = 0.5 + (distance - band.x) / (2.0 * band.y);
+  float halfWidth = vibrationHalfWidth(travel, echo);
+  float radius = vibrationRadius(radial, travel, echo, uReach, halfWidth);
+  float across = 0.5 + (distance - radius) / (2.0 * halfWidth);
   if (across <= 0.0 || across >= 1.0) return vec4(0.0);
-  return shadeRipple(vGround, radial, across, rippleStrength(travel, echo));
+  return vibrationColor(vGround, radial, across, vibrationStrength(travel, echo));
 }
 
 void main() {
@@ -190,12 +195,12 @@ interface TerrainEmitter {
 }
 
 /** First contact with the leading edge of the primary ripple. */
-function hitAge(hit: WaveWallHit, reach: number): number {
+function hitAge(hit: WaveWallHit, reach: number, echo: number): number {
   const phase = Math.cos(hit.angle) * 9 + Math.sin(hit.angle) * 12;
   const leadingEdge = (t: number) => {
-    const halfWidth = 0.15 + 0.04 * t;
-    const bend = 0.13 * (Math.sin(phase - t * 11) - 1) * Math.sin(Math.PI * t);
-    return THREE.MathUtils.lerp(0.53, reach - halfWidth, t) + halfWidth + bend;
+    const halfWidth = (0.15 + 0.04 * t) * (echo ? VIBRATION_RIPPLE.echoWidthScale : 1);
+    const bend = 0.13 * (Math.sin(phase - t * 11 + echo) - 1) * Math.sin(Math.PI * t);
+    return THREE.MathUtils.lerp(START_RADIUS, reach - halfWidth, t) + halfWidth + bend;
   };
   if (hit.distance <= leadingEdge(0)) return 0;
   // The bend can briefly draw the crest inward. Find the first outward crossing.
@@ -213,9 +218,25 @@ function hitAge(hit: WaveWallHit, reach: number): number {
   return TRAVEL_SEC;
 }
 
+export function dampedVibrationShake(age: number): number {
+  const progress = age / VIBRATION_TILE_SHAKE.durationSec;
+  if (progress <= 0 || progress >= 1) return 0;
+  return Math.sin(progress * Math.PI * 2 * VIBRATION_TILE_SHAKE.oscillations) * (1 - progress) ** 2;
+}
+
+/** Single emitter displacement at a distance from the gong, using its two wave arrivals. */
+export function sampleVibrationShake(age: number, distance: number, radius: number): number {
+  if (distance > radius) return 0;
+  const tuning = VIBRATION_TILE_SHAKE;
+  const arrival = vibrationArrivalSec(distance, radius);
+  const localAge = age - arrival;
+  const strength = THREE.MathUtils.lerp(1, tuning.edgeStrength, distance / radius);
+  return tuning.amplitude * strength * (dampedVibrationShake(localAge) + tuning.echoStrength * dampedVibrationShake(localAge - ECHO_DELAY_SEC));
+}
+
 /** Batch flat-map emitters. Terrain maps bake each emitter's surface when it changes. */
 export class VibrationZoneRipples {
-  private emitters = new THREE.InstancedBufferAttribute(new Float32Array(8 * 3), 3)
+  private emitters = new THREE.InstancedBufferAttribute(new Float32Array(8 * 4), 4)
     .setUsage(THREE.DynamicDrawUsage);
   private readonly age = { value: -1 };
   private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
@@ -225,7 +246,8 @@ export class VibrationZoneRipples {
   private readonly chips?: VibrationWallChips;
   private count = 0;
   private dirty = false;
-  private lastVisiblePulse = -1;
+  private lastVisibleStrike = -1;
+  private maxDelaySec = 0;
 
   constructor(private readonly scene: THREE.Object3D, private readonly doc?: MapDocument) {
     this.origin = doc ? mapGridOrigin(doc) : new THREE.Vector3();
@@ -260,10 +282,11 @@ export class VibrationZoneRipples {
 
   beginEmitters(): void {
     this.count = 0;
+    this.maxDelaySec = 0;
     for (const emitter of this.terrainEmitters.values()) emitter.seen = false;
   }
 
-  addEmitter(x: number, z: number, radius: number): void {
+  addEmitter(x: number, z: number, radius: number, delaySec = 0): void {
     if (this.terrainMaterial && this.doc?.terrain) {
       const key = `${x},${z}`;
       const existing = this.terrainEmitters.get(key);
@@ -285,14 +308,17 @@ export class VibrationZoneRipples {
         mesh.material.uniformsNeedUpdate = true;
       };
       this.scene.add(mesh);
-      const hits = wallHits.map(hit => ({ ...hit, age: hitAge(hit, radius) })).sort((a, b) => a.age - b.age);
+      const hits = wallHits.flatMap(hit => [
+        { ...hit, age: hitAge(hit, radius, 0) },
+        { ...hit, age: ECHO_DELAY_SEC + hitAge(hit, radius, 1) },
+      ]).sort((a, b) => a.age - b.age);
       this.terrainEmitters.set(key, { mesh, reach: radius, hits, seen: true, pulse: -1, nextHit: 0 });
       return;
     }
     if (this.count === this.emitters.count) {
       const data = new Float32Array(this.emitters.array.length * 2);
       data.set(this.emitters.array);
-      this.emitters = new THREE.InstancedBufferAttribute(data, 3).setUsage(THREE.DynamicDrawUsage);
+      this.emitters = new THREE.InstancedBufferAttribute(data, 4).setUsage(THREE.DynamicDrawUsage);
       this.mesh.geometry.dispose();
       this.mesh.geometry = createGeometry(this.emitters);
     }
@@ -300,9 +326,11 @@ export class VibrationZoneRipples {
     const px = Math.fround(x);
     const pz = Math.fround(z);
     const reach = Math.fround(radius);
+    const delay = Math.fround(delaySec);
+    this.maxDelaySec = Math.max(this.maxDelaySec, delay);
     if (this.emitters.getX(index) === px && this.emitters.getY(index) === pz &&
-        this.emitters.getZ(index) === reach) return;
-    this.emitters.setXYZ(index, px, pz, reach);
+        this.emitters.getZ(index) === reach && this.emitters.getW(index) === delay) return;
+    this.emitters.setXYZW(index, px, pz, reach, delay);
     this.dirty = true;
   }
 
@@ -319,12 +347,38 @@ export class VibrationZoneRipples {
     }
   }
 
-  update(elapsedSec: number, visible = true): boolean {
-    const sinceFirstStomp = elapsedSec - VIBRATION_GONG_STOMP_SEC;
-    const age = sinceFirstStomp % VIBRATION_GONG_IDLE_SEC;
+  private readonly sampleTileShake = (x: number, z: number): number => {
+    let shake = 0;
+    for (let i = 0; i < this.count; i++) {
+      const dx = x - this.emitters.getX(i);
+      const dz = z - this.emitters.getY(i);
+      const radius = this.emitters.getZ(i);
+      const distanceSq = dx * dx + dz * dz;
+      if (distanceSq > radius * radius) continue;
+
+      shake += sampleVibrationShake(this.age.value - this.emitters.getW(i), Math.sqrt(distanceSq), radius);
+    }
+    for (const emitter of this.terrainEmitters.values()) {
+      const { x: ex, z: ez } = emitter.mesh.position;
+      const distance = Math.hypot(x - ex, z - ez);
+      if (distance > emitter.reach || terrainGroundBarrier(this.doc?.terrain,
+        [ex + this.origin.x, ez + this.origin.z], [x + this.origin.x, z + this.origin.z])) continue;
+      shake += sampleVibrationShake(this.age.value, distance, emitter.reach);
+    }
+    // Overlapping zones must still produce a slight tremor.
+    return THREE.MathUtils.clamp(shake, -VIBRATION_TILE_SHAKE.amplitude, VIBRATION_TILE_SHAKE.amplitude);
+  };
+
+  update(elapsedSec: number, visible = true, shakeBoard?: Pick<MapBoard, "updateTileShake">): "primary" | "echo" | undefined {
+    const sinceFirstStomp = elapsedSec - VIBRATION_PULSE.stompSec;
+    const age = vibrationPulseAge(elapsedSec);
     this.age.value = age;
-    const active = visible && age > 0 && age < TRAVEL_SEC + ECHO_DELAY_SEC;
-    const pulse = Math.floor(sinceFirstStomp / VIBRATION_GONG_IDLE_SEC);
+    const endAge = TRAVEL_SEC + ECHO_DELAY_SEC + this.maxDelaySec;
+    const active = visible && age > 0 && age < endAge;
+    const pulse = Math.floor(sinceFirstStomp / VIBRATION_PULSE.cycleSec);
+    const hasEmitters = this.count > 0 || this.terrainEmitters.size > 0;
+    const shaking = visible && hasEmitters && age > 0 && age < endAge + VIBRATION_TILE_SHAKE.durationSec;
+    shakeBoard?.updateTileShake(shaking ? this.sampleTileShake : undefined);
     this.mesh.visible = active && this.count > 0;
     for (const emitter of this.terrainEmitters.values()) {
       emitter.mesh.visible = active;
@@ -339,9 +393,12 @@ export class VibrationZoneRipples {
       }
     }
     this.chips?.update(elapsedSec, visible);
-    if (!active || (this.count === 0 && this.terrainEmitters.size === 0) || pulse === this.lastVisiblePulse) return false;
-    this.lastVisiblePulse = pulse;
-    return true;
+    if (!active || !hasEmitters) return;
+    const echo = age >= ECHO_DELAY_SEC;
+    const strike = pulse * 2 + (echo ? 1 : 0);
+    if (strike === this.lastVisibleStrike) return;
+    this.lastVisibleStrike = strike;
+    return echo ? "echo" : "primary";
   }
 
   private removeTerrainEmitter(emitter: TerrainEmitter): void {
