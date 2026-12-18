@@ -98,8 +98,12 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(objectives).toContainText("0 / 2");
   await expect(objectives.locator(".tutorial-objectives__image img")).toBeVisible();
   await expect(marker).toBeHidden();
+  const callout = page.locator(".tutorial-guide-callout");
+  await expect(callout).toBeVisible();
+  await expect(page.locator("#prepDefenseHint")).toBeHidden();
+  await expect(callout).toContainText("Select the highlighted tower in the armory");
   await expect(arcSpine).toHaveCSS("border-top-color", "rgb(255, 228, 150)");
-  await expect.poll(() => arcSpine.evaluate((card) => getComputedStyle(card, "::after").backgroundColor))
+  await expect.poll(() => callout.evaluate((el) => getComputedStyle(el, "::after").backgroundColor))
     .toBe("rgb(255, 228, 150)");
   await armory.click();
   await expect(armory).toHaveCSS("border-top-color", "rgb(255, 228, 150)");
@@ -113,6 +117,7 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(arcSpine).not.toHaveClass(/tutorial-armory-target/);
   await expect(marker).toHaveAttribute("data-action", "build");
   await expect(marker).toBeVisible();
+  await expect(callout).toContainText("Build on the marked tile");
   await expect(objectives).toContainText("Cyan marks the route in range.");
   const canvasCenterX = page.viewportSize()!.width / 2;
   await expect.poll(async () => {
@@ -129,7 +134,9 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await page.mouse.click(x, y);
   await expect(objectives).toContainText("1 / 2");
   await expect(speed).toHaveValue("0.15");
+  await expect(callout).toContainText("Select the marked defense");
   await page.getByRole("button", { name: "Select marked Arc Spine" }).click();
+  await expect(callout).toContainText("Use the highlighted upgrade button");
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
   await expect(objectives).toContainText("2 / 2");
   await expect(objectives).not.toContainText("Cyan marks the route in range.");

@@ -4,14 +4,26 @@
   box-sizing: border-box;
   width: min(24rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
+  overflow: visible;
   margin: 0 auto;
   padding: 1rem 1.15rem;
-  border: 1px solid #986655;
+  border: 1px solid #ffe496;
   border-radius: var(--radius);
-  background: #0b1b29;
-  color: #eafaff;
+  background: var(--hud-surface-deep, rgba(13, 21, 22, .95));
+  color: #ffe496;
   box-shadow: 0 .6rem 2rem #020811b3;
   font-family: var(--font-ui);
+}
+
+.tutorial-combat-lesson::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 11px);
+  bottom: 100%;
+  width: 22px;
+  height: 19px;
+  background: #ffe496;
+  clip-path: polygon(50% 0, 100% 53%, 68% 53%, 68% 100%, 32% 100%, 32% 53%, 0 53%);
 }
 
 .tutorial-combat-lesson::backdrop {
@@ -34,8 +46,8 @@
 
 .tutorial-combat-lesson h2 {
   margin: 0 0 .35rem;
-  color: #ffbf9d;
-  font: 400 1.5rem / 1.1 var(--font-display);
+  color: #ffe496;
+  font: 700 1rem / 1.3 var(--font-ui);
 }
 
 .tutorial-combat-lesson p {
@@ -50,8 +62,8 @@
   padding: .45rem .95rem;
   border: 0;
   border-radius: var(--radius);
-  background: #ffbf9d;
-  color: #24130e;
+  background: #dfc18a;
+  color: #231b0b;
   font: inherit;
   font-weight: 750;
   cursor: pointer;

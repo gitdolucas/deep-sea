@@ -4212,7 +4212,7 @@ export class GameApp {
     this.supplyCardFx?.update(Math.min(dt, MAX_COMBAT_FRAME_SEC), this.camera);
     this.syncTutorialMarker();
     this.syncSpawnWavePreview();
-    this.prepDefenseHint?.sync(!this.mapBoardIntroActive && !this.waveLaunch);
+    this.prepDefenseHint?.sync(!this.session.tutorial && !this.mapBoardIntroActive && !this.waveLaunch);
     this.syncEnemyVitalVisibility();
     this.combatFeedback?.update(this.camera, this.clock.elapsedTime,
       this.placementType !== null || this.defenseDrawerOpen || Boolean(this.supplyCardsUi?.areaCard));
