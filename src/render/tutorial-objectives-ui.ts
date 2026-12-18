@@ -1,5 +1,6 @@
+import { tr } from "../i18n/runtime.js";
 import { Vector3, type Camera } from "three";
-import { ARMORY_DISPLAY_NAME } from "../game/defense-armory-meta.js";
+import { ARMORY_DISPLAY_NAME } from "../i18n/armory.js";
 import type { TutorialObjective, TutorialObjectives } from "../game/tutorial-objectives.js";
 import type { DefenseTypeKey } from "../game/types.js";
 import { claimTutorialHint } from "./tutorial-seen-hints.js";
@@ -10,7 +11,7 @@ const THUMB_SIZE = 36;
 
 function objectiveLabel(objective: TutorialObjective): string {
   const name = ARMORY_DISPLAY_NAME[objective.defense];
-  return objective.action === "build" ? `Build ${name}` : `Upgrade ${name} to L${objective.level}`;
+  return objective.action === "build" ? tr(`Build ${name}`, `Construa ${name}`) : tr(`Upgrade ${name} to L${objective.level}`, `Melhore ${name} para N${objective.level}`);
 }
 
 type GuideState = {
@@ -60,19 +61,19 @@ export class TutorialObjectivesUi {
   ) {
     this.panel.id = "tutorialObjectives";
     this.panel.className = "tutorial-objectives";
-    this.panel.setAttribute("aria-label", "Tutorial objectives");
+    this.panel.setAttribute("aria-label", tr("Tutorial objectives", "Objetivos do tutorial"));
     this.panel.hidden = true;
 
     const details = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.append("Objectives", this.progress);
+    summary.append(tr("Objectives", "Objetivos"), this.progress);
     details.append(summary, this.steps);
     for (const objective of tutorial.objectives) {
       const row = document.createElement("li");
       const label = document.createElement("span");
       label.textContent = objectiveLabel(objective);
       const deadline = document.createElement("small");
-      deadline.textContent = `Wave ${objective.wave}`;
+      deadline.textContent = tr(`Wave ${objective.wave}`, `Onda ${objective.wave}`);
       row.append(label, deadline);
       this.steps.append(row);
       this.rows.set(objective, row);
@@ -123,29 +124,29 @@ export class TutorialObjectivesUi {
     this.current.classList.toggle("tutorial-objectives__current--done", !objective);
     const title = objective && state
       ? objective.action === "upgrade" && state.due && !state.hasTower
-        ? `Rebuild ${ARMORY_DISPLAY_NAME[objective.defense]}`
+        ? tr(`Rebuild ${ARMORY_DISPLAY_NAME[objective.defense]}`, `Reconstrua ${ARMORY_DISPLAY_NAME[objective.defense]}`)
         : objectiveLabel(objective)
-      : "Objectives complete";
+      : tr("Objectives complete", "Objetivos concluídos");
     if (this.title.textContent !== title) this.title.textContent = title;
     let hint = "";
     if (objective && state) {
-      const action = !state.due ? `Prepare for wave ${objective.wave}`
+      const action = !state.due ? tr(`Prepare for wave ${objective.wave}`, `Prepare-se para a onda ${objective.wave}`)
         : state.hasTower ? state.selected
-          ? `Upgrade ${ARMORY_DISPLAY_NAME[objective.defense]} to level ${objective.action === "upgrade" ? objective.level : 2}.`
-          : "Select the marked defense to upgrade it"
-        : state.rotationRequired ? "Rotate 90° to reveal the marked tile"
-        : state.placing ? "Build on the marked tile"
-        : state.placingOther ? "Cancel placement to select the highlighted tower"
-        : state.armoryExpanded ? "Select the highlighted tower in the armory"
-        : "Open Defenses and select the highlighted tower";
-      const reserve = state.reserve?.shells ? ` · ${state.reserve.shells} reserved for wave ${state.reserve.wave}` : "";
-      const credit = state.coveredShells > 0 ? ` · Tutorial covers ${state.coveredShells} shells${reserve}` : "";
+          ? tr(`Upgrade ${ARMORY_DISPLAY_NAME[objective.defense]} to level ${objective.action === "upgrade" ? objective.level : 2}.`, `Melhore ${ARMORY_DISPLAY_NAME[objective.defense]} para o nível ${objective.action === "upgrade" ? objective.level : 2}.`)
+          : tr("Select the marked defense to upgrade it", "Selecione a defesa marcada para melhorá-la")
+        : state.rotationRequired ? tr("Rotate 90° to reveal the marked tile", "Gire 90° para revelar a casa marcada")
+        : state.placing ? tr("Build on the marked tile", "Construa na casa marcada")
+        : state.placingOther ? tr("Cancel placement to select the highlighted tower", "Cancele o posicionamento para selecionar a torre destacada")
+        : state.armoryExpanded ? tr("Select the highlighted tower in the armory", "Selecione a torre destacada no arsenal")
+        : tr("Open Defenses and select the highlighted tower", "Abra Defesas e selecione a torre destacada");
+      const reserve = state.reserve?.shells ? tr(` · ${state.reserve.shells} reserved for wave ${state.reserve.wave}`, ` · ${state.reserve.shells} reservadas para a onda ${state.reserve.wave}`) : "";
+      const credit = state.coveredShells > 0 ? tr(` · Tutorial covers ${state.coveredShells} shells${reserve}`, ` · Tutorial cobre ${state.coveredShells} conchas${reserve}`) : "";
       this.creditHint.textContent = credit ? credit.slice(3) : "";
-      const status = state.slow ? " · Slow motion" : "";
+      const status = state.slow ? tr(" · Slow motion", " · Câmera lenta") : "";
       hint = action + credit + status;
       this.marker.disabled = state.rotationRequired || (!state.hasTower && !state.placing);
-      const markerLabel = state.hasTower ? `Select marked ${ARMORY_DISPLAY_NAME[objective.defense]}`
-        : `Build ${ARMORY_DISPLAY_NAME[objective.defense]} on marked tile`;
+      const markerLabel = state.hasTower ? tr(`Select marked ${ARMORY_DISPLAY_NAME[objective.defense]}`, `Selecione ${ARMORY_DISPLAY_NAME[objective.defense]} marcado`)
+        : tr(`Build ${ARMORY_DISPLAY_NAME[objective.defense]} on marked tile`, `Construa ${ARMORY_DISPLAY_NAME[objective.defense]} na casa marcada`);
       if (this.marker.getAttribute("aria-label") !== markerLabel) this.marker.setAttribute("aria-label", markerLabel);
       this.marker.dataset.action = state.hasTower ? "upgrade" : "build";
     }

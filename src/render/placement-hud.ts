@@ -1,20 +1,21 @@
+import { tr } from "../i18n/runtime.js";
 import { Vector3, type Camera } from "three";
 import type { DefensePlacementBlockReason } from "../game/game-session.js";
-import { ARMORY_CARD_PERK, ARMORY_DISPLAY_NAME } from "../game/defense-armory-meta.js";
+import { ARMORY_CARD_PERK, ARMORY_DISPLAY_NAME } from "../i18n/armory.js";
 import { defenseEngagementRadius } from "../game/defense-coverage.js";
 import type { DefenseTypeKey } from "../game/types.js";
 import { hudRectsOverlap, hudSafeBounds, readHudRects, rectInsideHudBounds } from "./hud-layout.js";
 
 export const PLACEMENT_BLOCK_TEXT: Record<DefensePlacementBlockReason, string> = {
-  outside: "Outside the board",
-  route: "Enemy route",
-  decoration: "Decoration occupies this tile",
-  citadel: "Citadel occupies this tile",
-  slope: "Sloped terrain",
-  occupied: "A defense occupies this tile",
-  unavailable: "Unavailable in this mission",
-  tutorial: "Build on the marked tile",
-  ended: "Match ended",
+  outside: tr("Outside the board", "Fora do tabuleiro"),
+  route: tr("Enemy route", "Rota inimiga"),
+  decoration: tr("Decoration occupies this tile", "Uma decoração ocupa esta casa"),
+  citadel: tr("Citadel occupies this tile", "A Cidadela ocupa esta casa"),
+  slope: tr("Sloped terrain", "Terreno inclinado"),
+  occupied: tr("A defense occupies this tile", "Uma defesa ocupa esta casa"),
+  unavailable: tr("Unavailable in this mission", "Indisponível nesta missão"),
+  tutorial: tr("Build on the marked tile", "Construa na casa marcada"),
+  ended: tr("Match ended", "Partida encerrada"),
 };
 
 export type PlacementFeedback = {
@@ -63,14 +64,14 @@ export class PlacementHud {
       this.type = type;
       this.name.textContent = `${ARMORY_DISPLAY_NAME[type]} · L1`;
       this.perk.textContent = ARMORY_CARD_PERK[type];
-      const label = type === "ink_veil" || type === "vibration_zone" ? "Aura" : "Range";
-      this.range.textContent = `${label} ${defenseEngagementRadius(type, 1)} tiles`;
+      const label = type === "ink_veil" || type === "vibration_zone" ? "Aura" : tr("Range", "Alcance");
+      this.range.textContent = tr(`${label} ${defenseEngagementRadius(type, 1)} tiles`, `${label} ${defenseEngagementRadius(type, 1)} casas`);
     }
-    const price = `${cost} shells`;
+    const price = tr(`${cost} shells`, `${cost} conchas`);
     if (this.cost.textContent !== price) this.cost.textContent = price;
     this.credit.hidden = credit <= 0;
-    const reserveNote = reserve?.shells ? ` ${reserve.shells} reserved for wave ${reserve.wave}.` : "";
-    const creditNote = credit > 0 ? `Tutorial covers ${credit} shells on the marked tile.${reserveNote}` : "";
+    const reserveNote = reserve?.shells ? tr(` ${reserve.shells} reserved for wave ${reserve.wave}.`, ` ${reserve.shells} reservadas para a onda ${reserve.wave}.`) : "";
+    const creditNote = credit > 0 ? tr(`Tutorial covers ${credit} shells on the marked tile.${reserveNote}`, `Tutorial cobre ${credit} conchas na casa marcada.${reserveNote}`) : "";
     if (this.credit.textContent !== creditNote) this.credit.textContent = creditNote;
 
     if (this.dock.dataset.placementState !== feedback.state) this.dock.dataset.placementState = feedback.state;

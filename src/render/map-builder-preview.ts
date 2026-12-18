@@ -1,3 +1,4 @@
+import { tr } from "../i18n/runtime.js";
 import * as THREE from "three";
 import type { MapDocument } from "../game/map-types.js";
 import {
@@ -13,7 +14,7 @@ import { button, element } from "./map-builder-fields.js";
 import { MAP_BOARD_BORDER_WIDTH, MAP_CAMERA_OFFSET, MAP_SAND_BORDER, MAP_STONE_BORDER_WIDTH } from "./constants.js";
 
 const CELL_NAMES = {
-  castle: "Citadel", spawn: "Spawn point", path: "Route", decoration: "Decoration", sand: "Sand",
+  castle: tr("Citadel", "Cidadela"), spawn: tr("Spawn point", "Ponto de origem"), path: tr("Route", "Rota"), decoration: tr("Decoration", "Decoração"), sand: tr("Sand", "Areia"),
 } as const;
 
 type PreviewSelection = { spawnId?: string; pathIds: readonly string[]; editable: boolean };
@@ -28,8 +29,8 @@ export class MapBuilderPreview {
   private readonly vectors = element("canvas", "editor-preview-vectors");
   private readonly modeInfo = element("p", "editor-preview-instruction");
   private readonly sizeLabel = element("span", "editor-preview-size");
-  private readonly planButton = button("Top view", () => this.setAngle(false));
-  private readonly angleButton = button("3D view", () => this.setAngle(true));
+  private readonly planButton = button(tr("Top view", "Vista superior"), () => this.setAngle(false));
+  private readonly angleButton = button(tr("3D view", "Vista 3D"), () => this.setAngle(true));
   private readonly zoomButton = button("+", () => {
     this.zoomed = !this.zoomed;
     this.zoomButton.setAttribute("aria-pressed", String(this.zoomed));
@@ -56,8 +57,8 @@ export class MapBuilderPreview {
     const heading = element("div", "editor-preview-heading");
     const mode = element("div", "editor-view-switch");
     mode.setAttribute("role", "group");
-    mode.setAttribute("aria-label", "Map view");
-    this.zoomButton.setAttribute("aria-label", "Zoom top view");
+    mode.setAttribute("aria-label", tr("Map view", "Vista do mapa"));
+    this.zoomButton.setAttribute("aria-label", tr("Zoom top view", "Zoom da vista superior"));
     this.zoomButton.setAttribute("aria-pressed", "false");
     mode.append(this.planButton, this.angleButton, this.zoomButton);
     heading.append(element("h2", "", "Board"), this.sizeLabel, mode);
@@ -68,14 +69,14 @@ export class MapBuilderPreview {
       legend.append(item);
     }
     this.grid.setAttribute("role", "group");
-    this.grid.setAttribute("aria-label", "Map tiles");
+    this.grid.setAttribute("aria-label", tr("Map tiles", "Casas do mapa"));
     this.vectors.setAttribute("aria-hidden", "true");
     this.playable.append(this.vectors, this.grid);
     this.frame.append(this.playable);
     this.surface.append(this.frame);
     this.host.append(this.surface);
     this.root.append(heading, this.host, this.modeInfo, legend);
-    this.sizeLabel.setAttribute("aria-label", "Board dimensions");
+    this.sizeLabel.setAttribute("aria-label", tr("Board dimensions", "Dimensões do tabuleiro"));
     new ResizeObserver(() => this.requestDraw()).observe(this.host);
 
     this.scene.background = new THREE.Color(0x071b24);
@@ -108,7 +109,7 @@ export class MapBuilderPreview {
       });
     } catch {
       this.angleButton.disabled = true;
-      this.angleButton.title = "3D view unavailable in this browser";
+      this.angleButton.title = tr("3D view unavailable in this browser", "Vista 3D indisponível neste navegador");
     }
     this.setAngle(false);
   }
@@ -147,7 +148,7 @@ export class MapBuilderPreview {
 
   private updateInstruction(): void {
     this.modeInfo.textContent = this.angled && this.selection.editable ?
-      "Switch to top view to edit the map." : this.instruction;
+      tr("Switch to top view to edit the map.", "Mude para a vista superior para editar o mapa.") : this.instruction;
   }
 
   private buildGrid(width: number, depth: number): void {
@@ -205,8 +206,8 @@ export class MapBuilderPreview {
       cell.dataset.selected = String(active.has(key) || Boolean(spawn && spawn.id === this.selection.spawnId));
       cell.dataset.tower = String(tower);
       cell.textContent = spawn ? String(spawn.label) : origin ? "◇" : tower ? "✦" : "";
-      const label = spawn ? `Spawn ${spawn.label}` : tower ? "Starting defense" : CELL_NAMES[kind];
-      cell.setAttribute("aria-label", `${label}, column ${x + 1}, row ${z + 1}`);
+      const label = spawn ? tr(`Spawn ${spawn.label}`, `Origem ${spawn.label}`) : tower ? tr("Starting defense", "Defesa inicial") : CELL_NAMES[kind];
+      cell.setAttribute("aria-label", tr(`${label}, column ${x + 1}, row ${z + 1}`, `${label}, coluna ${x + 1}, linha ${z + 1}`));
       cell.setAttribute("aria-disabled", String(!this.selection.editable));
     }
     this.grid.dataset.editable = String(this.selection.editable);

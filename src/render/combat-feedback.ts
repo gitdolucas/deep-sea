@@ -1,3 +1,4 @@
+import { tr } from "../i18n/runtime.js";
 import { Vector3, type Camera } from "three";
 import type { TowerHitRecord } from "../game/damage-resolver.js";
 import type { KillShellPop } from "../game/kill-shell-pop.js";
@@ -109,7 +110,7 @@ export class CombatFeedback {
       element.classList.toggle("armor", !shell && label.amount <= 1);
       const value = shell ? element.querySelector(".shell-earn-pop__value")! : element;
       if (value.textContent !== text) value.textContent = text;
-      if (shell) element.setAttribute("aria-label", `Earned ${label.amount} shells`);
+      if (shell) element.setAttribute("aria-label", tr(`Earned ${label.amount} shells`, `Ganhou ${label.amount} conchas`));
       element.style.left = `${x}px`;
       element.style.top = `${rect.top + rect.height}px`;
       element.style.opacity = String(reducedMotion ? 1 : Math.min(1, (1 - progress) * 4));

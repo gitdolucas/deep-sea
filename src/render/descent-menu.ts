@@ -1,3 +1,4 @@
+import { locale, tr } from "../i18n/runtime.js";
 import type { MapDocument } from "../game/map-types.js";
 import type { EnemyStatRange } from "../game/enemy-variant-counts.js";
 import type { LevelEntry } from "./levels.js";
@@ -57,11 +58,11 @@ const FAR_SIDE_X = 57;
 
 const DIFFICULTY_LABEL: Record<MapDocument["difficulty"], string> = {
   normal: "Normal",
-  hard: "Hard",
-  nightmare: "Nightmare",
+  hard: tr("Hard", "Difícil"),
+  nightmare: tr("Nightmare", "Pesadelo"),
 };
 
-const enemyStatFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const enemyStatFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
 
 function formatEnemyStat([min, max]: EnemyStatRange): string {
   const low = enemyStatFormat.format(min);
@@ -356,7 +357,7 @@ export class DescentMenu {
         band.dataset.zone = zone.id;
         band.setAttribute("aria-hidden", "true");
         band.append(
-          el("span", "descent__eyebrow", `Zone ${zone.numeral} · ${formatDepth(zone.startDepth)}`),
+          el("span", "descent__eyebrow", tr(`Zone ${zone.numeral} · ${formatDepth(zone.startDepth)}`, `Zona ${zone.numeral} · ${formatDepth(zone.startDepth)}`)),
           el("span", "descent__zone-name", zone.name),
         );
         this.track.insertBefore(band, this.nodesList);
@@ -398,7 +399,7 @@ export class DescentMenu {
         el("span", "descent-node__difficulty", DIFFICULTY_LABEL[doc.difficulty]),
       );
       label.append(
-        el("span", "descent__eyebrow", `Mission ${num} · ${formatDepth(depth.depth)}`),
+        el("span", "descent__eyebrow", tr(`Mission ${num} · ${formatDepth(depth.depth)}`, `Missão ${num} · ${formatDepth(depth.depth)}`)),
         el("span", "descent-node__name", level.name),
         meta,
         el("span", "descent-node__lock"),
@@ -532,7 +533,7 @@ export class DescentMenu {
       const isNext = !campaignLocked && i === this.nextIndex && !isCleared;
       const locked = campaignLocked || (this.sequential && !isCleared && !isNext);
       const lockMessage = this.prerequisite?.message ??
-        (locked ? `Clear ${this.levels[i - 1]!.name} to unlock.` : "");
+        (locked ? tr(`Clear ${this.levels[i - 1]!.name} to unlock.`, `Conclua ${this.levels[i - 1]!.name} para desbloquear.`) : "");
       item.classList.toggle("is-cleared", isCleared);
       item.classList.toggle("is-next", isNext);
       item.classList.toggle("is-locked", locked);
@@ -544,20 +545,20 @@ export class DescentMenu {
       const lockLabel = item.querySelector(".descent-node__lock");
       if (lockLabel) lockLabel.textContent = lockMessage;
       const doc = level.document;
-      const state = locked ? "locked" : isCleared ? "cleared" : isNext ? "next up" : "not yet cleared";
+      const state = locked ? tr("locked", "bloqueada") : isCleared ? tr("cleared", "concluída") : isNext ? tr("next up", "próxima") : tr("not yet cleared", "não concluída");
       button.setAttribute(
         "aria-label",
-        `Mission ${i + 1}: ${level.name}. ${formatDepth(this.depths[i]!.depth)}. ${doc.waves.length} ${doc.waves.length === 1 ? "wave" : "waves"}, ${DIFFICULTY_LABEL[doc.difficulty]}, ${state}. ${locked ? lockMessage : "Open briefing."}`,
+        tr(`Mission ${i + 1}: ${level.name}. ${formatDepth(this.depths[i]!.depth)}. ${doc.waves.length} ${doc.waves.length === 1 ? "wave" : "waves"}, ${DIFFICULTY_LABEL[doc.difficulty]}, ${state}. ${locked ? lockMessage : "Open briefing."}`, `Missão ${i + 1}: ${level.name}. ${formatDepth(this.depths[i]!.depth)}. ${doc.waves.length} ${doc.waves.length === 1 ? "onda" : "ondas"}, ${DIFFICULTY_LABEL[doc.difficulty]}, ${state}. ${locked ? lockMessage : "Abrir detalhes."}`),
       );
     });
 
     const progress = this.root.querySelector("#descentProgress");
-    if (progress) progress.textContent = `${clearedCount} / ${this.levels.length} cleared`;
+    if (progress) progress.textContent = tr(`${clearedCount} / ${this.levels.length} cleared`, `${clearedCount} / ${this.levels.length} concluídas`);
 
     const next = this.levels[target];
-    const verb = clearedCount === this.levels.length ? "Replay" : "Continue";
+    const verb = clearedCount === this.levels.length ? tr("Replay", "Repetir") : tr("Continue", "Continuar");
     const targetLabel = this.prerequisite?.label ?? (next ? `${String(target + 1).padStart(2, "0")} · ${next.name}` : "");
-    this.btnQuick.querySelector(".descent__quick-verb")!.textContent = campaignLocked ? "Go to" : verb;
+    this.btnQuick.querySelector(".descent__quick-verb")!.textContent = campaignLocked ? tr("Go to", "Ir para") : verb;
     this.btnQuick.querySelector(".descent__quick-target")!.textContent = targetLabel;
     this.btnQuick.hidden = !campaignLocked && !next;
     if (campaignLocked) this.btnQuick.removeAttribute("aria-haspopup");
@@ -637,8 +638,8 @@ export class DescentMenu {
     const won = this.levels[index]!;
     const next = this.levels[this.nextIndex];
     this.victory.textContent = next
-      ? `${won.name} cleared · Next: ${next.name}`
-      : `${won.name} cleared · ${this.tutorial ? "Tutorial" : "Campaign"} complete`;
+      ? tr(`${won.name} cleared · Next: ${next.name}`, `${won.name} concluída · Próxima: ${next.name}`)
+      : tr(`${won.name} cleared · ${this.tutorial ? "Tutorial" : "Campaign"} complete`, `${won.name} concluída · ${this.tutorial ? "Tutorial concluído" : "Campanha concluída"}`);
     this.victory.classList.add("is-on");
     this.later(4200, () => this.victory.classList.remove("is-on"));
     if (document.activeElement === this.root) {
@@ -802,7 +803,7 @@ export class DescentMenu {
       const node = this.brief.querySelector(sel);
       if (node) node.textContent = text;
     };
-    set("#descentBriefKicker", `Mission ${num} · ${zone.name} · ${formatDepth(depth.depth)}`);
+    set("#descentBriefKicker", tr(`Mission ${num} · ${zone.name} · ${formatDepth(depth.depth)}`, `Missão ${num} · ${zone.name} · ${formatDepth(depth.depth)}`));
     set("#descentBriefTitle", level.name);
     set("#descentBriefDesc", this.tutorial || doc.difficulty !== "nightmare" ? doc.description ?? "" : "");
     set("#descentBriefError", "");
@@ -811,8 +812,8 @@ export class DescentMenu {
     const chips = this.brief.querySelector("#descentBriefChips");
     chips?.replaceChildren(
       el("li", "descent__chip descent__chip--difficulty", DIFFICULTY_LABEL[doc.difficulty]),
-      el("li", "descent__chip", `${info.spawnCount} ${info.spawnCount === 1 ? "spawn trench" : "spawn trenches"}`),
-      el("li", "descent__chip", `${info.pathCount} ${info.pathCount === 1 ? "coral path" : "coral paths"}`),
+      el("li", "descent__chip", tr(`${info.spawnCount} ${info.spawnCount === 1 ? "spawn trench" : "spawn trenches"}`, `${info.spawnCount} ${info.spawnCount === 1 ? "fossa de origem" : "fossas de origem"}`)),
+      el("li", "descent__chip", tr(`${info.pathCount} ${info.pathCount === 1 ? "coral path" : "coral paths"}`, `${info.pathCount} ${info.pathCount === 1 ? "caminho de coral" : "caminhos de coral"}`)),
     );
 
     const stats = this.brief.querySelector("#descentBriefStats");
@@ -822,10 +823,10 @@ export class DescentMenu {
       return box;
     };
     stats?.replaceChildren(
-      stat("Waves", String(info.waves)),
-      stat("Boss waves", String(info.bossWaves)),
-      stat("Shells", String(info.startingShells), "descent__stat--shells"),
-      stat("Citadel HP", String(info.citadelHp)),
+      stat(tr("Waves", "Ondas"), String(info.waves)),
+      stat(tr("Boss waves", "Ondas de chefes"), String(info.bossWaves)),
+      stat(tr("Shells", "Conchas"), String(info.startingShells), "descent__stat--shells"),
+      stat(tr("Citadel HP", "Vida da Cidadela"), String(info.citadelHp)),
     );
 
     const threats = this.brief.querySelector("#descentBriefThreats");
@@ -842,7 +843,7 @@ export class DescentMenu {
         details.append(el("span", "descent__threat-count", `×${t.count}`));
         if (t.armored) {
           li.classList.add("descent__threat--armored");
-          details.append(el("span", "descent__threat-armor", "Armored"));
+          details.append(el("span", "descent__threat-armor", tr("Armored", "Blindado")));
         }
         heading.append(details);
         const identity = el("div", "descent__threat-identity");
@@ -855,8 +856,8 @@ export class DescentMenu {
         const stats = el("dl", "descent__threat-stats");
         for (const [label, value] of [
           ["HP", formatEnemyStat(t.hp)],
-          ["Shield", formatEnemyStat(t.shield)],
-          ["Speed", `${formatEnemyStat(t.speed)} tiles/s`],
+          [tr("Shield", "Escudo"), formatEnemyStat(t.shield)],
+          [tr("Speed", "Velocidade"), tr(`${formatEnemyStat(t.speed)} tiles/s`, `${formatEnemyStat(t.speed)} casas/s`)],
         ] as const) {
           const pair = el("div", "descent__threat-stat");
           pair.append(el("dt", "", label), el("dd", "", value));
@@ -869,7 +870,7 @@ export class DescentMenu {
 
     const isCleared = this.cleared.has(level.id);
     const label = this.btnDive.querySelector(".descent__dive-label");
-    if (label) label.textContent = isCleared ? "Dive again" : "Dive";
+    if (label) label.textContent = isCleared ? tr("Dive again", "Mergulhar novamente") : tr("Dive", "Mergulhar");
   }
 
   private async open(index: number, returnFocus: HTMLElement): Promise<void> {
@@ -893,7 +894,7 @@ export class DescentMenu {
     }
     this.layoutPuffs("origin");
     this.placeLens(this.origin.x, this.origin.y, this.origin.d, 1);
-    this.setStatus(`Mapping ${this.levels[index]!.name}…`);
+    this.setStatus(tr(`Mapping ${this.levels[index]!.name}…`, `Mapeando ${this.levels[index]!.name}…`));
     this.status.focus({ preventScroll: true });
 
     await afterPaint();
@@ -963,7 +964,7 @@ export class DescentMenu {
     }
     this.brief.inert = true;
     this.setPhase("descending");
-    this.setStatus(`Descending into ${level.name}…`);
+    this.setStatus(tr(`Descending into ${level.name}…`, `Descendo para ${level.name}…`));
     this.status.focus({ preventScroll: true });
     await afterPaint();
     if (transition !== this.transitionId) return;
@@ -993,7 +994,7 @@ export class DescentMenu {
       this.btnDive.disabled = false;
       this.btnDive.focus({ preventScroll: true });
       const error = this.brief.querySelector("#descentBriefError");
-      if (error) error.textContent = "Unable to load this mission. Try Dive again.";
+      if (error) error.textContent = tr("Unable to load this mission. Try Dive again.", "Não foi possível carregar esta missão. Tente mergulhar novamente.");
       return;
     }
     this.reveal();

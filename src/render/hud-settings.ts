@@ -1,3 +1,4 @@
+import { tr } from "../i18n/runtime.js";
 import { resetTutorialHints } from "./tutorial-seen-hints.js";
 import { resetTutorialLessons } from "./tutorial-levels.js";
 
@@ -19,7 +20,7 @@ export class HudSettings {
       replay.addEventListener("click", () => {
         resetTutorialHints();
         resetTutorialLessons();
-        if (result) result.textContent = "Tips restored. Replay a mission to see its lessons again.";
+        if (result) result.textContent = tr("Tips restored. Replay a mission to see its lessons again.", "Dicas restauradas. Repita uma missão para rever as lições.");
       }, { signal });
     }
     if (result) result.textContent = "";
@@ -42,11 +43,11 @@ export class HudSettings {
     if (this.unmount || this.loading) return;
     const host = this.host;
     this.loading = true;
-    host.textContent = "Loading settings…";
+    host.textContent = tr("Loading settings…", "Carregando configurações…");
     void import("./mount-hud-settings-leva.js").then(({ mountHudSettingsLeva }) => {
       if (!this.disposed) this.unmount = mountHudSettingsLeva(host);
     }).catch(() => {
-      if (!this.disposed) host.textContent = "Could not load settings. Close and try again.";
+      if (!this.disposed) host.textContent = tr("Could not load settings. Close and try again.", "Não foi possível carregar as configurações. Feche e tente novamente.");
     }).finally(() => { this.loading = false; });
   }
 

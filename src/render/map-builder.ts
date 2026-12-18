@@ -1,3 +1,5 @@
+import { localizeMapIssue } from "../i18n/map-issues.js";
+import { locale, tr } from "../i18n/runtime.js";
 import { ARMOR_TRIAL_MAP } from "../game/armor-trial-map.js";
 import { PIRATE_TRIAL_MAP } from "../game/pirate-trial-map.js";
 import { DEFAULT_MAP_DRAFT_NAME, newMapDraft, scenarioIssues, waveIssues } from "../game/map-authoring.js";
@@ -13,6 +15,8 @@ import {
 import { WaveEditor } from "./map-builder-waves.js";
 import { TUTORIAL_LEVELS } from "./tutorial-levels.js";
 import "./map-builder.css";
+
+document.documentElement.lang = locale;
 
 type Stage = "scenario" | "waves";
 const params = new URLSearchParams(location.search);
@@ -37,8 +41,8 @@ const root = document.querySelector<HTMLElement>("#root")!;
 const header = element("header", "editor-header");
 const back = element("a", "editor-back", "← Deep Abyss");
 back.href = "/";
-const heading = element("h1", "", "Map Builder");
-const libraryButton = button("Local maps", () => {
+const heading = element("h1", "", tr("Map Builder", "Editor de Mapas"));
+const libraryButton = button(tr("Local maps", "Mapas locais"), () => {
   renderLibrary();
   library.showModal();
 }, "editor-library-button");
@@ -46,9 +50,9 @@ libraryButton.setAttribute("aria-haspopup", "dialog");
 header.append(back, heading, libraryButton);
 
 const navigation = element("nav", "editor-steps");
-navigation.setAttribute("aria-label", "Map creation steps");
+navigation.setAttribute("aria-label", tr("Map creation steps", "Etapas de criação do mapa"));
 const scenarioTab = button("Layout", () => showStage("scenario"), "editor-step");
-const wavesTab = button("Waves", () => showStage("waves"), "editor-step");
+const wavesTab = button(tr("Waves", "Ondas"), () => showStage("waves"), "editor-step");
 scenarioTab.prepend(element("span", "editor-step-index", "01"));
 wavesTab.prepend(element("span", "editor-step-index", "02"));
 navigation.append(scenarioTab, wavesTab);
@@ -76,15 +80,15 @@ const errors = element("div", "editor-errors");
 errors.tabIndex = -1;
 errors.setAttribute("role", "status");
 const issueList = element("ul");
-errors.append(element("strong", "", "Before you continue"), issueList);
-const continueButton = button("Continue to waves →", () => showStage("waves"), "editor-primary editor-continue");
+errors.append(element("strong", "", tr("Before you continue", "Antes de continuar")), issueList);
+const continueButton = button(tr("Continue to waves →", "Continuar para ondas →"), () => showStage("waves"), "editor-primary editor-continue");
 const publication = element("section", "editor-publish");
 const publishTitle = element("h3", "", "Playtest");
 const publishStatus = element("p", "editor-publish-status");
 publishStatus.setAttribute("role", "status");
-const startTest = button("Start playtest", launchPlaytest, "editor-primary");
-const save = button("Save map locally", saveMap);
-const download = button("Export JSON", exportMap);
+const startTest = button(tr("Start playtest", "Iniciar teste"), launchPlaytest, "editor-primary");
+const save = button(tr("Save map locally", "Salvar mapa localmente"), saveMap);
+const download = button(tr("Export JSON", "Exportar JSON"), exportMap);
 publication.append(publishTitle, publishStatus, startTest, row(save, download));
 
 const scenario = new ScenarioEditor(() => doc, changeDocument, (edit) => {
@@ -107,19 +111,19 @@ editor.append(navigation, workspace);
 const library = element("dialog", "editor-library");
 library.setAttribute("aria-labelledby", "editor-library-title");
 const libraryHeading = element("div", "editor-section-heading");
-const libraryTitle = element("h2", "", "Local maps");
+const libraryTitle = element("h2", "", tr("Local maps", "Mapas locais"));
 libraryTitle.id = "editor-library-title";
-libraryHeading.append(libraryTitle, button("Close", () => library.close(), "editor-small"));
+libraryHeading.append(libraryTitle, button(tr("Close", "Fechar"), () => library.close(), "editor-small"));
 const libraryList = element("div", "editor-library-list");
 const template = element("select");
-template.add(new Option("Choose a template", ""));
+template.add(new Option(tr("Choose a template", "Escolha um modelo"), ""));
 const templateMaps = [
   ...TUTORIAL_LEVELS.map((level) => [level.id, level.document] as const),
   [ARMOR_TRIAL_MAP.id, ARMOR_TRIAL_MAP],
   [PIRATE_TRIAL_MAP.id, PIRATE_TRIAL_MAP],
 ] as const;
 for (const [id, doc] of templateMaps) template.add(new Option(doc.name, id));
-const openTemplate = button("Use template", () => {
+const openTemplate = button(tr("Use template", "Usar modelo"), () => {
   const source = templateMaps.find(([id]) => id === template.value)?.[1];
   if (!source || !confirmReplaceDraft()) return;
   const draft = newMapDraft();
@@ -128,11 +132,11 @@ const openTemplate = button("Use template", () => {
 }, "editor-small");
 openTemplate.disabled = true;
 template.addEventListener("change", () => { openTemplate.disabled = !template.value; });
-library.append(libraryHeading, libraryList, section("Start another map",
-  button("+ New map", () => {
+library.append(libraryHeading, libraryList, section(tr("Start another map", "Começar outro mapa"),
+  button(tr("+ New map", "+ Novo mapa"), () => {
     if (confirmReplaceDraft()) loadDocument(newMapDraft());
   }, "editor-small"),
-  row(field("Game template", template), openTemplate),
+  row(field(tr("Game template", "Modelo do jogo"), template), openTemplate),
 ));
 root.append(header, editor, library);
 
@@ -144,7 +148,7 @@ function persistDraft(): void {
   try {
     storeBuilderDraft(sessionStorage, doc);
   } catch {
-    message("This draft is temporary because your browser blocked storage.");
+    message(tr("This draft is temporary because your browser blocked storage.", "Este rascunho é temporário porque o navegador bloqueou o armazenamento."));
   }
 }
 
@@ -172,13 +176,13 @@ function renderMetadata(): void {
   id.value = doc.id;
   id.addEventListener("input", () => changeDocument({ ...doc, id: id.value.trim() }));
   const advanced = element("details", "editor-advanced");
-  advanced.append(element("summary", "", "Map details"),
-    row(field("Map ID", id), selectField("Difficulty", doc.difficulty, [
-      ["normal", "Normal"], ["hard", "Hard"], ["nightmare", "Nightmare"],
+  advanced.append(element("summary", "", tr("Map details", "Detalhes do mapa")),
+    row(field(tr("Map ID", "ID do mapa"), id), selectField(tr("Difficulty", "Dificuldade"), doc.difficulty, [
+      ["normal", "Normal"], ["hard", tr("Hard", "Difícil")], ["nightmare", tr("Nightmare", "Pesadelo")],
     ], (value) => changeDocument({ ...doc, difficulty: value as MapDifficulty }))),
-    field("Mission description", description),
+    field(tr("Mission description", "Descrição da missão"), description),
   );
-  metadata.replaceChildren(field("Map name", name), advanced);
+  metadata.replaceChildren(field(tr("Map name", "Nome do mapa"), name), advanced);
 }
 
 function updatePreview(): void {
@@ -196,7 +200,7 @@ function updateStatus(): void {
   const currentErrors = [...scenarioErrors, ...waveErrors];
   const ready = currentErrors.length === 0;
   errors.hidden = ready;
-  issueList.replaceChildren(...currentErrors.map((issue) => element("li", "", issue)));
+  issueList.replaceChildren(...currentErrors.map((issue) => element("li", "", localizeMapIssue(issue))));
   wavesTab.dataset.blocked = String(scenarioErrors.length > 0);
 
   if (stage !== "waves") return;
@@ -213,10 +217,10 @@ function updateStatus(): void {
   startTest.disabled = !ready;
   save.disabled = !approved || saved;
   download.disabled = !approved;
-  save.textContent = saved ? "Map saved" : "Save map locally";
+  save.textContent = saved ? tr("Map saved", "Mapa salvo") : tr("Save map locally", "Salvar mapa localmente");
   publishStatus.dataset.approved = String(approved);
-  publishStatus.textContent = approved ? "Victory recorded for this version of the map." :
-    "Win the playtest and submit your victory to save or export this version.";
+  publishStatus.textContent = approved ? tr("Victory recorded for this version of the map.", "Vitória registrada para esta versão do mapa.") :
+    tr("Win the playtest and submit your victory to save or export this version.", "Vença o teste e envie a vitória para salvar ou exportar esta versão.");
 }
 
 function showStage(next: Stage, force = false): void {
@@ -235,9 +239,9 @@ function showStage(next: Stage, force = false): void {
   waves.root.hidden = editing;
   publication.hidden = editing;
   continueButton.hidden = !editing;
-  stageTitle.textContent = editing ? "Build the map" : "Set up the waves";
-  stageHint.textContent = editing ? "Place the Citadel, plot routes from enemy spawn points, and leave room for defenses." :
-    "Choose the enemies, routes, and shell rewards for each wave.";
+  stageTitle.textContent = editing ? tr("Build the map", "Construa o mapa") : tr("Set up the waves", "Configure as ondas");
+  stageHint.textContent = editing ? tr("Place the Citadel, plot routes from enemy spawn points, and leave room for defenses.", "Posicione a Cidadela, trace rotas a partir dos pontos de origem e deixe espaço para defesas.") :
+    tr("Choose the enemies, routes, and shell rewards for each wave.", "Escolha inimigos, rotas e recompensas em conchas de cada onda.");
   if (!editing) waves.render();
   updatePreview();
   updateStatus();
@@ -249,7 +253,7 @@ function launchPlaytest(): void {
     if (!id) return;
     location.assign(`/play?mapPlaytest=${encodeURIComponent(id)}`);
   } catch {
-    message("Your browser could not store the draft for the playtest.");
+    message(tr("Your browser could not store the draft for the playtest.", "O navegador não conseguiu guardar o rascunho para o teste."));
   }
 }
 
@@ -257,9 +261,9 @@ function saveMap(): void {
   try {
     if (!saveLocalMap(sessionStorage, localStorage, doc)) return;
     updateStatus();
-    message("Map saved in this browser.", "ok");
+    message(tr("Map saved in this browser.", "Mapa salvo neste navegador."), "ok");
   } catch {
-    message("Your browser could not save the map locally.");
+    message(tr("Your browser could not save the map locally.", "O navegador não conseguiu salvar o mapa localmente."));
   }
 }
 
@@ -275,7 +279,7 @@ function exportMap(): void {
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch {
-    message("Could not export the map.");
+    message(tr("Could not export the map.", "Não foi possível exportar o mapa."));
   }
 }
 
@@ -283,12 +287,12 @@ function renderLibrary(): void {
   libraryList.replaceChildren();
   try {
     const maps = listLocalMaps(localStorage);
-    if (!maps.length) libraryList.append(element("p", "editor-muted", "Maps saved in this browser appear here."));
+    if (!maps.length) libraryList.append(element("p", "editor-muted", tr("Maps saved in this browser appear here.", "Mapas salvos neste navegador aparecem aqui.")));
     for (const map of maps) {
       const item = element("div", "editor-library-map");
-      const play = element("a", "editor-small", "Play");
+      const play = element("a", "editor-small", tr("Play", "Jogar"));
       play.href = `/play?customMap=${encodeURIComponent(map.id)}`;
-      const edit = button("Edit", () => {
+      const edit = button(tr("Edit", "Editar"), () => {
         const current = loadLocalMap(localStorage, map.id);
         if (current && confirmReplaceDraft()) loadDocument(current);
       }, "editor-small");
@@ -296,7 +300,7 @@ function renderLibrary(): void {
       libraryList.append(item);
     }
   } catch {
-    libraryList.append(element("p", "editor-muted", "Local storage is unavailable."));
+    libraryList.append(element("p", "editor-muted", tr("Local storage is unavailable.", "Armazenamento local indisponível.")));
   }
 }
 
@@ -312,7 +316,7 @@ function confirmReplaceDraft(): boolean {
   } catch {
     // The active draft may still contain edits.
   }
-  return window.confirm("Replace the current draft? Saved maps stay in your library.");
+  return window.confirm(tr("Replace the current draft? Saved maps stay in your library.", "Substituir o rascunho atual? Os mapas salvos permanecem na biblioteca."));
 }
 
 function loadDocument(next: MapDocument): void {
@@ -341,5 +345,5 @@ scenario.reset();
 waves.reset();
 persistDraft();
 showStage(stage, Boolean(returnResult));
-if (returnResult === "vitoria") message("Victory submitted.", "ok");
-if (returnResult === "erro") message("The playtest could not verify this version. Review the map and try again.");
+if (returnResult === "vitoria") message(tr("Victory submitted.", "Vitória enviada."), "ok");
+if (returnResult === "erro") message(tr("The playtest could not verify this version. Review the map and try again.", "O teste não conseguiu verificar esta versão. Revise o mapa e tente novamente."));

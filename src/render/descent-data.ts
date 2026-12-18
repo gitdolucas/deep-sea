@@ -1,3 +1,4 @@
+import { locale, tr } from "../i18n/runtime.js";
 import type { MapDocument } from "../game/map-types.js";
 import { regionHeightAt, terrainHeightAt } from "../game/map-terrain.js";
 import { countEnemyVariants, type EnemyVariantCount } from "../game/enemy-variant-counts.js";
@@ -15,10 +16,10 @@ export interface DescentZone {
 }
 
 export const DESCENT_ZONES: readonly DescentZone[] = [
-  { id: "shallows", name: "Sunlit Shallows", numeral: "I", startDepth: 0, endDepth: 200 },
-  { id: "twilight", name: "Twilight Reef", numeral: "II", startDepth: 200, endDepth: 1000 },
-  { id: "midnight", name: "Midnight Trench", numeral: "III", startDepth: 1000, endDepth: 4000 },
-  { id: "abyss", name: "The Abyss", numeral: "IV", startDepth: 4000, endDepth: 8000 },
+  { id: "shallows", name: tr("Sunlit Shallows", "Águas Rasas Iluminadas"), numeral: "I", startDepth: 0, endDepth: 200 },
+  { id: "twilight", name: tr("Twilight Reef", "Recife Crepuscular"), numeral: "II", startDepth: 200, endDepth: 1000 },
+  { id: "midnight", name: tr("Midnight Trench", "Fossa da Meia-Noite"), numeral: "III", startDepth: 1000, endDepth: 4000 },
+  { id: "abyss", name: tr("The Abyss", "O Abismo"), numeral: "IV", startDepth: 4000, endDepth: 8000 },
 ];
 
 export interface MissionDepth {
@@ -72,7 +73,7 @@ export function depthAtMissionIndex(
 }
 
 export function formatDepth(depth: number): string {
-  return `${depth.toLocaleString("en-US")} m`;
+  return `${depth.toLocaleString(locale)} m`;
 }
 
 export interface MissionBriefing {

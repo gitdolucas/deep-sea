@@ -1,8 +1,18 @@
+import { locale, tr } from "../i18n/runtime.js";
 import { prepareLoreNarration } from "./lore-intro-narration.js";
 import type { LorePlayback } from "./lore-intro-narration.js";
 import { hasSeenLoreIntro, markLoreIntroSeen } from "./lore-intro-progress.js";
 import { LORE_END, LORE_FADE_START, LORE_INTERTITLES } from "./lore-intro-timeline.js";
 import "./lore-intro.css";
+
+const LORE_PT = [
+  "O veneno da superfície chegou aos nossos portões. Atrás deles, o Coração da Maré mantém vivo o último recife.",
+  "A maré tóxica atravessou as fissuras. Expulsas de seus lares, as criaturas seguiram a corrente até nossas águas limpas.",
+  "Erguemos cinco torres entre o enxame e a Cidadela. Se os portões caírem, o veneno chegará ao Coração da Maré.",
+  "O Colosso liderou a investida. Atrás dele, a água fervilhava de dentes.",
+  "Da superfície, o mar parece intacto. Aqui embaixo, o Coração da Maré ainda bate. Mantenha-o pulsando.",
+];
+const loreText = (index: number, english: string): string => locale === "pt-BR" ? LORE_PT[index] ?? english : english;
 
 const TYPEWRITER_MS_PER_CHAR = 23;
 const INTERTITLE_HOLD_MS = 2300;
@@ -31,20 +41,20 @@ export function mountLoreIntro(menu: HTMLElement, onFinish: () => void): boolean
 function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void, replaying = false): void {
   const dialog = document.createElement("dialog");
   dialog.className = "lore-intro";
-  dialog.setAttribute("aria-label", "Deep Abyss intro");
+  dialog.setAttribute("aria-label", tr("Deep Abyss intro", "Introdução de Deep Abyss"));
   dialog.innerHTML = `
     <div class="lore-intro__scene" aria-hidden="true"></div>
     <div class="lore-intro__mist" aria-hidden="true"></div>
     <div class="lore-intro__grade" aria-hidden="true"></div>
-    <p class="lore-intro__loading" role="status" hidden>Loading intro…</p>
+    <p class="lore-intro__loading" role="status" hidden>${tr("Loading intro…", "Carregando introdução…")}</p>
     <div class="lore-intro__entry" hidden>
       <img class="lore-intro__cover" alt="Deep Abyss TD" width="1600" height="840" />
       <p class="lore-intro__entry-title" aria-hidden="true">Deep<br />Abyss <span>TD</span></p>
       <div class="lore-intro__entry-action">
         <button class="lore-intro__begin" type="button" aria-describedby="lore-intro-entry-hint">
-          Begin descent <span aria-hidden="true">↓</span>
+          ${tr("Begin descent", "Iniciar descida")} <span aria-hidden="true">↓</span>
         </button>
-        <p id="lore-intro-entry-hint">Opening plays with sound</p>
+        <p id="lore-intro-entry-hint">${tr("Opening plays with sound", "A abertura contém áudio em inglês")}</p>
       </div>
     </div>
     <div class="lore-intro__intertitle" hidden>
@@ -52,7 +62,7 @@ function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void, replaying
       <div class="lore-intro__transcript" hidden></div>
     </div>
     <p class="lore-intro__announcement" role="status" aria-atomic="true"></p>
-    <button class="lore-intro__button lore-intro__skip" type="button" autofocus>Skip intro</button>
+    <button class="lore-intro__button lore-intro__skip" type="button" autofocus>${tr("Skip intro", "Pular introdução")}</button>
     <div class="lore-intro__fade" aria-hidden="true"></div>`;
 
   const mount = dialog.querySelector<HTMLElement>(".lore-intro__scene")!;
@@ -88,7 +98,8 @@ function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void, replaying
     onFinish();
   }
 
-  function showIntertitle({ text, clip, words }: LoreCue): Promise<void> {
+  function showIntertitle({ text: english, clip, words }: LoreCue, cueIndex: number): Promise<void> {
+    const text = loreText(cueIndex, english);
     const ranges = Array.from(text.matchAll(/\S+/g), (match): WordRange => ({
       start: match.index,
       end: match.index + match[0].length,
@@ -145,6 +156,12 @@ function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void, replaying
 
       function sync(voice: LorePlayback): void {
         const elapsed = voice.elapsedMs();
+        if (locale === "pt-BR") {
+          reveal(text.length);
+          if (elapsed < voice.durationMs) frame = requestAnimationFrame(() => sync(voice));
+          else hold = window.setTimeout(dismiss, NARRATION_HOLD_MS);
+          return;
+        }
         const index = words.findIndex(([, end]) => elapsed < end);
         const range = ranges[index];
         if (!range) reveal(text.length);
@@ -187,16 +204,16 @@ function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void, replaying
     dispose = undefined;
     dialog.dataset.beat = "transcript";
     announcement.textContent = "";
-    transcript.replaceChildren(...LORE_INTERTITLES.map(({ text }) => {
+    transcript.replaceChildren(...LORE_INTERTITLES.map(({ text }, index) => {
       const paragraph = document.createElement("p");
-      paragraph.textContent = text;
+      paragraph.textContent = loreText(index, text);
       return paragraph;
     }));
     transcript.hidden = false;
     intertitle.hidden = false;
     intertitle.tabIndex = 0;
     loading.hidden = true;
-    skip.textContent = "Go to menu";
+    skip.textContent = tr("Go to menu", "Ir ao menu");
     skip.focus();
   }
 
@@ -236,7 +253,7 @@ function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void, replaying
         const cue = LORE_INTERTITLES[nextCue];
         if (cue && time >= cue.time) {
           nextCue++;
-          return showIntertitle(cue);
+          return showIntertitle(cue, nextCue - 1);
         }
       }, finish, showTranscript);
       if (signal.aborted || dialog.dataset.beat === "transcript") cleanup?.();
@@ -258,7 +275,7 @@ function showLoreIntro(returnFocus: HTMLElement, onFinish: () => void, replaying
       "/assets/splash/deep-abyss-entry-3840.webp 3840w",
     ].join(", ");
     cover.src = "/assets/splash/deep-abyss-entry-1600.webp";
-    if (reducedMotion.matches) dialog.querySelector("#lore-intro-entry-hint")!.textContent = "Read the opening story";
+    if (reducedMotion.matches) dialog.querySelector("#lore-intro-entry-hint")!.textContent = tr("Read the opening story", "Ler a história inicial");
     entry.hidden = false;
     start.addEventListener("click", begin, { once: true, signal });
     start.focus({ preventScroll: true });

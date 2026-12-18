@@ -1,3 +1,5 @@
+import { localizeDefenseCopy } from "../i18n/defense-tooltip.js";
+import { locale, tr } from "../i18n/runtime.js";
 import * as THREE from "three";
 import Stats from "stats.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -35,7 +37,7 @@ import {
   ARMORY_CARD_PERK,
   ARMORY_DISPLAY_NAME,
   ARMORY_ROLE_TAGS,
-} from "../game/defense-armory-meta.js";
+} from "../i18n/armory.js";
 import {
   buildDefenseUpgradeCompare,
   buildPlacedDefenseTooltipSpec,
@@ -331,7 +333,7 @@ const ORTHO_MAX_ZOOM = 20;
 const CITADEL_DEFEAT_APPROACH_SEC = 0.55;
 const CITADEL_DEFEAT_FRAME_WIDTH = 2.35;
 const CITADEL_DEFEAT_FRAME_HEIGHT = 2.65;
-const MATCH_STAT_FORMAT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const MATCH_STAT_FORMAT = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 
 /** NDC margin for map-fit probe (1 = use full view width/height). */
 const ORTHO_MAP_FIT_NDC_MARGIN = 0.9;
@@ -878,7 +880,7 @@ export class GameApp {
     if (!captureSize) {
       this.renderer.domElement.tabIndex = 0;
       this.renderer.domElement.setAttribute("role", "application");
-      this.renderer.domElement.setAttribute("aria-label", "Tactical board");
+      this.renderer.domElement.setAttribute("aria-label", tr("Tactical board", "Tabuleiro tático"));
       this.renderer.domElement.setAttribute("aria-describedby", "boardKeyboardHelp");
       this.spawnWavePreview = new SpawnWavePreview(this.mount, doc, this.session.waveDirector);
     }
@@ -1002,7 +1004,12 @@ export class GameApp {
     const spellTraining = this.session.tutorial && TUTORIAL_SPELLS[doc.id];
     if (spellTraining && !captureSize) {
       this.tutorialSpellLesson = new TutorialCombatLesson(
-        this.camera, this.mount, this.reduceMotion, "spell", () => this.supplyCardsUi?.startTutorialSpellGuide(), spellTraining.description,
+        this.camera, this.mount, this.reduceMotion, "spell", () => this.supplyCardsUi?.startTutorialSpellGuide(), tr(spellTraining.description, ({
+          tutorial_01_first_spark: "Congelamento detém inimigos e deixa gelo que reduz a velocidade. Continue para selecionar seu uso gratuito.",
+          tutorial_03_bubble_narrows: "Quebra de Armadura remove a armadura dos inimigos em uma área. Continue para selecionar seu uso gratuito.",
+          tutorial_05_tideheart_reach: "Reforço de Defesa melhora defesas em uma área. Continue para selecionar seu uso gratuito.",
+          tutorial_06_citadel_crossroads: "A Cidadela foi atingida. Reparo da Cidadela restaura sua vida. Continue para usar seu reparo gratuito.",
+        } as Record<string, string>)[doc.id] ?? spellTraining.description),
       );
     }
     const firstObjective = doc.tutorialObjectives?.[0];
@@ -2303,12 +2310,12 @@ export class GameApp {
     if (!pos) {
       this.hidePlacementPreview();
       const feedback: PlacementFeedback = rotating
-        ? { state: "blocked", text: "Rotate 90° to place Arc Spine." }
+        ? { state: "blocked", text: tr("Rotate 90° to place Arc Spine.", "Gire 90° para posicionar Arc Spine.") }
         : this.placementAiming
-          ? { state: "blocked", text: "No build tile under the pointer" }
+          ? { state: "blocked", text: tr("No build tile under the pointer", "Nenhuma casa de construção sob o cursor") }
           : shortfall > 0
-            ? { state: "blocked", text: `Need ${shortfall} more shells` }
-            : { state: "ready", text: "Hover or hold a tile to preview." };
+            ? { state: "blocked", text: tr(`Need ${shortfall} more shells`, `Faltam ${shortfall} conchas`) }
+            : { state: "ready", text: tr("Hover or hold a tile to preview.", "Passe o cursor ou pressione uma casa para visualizar.") };
       this.placementHud?.sync(type, cost, baseCost - cost, feedback, null, this.camera, creditReserve);
       return;
     }
@@ -2316,10 +2323,10 @@ export class GameApp {
     const block = this.session.getDefensePlacementBlockReason(type, pos);
     const budgetLocked = !block && this.session.isTutorialBuildBudgetLocked(type, pos);
     const allowed = !rotating && block === null && shortfall === 0 && !budgetLocked;
-    const feedback: PlacementFeedback = rotating ? { state: "blocked", text: "Rotate 90° to place Arc Spine." } : allowed
-      ? { state: "valid", text: "Valid placement" }
+    const feedback: PlacementFeedback = rotating ? { state: "blocked", text: tr("Rotate 90° to place Arc Spine.", "Gire 90° para posicionar Arc Spine.") } : allowed
+      ? { state: "valid", text: tr("Valid placement", "Posicionamento válido") }
       : { state: "blocked", text: block ? PLACEMENT_BLOCK_TEXT[block] : budgetLocked && reserve
-        ? `${reserve.shells} shells reserved for wave ${reserve.wave}.` : `Need ${shortfall} more shells` };
+        ? tr(`${reserve.shells} shells reserved for wave ${reserve.wave}.`, `${reserve.shells} conchas reservadas para a onda ${reserve.wave}.`) : tr(`Need ${shortfall} more shells`, `Faltam ${shortfall} conchas`) };
 
     this.applyPlacementPreviewVisuals(type, pos, block === null, block === null || block === "route", allowed);
     this.placementHud?.sync(type, cost, baseCost - cost, feedback,
@@ -2587,7 +2594,7 @@ export class GameApp {
     const tower = this.session.map.getDefenseAt(tile);
     if (this.supplyCardsUi?.areaCard) this.setSupplyAimCell(cell);
     else if (this.placementType !== null) this.setPlacementHoverCell(cell, true);
-    const status = `Tile ${cell.gx + 1}, ${cell.gz + 1}${tower ? ` · ${ARMORY_DISPLAY_NAME[tower.type]}, level ${tower.level}` : ""}`;
+    const status = tr(`Tile ${cell.gx + 1}, ${cell.gz + 1}${tower ? ` · ${ARMORY_DISPLAY_NAME[tower.type]}, level ${tower.level}` : ""}`, `Casa ${cell.gx + 1}, ${cell.gz + 1}${tower ? ` · ${ARMORY_DISPLAY_NAME[tower.type]}, nível ${tower.level}` : ""}`);
     if (this.keyboardStatus && this.keyboardStatus.textContent !== status) this.keyboardStatus.textContent = status;
 
     const view = this.renderer.domElement.getBoundingClientRect();
@@ -2854,15 +2861,15 @@ export class GameApp {
       let effect: [string, string];
       switch (type) {
         case "ink_veil":
-          effect = ["Leak reduction", `${Math.round((1 - INK_CITADEL_DAMAGE_MULT[1]) * 100)}%`];
+          effect = [tr("Leak reduction", "Redução de dano à Cidadela"), `${Math.round((1 - INK_CITADEL_DAMAGE_MULT[1]) * 100)}%`];
           break;
         case "vibration_zone":
-          effect = ["Slow", `${Math.round(VIBRATION_SLOW[1] * 100)}%`];
+          effect = [tr("Slow", "Lentidão"), `${Math.round(VIBRATION_SLOW[1] * 100)}%`];
           break;
         default:
-          effect = ["Base damage", String(primaryDamageFor(type, 1, this.session.bubbleAttackMode))];
+          effect = [tr("Base damage", "Dano base"), String(primaryDamageFor(type, 1, this.session.bubbleAttackMode))];
       }
-      for (const [label, value] of [effect, ["Range", `${range} tiles`]]) {
+      for (const [label, value] of [effect, [tr("Range", "Alcance"), tr(`${range} tiles`, `${range} casas`)]]) {
         stats.append(`${label}: ${value}. `);
       }
       const costWrap = document.createElement("span");
@@ -2881,7 +2888,7 @@ export class GameApp {
       shortfall.hidden = true;
       const costUnit = document.createElement("span");
       costUnit.className = "sr-only";
-      costUnit.textContent = " shells";
+      costUnit.textContent = tr(" shells", " conchas");
       costWrap.append(costIcon, costNum, costUnit, shortfall);
       textWrap.append(titleEl, perkEl, stats, costWrap);
       btn.append(thumb, textWrap);
@@ -3025,11 +3032,11 @@ export class GameApp {
 
     const spec = buildPlacedDefenseTooltipSpec(snap, this.session.bubbleAttackMode);
     const hasTargetPriority = usesTargetPriority(snap.type);
-    title.textContent = spec.title;
+    title.textContent = ARMORY_DISPLAY_NAME[snap.type];
     const variant = this.defenseObjects.get(snap.id)?.tower.userData.defenseVariant;
-    sub.textContent = typeof variant === "string" ? `Level ${spec.level} · ${variant}` : `Level ${spec.level}`;
+    sub.textContent = typeof variant === "string" ? tr(`Level ${spec.level} · ${variant}`, `Nível ${spec.level} · ${variant}`) : tr(`Level ${spec.level}`, `Nível ${spec.level}`);
     const pace = document.getElementById("defenseDetailPace");
-    if (pace) pace.textContent = `Simulation runs at ${Math.round(DEFENSE_FOCUS_TICK_SCALE * 100)}% of the selected speed while open.`;
+    if (pace) pace.textContent = tr(`Simulation runs at ${Math.round(DEFENSE_FOCUS_TICK_SCALE * 100)}% of the selected speed while open.`, `A simulação roda a ${Math.round(DEFENSE_FOCUS_TICK_SCALE * 100)}% da velocidade escolhida enquanto esta tela estiver aberta.`);
     mountDefenseInventoryThumb(iconHost, snap.type, 56);
 
     statsHost.replaceChildren();
@@ -3039,10 +3046,10 @@ export class GameApp {
       wrap.className = "defense-detail-drawer__stat-row";
       const k = document.createElement("span");
       k.className = "defense-detail-drawer__stat-k";
-      k.textContent = row.label;
+      k.textContent = localizeDefenseCopy(row.label);
       const v = document.createElement("span");
       v.className = "defense-detail-drawer__stat-v";
-      v.textContent = row.value;
+      v.textContent = localizeDefenseCopy(row.value);
       wrap.append(k, v);
       statsHost.append(wrap);
     }
@@ -3050,20 +3057,20 @@ export class GameApp {
     mechHost.replaceChildren();
     for (const line of spec.mechanics) {
       const li = document.createElement("li");
-      li.textContent = line;
+      li.textContent = localizeDefenseCopy(line);
       mechHost.append(li);
     }
 
     const tgt = spec.core.find((r) => r.label === "Targeting");
     if (btnTarget) {
       btnTarget.hidden = !hasTargetPriority;
-      btnTarget.textContent = `Targeting: ${tgt?.value ?? snap.targetMode}`;
+      btnTarget.textContent = tr(`Targeting: ${tgt?.value ?? snap.targetMode}`, `Alvo: ${localizeDefenseCopy(tgt?.value ?? snap.targetMode)}`);
       btnTarget.disabled = !playing;
     }
     const targetingOptions = document.getElementById("defenseDetailTargetingOptions");
     if (targetingOptions) {
       targetingOptions.hidden = !hasTargetPriority;
-      targetingOptions.textContent = `Cycle: ${TARGET_PRIORITY_OPTIONS}`;
+      targetingOptions.textContent = tr(`Cycle: ${TARGET_PRIORITY_OPTIONS}`, `Alternar: ${TARGET_PRIORITY_OPTIONS}`);
     }
 
     const makeShellIcon = (small?: boolean): HTMLSpanElement => {
@@ -3089,7 +3096,7 @@ export class GameApp {
       btnUp.classList.toggle("tutorial-upgrade-locked", upgradeLocked);
       btnUp.replaceChildren();
       if (upCost === null) {
-        btnUp.appendChild(document.createTextNode("Max level"));
+        btnUp.appendChild(document.createTextNode(tr("Max level", "Nível máximo")));
         btnUp.disabled = true;
         btnUp.removeAttribute("aria-describedby");
         hintEl.hidden = true;
@@ -3111,12 +3118,12 @@ export class GameApp {
         textWrap.className = "defense-detail-drawer__upgrade-btn-text";
         const titleEl = document.createElement("span");
         titleEl.className = "defense-detail-drawer__upgrade-btn-title";
-        titleEl.textContent = `Upgrade to L${nextLv}`;
+        titleEl.textContent = tr(`Upgrade to L${nextLv}`, `Melhorar para N${nextLv}`);
         const costRow = document.createElement("span");
         costRow.className = "defense-detail-drawer__upgrade-btn-cost";
         costRow.append(
           makeShellIcon(true),
-          document.createTextNode(`${upCost} shells`),
+          document.createTextNode(tr(`${upCost} shells`, `${upCost} conchas`)),
         );
         textWrap.append(titleEl, costRow);
         btnUp.append(icon, textWrap);
@@ -3125,15 +3132,15 @@ export class GameApp {
           if (upgradeLocked) {
             hintEl.hidden = false;
             hintEl.classList.remove("defense-detail-drawer__upgrade-hint--short");
-            hintEl.textContent = "Upgrade locked by tutorial objectives.";
+            hintEl.textContent = tr("Upgrade locked by tutorial objectives.", "Melhoria bloqueada pelos objetivos do tutorial.");
           } else if (upgradeBudgetLocked && reserve) {
             hintEl.hidden = false;
             hintEl.classList.remove("defense-detail-drawer__upgrade-hint--short");
-            hintEl.textContent = `${reserve.shells} shells reserved for tutorial wave ${reserve.wave}.`;
+            hintEl.textContent = tr(`${reserve.shells} shells reserved for tutorial wave ${reserve.wave}.`, `${reserve.shells} conchas reservadas para a onda ${reserve.wave} do tutorial.`);
           } else if (shells < upCost) {
             hintEl.hidden = false;
             hintEl.classList.add("defense-detail-drawer__upgrade-hint--short");
-            hintEl.textContent = `Need ${upCost - shells} more shells to upgrade.`;
+            hintEl.textContent = tr(`Need ${upCost - shells} more shells to upgrade.`, `Faltam ${upCost - shells} conchas para melhorar.`);
           } else {
             hintEl.hidden = false;
             hintEl.classList.remove(
@@ -3141,8 +3148,8 @@ export class GameApp {
             );
             const credit = (normalUpCost ?? upCost) - upCost;
             hintEl.textContent = credit > 0
-              ? `Tutorial covers ${credit} shells for this upgrade.${reserve?.shells ? ` ${reserve.shells} reserved for wave ${reserve.wave}.` : ""}`
-              : `You have ${shells} shells.`;
+              ? tr(`Tutorial covers ${credit} shells for this upgrade.${reserve?.shells ? ` ${reserve.shells} reserved for wave ${reserve.wave}.` : ""}`, `O tutorial cobre ${credit} conchas desta melhoria.${reserve?.shells ? ` ${reserve.shells} reservadas para a onda ${reserve.wave}.` : ""}`)
+              : tr(`You have ${shells} shells.`, `Você tem ${shells} conchas.`);
           }
         } else {
           hintEl.hidden = true;
@@ -3156,9 +3163,9 @@ export class GameApp {
           compareEl.hidden = false;
           const table = document.createElement("table");
           table.className = "defense-detail-drawer__compare-table";
-          table.createCaption().textContent = "Current and next level";
+          table.createCaption().textContent = tr("Current and next level", "Nível atual e próximo nível");
           const head = table.createTHead().insertRow();
-          for (const label of ["Stat", `L${snap.level}`, `L${nextLv}`]) {
+          for (const label of [tr("Stat", "Atributo"), `L${snap.level}`, `L${nextLv}`]) {
             const cell = document.createElement("th");
             cell.scope = "col";
             cell.textContent = label;
@@ -3170,10 +3177,10 @@ export class GameApp {
             row.classList.toggle("defense-detail-drawer__compare-row--changed", change.changed);
             const label = document.createElement("th");
             label.scope = "row";
-            label.textContent = change.label;
+            label.textContent = localizeDefenseCopy(change.label);
             row.append(label);
-            row.insertCell().textContent = change.before;
-            row.insertCell().textContent = change.after;
+            row.insertCell().textContent = localizeDefenseCopy(change.before);
+            row.insertCell().textContent = localizeDefenseCopy(change.after);
           }
           compareEl.append(table);
         }
@@ -3185,12 +3192,12 @@ export class GameApp {
       btnSal.replaceChildren();
       btnSal.append(
         makeShellIcon(),
-        document.createTextNode(`Selling (+${sal} shells)`),
+        document.createTextNode(tr(`Selling (+${sal} shells)`, `Venda (+${sal} conchas)`)),
       );
       btnSal.disabled = !playing;
       btnSal.setAttribute(
         "aria-label",
-        `Selling · +${sal} shells refund`,
+        tr(`Selling · +${sal} shells refund`, `Venda · reembolso de +${sal} conchas`),
       );
     }
   }
@@ -3210,7 +3217,7 @@ export class GameApp {
 
     if (bonuses.length === 0) {
       const empty = document.createElement("li");
-      empty.textContent = "Hit an enemy to track its bonus.";
+      empty.textContent = tr("Hit an enemy to track its bonus.", "Acerte um inimigo para acompanhar seu bônus.");
       list.appendChild(empty);
       return;
     }
@@ -3286,9 +3293,9 @@ export class GameApp {
   private showDefenseSaleRefund(dialog: HTMLDialogElement, snap: DefenseSnapshot): void {
     const refund = this.session.getDefenseSalvageValue(snap);
     dialog.dataset.refund = String(refund);
-    dialog.querySelector("#defenseSellTitle")!.textContent = `Sell ${ARMORY_DISPLAY_NAME[snap.type]} · L${snap.level}?`;
+    dialog.querySelector("#defenseSellTitle")!.textContent = tr(`Sell ${ARMORY_DISPLAY_NAME[snap.type]} · L${snap.level}?`, `Vender ${ARMORY_DISPLAY_NAME[snap.type]} · N${snap.level}?`);
     dialog.querySelector("#defenseSellConsequence")!.textContent =
-      `Removes this defense from the board and refunds ${refund} shells.`;
+      tr(`Removes this defense from the board and refunds ${refund} shells.`, `Remove esta defesa do tabuleiro e devolve ${refund} conchas.`);
   }
 
   private confirmDefenseSale(): void {
@@ -3898,7 +3905,7 @@ export class GameApp {
       const pressed = String(paused);
       if (pause.getAttribute("aria-pressed") !== pressed) {
         pause.setAttribute("aria-pressed", pressed);
-        pause.title = paused ? "Resume" : "Pause";
+        pause.title = paused ? tr("Resume", "Continuar") : tr("Pause", "Pausar");
       }
     }
   }
@@ -4096,9 +4103,9 @@ export class GameApp {
     }
 
     const hints: string[] = [];
-    if (coverage.getObjectByName("route-coverage-covered")) hints.push("Cyan marks the route in range.");
-    if (coverage.getObjectByName("route-coverage-blocked")) hints.push("Amber marks blind spots.");
-    if (hints.length && due.defense === "arc_spine") hints.push("Lightning can jump to nearby enemies.");
+    if (coverage.getObjectByName("route-coverage-covered")) hints.push(tr("Cyan marks the route in range.", "Ciano marca a rota ao alcance."));
+    if (coverage.getObjectByName("route-coverage-blocked")) hints.push(tr("Amber marks blind spots.", "Âmbar marca pontos cegos."));
+    if (hints.length && due.defense === "arc_spine") hints.push(tr("Lightning can jump to nearby enemies.", "Raios podem saltar para inimigos próximos."));
     this.tutorialUi?.setRangeHint(hints.join(" "));
   }
 
@@ -4132,23 +4139,23 @@ export class GameApp {
 
       let statusText: string;
       if (!playing) {
-        statusText = "Match ended";
+        statusText = tr("Match ended", "Partida encerrada");
       } else if (missionLocked) {
-        statusText = "Unavailable in this mission's armory";
+        statusText = tr("Unavailable in this mission's armory", "Indisponível no arsenal desta missão");
       } else if (tutorialLocked) {
-        statusText = "Unavailable for this tutorial objective";
+        statusText = tr("Unavailable for this tutorial objective", "Indisponível para este objetivo do tutorial");
       } else if (budgetLocked && reserve) {
-        statusText = `${reserve.shells} shells reserved for tutorial wave ${reserve.wave}`;
+        statusText = tr(`${reserve.shells} shells reserved for tutorial wave ${reserve.wave}`, `${reserve.shells} conchas reservadas para a onda ${reserve.wave} do tutorial`);
       } else if (optionalBudgetLocked && plannedBuildAvailable && reserve) {
-        statusText = `Place a planned defense; ${reserve.shells} shells reserved for wave ${reserve.wave}`;
+        statusText = tr(`Place a planned defense; ${reserve.shells} shells reserved for wave ${reserve.wave}`, `Construa uma defesa planejada; ${reserve.shells} conchas reservadas para a onda ${reserve.wave}`);
       } else if (credit > 0) {
-        statusText = `Tutorial covers ${credit} shells on the marked tile${reserve?.shells ? `; ${reserve.shells} reserved for wave ${reserve.wave}` : ""}`;
+        statusText = tr(`Tutorial covers ${credit} shells on the marked tile${reserve?.shells ? `; ${reserve.shells} reserved for wave ${reserve.wave}` : ""}`, `Tutorial cobre ${credit} conchas na casa marcada${reserve?.shells ? `; ${reserve.shells} reservadas para a onda ${reserve.wave}` : ""}`);
       } else if (!canAfford) {
-        statusText = `Need ${guidedCost - shells} more shells`;
+        statusText = tr(`Need ${guidedCost - shells} more shells`, `Faltam ${guidedCost - shells} conchas`);
       } else if (selected) {
-        statusText = buildTarget ? "Build on the marked tile" : `Click map to place (${cost} shells)`;
+        statusText = buildTarget ? tr("Build on the marked tile", "Construa na casa marcada") : tr(`Click map to place (${cost} shells)`, `Clique no mapa para construir (${cost} conchas)`);
       } else {
-        statusText = `Available · ${cost} shells`;
+        statusText = tr(`Available · ${cost} shells`, `Disponível · ${cost} conchas`);
       }
 
       const prettyName = ARMORY_DISPLAY_NAME[type];
@@ -4170,7 +4177,7 @@ export class GameApp {
       const costText = String(guidedCost);
       if (costLabel && costLabel.textContent !== costText) costLabel.textContent = costText;
       if (shortfall) {
-        const note = !playing ? "" : budgetLocked && reserve ? `Reserved for wave ${reserve.wave}` : locked ? "Locked" : !canAfford ? `+${guidedCost - shells} needed` : "";
+        const note = !playing ? "" : budgetLocked && reserve ? tr(`Reserved for wave ${reserve.wave}`, `Reservadas para a onda ${reserve.wave}`) : locked ? tr("Locked", "Bloqueado") : !canAfford ? tr(`+${guidedCost - shells} needed`, `Faltam ${guidedCost - shells}`) : "";
         if (shortfall.textContent !== note) shortfall.textContent = note;
         shortfall.hidden = !note;
       }
@@ -4560,7 +4567,7 @@ export class GameApp {
   private syncWaveCameraToggle(): void {
     if (!this.waveCameraToggle) return;
     const state = !this.waveCameraEnabled ? "off" : this.followingWaveCamera ? "on" : "paused";
-    const label = `Auto camera: ${state}`;
+    const label = tr(`Auto camera: ${state}`, `Câmera automática: ${state === "off" ? "desligada" : state === "on" ? "ligada" : "pausada"}`);
     this.waveCameraToggle.setAttribute("aria-pressed", String(this.waveCameraEnabled));
     this.waveCameraToggle.setAttribute("aria-label", label);
     this.waveCameraToggle.title = label;
@@ -5768,17 +5775,17 @@ export class GameApp {
       : outcome === "win" ? "victory"
       : this.session.getWaveFeedbackState();
     const statusCopy = {
-      all_complete: "Complete",
-      not_started: "Preparation",
-      preparation: "Preparation",
-      started: "Spawning",
-      passed: "Clearing",
-      victory: "Victory",
-      defeat: "Defeat",
+      all_complete: tr("Complete", "Concluída"),
+      not_started: tr("Preparation", "Preparação"),
+      preparation: tr("Preparation", "Preparação"),
+      started: tr("Spawning", "Surgindo"),
+      passed: tr("Clearing", "Limpando"),
+      victory: tr("Victory", "Vitória"),
+      defeat: tr("Defeat", "Derrota"),
     };
     host.dataset.waveState = feedback;
     const status = document.getElementById("waveProgressStatus");
-    const label = this.waveLaunch && outcome === "playing" ? "Releasing" : statusCopy[feedback];
+    const label = this.waveLaunch && outcome === "playing" ? tr("Releasing", "Liberando") : statusCopy[feedback];
     if (status && status.textContent !== label) status.textContent = label;
 
     const timer = document.getElementById("wavePrepTimer");
@@ -5790,7 +5797,7 @@ export class GameApp {
         const time = `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
         if (timer.textContent !== time) {
           timer.textContent = time;
-          timer.setAttribute("aria-label", `${seconds} seconds of preparation remaining`);
+          timer.setAttribute("aria-label", tr(`${seconds} seconds of preparation remaining`, `${seconds} segundos de preparação restantes`));
         }
       }
     }
@@ -5915,11 +5922,11 @@ export class GameApp {
     if (out !== "playing") this.simTimeScale = 1;
     this.syncHudSpeedControl();
     if (sendSub) {
-      const reason = out !== "playing" ? "Match ended."
-        : phase === "completed" ? "All waves complete."
-        : phase !== "prep" ? "Wave in progress. Available during next preparation."
-        : this.waveLaunch ? "Releasing wave."
-        : send?.classList.contains("tutorial-send-wave-target") ? "Start the next wave when your defenses are ready."
+      const reason = out !== "playing" ? tr("Match ended.", "Partida encerrada.")
+        : phase === "completed" ? tr("All waves complete.", "Todas as ondas concluídas.")
+        : phase !== "prep" ? tr("Wave in progress. Available during next preparation.", "Onda em andamento. Disponível na próxima preparação.")
+        : this.waveLaunch ? tr("Releasing wave.", "Liberando onda.")
+        : send?.classList.contains("tutorial-send-wave-target") ? tr("Start the next wave when your defenses are ready.", "Inicie a próxima onda quando suas defesas estiverem prontas.")
         : "";
       if (sendSub.textContent !== reason) sendSub.textContent = reason;
       if (send && send.title !== reason) send.title = reason;
@@ -5955,11 +5962,11 @@ export class GameApp {
 
     const won = out === "win";
     const tutorialComplete = won && this.victory?.tutorialComplete === true;
-    const heading = tutorialComplete ? "Tutorial complete" : won ? "Victory" :
-      tutorialFailed ? "Objectives incomplete" : "Defeat";
-    const subtitle = tutorialComplete ? "All campaign missions are unlocked." : tutorialFailed ?
-      "Complete the remaining tutorial objectives on your next attempt." :
-      won && nav.submitPlaytestVictory ? "Submit this victory to unlock saving and exporting in the Map Builder." : "";
+    const heading = tutorialComplete ? tr("Tutorial complete", "Tutorial concluído") : won ? tr("Victory", "Vitória") :
+      tutorialFailed ? tr("Objectives incomplete", "Objetivos incompletos") : tr("Defeat", "Derrota");
+    const subtitle = tutorialComplete ? tr("All campaign missions are unlocked.", "Todas as missões da campanha foram desbloqueadas.") : tutorialFailed ?
+      tr("Complete the remaining tutorial objectives on your next attempt.", "Conclua os objetivos restantes do tutorial na próxima tentativa.") :
+      won && nav.submitPlaytestVictory ? tr("Submit this victory to unlock saving and exporting in the Map Builder.", "Envie esta vitória para desbloquear salvamento e exportação no editor de mapas.") : "";
     dialog.dataset.outcome = out;
     dialog.querySelector("#overlayTitle")!.textContent = heading;
     dialog.querySelector("#overlayMission")!.textContent = this.doc.name;
@@ -5979,18 +5986,18 @@ export class GameApp {
     const reward = this.victory?.reward;
     savings.hidden = !reward;
     if (reward) {
-      savings.textContent = "Saving shells…";
+      savings.textContent = tr("Saving shells…", "Guardando conchas…");
       void reward.then((result) => {
         if (this.abortController.signal.aborted) return;
         if (!result) {
-          savings.textContent = "Shells could not be saved.";
+          savings.textContent = tr("Shells could not be saved.", "Não foi possível guardar as conchas.");
           return;
         }
         const balance = MATCH_STAT_FORMAT.format(result.balance);
         const record = MATCH_STAT_FORMAT.format(result.best);
         const banked = MATCH_STAT_FORMAT.format(result.banked);
-        savings.textContent = result.banked > 0 ? `+${banked} shells saved · Total saved ${balance}` :
-          `Map record ${record} shells · Total saved ${balance}`;
+        savings.textContent = result.banked > 0 ? tr(`+${banked} shells saved · Total saved ${balance}`, `+${banked} conchas guardadas · Total ${balance}`) :
+          tr(`Map record ${record} shells · Total saved ${balance}`, `Recorde do mapa ${record} conchas · Total ${balance}`);
       });
     }
     const stats = session.getMatchStats();
@@ -6009,9 +6016,9 @@ export class GameApp {
     menu.hidden = tutorialComplete;
     builder.hidden = !nav.returnToMapBuilder;
     builder.querySelector(".overlay-btn__label")!.textContent =
-      won && nav.submitPlaytestVictory ? "Submit victory" : "Back to Map Builder";
-    retry.querySelector(".overlay-btn__label")!.textContent = won ? "Replay mission" : "Retry mission";
-    menu.querySelector(".overlay-btn__label")!.textContent = nav.returnToDescent ? "Return to the descent" : "Main menu";
+      won && nav.submitPlaytestVictory ? tr("Submit victory", "Enviar vitória") : tr("Back to Map Builder", "Voltar ao editor de mapas");
+    retry.querySelector(".overlay-btn__label")!.textContent = won ? tr("Replay mission", "Jogar missão novamente") : tr("Retry mission", "Repetir missão");
+    menu.querySelector(".overlay-btn__label")!.textContent = nav.returnToDescent ? tr("Return to the descent", "Voltar à descida") : tr("Main menu", "Menu principal");
     const primary = tutorialComplete ? campaign : !next.hidden ? next :
       won ? (builder.hidden ? menu : builder) : retry;
     const actions = [campaign, next, retry, menu, builder];

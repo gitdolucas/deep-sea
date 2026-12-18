@@ -1,3 +1,4 @@
+import { locale, tr } from "../i18n/runtime.js";
 import { ENEMY_BASE_SPEED_TILES_PER_SEC, ENEMY_ENTRANCE_SECONDS } from "../game/enemy-stats.js";
 import { ENEMY_VARIANT_KEYS, ENEMY_VARIANTS, enemySpawnStats } from "../game/enemy-variants.js";
 import type { PreviewEnemyType } from "./preview-enemies.js";
@@ -9,13 +10,13 @@ const media = import.meta.glob<string>("../../docs/enemies/media/{stoneclaw,razo
 });
 
 const clips = {
-  idle: "Idle",
-  walk: "Walk",
-  swim: "Swim",
-  float: "Float",
-  spawn: "Spawn",
-  enraged: "Enraged",
-  death: "Defeat",
+  idle: tr("Idle", "Parado"),
+  walk: tr("Walk", "Andar"),
+  swim: tr("Swim", "Nadar"),
+  float: tr("Float", "Flutuar"),
+  spawn: tr("Spawn", "Surgir"),
+  enraged: tr("Enraged", "Enfurecido"),
+  death: tr("Defeat", "Derrota"),
 } as const;
 type Clip = keyof typeof clips;
 
@@ -24,7 +25,7 @@ const durations: Record<PreviewEnemyType, Partial<Record<Exclude<Clip, "spawn">,
   razoreel: { idle: 2.5, swim: 1.25, float: 2, enraged: 0.833, death: 1.25 },
   abyssal_colossus: { idle: 2.5, walk: 1.5, float: 2.5, enraged: 1, death: 2 },
 };
-const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
 
 function asset(type: PreviewEnemyType, file: string): string | undefined {
   return media[`../../docs/enemies/media/${type.replaceAll("_", "-")}/${file}`];
@@ -43,9 +44,9 @@ function section(title: string): HTMLElement {
 function variantTable(type: PreviewEnemyType): HTMLTableElement {
   const table = document.createElement("table");
   table.className = "detail__tiers enemy-dossier__variants";
-  table.createCaption().textContent = "Stats with 1× wave multipliers.";
+  table.createCaption().textContent = tr("Stats with 1× wave multipliers.", "Estatísticas com multiplicadores de onda de 1×.");
   const header = table.createTHead().insertRow();
-  for (const title of ["Variant", "Health", "Armor", "Tiles/s", "Scale"]) {
+  for (const title of [tr("Variant", "Variante"), tr("Health", "Vida"), tr("Armor", "Armadura"), tr("Tiles/s", "Casas/s"), tr("Scale", "Escala")]) {
     const cell = document.createElement("th");
     cell.scope = "col";
     cell.textContent = title;
@@ -78,13 +79,13 @@ function variantTable(type: PreviewEnemyType): HTMLTableElement {
 }
 
 function armorSection(type: PreviewEnemyType): HTMLElement {
-  const root = section("Armor");
+  const root = section(tr("Armor", "Armadura"));
   const text = document.createElement("p");
-  text.textContent = "Armor absorbs damage before health. The hit that breaks the armor deals any leftover damage to the enemy and enrages it.";
+  text.textContent = tr("Armor absorbs damage before health. The hit that breaks the armor deals any leftover damage to the enemy and enrages it.", "A armadura absorve dano antes da vida. O golpe que quebra a armadura aplica o dano restante ao inimigo e o enfurece.");
   root.append(text);
   const gallery = document.createElement("div");
   gallery.className = "enemy-dossier__armor";
-  for (const [file, label] of [["unarmored.webp", "Unarmored"], ["armored.webp", "Armored"]]) {
+  for (const [file, label] of [["unarmored.webp", tr("Unarmored", "Sem armadura")], ["armored.webp", tr("Armored", "Blindado")]]) {
     const url = asset(type, file);
     if (!url) continue;
     const figure = document.createElement("figure");
@@ -102,11 +103,11 @@ function armorSection(type: PreviewEnemyType): HTMLElement {
 }
 
 function animationSection(type: PreviewEnemyType, poster: string): HTMLElement {
-  const root = section("Animations");
+  const root = section(tr("Animations", "Animações"));
   const controls = document.createElement("div");
   controls.className = "enemy-dossier__controls";
   const select = document.createElement("select");
-  select.setAttribute("aria-label", "Enemy animation");
+  select.setAttribute("aria-label", tr("Enemy animation", "Animação do inimigo"));
   for (const [clip, label] of Object.entries(clips)) {
     if (asset(type, `${clip}.gif`)) select.add(new Option(label, clip));
   }
@@ -127,8 +128,8 @@ function animationSection(type: PreviewEnemyType, poster: string): HTMLElement {
     const duration = clip === "spawn" ? ENEMY_ENTRANCE_SECONDS[type] : durations[type][clip];
     const url = playing ? asset(type, `${clip}.gif`) : undefined;
     image.src = url ?? asset(type, "unarmored.webp") ?? poster;
-    image.alt = url ? `${ENEMY_VARIANTS[type].standard.name} — ${clips[clip]}` : "Static enemy image";
-    toggle.textContent = playing ? "Pause GIF" : "Play GIF";
+    image.alt = url ? `${ENEMY_VARIANTS[type].standard.name} — ${clips[clip]}` : tr("Static enemy image", "Imagem estática do inimigo");
+    toggle.textContent = playing ? tr("Pause GIF", "Pausar GIF") : tr("Play GIF", "Reproduzir GIF");
     caption.textContent = duration === undefined ? clips[clip] : `${clips[clip]} · ${number.format(duration)} s`;
   }
 
@@ -144,7 +145,7 @@ function animationSection(type: PreviewEnemyType, poster: string): HTMLElement {
 }
 
 export function enemyDossier(type: PreviewEnemyType, poster: string): HTMLElement[] {
-  const variants = section("Variants");
+  const variants = section(tr("Variants", "Variantes"));
   variants.append(variantTable(type));
   return [variants, armorSection(type), animationSection(type, poster)];
 }

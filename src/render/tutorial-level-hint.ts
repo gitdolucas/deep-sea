@@ -1,3 +1,4 @@
+import { tr } from "../i18n/runtime.js";
 import { Vector3, type Camera } from "three";
 import "./tutorial-level-hint.css";
 
@@ -20,13 +21,13 @@ export class TutorialLevelHint {
     this.card.hidden = true;
     const title = document.createElement("strong");
     title.id = "tutorialLevelHintTitle";
-    title.textContent = "Defense level";
+    title.textContent = tr("Defense level", "Nível da defesa");
     const description = document.createElement("p");
     description.id = "tutorialLevelHintDescription";
-    description.textContent = "Two lights mean level 2. Check this marker to see a defense's level.";
+    description.textContent = tr("Two lights mean level 2. Check this marker to see a defense's level.", "Duas luzes indicam nível 2. Confira este marcador para ver o nível da defesa.");
     const dismiss = document.createElement("button");
     dismiss.type = "button";
-    dismiss.textContent = "Got it";
+    dismiss.textContent = tr("Got it", "Entendi");
     dismiss.addEventListener("click", () => { this.close(); onDismiss(); });
     this.card.append(title, description, dismiss);
     host.append(this.ring, this.card);

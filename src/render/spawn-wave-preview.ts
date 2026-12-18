@@ -1,3 +1,4 @@
+import { tr } from "../i18n/runtime.js";
 import { Vector3, type Camera } from "three";
 import { countEnemyVariants, type EnemyVariantCount } from "../game/enemy-variant-counts.js";
 import type { MapDocument, WaveDefinition } from "../game/map-types.js";
@@ -78,7 +79,7 @@ function buildRoster(variants: EnemyVariantCount[], label: string, detailed = fa
     const row = element("li", "spawn-wave-chip__row");
     const portrait = element("img", "spawn-wave-chip__portrait");
     const name = setEnemyPortrait(portrait, type, armored, variant);
-    const enemy = armored ? `Armored ${name}` : name;
+    const enemy = armored ? tr(`Armored ${name}`, `${name} blindado`) : name;
     portrait.alt = detailed ? "" : enemy;
     portrait.decoding = "async";
     row.title = enemy;
@@ -98,7 +99,7 @@ function buildRoster(variants: EnemyVariantCount[], label: string, detailed = fa
 export class SpawnWavePreview {
   private readonly layer = element("div", "spawn-wave-preview");
   private readonly manifest = element("aside", "spawn-wave-manifest");
-  private readonly more = element("button", "spawn-wave-manifest__trigger", "Next wave");
+  private readonly more = element("button", "spawn-wave-manifest__trigger", tr("Next wave", "Próxima onda"));
   private readonly panel = element("section", "spawn-wave-manifest__panel");
   private readonly list = element("div", "spawn-wave-manifest__list");
   private readonly close = element("button", "spawn-wave-manifest__close", "×");
@@ -129,12 +130,12 @@ export class SpawnWavePreview {
     });
     this.panel.id = "spawnWaveDetails";
     this.panel.hidden = true;
-    this.panel.setAttribute("aria-label", "Next wave details");
+    this.panel.setAttribute("aria-label", tr("Next wave details", "Detalhes da próxima onda"));
     this.close.type = "button";
-    this.close.setAttribute("aria-label", "Close wave forecast");
+    this.close.setAttribute("aria-label", tr("Close wave forecast", "Fechar previsão da onda"));
     this.close.addEventListener("click", () => this.closeDetails(true));
     const heading = element("div", "spawn-wave-manifest__heading");
-    heading.append(element("h2", "spawn-wave-manifest__title", "Next wave"), this.close);
+    heading.append(element("h2", "spawn-wave-manifest__title", tr("Next wave", "Próxima onda")), this.close);
     this.panel.append(heading, this.list);
     this.manifest.append(this.more, this.panel);
     (this.hud?.querySelector("#hudMissionRail") ?? host).append(this.manifest);
@@ -200,8 +201,8 @@ export class SpawnWavePreview {
     for (const forecast of forecasts) this.showForecast(forecast, wave.prepTime);
     this.manifest.hidden = unplaced === 0 && this.panel.hidden;
     const label = unplaced > 0
-      ? `Next wave details, ${unplaced} ${unplaced === 1 ? "portal" : "portals"} without a map preview`
-      : "Next wave details";
+      ? tr(`Next wave details, ${unplaced} ${unplaced === 1 ? "portal" : "portals"} without a map preview`, `Detalhes da próxima onda, ${unplaced} ${unplaced === 1 ? "portal sem prévia" : "portais sem prévia"} no mapa`)
+      : tr("Next wave details", "Detalhes da próxima onda");
     if (this.more.getAttribute("aria-label") !== label) this.more.setAttribute("aria-label", label);
     const focus = this.focusAfterLayout;
     this.focusAfterLayout = undefined;
@@ -257,7 +258,7 @@ export class SpawnWavePreview {
     this.doc.spawnPoints.forEach(({ id, position }, index) => {
       const groups = wave.groups.filter((group) => group.spawnId === id);
       if (!groups.length) return;
-      const label = `Spawn ${index + 1}`;
+      const label = tr(`Spawn ${index + 1}`, `Origem ${index + 1}`);
       const marker = index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
       const variants = countEnemyVariants(groups);
       const card = element("article", "spawn-wave-chip");
@@ -265,7 +266,7 @@ export class SpawnWavePreview {
       card.style.setProperty("--spawn-columns", String(Math.min(3, Math.ceil(variants.length / 3))));
       const open = element("button", "spawn-wave-chip__open");
       open.type = "button";
-      open.setAttribute("aria-label", `Inspect next wave at spawn ${index + 1}, portal ${marker}`);
+      open.setAttribute("aria-label", tr(`Inspect next wave at spawn ${index + 1}, portal ${marker}`, `Inspecionar próxima onda na origem ${index + 1}, portal ${marker}`));
       open.setAttribute("aria-controls", this.panel.id);
       open.setAttribute("aria-expanded", "false");
       open.append(element("span", "spawn-wave-chip__spawn", marker));
@@ -293,7 +294,7 @@ export class SpawnWavePreview {
       progress.classList.add("spawn-wave-chip__progress");
       progress.setAttribute("pathLength", "1");
       outline.append(defs, frame, progress);
-      card.append(outline, open, buildRoster(variants, `Next wave at spawn ${index + 1}`));
+      card.append(outline, open, buildRoster(variants, tr(`Next wave at spawn ${index + 1}`, `Próxima onda na origem ${index + 1}`)));
 
       const details = element("section", "spawn-wave-manifest__spawn");
       details.dataset.spawnId = id;
