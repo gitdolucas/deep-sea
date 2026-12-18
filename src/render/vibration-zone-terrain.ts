@@ -1,14 +1,14 @@
 import * as THREE from "three";
-import { regionHeightAt, terrainGroundBarrier, terrainRegionAt, type GroundBarrier } from "../game/map-terrain.js";
+import { regionHeightAt, terrainRegionAt, type GroundBarrier } from "../game/map-terrain.js";
 import type { TerrainRegion } from "../game/map-types.js";
 import type { GridPos } from "../game/types.js";
+import { vibrationTerrainHeightRange, vibrationTerrainInRange } from "../game/vibration-pulses.js";
 import { MAP_TILE_SURFACE_Y } from "./board.js";
 import { VIBRATION_RIPPLE, VIBRATION_TILE_SHAKE } from "./constants.js";
 
 const WAVE_LIFT = MAP_TILE_SURFACE_Y + VIBRATION_TILE_SHAKE.amplitude + VIBRATION_RIPPLE.floorClearance;
 const RAYS = 64;
 const TAU = 2 * Math.PI;
-const CORNER_EPSILON = 1e-5;
 const MAX_CHIPS = 256;
 
 export interface WaveWallHit {
@@ -33,58 +33,106 @@ function clipPolygon(polygon: readonly GridPos[], axis: 0 | 1, edge: number, sig
   return clipped;
 }
 
-/** Bake a visible fan, clipped to each tile so every triangle lies on one surface plane. */
-export function buildVibrationWaveSurface(
-  terrain: readonly TerrainRegion[], from: GridPos, radius: number,
-): { geometry: THREE.BufferGeometry; wallHits: WaveWallHit[] } {
-  const [x, z] = from;
-  const angles = Array.from({ length: RAYS }, (_, i) => i * TAU / RAYS);
-  // Sample both sides of grid corners, where the first visible wall can change abruptly.
-  for (let cx = Math.ceil(x - radius - 0.5) + 0.5; cx <= x + radius; cx++) {
-    for (let cz = Math.ceil(z - radius - 0.5) + 0.5; cz <= z + radius; cz++) {
-      if (Math.hypot(cx - x, cz - z) > radius) continue;
-      const angle = Math.atan2(cz - z, cx - x);
-      angles.push((angle - CORNER_EPSILON + TAU) % TAU, (angle + CORNER_EPSILON + TAU) % TAU);
+/** Clip a sloped tile to the same floor band used for combat contacts. */
+function clipHeight(polygon: readonly GridPos[], region: TerrainRegion, height: number, sign: number): GridPos[] {
+  const clipped: GridPos[] = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i]!;
+    const b = polygon[(i + 1) % polygon.length]!;
+    const ah = regionHeightAt(region, ...a) - height;
+    const bh = regionHeightAt(region, ...b) - height;
+    const aInside = sign * ah >= 0;
+    const bInside = sign * bh >= 0;
+    if (aInside) clipped.push(a);
+    if (aInside !== bInside) {
+      const t = ah / (ah - bh);
+      clipped.push([THREE.MathUtils.lerp(a[0], b[0], t), THREE.MathUtils.lerp(a[1], b[1], t)]);
     }
   }
-  angles.sort((a, b) => a - b);
-  const hitsByFace = new Map<string, WaveWallHit>();
-  const contour = angles.map((angle): GridPos => {
-    const edge: GridPos = [x + Math.cos(angle) * radius, z + Math.sin(angle) * radius];
-    const barrier = terrainGroundBarrier(terrain, from, edge);
-    if (!barrier) return edge;
+  return clipped;
+}
 
-    const [bx, bz] = barrier.position;
-    const [nx, nz] = barrier.outward;
-    const face = nx
-      ? `${Math.round(bx + 0.5)},${Math.floor(bz + 0.5)},${nx},0`
-      : `${Math.floor(bx + 0.5)},${Math.round(bz + 0.5)},0,${nz}`;
-    const distance = radius * barrier.fraction;
-    const existing = hitsByFace.get(face);
-    if (!existing || distance < existing.distance) hitsByFace.set(face, { barrier, angle, distance });
-    return barrier.position;
+/** Ground coverage and wall faces share the engine's floor reach. */
+export function buildVibrationWaveSurface(
+  terrain: readonly TerrainRegion[], from: GridPos, radius: number, includeWalls = true,
+): { geometry: THREE.BufferGeometry; wallHits: WaveWallHit[] } {
+  const [x, z] = from;
+  const [minHeight, maxHeight] = vibrationTerrainHeightRange(terrain, from);
+  const disk: GridPos[] = Array.from({ length: RAYS }, (_, i) => {
+    const angle = i * TAU / RAYS;
+    return [x + Math.cos(angle) * radius, z + Math.sin(angle) * radius];
   });
-
+  const minX = Math.floor(x - radius + 0.5);
+  const maxX = Math.floor(x + radius + 0.5);
+  const minZ = Math.floor(z - radius + 0.5);
+  const maxZ = Math.floor(z + radius + 0.5);
   const vertices: number[] = [];
-  for (let i = 0; i < contour.length; i++) {
-    const a = contour[i]!;
-    const b = contour[(i + 1) % contour.length]!;
-    const minX = Math.floor(Math.min(x, a[0], b[0]) + 0.5);
-    const maxX = Math.floor(Math.max(x, a[0], b[0]) + 0.5);
-    const minZ = Math.floor(Math.min(z, a[1], b[1]) + 0.5);
-    const maxZ = Math.floor(Math.max(z, a[1], b[1]) + 0.5);
-    for (let tx = minX; tx <= maxX; tx++) {
-      for (let tz = minZ; tz <= maxZ; tz++) {
-        let polygon = clipPolygon([from, a, b], 0, tx - 0.5, 1);
-        polygon = clipPolygon(polygon, 0, tx + 0.5, -1);
-        polygon = clipPolygon(polygon, 1, tz - 0.5, 1);
-        polygon = clipPolygon(polygon, 1, tz + 0.5, -1);
-        if (polygon.length < 3) continue;
-        const region = terrainRegionAt(terrain, [tx, tz]);
-        for (let j = 1; j < polygon.length - 1; j++) {
-          for (const [px, pz] of [polygon[0]!, polygon[j]!, polygon[j + 1]!]) {
-            const height = region ? regionHeightAt(region, px, pz) : 0;
-            vertices.push(px - x, height + WAVE_LIFT, pz - z);
+  const wallHits: WaveWallHit[] = [];
+  for (let tx = minX; tx <= maxX; tx++) {
+    for (let tz = minZ; tz <= maxZ; tz++) {
+      const tile: GridPos = [tx, tz];
+      const region = terrainRegionAt(terrain, tile);
+      let polygon = clipPolygon(disk, 0, tx - 0.5, 1);
+      polygon = clipPolygon(polygon, 0, tx + 0.5, -1);
+      polygon = clipPolygon(polygon, 1, tz - 0.5, 1);
+      polygon = clipPolygon(polygon, 1, tz + 0.5, -1);
+      if (region?.slope) {
+        polygon = clipHeight(polygon, region, minHeight, 1);
+        polygon = clipHeight(polygon, region, maxHeight, -1);
+      } else if (!vibrationTerrainInRange(terrain, from, tile)) {
+        continue;
+      }
+      for (let j = 1; j < polygon.length - 1; j++) {
+        for (const [px, pz] of [polygon[0]!, polygon[j]!, polygon[j + 1]!]) {
+          const height = region ? regionHeightAt(region, px, pz) : 0;
+          vertices.push(px - x, height + WAVE_LIFT, pz - z);
+        }
+      }
+    }
+  }
+
+  if (includeWalls) {
+    // Sample each exposed edge once, retaining particles and the ring on both sides of a cliff.
+    for (let tx = minX - 1; tx <= maxX; tx++) {
+      for (let tz = minZ - 1; tz <= maxZ; tz++) {
+        for (const [dx, dz] of [[1, 0], [0, 1]] as const) {
+          const a: GridPos = [tx, tz];
+          const b: GridPos = [tx + dx, tz + dz];
+          if (!vibrationTerrainInRange(terrain, from, a) && !vibrationTerrainInRange(terrain, from, b)) continue;
+          const regionA = terrainRegionAt(terrain, a);
+          const regionB = terrainRegionAt(terrain, b);
+          if (regionA === regionB) continue;
+          const center: GridPos = [tx + dx / 2, tz + dz / 2];
+          const along = THREE.MathUtils.clamp((x - center[0]) * dz + (z - center[1]) * dx, -0.5, 0.5);
+          const nearest: GridPos = [center[0] + dz * along, center[1] + dx * along];
+          const distance = Math.hypot(nearest[0] - x, nearest[1] - z);
+          if (distance > radius) continue;
+          const heightA = (t: number) => regionA ? regionHeightAt(regionA, center[0] + dz * t, center[1] + dx * t) : 0;
+          const heightB = (t: number) => regionB ? regionHeightAt(regionB, center[0] + dz * t, center[1] + dx * t) : 0;
+          const rise0 = heightA(-0.5) - heightB(-0.5);
+          const rise1 = heightA(0.5) - heightB(0.5);
+          if (Math.abs(rise0) < 1e-7 && Math.abs(rise1) < 1e-7) continue;
+          const cuts = rise0 * rise1 < 0 ? [-0.5, -0.5 + rise0 / (rise0 - rise1), 0.5] : [-0.5, 0.5];
+          for (let i = 1; i < cuts.length; i++) {
+            const start = cuts[i - 1]!;
+            const end = cuts[i]!;
+            const middle = (start + end) / 2;
+            const direction = heightA(middle) > heightB(middle) ? 1 : -1;
+            const outward: GridPos = [dx * direction, dz * direction];
+            const vertex = (t: number, top: boolean): number[] => {
+              const y = top ? Math.max(heightA(t), heightB(t)) + WAVE_LIFT : Math.min(heightA(t), heightB(t)) + MAP_TILE_SURFACE_Y;
+              return [center[0] + dz * t - x + outward[0] * 0.035, y, center[1] + dx * t - z + outward[1] * 0.035];
+            };
+            const lowA = vertex(start, false), lowB = vertex(end, false);
+            const highA = vertex(start, true), highB = vertex(end, true);
+            vertices.push(...lowA, ...highA, ...highB, ...lowA, ...highB, ...lowB);
+            const t = THREE.MathUtils.clamp(along, start, end);
+            const position: GridPos = [center[0] + dz * t, center[1] + dx * t];
+            const wallDistance = Math.hypot(position[0] - x, position[1] - z);
+            if (wallDistance <= radius) wallHits.push({
+              barrier: { position, fraction: wallDistance / radius, lowHeight: Math.min(heightA(t), heightB(t)), highHeight: Math.max(heightA(t), heightB(t)), outward },
+              angle: Math.atan2(position[1] - z, position[0] - x), distance: wallDistance,
+            });
           }
         }
       }
@@ -92,7 +140,7 @@ export function buildVibrationWaveSurface(
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-  return { geometry, wallHits: [...hitsByFace.values()] };
+  return { geometry, wallHits };
 }
 
 interface RockChip {

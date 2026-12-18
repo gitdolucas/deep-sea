@@ -1,7 +1,8 @@
 import { attackRangeTiles, auraRadiusTiles } from "./combat-balance.js";
-import { terrainBlocksSegment, terrainGroundBarrier, terrainHeightAt } from "./map-terrain.js";
+import { terrainBlocksSegment, terrainHeightAt } from "./map-terrain.js";
 import type { TerrainRegion } from "./map-types.js";
 import { tileDistanceSq } from "./spatial.js";
+import { vibrationTerrainInRange } from "./vibration-pulses.js";
 import type { DefenseLevel, DefenseTypeKey, GridPos } from "./types.js";
 
 export const SIGHT_HEIGHT = 0.6;
@@ -38,7 +39,7 @@ export function defenseCoverageAt(
   terrain?: readonly TerrainRegion[],
 ): DefenseCoverage {
   if (tileDistanceSq(from, to) > radius * radius) return "out-of-range";
-  if (type === "vibration_zone" && terrainGroundBarrier(terrain, from, to)) return "blocked";
+  if (type === "vibration_zone" && !vibrationTerrainInRange(terrain, from, to)) return "blocked";
   if (usesTerrainLineOfSight(type) && terrainBlocksSight(terrain, from, to)) return "blocked";
   return "covered";
 }
