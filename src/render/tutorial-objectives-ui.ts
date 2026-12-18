@@ -22,6 +22,7 @@ type GuideState = {
   placingOther: boolean;
   armoryExpanded: boolean;
   selected: boolean;
+  upgradeMarker: HTMLElement | null;
   coveredShells: number;
 };
 
@@ -44,7 +45,7 @@ export class TutorialObjectivesUi {
   private readonly callout = document.createElement("div");
   private calloutTarget: HTMLElement | null = null;
   private calloutIsUpgrade = false;
-  private upgradeCalloutSuppressed = false;
+  private guideSuppressed = false;
   private calloutKey: string | undefined;
   private shownKey: string | undefined;
   private shownObjective: TutorialObjective | undefined;
@@ -157,16 +158,16 @@ export class TutorialObjectivesUi {
     this.calloutTarget = !visible || !objective || !state?.due || state.rotationRequired ? null
       : state.hasTower ? state.selected
         ? [...document.querySelectorAll<HTMLElement>(".tutorial-upgrade-target")].find((el) => el.getClientRects().length > 0) ?? null
-        : this.marker
+        : state.upgradeMarker ?? this.marker
       : state.placing ? null
       : state.placingOther ? document.getElementById("invCancel")
       : state.armoryExpanded ? this.armoryTarget : document.getElementById("btnDefensesToggle");
     this.positionCallout();
   }
 
-  setUpgradeCalloutSuppressed(suppressed: boolean): void {
-    if (this.upgradeCalloutSuppressed === suppressed) return;
-    this.upgradeCalloutSuppressed = suppressed;
+  setGuideSuppressed(suppressed: boolean): void {
+    if (this.guideSuppressed === suppressed) return;
+    this.guideSuppressed = suppressed;
     this.positionCallout();
   }
 
@@ -208,7 +209,7 @@ export class TutorialObjectivesUi {
 
   private positionCallout(): void {
     const target = this.calloutTarget;
-    if ((this.upgradeCalloutSuppressed && this.calloutIsUpgrade) || !target || target.hidden || !target.getClientRects().length) {
+    if (this.guideSuppressed || !target || target.hidden || !target.getClientRects().length) {
       this.callout.hidden = true;
       this.hint.hidden = !this.hint.textContent;
       this.hint.classList.remove("sr-only");

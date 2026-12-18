@@ -149,7 +149,7 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(objectives).toContainText("1 / 2");
   await expect(speed).toHaveValue("0.15");
   await expect(callout).toContainText("Select the marked defense to upgrade it");
-  await page.getByRole("button", { name: "Select marked Arc Spine" }).click();
+  await page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target").click();
   await expect(callout).toContainText("Upgrade Arc Spine to level 2.");
   const upgrade = page.locator(".tutorial-upgrade-target").filter({ visible: true });
   const upgradeArrowOffset = async () => {
@@ -192,14 +192,29 @@ test("previously shown upgrade guidance keeps its highlight and arrow without te
   await expect(callout).toBeVisible();
   await expect(callout).toHaveClass(/tutorial-guide-callout--arrow-only/);
   await expect(callout).toHaveCSS("font-size", "0px");
+  const green = page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target");
+  await expect(green).toBeVisible();
+  await expect(page.locator("#tutorialTarget")).toBeHidden();
+  await expect(green.locator(".defense-upgrade-marker__glyph")).toHaveCSS("outline-color", "rgb(255, 228, 150)");
+  const arrowOffset = async () => {
+    const box = (await callout.boundingBox())!;
+    const target = (await green.boundingBox())!;
+    const arrowX = await callout.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--tutorial-arrow-x")));
+    return Math.abs(box.x + arrowX - (target.x + target.width / 2));
+  };
+  await expect.poll(arrowOffset).toBeLessThan(2);
+  await expect.poll(() => callout.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(() => callout.evaluate((el) => getComputedStyle(el, "::after").animationName)).toMatch(/^tutorial-arrow-(up|down)$/);
   await expect.poll(() => callout.evaluate((el) => getComputedStyle(el, "::after").backgroundColor))
     .toBe("rgb(255, 228, 150)");
-  await page.getByRole("button", { name: "Select marked Arc Spine" }).click();
+  await page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target").click();
   await expect(page.locator(".tutorial-upgrade-target").filter({ visible: true })).toBeVisible();
   await expect(callout).toHaveClass(/tutorial-guide-callout--arrow-only/);
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
   await expect(page.locator("#sendWave")).toHaveClass(/tutorial-send-wave-seen/);
   await expect(page.locator(".tutorial-send-wave-hint")).toBeHidden();
+  await expect.poll(() => page.locator("#sendWave").evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("tutorial-arrow-up");
   await page.getByRole("button", { name: "HUD settings" }).click();
   await page.getByRole("button", { name: "Review tutorial tips" }).click();
   await expect(page.locator("#hudTutorialTipsResetStatus")).toContainText("Tips restored");
@@ -243,7 +258,7 @@ test("a shell shortfall keeps the guided build and upgrade available", async ({ 
   await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
   await expect(page.locator("#statShells")).toHaveText("0");
   await expect(objectives).toContainText("Tutorial covers 50 shells");
-  await page.getByRole("button", { name: "Select marked Arc Spine" }).click();
+  await page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target").click();
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
   await expect(objectives).toContainText("2 / 2");
   await expect(page.locator("#statShells")).toHaveText("0");
@@ -323,7 +338,7 @@ test("the first armor break slows Bubble Narrows before pausing for Continue", a
   await speed.selectOption("5");
   await send.click();
   await build("arc_spine", "Arc Spine");
-  await page.getByRole("button", { name: "Select marked Bubble Machine Gun" }).click({ timeout: 30_000 });
+  await page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target").click({ timeout: 30_000 });
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
   await build("bubble_shotgun", "Bubble Machine Gun");
 

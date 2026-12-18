@@ -2675,7 +2675,7 @@ export class GameApp {
 
   private onArmoryDefenseClick(type: DefenseTypeKey, keyboard = false): void {
     if (this.session.getOutcome() !== "playing" || !this.armoryDefenses.includes(type)) return;
-    this.supplyCardsUi?.dismiss();
+    this.supplyCardsUi?.dismiss(false, true);
     if (this.placementType === type) {
       this.clearPlacementMode();
       return;
@@ -3921,6 +3921,10 @@ export class GameApp {
     }
   }
 
+  private get tutorialSpellHasPriority(): boolean {
+    return !!this.tutorialSpellLesson?.active || !!this.supplyCardsUi?.hasTutorialSpellPriority;
+  }
+
   private syncTutorialGuide(): void {
     if (!this.tutorialUi) return;
     const playing = this.session.getOutcome() === "playing";
@@ -3931,9 +3935,10 @@ export class GameApp {
     const buildTarget = visible ? this.session.getTutorialBuildTarget() : undefined;
     const placing = buildTarget !== undefined && buildTarget.defense === this.placementType;
     const rotationRequired = this.tutorialRotationRequired;
-    this.tutorialUi.highlightArmory(!placing ? buildTarget?.defense : undefined);
-    this.tutorialUi.setRotateHint(visible && rotationRequired);
-    if (due && (tower || placing)) {
+    const spellPriority = this.tutorialSpellHasPriority;
+    this.tutorialUi.highlightArmory(!spellPriority && !placing ? buildTarget?.defense : undefined);
+    this.tutorialUi.setRotateHint(visible && !spellPriority && rotationRequired);
+    if (!spellPriority && due && (tower || placing)) {
       const zoom = tower !== undefined;
       if (zoom && !this.tutorialCameraFocus?.zoom && !this.defenseDrawerOpen) {
         this.orthoZoomAtFocusStart = this.camera.zoom;
@@ -3958,10 +3963,12 @@ export class GameApp {
       placingOther: this.placementType !== null && !placing,
       armoryExpanded: this.armoryExpanded,
       selected,
+      upgradeMarker: tower && !selected ? this.defenseCellUi.getTutorialUpgradeMarker(tower.id) : null,
       coveredShells: actionCost - payable,
     } : undefined, visible);
-    this.defenseCellUi.setTutorialUpgradeHighlighted(selected);
-    document.getElementById("defenseDetailUpgrade")?.classList.toggle("tutorial-upgrade-target", selected);
+    this.defenseCellUi.setTutorialUpgradeMarker(!spellPriority && tower && !selected ? tower.id : undefined);
+    this.defenseCellUi.setTutorialUpgradeHighlighted(selected && !spellPriority);
+    document.getElementById("defenseDetailUpgrade")?.classList.toggle("tutorial-upgrade-target", selected && !spellPriority);
   }
 
   private syncTutorialMarker(): void {
@@ -3970,8 +3977,9 @@ export class GameApp {
     const focus = this.tutorialCameraFocus;
     const tower = this.tutorialUpgradeTarget(due);
     const active = focus && this.session.getOutcome() === "playing" &&
-      !this.activeTutorialLesson && !this.defenseDrawerOpen;
-    const showMarker = active && (!tower || tower.id !== this.selectedDefenseId);
+      !this.activeTutorialLesson && !this.tutorialSpellHasPriority && !this.defenseDrawerOpen;
+    const greenMarker = tower && this.defenseCellUi.getTutorialUpgradeMarker(tower.id);
+    const showMarker = active && (!tower || (tower.id !== this.selectedDefenseId && !greenMarker));
     const position = showMarker
       ? this.tutorialMarkerWorld.copy(worldFromGrid(
         focus.position[0], focus.position[1], this.doc, tower ? DEFENSE_FOCUS_LOOK_AT_Y : MAP_TILE_SURFACE_Y,
@@ -4267,7 +4275,15 @@ export class GameApp {
     const dt = this.clock.getDelta();
     this.stepCitadelOpening(dt);
     this.stepScene(dt, this.camera);
-    this.tutorialUi?.setUpgradeCalloutSuppressed(!!this.tutorialSpellLesson?.active || !!this.supplyCardsUi?.isSpellInteractionActive);
+    const spellPriority = this.tutorialSpellHasPriority;
+    this.tutorialUi?.setGuideSuppressed(spellPriority);
+    if (spellPriority) {
+      this.tutorialUi?.setRotateHint(false);
+      this.tutorialUi?.highlightArmory(undefined);
+      this.defenseCellUi.setTutorialUpgradeMarker(undefined);
+      this.defenseCellUi.setTutorialUpgradeHighlighted(false);
+      document.getElementById("defenseDetailUpgrade")?.classList.remove("tutorial-upgrade-target");
+    }
     if (!this.activeTutorialLesson) this.syncTutorialGuide();
     this.updateHud();
     this.syncWaveProgress();
@@ -5372,7 +5388,7 @@ export class GameApp {
     this.camera.updateMatrixWorld();
     const shells = this.session.economy.getShells();
     let selectedFound = false;
-    const showUpgradeMarkers = this.placementType === null && !this.supplyCardsUi?.areaCard;
+    const showUpgradeMarkers = this.placementType === null && !this.supplyCardsUi?.areaCard && !this.tutorialSpellHasPriority;
     for (const snap of this.session.map.getDefenses()) {
       const visual = this.defenseObjects.get(snap.id);
       if (!visual) continue;
@@ -5775,7 +5791,7 @@ export class GameApp {
       send.classList.toggle("wave-active", waveActive);
       const wasGuided = send.classList.contains("tutorial-send-wave-target");
       const guided = this.tutorialUi !== undefined && !this.mapBoardIntroActive && !this.citadelOpening &&
-        send.getClientRects().length > 0 && !send.disabled &&
+        !this.activeTutorialLesson && !this.tutorialSpellHasPriority && send.getClientRects().length > 0 && !send.disabled &&
         this.session.getDueTutorialObjective() === undefined;
       if (guided && !wasGuided) send.classList.toggle("tutorial-send-wave-seen", !claimTutorialHint("send-wave"));
       send.classList.toggle("tutorial-send-wave-target", guided);

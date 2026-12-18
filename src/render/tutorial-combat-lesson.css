@@ -233,3 +233,14 @@
 }
 
 #gameScreen:has(.tutorial-spell-lesson[open]) .tutorial-spell-hint { display: none; }
+
+.hud-spells__panel .tutorial-spell-hint--arrow-only::after,
+.tutorial-spell-target__hint.tutorial-spell-hint--arrow-only::after {
+  animation: tutorial-arrow-down 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-spells__panel .tutorial-spell-hint--arrow-only::after,
+  .tutorial-spell-target__hint.tutorial-spell-hint--arrow-only::after { animation: none; }
+}
+#gameScreen[data-hud-motion="reduced"] .hud-spells__panel .tutorial-spell-hint--arrow-only::after,
+#gameScreen[data-hud-motion="reduced"] .tutorial-spell-target__hint.tutorial-spell-hint--arrow-only::after { animation: none; }

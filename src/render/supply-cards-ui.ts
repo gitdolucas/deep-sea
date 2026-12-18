@@ -116,6 +116,14 @@ export class SupplyCardsUi {
   get isSpellInteractionActive(): boolean {
     return !this.panel.hidden || this.aiming !== null || this.tutorialUsedTimer !== undefined || (this.tutorialUsedHint.isConnected && !this.tutorialUsedHint.hidden);
   }
+  /** A pending spell guide takes precedence over defense and wave guidance. */
+  get hasTutorialSpellPriority(): boolean {
+    if (!this.session.getTutorialSpell() || !this.playing()) return false;
+    if (this.isSpellInteractionActive) return true;
+    if (!this.session.isTutorialSpellUnlocked() || this.session.hasCastSpell()) return false;
+    return (!this.tutorialHintSeen && this.panel.hidden) ||
+      (this.waitingForRepairDamage && this.session.canUseRepairSupplyCard());
+  }
   get isTutorialSpellGuidanceVisible(): boolean { return this.tutorialGuidanceActive && !this.panel.hidden; }
   get areaCard(): AreaSupplyCardId | null { return this.aiming; }
   get tutorialAreaCard(): AreaSupplyCardId | null { return this.tutorialGuidanceActive ? this.aiming : null; }
@@ -211,7 +219,10 @@ export class SupplyCardsUi {
     return true;
   }
 
-  dismiss(restoreFocus = false): void {
+  dismiss(restoreFocus = false, preserveTutorialGuide = false): void {
+    if (preserveTutorialGuide && this.tutorialGuidanceActive && !this.session.hasCastSpell() && !this.waitingForRepairDamage) {
+      this.tutorialHintSeen = false;
+    }
     const focusInside = this.panel.contains(document.activeElement);
     this.cancelAim();
     this.setPanelOpen(false);
