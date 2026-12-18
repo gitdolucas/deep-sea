@@ -1,7 +1,7 @@
 {
   "id": "normal_01_lantern_bend",
   "name": "Lantern Bend",
-  "description": "Place Arc Spine inside the first bend to keep Stoneclaws in range. Add Bubble Machine Gun at the lower turn before Razoreels join the final wave.",
+  "description": "Place two Arc Spines around the first bend to hold Stoneclaws. Add Bubble Machine Gun beside the turn before Razoreels join the final wave.",
   "difficulty": "normal",
   "startingShells": 65,
   "gridSize": [13, 11],
