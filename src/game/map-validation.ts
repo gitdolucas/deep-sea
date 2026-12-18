@@ -732,9 +732,6 @@ export function validateMapDocument(input: unknown): MapValidationIssue[] {
         push(issues, "defense.terrain", `${dPath}.position`, "Defense cannot sit on a ramp.");
       }
       const lvl = d.level;
-      if (d.elevation !== undefined && !isIntGridCoord(d.elevation)) {
-        push(issues, "defense.elevation", `${dPath}.elevation`, "`elevation` must be an integer terrain level.");
-      }
       if (lvl !== 1 && lvl !== 2 && lvl !== 3) {
         push(
           issues,

@@ -117,7 +117,7 @@ function skinMaterial(
 }
 
 /** Keep the rig and texture detail while applying the body palette and steel finish. */
-export function applyEnemyVariantSkin(model: THREE.Group, type: EnemyTypeKey, skin?: EnemyVariantSkin, preserveArmorPalette = false): void {
+export function applyEnemyVariantSkin(model: THREE.Group, type: EnemyTypeKey, skin?: EnemyVariantSkin): void {
   const armorColor = skin
     ? ARMOR_STEEL.clone().lerp(new THREE.Color(skin.color), ARMOR_TINT_STRENGTH).getStyle()
     : ARMOR_STEEL.getStyle();

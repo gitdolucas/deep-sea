@@ -17,7 +17,6 @@ import {
 import { EnemyArmorBreakFx } from "../src/render/enemy-armor-break-fx.js";
 import { EnemyDazeFx } from "../src/render/enemy-daze-fx.js";
 import { createEnemyVisual, enemyAnimationState, poseEnemyCannonDaze, poseEnemyFloat, poseEnemyIceStun } from "../src/render/enemy-visuals.js";
-import { stoneclawStunTuning } from "../src/render/stoneclaw-stun-tuning.js";
 
 const ALL_ENEMY_TYPES: EnemyTypeKey[] = [
   "stoneclaw",
@@ -212,44 +211,6 @@ describe("createEnemyVisual", () => {
     expect(material.rotation).toBe(baseRoll);
     visual.root.updateMatrix();
     expect(visual.root.matrix.equals(rootMatrix)).toBe(true);
-  });
-
-  it("floats the stunned Stoneclaw sideways with a small, rapid shake and settles back to its anchor", () => {
-    const visual = createEnemyVisual("stoneclaw");
-    const tuning = stoneclawStunTuning;
-    const resetBody = () => {
-      visual.body.position.set(0, 0, 0);
-      visual.body.rotation.set(0, 0, 0);
-    };
-    const sideways: number[] = [];
-    const rolls: number[] = [];
-    for (let i = 15; i < 135; i++) {
-      resetBody();
-      poseEnemyIceStun(visual, i / 120, 0, 1 / 120, "stoneclawFloat");
-      expect(visual.body.position.y).toBeGreaterThanOrEqual(Math.max(0, tuning.liftTiles - tuning.bobTiles));
-      expect(visual.body.position.y).toBeLessThanOrEqual(tuning.liftTiles + tuning.bobTiles);
-      const angleLimit = THREE.MathUtils.degToRad(tuning.pitchDegrees + tuning.rollDegrees);
-      expect(visual.body.quaternion.angleTo(new THREE.Quaternion())).toBeLessThanOrEqual(angleLimit);
-      sideways.push(visual.body.position.x);
-      rolls.push(visual.body.rotation.z);
-    }
-    expect(Math.max(...sideways) - Math.min(...sideways)).toBeCloseTo(2 * tuning.lateralTiles, 2);
-    const sidewaysReversals = sideways.filter((offset, i) => i > 0 && offset * sideways[i - 1]! < 0).length;
-    expect(sidewaysReversals).toBeGreaterThanOrEqual(Math.floor(2 * tuning.lateralHz) - 1);
-    const reversals = rolls.filter((roll, i) => i > 0 && roll * rolls[i - 1]! < 0).length;
-    expect(reversals).toBeGreaterThanOrEqual(Math.floor(2 * tuning.shakeHz) - 1);
-    expect(visual.root.position.lengthSq()).toBe(0);
-
-    resetBody();
-    poseEnemyIceStun(visual, undefined, 0, 0);
-    resetBody();
-    poseEnemyIceStun(visual, undefined, 0, 0.12);
-    expect(visual.body.position.y).toBeGreaterThan(0);
-    expect(visual.body.position.y).toBeLessThanOrEqual((tuning.liftTiles + tuning.bobTiles) / 2);
-    resetBody();
-    poseEnemyIceStun(visual, undefined, 0, 0.12);
-    expect(visual.body.position.lengthSq()).toBe(0);
-    expect(visual.iceStun).toBeUndefined();
   });
 
   it.each([

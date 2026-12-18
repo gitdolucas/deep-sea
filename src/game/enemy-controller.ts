@@ -15,15 +15,10 @@ import {
 import { vibrationWaveContact, type VibrationWave } from "./vibration-pulses.js";
 import { cannonFieldEntry, cannonFieldRemaining, isInCannonField, type CannonFieldState } from "./cannon-field.js";
 import { getCannonLiftFxTuning } from "./cannon-hit-fx-tuning.js";
-import { ENEMY_ARMOR, ENEMY_BASE_SPEED_TILES_PER_SEC, ENRAGED_ENEMY_SPEED_MULT, RAZOREEL_STUN_MOTION } from "./enemy-stats.js";
+import { ENEMY_ARMOR, ENEMY_BASE_SPEED_TILES_PER_SEC, ENRAGED_ENEMY_SPEED_MULT } from "./enemy-stats.js";
 import { FROZEN_GROUND_STEP_SEC, SUPPLY_CARDS, isInSupplyArea, type FrozenGround } from "./supply-cards.js";
 
 const ARC_BURN_TICK_COUNT = Math.round(ARC_BURN_DURATION / ARC_BURN_TICK_INTERVAL);
-// Wave and field contact sweeps use short linear segments while swimming speed changes.
-const STUN_RAMP_STEP_SEC = 1 / 120;
-
-type VibrationContact = { time: number; wave: VibrationWave };
-type MovementContact = { distance: number; time: number } & ({ hold: number } | { wave: VibrationWave });
 
 type VibrationContact = { time: number; wave: VibrationWave };
 type MovementContact = { distance: number; time: number } & ({ hold: number } | { wave: VibrationWave });
@@ -135,9 +130,7 @@ export class EnemyController {
   getPredictedGridPosition(secondsAhead: number): GridPos {
     const length = this.totalPathLength();
     if (length <= 0) return this.getGridPosition();
-    const duration = Math.max(0, secondsAhead);
-    const hardPause = Math.min(duration, Math.max(this.freezeRemaining, this.getCannonMovementPauseSec()));
-    const movingSec = this.stunTravelSeconds(duration) - this.stunTravelSeconds(hardPause);
+    const movingSec = Math.max(0, secondsAhead - this.getMovementPauseSec());
     return this.getGridPosition(this.pathProgress + this.effectiveSpeedTilesPerSec() * movingSec / length);
   }
 
@@ -233,9 +226,6 @@ export class EnemyController {
 
   addStun(seconds: number): void {
     if (seconds <= this.stunRemaining) return;
-    if (this.enemyType === "razoreel" && this.getStunElapsedSec() === undefined) {
-      this.stunBrakeRate = Math.max(1 / RAZOREEL_STUN_MOTION.brakeSec, this.stunSpeedFactor / seconds);
-    }
     this.stunDuration = (this.getStunElapsedSec() ?? 0) + seconds;
     this.stunRemaining = seconds;
   }
@@ -348,12 +338,7 @@ export class EnemyController {
       const iceTimeLeft = (frozenGround?.remainingSec ?? 0) - elapsed;
       const iceActive = iceTimeLeft > 1e-8;
       // Resample the field on long ticks, including the step where it expires.
-      let step = iceActive ? Math.min(remaining, iceTimeLeft, FROZEN_GROUND_STEP_SEC) : remaining;
-      if (this.enemyType === "razoreel" && (this.stunRemaining > 1e-8
-        ? this.stunSpeedFactor > 1e-8
-        : this.stunSpeedFactor < 1 - 1e-8)) {
-        step = Math.min(step, STUN_RAMP_STEP_SEC);
-      }
+      const step = iceActive ? Math.min(remaining, iceTimeLeft, FROZEN_GROUND_STEP_SEC) : remaining;
       if (fields.length) {
         const pos = this.getGridPosition();
         for (const field of fields) {
@@ -368,7 +353,7 @@ export class EnemyController {
       }
       const iceSlow = frozenGround && iceActive && isInSupplyArea(frozenGround.center, this.getGridPosition())
         ? SUPPLY_CARDS.freeze.groundSlow : 0;
-      const speed = this.effectiveSpeedTilesPerSec(iceSlow) * this.stunTravelSeconds(step) / step;
+      const speed = this.effectiveSpeedTilesPerSec(iceSlow);
       if (pathLength <= 0 || speed <= 0 || this.pathProgress >= 1) {
         elapsed += this.tickStationaryMovement(elapsed, step, vibrationWaves);
         continue;
@@ -433,21 +418,7 @@ export class EnemyController {
   }
 
   private getMovementPauseSec(): number {
-    const braking = this.enemyType === "razoreel" && this.stunSpeedFactor > 1e-8;
-    return Math.max(braking ? 0 : this.stunRemaining, this.freezeRemaining, this.getCannonMovementPauseSec());
-  }
-
-  /** Integrate the stun speed factor, including a partial brake or recovery. */
-  private stunTravelSeconds(dt: number): number {
-    if (this.enemyType !== "razoreel") return Math.max(0, dt - this.stunRemaining);
-    const stunned = Math.min(dt, this.stunRemaining);
-    const braking = Math.min(stunned, this.stunSpeedFactor / this.stunBrakeRate);
-    const stoppedFactor = Math.max(0, this.stunSpeedFactor - braking * this.stunBrakeRate);
-    const brakeTravel = (this.stunSpeedFactor + stoppedFactor) * braking / 2;
-    const released = dt - stunned;
-    const recovery = Math.min(released, (1 - stoppedFactor) * RAZOREEL_STUN_MOTION.recoverySec);
-    const recoveredFactor = stoppedFactor + recovery / RAZOREEL_STUN_MOTION.recoverySec;
-    return brakeTravel + (stoppedFactor + recoveredFactor) * recovery / 2 + released - recovery;
+    return Math.max(this.stunRemaining, this.freezeRemaining, this.getCannonMovementPauseSec());
   }
 
   private getCannonMovementPauseSec(): number {
@@ -456,11 +427,6 @@ export class EnemyController {
   }
 
   private advanceMovementTimers(dt: number): void {
-    if (this.enemyType === "razoreel") {
-      const stunned = Math.min(dt, this.stunRemaining);
-      const stoppedFactor = Math.max(0, this.stunSpeedFactor - stunned * this.stunBrakeRate);
-      this.stunSpeedFactor = Math.min(1, stoppedFactor + (dt - stunned) / RAZOREEL_STUN_MOTION.recoverySec);
-    }
     this.stunRemaining = Math.max(0, this.stunRemaining - dt);
     this.freezeRemaining = Math.max(0, this.freezeRemaining - dt);
     if (this.cannonHoldRemainingSec === 0 && this.cannonLift === 0) return;

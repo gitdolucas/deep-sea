@@ -125,7 +125,8 @@ export class SupplyCardsUi {
     const action = keyboard ? "Enter to cast." : touch ? "Tap again to cast." : "Click to cast.";
     const text = count === null ? `Choose a tile · ${AREA_SUPPLY_RADIUS_TILES}-tile radius.` :
       count > 0 ? `${count} ${count === 1 ? "target" : "targets"} in range · ${action}` : this.emptyAreaMessage();
-    if (text === this.status.textContent) return;
+    if (text === this.aimPreview) return;
+    this.aimPreview = text;
     this.status.dataset.aim = count === null ? "waiting" : count > 0 ? "valid" : "empty";
     this.status.textContent = text;
   }

@@ -8,8 +8,7 @@ import { spawnBubbleVolley } from "../game/bubble-projectiles.js";
 import { attackRangeTiles, auraRadiusTiles, fireIntervalFor } from "../game/damage-resolver.js";
 import { sampleCannonFlight, spawnCannonProjectile, type CannonProjectileState } from "../game/cannon-projectiles.js";
 import type { DefenseLevel, EnemyTypeKey, GridPos } from "../game/types.js";
-import { CANNON_FIELD, CANNON_FIELD_FADE_SEC, VIBRATION_PULSE } from "../game/combat-balance.js";
-import { vibrationCooldownRemainingSec } from "../game/vibration-pulses.js";
+import { CANNON_FIELD, CANNON_FIELD_FADE_SEC } from "../game/combat-balance.js";
 import type { CannonFieldState } from "../game/cannon-field.js";
 import { cannonDnaHelixTuning } from "./cannon-dna-helix-tuning.js";
 import { validateMapDocument } from "../game/map-validation.js";
@@ -546,7 +545,7 @@ export class VisualShowcaseApp {
           ? tower.userData.cooldownBarLocalY
           : 0.44;
       bar.group.position.set(0, barY, 0);
-      bar.group.visible = !focus || d.type === "vibration_zone";
+      bar.group.visible = !focus;
       root.add(bar.group);
       bar.setFillRatio(0.35);
       root.position.set(w.x, w.y, w.z);
@@ -763,7 +762,7 @@ export class VisualShowcaseApp {
     const enemyAngle = t * 0.5;
     const enemyDirection = { dx: Math.cos(enemyAngle), dz: Math.sin(enemyAngle) };
     for (const { type, visual, bar } of this.enemies) {
-      if (!visual.motion?.colossus) poseEnemyFloat(visual, type, animationTime);
+      poseEnemyFloat(visual, type, animationTime);
       bar.position.copy(visual.body.position).y += visual.hpBarY;
       bar.quaternion.copy(this.camera.quaternion);
       if (visual.model) {
@@ -782,9 +781,6 @@ export class VisualShowcaseApp {
       const vis = this.defenseRoots.get(d.id);
       if (!vis) continue;
       vis.bar.group.quaternion.copy(this.camera.quaternion);
-      if (d.type === "vibration_zone") {
-        vis.bar.setFillRatio(vibrationCooldownRemainingSec(animationTime) / VIBRATION_PULSE.cycleSec);
-      }
       if (vis.tower instanceof ArcSpineTower) {
         vis.tower.updateMotion(animationTime, this.fxTick, false);
       } else if (vis.tower instanceof BubbleShotgunTower) {

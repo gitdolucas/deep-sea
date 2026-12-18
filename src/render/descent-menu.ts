@@ -264,6 +264,14 @@ export class DescentMenu {
     return this.root.classList.contains("visible");
   }
 
+  openMission(id: string): void {
+    const index = this.levels.findIndex((level) => level.id === id);
+    if (index < 0) return;
+    this.finishPresentation();
+    this.scrollToMission(index);
+    void this.open(index, this.nodeButtons[index]!);
+  }
+
   present(wonIndex = -1, animate = true): void {
     if (!this.isVisible() || this.phase !== "trail") return;
     cancelAnimationFrame(this.arrivalRaf);

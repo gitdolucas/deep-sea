@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { EnemyController } from "../src/game/enemy-controller.js";
-import { RAZOREEL_STUN_MOTION } from "../src/game/enemy-stats.js";
 import type { GridPos } from "../src/game/types.js";
 
 /** Typing for white-box tests against TS `private` methods (compile-time only). */
@@ -108,52 +107,6 @@ describe("EnemyController", () => {
       const enemy = makeStoneclaw({ enemyType: "razoreel" });
       enemy.tickMovement(1);
       expect(enemy.getGridPosition()[1]).toBeCloseTo(2.2);
-    });
-
-    it("brakes a Razoreel from its slowed speed and accelerates back to its new effective speed", () => {
-      const eel = makeStoneclaw({ enemyType: "razoreel", waypoints: [[0, 0], [0, 20]] });
-      eel.applyVibrationAura(0.5, false);
-      const { brakeSec, recoverySec } = RAZOREEL_STUN_MOTION;
-      const during = 1;
-      eel.addStun(during);
-      const predictedStop = eel.getPredictedGridPosition(brakeSec);
-      const sampleSpeed = (dt: number) => {
-        const before = eel.getGridPosition()[1];
-        eel.tickMovement(dt);
-        return (eel.getGridPosition()[1] - before) / dt;
-      };
-      const braking = Array.from({ length: 4 }, () => sampleSpeed(brakeSec / 4));
-      expect(braking[0]).toBeCloseTo(1.1 * 0.875);
-      expect(braking[3]).toBeCloseTo(1.1 * 0.125);
-      expect(braking).toEqual([...braking].sort((a, b) => b - a));
-      expect(eel.getGridPosition()[1]).toBeCloseTo(predictedStop[1]);
-      expect(eel.getGridPosition()[1]).toBeCloseTo(1.1 * brakeSec / 2);
-      expect(sampleSpeed(during - brakeSec)).toBeCloseTo(0);
-      expect(eel.getStunElapsedSec()).toBeUndefined();
-
-      eel.resetAuraForTick();
-      const predictedRecovery = eel.getPredictedGridPosition(recoverySec);
-      const accelerating = Array.from({ length: 4 }, () => sampleSpeed(recoverySec / 4));
-      expect(accelerating[0]).toBeCloseTo(2.2 * 0.125);
-      expect(accelerating[3]).toBeCloseTo(2.2 * 0.875);
-      expect(accelerating).toEqual([...accelerating].sort((a, b) => a - b));
-      expect(eel.getGridPosition()[1]).toBeCloseTo(predictedRecovery[1]);
-      expect(sampleSpeed(0.1)).toBeCloseTo(2.2);
-    });
-
-    it("finishes braking during short stuns and resumes from zero after repeated hits", () => {
-      const eel = makeStoneclaw({ enemyType: "razoreel", waypoints: [[0, 0], [0, 20]] });
-      eel.addStun(0.08);
-      eel.tickMovement(0.04);
-      eel.addStun(0.2);
-      eel.tickMovement(0.04);
-      expect(eel.getGridPosition()[1]).toBeCloseTo(2.2 * 0.08 / 2);
-      const stopped = eel.getGridPosition()[1];
-      eel.tickMovement(0.16);
-      expect(eel.getGridPosition()[1]).toBeCloseTo(stopped);
-      eel.tickMovement(0.02);
-      const recovered = eel.getGridPosition()[1] - stopped;
-      expect(recovered).toBeCloseTo(2.2 * 0.02 ** 2 / (2 * RAZOREEL_STUN_MOTION.recoverySec));
     });
 
     it.each(["stoneclaw", "razoreel", "abyssal_colossus"] as const)(

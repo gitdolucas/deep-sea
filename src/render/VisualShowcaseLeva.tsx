@@ -14,7 +14,6 @@ import {
 } from "./visual-showcase-tuning.js";
 import { inkVeilLevaSchema } from "./InkVeilLeva.js";
 import { resetInkVeilTuning } from "./ink-veil-tuning.js";
-import { resetStoneclawStunTuning, stoneclawStunTuning } from "./stoneclaw-stun-tuning.js";
 
 /** Matches defaults in `seabed-overlay.ts` createSeabedOverlay. */
 const DEFAULT_SEABED_TILING = 0.095;
@@ -129,56 +128,21 @@ function VisualShowcaseLevaPanel({ onRemount }: { onRemount: () => void }) {
   return null;
 }
 
-function stoneclawStunSlider(key: keyof typeof stoneclawStunTuning, label: string, min: number, max: number, step: number) {
-  return {
-    value: stoneclawStunTuning[key], label, min, max, step,
-    pad: Math.ceil(-Math.log10(step)),
-    onChange(value: number) { stoneclawStunTuning[key] = value; },
-  };
-}
-
-function StoneclawStunLevaPanel() {
-  const [, set] = useControls("Stoneclaw stun", () => ({
-    liftTiles: stoneclawStunSlider("liftTiles", "Lift (tiles)", 0, 0.6, 0.005),
-    bobTiles: stoneclawStunSlider("bobTiles", "Bob (tiles)", 0, 0.15, 0.001),
-    bobHz: stoneclawStunSlider("bobHz", "Bob rate (Hz)", 0, 15, 0.1),
-    lateralTiles: stoneclawStunSlider("lateralTiles", "Drift (tiles)", 0, 0.5, 0.005),
-    lateralHz: stoneclawStunSlider("lateralHz", "Drift rate (Hz)", 0, 15, 0.1),
-    shakeHz: stoneclawStunSlider("shakeHz", "Shake rate (Hz)", 0, 15, 0.1),
-    pitchDegrees: stoneclawStunSlider("pitchDegrees", "Pitch (°)", 0, 25, 0.05),
-    rollDegrees: stoneclawStunSlider("rollDegrees", "Roll (°)", 0, 25, 0.05),
-    "Reset values": button(() => {
-      resetStoneclawStunTuning();
-      set(stoneclawStunTuning);
-    }),
-    "Copy values": button(() => {
-      void navigator.clipboard.writeText(JSON.stringify(stoneclawStunTuning, null, 2)).catch(() => {});
-    }),
-  }), []);
-  return null;
-}
-
-export function VisualShowcaseLevaRoot({ focusVibrationZone = false }: { focusVibrationZone?: boolean }) {
+export function VisualShowcaseLevaRoot() {
   const [panelKey, bumpPanel] = useReducer((k: number) => k + 1, 0);
-  const position = focusVibrationZone && window.innerWidth < 1000
-    ? { x: 0, y: Math.max(0, window.innerHeight - 400) }
-    : undefined;
   return (
     <>
       <Leva
         collapsed={false}
-        titleBar={{ drag: true, filter: !focusVibrationZone, position }}
+        titleBar={{ drag: true, filter: true }}
         hideCopyButton
         theme={{
           sizes: {
-            rootWidth: focusVibrationZone ? "min(320px, 96vw)" : "min(440px, 96vw)",
-            ...(focusVibrationZone ? { numberInputMinWidth: "54px" } : {}),
+            rootWidth: "min(440px, 96vw)",
           },
         }}
       />
-      {focusVibrationZone
-        ? <StoneclawStunLevaPanel />
-        : <VisualShowcaseLevaPanel key={panelKey} onRemount={bumpPanel} />}
+      <VisualShowcaseLevaPanel key={panelKey} onRemount={bumpPanel} />
     </>
   );
 }
