@@ -43,12 +43,14 @@ import {
   cycleTargetMode,
   type TargetingContext,
 } from "./targeting-system.js";
+import { BubbleBurst, bubbleTargetPitch, type BubbleAttackMode, type BubbleBurstShot } from "./bubble-burst.js";
 import type { BubbleColumnFxEvent } from "./bubble-column-fx-events.js";
 import type { EnemyKill, KillShellPop } from "./kill-shell-pop.js";
 import type { WaveFeedbackUiState } from "./wave-types.js";
 import { TutorialObjectives, type TutorialObjective } from "./tutorial-objectives.js";
 import {
   spawnBubbleVolley,
+  spawnBubbleShot,
   tickBubbleProjectiles,
   type BubblePopFx,
   type BubbleProjectileState,
@@ -128,6 +130,8 @@ export class GameSession {
   private readonly laserBeamAccum = new Map<string, number>();
   private readonly tideheartHits = new Map<string, WeakMap<EnemyController, number>>();
   private bubbleProjectiles: BubbleProjectileState[] = [];
+  private readonly bubbleBursts = new Map<string, BubbleBurst>();
+  private readonly bubbleShotgunPitches = new Map<string, number>();
   private readonly bubbleShotgunAims = new Map<string, GridPos>();
   private readonly cannonAims = new Map<string, GridPos>();
   private bubblePopFx: BubblePopFx[] = [];
@@ -142,6 +146,7 @@ export class GameSession {
     doc: MapDocument,
     economy?: Partial<EconomyInitialState>,
     entranceSeconds?: Readonly<Partial<Record<EnemyTypeKey, number>>>,
+    readonly bubbleAttackMode: BubbleAttackMode = "spread",
   ) {
     this.map = new MapController(doc);
     this.availableDefenses = doc.availableDefenses;
@@ -393,6 +398,14 @@ export class GameSession {
     return this.bubbleShotgunAims.get(defenseId);
   }
 
+  isBubbleBurstActive(defenseId: string): boolean {
+    return this.bubbleBursts.has(defenseId);
+  }
+
+  getBubbleShotgunPitch(defenseId: string): number {
+    return this.bubbleShotgunPitches.get(defenseId) ?? 0;
+  }
+
   getCannonAim(defenseId: string): GridPos | undefined {
     return this.cannonAims.get(defenseId);
   }
@@ -545,6 +558,7 @@ export class GameSession {
     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
     this.defenseActions.push({ action: "upgrade", type: after.type, position: [...after.position], level: after.level });
     this.recordDefenseCredit(after, normalCost - cost);
+    this.bubbleBursts.delete(defenseId);
     this.defenseCooldowns.set(
       defenseId,
       fireIntervalFor(after.type, after.level),
@@ -568,6 +582,7 @@ export class GameSession {
     this.economy.refund(refundAmt - (credits?.get(level) ?? 0));
     credits?.delete(level);
     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
+    this.bubbleBursts.delete(defenseId);
     this.defenseCooldowns.set(
       defenseId,
       fireIntervalFor(after.type, after.level),
@@ -587,6 +602,7 @@ export class GameSession {
     this.economy.refund(salvage);
     this.creditsByDefense.delete(defenseId);
     this.defenseCooldowns.delete(defenseId);
+    this.bubbleBursts.delete(defenseId);
     this.laserBeamAccum.delete(defenseId);
     this.tideheartHits.delete(defenseId);
     for (let i = this.cannonProjectiles.length - 1; i >= 0; i--) {
@@ -627,6 +643,7 @@ export class GameSession {
     const position: GridPos = [ngx, ngz];
     if (!this.map.tryMoveDefenseTo(defenseId, position)) return false;
     const after = this.map.getDefenses().find((x) => x.id === defenseId)!;
+    this.bubbleBursts.delete(defenseId);
     this.defenseCooldowns.set(
       defenseId,
       fireIntervalFor(after.type, after.level),
@@ -850,9 +867,50 @@ export class GameSession {
     }
   }
 
+  private fireBurstBubble(snap: DefenseSnapshot, burst: BubbleBurst, shot: BubbleBurstShot): void {
+    const seed = (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0;
+    this.bubbleProjectiles.push(spawnBubbleShot(
+      snap.position, shot.aim, snap.level, seed, burst.guardedRazoreels, this.map.terrain, shot.pitchRad,
+    ));
+    this.matchStats.bubblesFired++;
+    this.bubbleColumnFxEvents.push({
+      preset: "bubble_shotgun_muzzle", seed, defenseId: snap.id, from: snap.position, to: shot.aim,
+      axis: "segment", splash: false, singleProjectile: true, pitchRad: shot.pitchRad,
+      intensity: 0.45, durationScale: 0.5,
+    });
+  }
+
+  private tickBubbleBurst(snap: DefenseSnapshot, dt: number, cooldown: number, ctx: TargetingContext): void {
+    const enemies = [...this.enemies.values()];
+    const burst = this.bubbleBursts.get(snap.id);
+    this.defenseCooldowns.set(snap.id, Math.max(0, cooldown));
+    if (burst) {
+      for (const shot of burst.tick(dt, enemies)) this.fireBurstBubble(snap, burst, shot);
+      this.bubbleShotgunAims.set(snap.id, burst.aim);
+      this.bubbleShotgunPitches.set(snap.id, burst.pitchRad);
+      if (burst.finished) this.bubbleBursts.delete(snap.id);
+      return;
+    }
+    const range = attackRangeTiles(snap.type, snap.level);
+    const target = TargetingSystem.selectTarget(new DefenseController(snap), enemies, snap.targetMode,
+      { maxAttackRangeTiles: range }, ctx);
+    if (!target) return;
+    const pos = target.getGridPosition();
+    this.bubbleShotgunAims.set(snap.id, pos);
+    this.bubbleShotgunPitches.set(snap.id, bubbleTargetPitch(snap.position, pos, this.map.terrain));
+    if (cooldown > 1e-8) return;
+    const nextBurst = new BubbleBurst(snap.position, range, target, enemies, this.map.terrain);
+    this.bubbleBursts.set(snap.id, nextBurst);
+    this.bubbleShotgunAims.set(snap.id, nextBurst.aim);
+    this.bubbleShotgunPitches.set(snap.id, nextBurst.pitchRad);
+    this.fireBurstBubble(snap, nextBurst, nextBurst.shot);
+    this.defenseCooldowns.set(snap.id, fireIntervalFor(snap.type, snap.level));
+  }
+
   private tickMainDefenses(dt: number): void {
     const ctx = this.targetingCtx();
     this.bubbleShotgunAims.clear();
+    this.bubbleShotgunPitches.clear();
     this.cannonAims.clear();
     for (const snap of this.map.getDefenses()) {
       if (
@@ -865,6 +923,10 @@ export class GameSession {
 
       let cd = this.defenseCooldowns.get(snap.id) ?? 0;
       cd -= dt;
+      if (snap.type === "bubble_shotgun" && this.bubbleAttackMode === "sweep") {
+        this.tickBubbleBurst(snap, dt, cd, ctx);
+        continue;
+      }
       if (snap.type === "bubble_shotgun" || snap.type === "current_cannon") {
         const range = attackRangeTiles(snap.type, snap.level);
         const defense = new DefenseController(snap);

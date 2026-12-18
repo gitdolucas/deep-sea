@@ -775,6 +775,7 @@ export class GameApp {
       width: number;
       height: number;
       gameplayEffects?: boolean;
+      bubbleAttackMode?: import("../game/bubble-burst.js").BubbleAttackMode;
     },
   ) {
     this.doc = doc;
@@ -785,7 +786,9 @@ export class GameApp {
     this.vibrationRipples = new VibrationZoneRipples(this.scene, doc);
     this.hasTerrain = Boolean(doc.terrain?.length);
     // Older promo rails are timed to immediate spawns. Gameplay captures use the authored lead-in.
-    this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined);
+    const bubbleAttackMode = captureSize?.bubbleAttackMode ??
+      (new URLSearchParams(window.location.search).get("bubbleMode") === "sweep" ? "sweep" : "spread");
+    this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined, bubbleAttackMode);
     if (this.session.tutorial && !captureSize) {
       this.tutorialUi = new TutorialObjectivesUi(
         this.session.tutorial,
@@ -2956,7 +2959,7 @@ export class GameApp {
 
     if (!snap || !statsHost || !mechHost || !title || !sub || !iconHost) return;
 
-    const spec = buildPlacedDefenseTooltipSpec(snap);
+    const spec = buildPlacedDefenseTooltipSpec(snap, this.session.bubbleAttackMode);
     const hasTargetPriority = usesTargetPriority(snap.type);
     title.textContent = spec.title;
     const variant = this.defenseObjects.get(snap.id)?.tower.userData.defenseVariant;
@@ -3077,7 +3080,7 @@ export class GameApp {
           hintEl.classList.remove("defense-detail-drawer__upgrade-hint--short");
         }
 
-        const cmp = buildDefenseUpgradeCompare(snap);
+        const cmp = buildDefenseUpgradeCompare(snap, this.session.bubbleAttackMode);
         compareEl.replaceChildren();
         if (cmp) {
           compareEl.hidden = false;
@@ -5191,7 +5194,7 @@ export class GameApp {
         vis.tower.updateMotion(this.clock.elapsedTime, ready, selected);
       } else if (vis.tower instanceof BubbleShotgunTower) {
         const aim = this.session.getBubbleShotgunAim(d.id);
-        if (aim) vis.tower.aimAt(d.position, aim, dt);
+        if (aim) vis.tower.aimAt(d.position, aim, this.session.isBubbleBurstActive(d.id) ? Infinity : dt, this.session.getBubbleShotgunPitch(d.id));
         vis.tower.updateMotion(this.clock.elapsedTime, ready);
       } else if (vis.tower instanceof CurrentCannonTower) {
         const aim = this.session.getCannonAim(d.id);
@@ -5295,8 +5298,19 @@ export class GameApp {
       if (event.preset === "bubble_shotgun_muzzle") this.playBattleSfx("bubble-shotgun-fire");
       const tower = this.defenseObjects.get(event.defenseId)?.tower;
       if (tower instanceof BubbleShotgunTower) {
-        const muzzle = tower.attack(now, event.from, event.to);
-        (shots ??= new Map()).set(event.seed, { ...muzzle, index: 0 });
+        const muzzle = tower.attack(now, event.from, event.to, event.pitchRad);
+        (shots ??= new Map()).set(event.seed, { ...muzzle, spread: event.singleProjectile ? [] : muzzle.spread, index: 0 });
+      }
+    }
+    // Launch events capture the historical nozzle pose; restore the current simulation pose.
+    if (shots && this.session.bubbleAttackMode === "sweep") {
+      for (const d of this.session.map.getDefenses()) {
+        if (!this.session.isBubbleBurstActive(d.id)) continue;
+        const tower = this.defenseObjects.get(d.id)?.tower;
+        const aim = this.session.getBubbleShotgunAim(d.id);
+        if (tower instanceof BubbleShotgunTower && aim) {
+          tower.aimAt(d.position, aim, Infinity, this.session.getBubbleShotgunPitch(d.id));
+        }
       }
     }
     const projs = this.session.getBubbleProjectiles();

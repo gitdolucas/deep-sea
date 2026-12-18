@@ -1,4 +1,5 @@
 import {
+  BUBBLE_BURST_DIRECT_DAMAGE,
   BUBBLE_PROJECTILE_SPEED,
   BUBBLE_SPLASH_L3,
   DIRECT_DAMAGE,
@@ -51,6 +52,8 @@ export type BubbleProjectileState = {
   vgx: number;
   vgz: number;
   directDamage: number;
+  /** Preserve half-point damage for the balanced sequential burst. */
+  directDamagePrecision?: "floor" | "exact";
   splash: number;
   traveled: number;
   maxTravel: number;
@@ -87,41 +90,56 @@ export function spawnBubbleVolley(
   const ux = dx / len;
   const uz = dz / len;
   const spreads = spreadAnglesForLevel(level);
-  const dmg = DIRECT_DAMAGE.bubble_shotgun[level];
-  const splash = level === 3 ? BUBBLE_SPLASH_L3 : 0;
-  const maxTravel = attackRangeTiles("bubble_shotgun", level);
   const guardedRazoreels = new WeakSet<EnemyController>();
   const originHeight = terrain?.length ? sightHeightAt(terrain, towerPos) : 0;
   const risePerTile = terrain?.length ? (sightHeightAt(terrain, aim) - originHeight) / len : 0;
-  return spreads.map((s) => {
-    const cos = Math.cos(s);
-    const sin = Math.sin(s);
-    const rx = ux * cos - uz * sin;
-    const rz = ux * sin + uz * cos;
-    let flight: BubbleTerrainFlight | undefined;
-    if (terrain?.length) {
-      // Only the direction in XZ fans out. All pellets share the aim's vertical pitch.
-      const impact = terrainImpactFraction(
-        terrain, towerPos, originHeight, [towerPos[0] + rx * maxTravel, towerPos[1] + rz * maxTravel],
-        originHeight + risePerTile * maxTravel,
-      );
-      flight = { terrain, originHeight, risePerTile, impactTravel: impact === undefined ? undefined : impact * maxTravel };
-    }
-    return {
-      volleyId,
-      guardedRazoreels,
-      origin: towerPos,
-      flight,
-      gx: towerPos[0],
-      gz: towerPos[1],
-      vgx: rx,
-      vgz: rz,
-      directDamage: dmg,
-      splash,
-      traveled: 0,
-      maxTravel,
-    };
-  });
+  return spreads.map(s => createBubble(
+    towerPos, ux * Math.cos(s) - uz * Math.sin(s), ux * Math.sin(s) + uz * Math.cos(s),
+    level, volleyId, guardedRazoreels, terrain, originHeight, risePerTile,
+  ));
+}
+
+/** One sequential bubble at the simulated turret pitch, sharing terrain collision with the spread. */
+export function spawnBubbleShot(
+  towerPos: GridPos,
+  aim: GridPos,
+  level: DefenseLevel,
+  volleyId: number,
+  guardedRazoreels: WeakSet<EnemyController>,
+  terrain?: readonly TerrainRegion[],
+  pitchRad?: number,
+): BubbleProjectileState {
+  const dx = aim[0] - towerPos[0], dz = aim[1] - towerPos[1];
+  const len = Math.hypot(dx, dz) || 1;
+  const originHeight = terrain?.length ? sightHeightAt(terrain, towerPos) : 0;
+  const risePerTile = terrain?.length
+    ? (pitchRad === undefined ? (sightHeightAt(terrain, aim) - originHeight) / len : Math.tan(pitchRad))
+    : 0;
+  const shot = createBubble(towerPos, dx / len, dz / len, level, volleyId, guardedRazoreels, terrain, originHeight, risePerTile);
+  shot.directDamage = BUBBLE_BURST_DIRECT_DAMAGE[level];
+  shot.directDamagePrecision = "exact";
+  return shot;
+}
+
+function createBubble(
+  origin: GridPos, vgx: number, vgz: number, level: DefenseLevel, volleyId: number | undefined,
+  guardedRazoreels: WeakSet<EnemyController>, terrain: readonly TerrainRegion[] | undefined,
+  originHeight: number, risePerTile: number,
+): BubbleProjectileState {
+  const maxTravel = attackRangeTiles("bubble_shotgun", level);
+  let flight: BubbleTerrainFlight | undefined;
+  if (terrain?.length) {
+    const impact = terrainImpactFraction(
+      terrain, origin, originHeight, [origin[0] + vgx * maxTravel, origin[1] + vgz * maxTravel],
+      originHeight + risePerTile * maxTravel,
+    );
+    flight = { terrain, originHeight, risePerTile, impactTravel: impact === undefined ? undefined : impact * maxTravel };
+  }
+  return {
+    volleyId, guardedRazoreels, origin, flight, gx: origin[0], gz: origin[1], vgx, vgz,
+    directDamage: DIRECT_DAMAGE.bubble_shotgun[level], splash: level === 3 ? BUBBLE_SPLASH_L3 : 0,
+    traveled: 0, maxTravel,
+  };
 }
 
 function collectKills(
@@ -272,7 +290,7 @@ export function tickBubbleProjectiles(
       if (target && !p.guardedRazoreels.has(target)) {
         // A Razoreel's plates absorb the rest of the volley that struck intact armor.
         if (target.enemyType === "razoreel" && target.armorHp > 0) p.guardedRazoreels.add(target);
-        target.applyDamage(damageAfterArmorEffective(target, p.directDamage));
+        target.applyDamage(damageAfterArmorEffective(target, p.directDamage, p.directDamagePrecision));
       }
       applyBubbleSplash(p, position, target, enemies);
       collectKills(enemies, economy, onKillShell);

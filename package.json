@@ -10,7 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "validate-map": "node scripts/validate-map.mjs"
+    "validate-map": "node scripts/validate-map.mjs",
+    "capture:bubble-burst": "node --import tsx scripts/capture-bubble-burst-diagram.mts",
+    "capture:bubble-burst:3d": "node scripts/capture-bubble-burst.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",

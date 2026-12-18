@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Deep Abyss — Bubble Burst Lab</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #071321; color: #d8efff; font: 14px system-ui, sans-serif; }
+    #frame { display: block; max-width: 100vw; height: auto; margin: auto; }
+    #source { position: fixed; left: -10000px; top: 0; }
+    nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 14px; }
+    a, button { color: #d8efff; background: #112a3d; border: 1px solid #315069; border-radius: 5px; padding: 8px 12px; text-decoration: none; font: inherit; cursor: pointer; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="frame"></canvas>
+  <div id="source"></div>
+  <nav id="controls">
+    <a href="?scenario=axial&mode=spread">Fila • atual</a>
+    <a href="?scenario=axial&mode=sweep">Fila • rajada</a>
+    <a href="?scenario=transverse&mode=spread">Transversal • atual</a>
+    <a href="?scenario=transverse&mode=sweep">Transversal • rajada</a>
+    <button id="replay">Repetir</button>
+  </nav>
+  <script type="module" src="/src/render/bubble-burst-lab.ts"></script>
+</body>
+</html>

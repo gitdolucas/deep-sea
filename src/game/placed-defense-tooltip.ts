@@ -15,10 +15,12 @@ import {
   VIBRATION_PULSE,
   INK_CITADEL_DAMAGE_MULT,
   BUBBLE_SPLASH_L3,
+  BUBBLE_BURST_DIRECT_DAMAGE,
   attackRangeTiles,
   auraRadiusTiles,
   FIRE_COOLDOWN_SEC,
 } from "./combat-balance.js";
+import { BUBBLE_BURST, type BubbleAttackMode } from "./bubble-burst.js";
 import { CHAIN_DAMAGE_FALLOFF } from "./damage-resolver.js";
 import {
   arcSpineChainSearchRadius,
@@ -104,6 +106,7 @@ function damageCoreValue(spec: PlacedDefenseTooltipSpec): string {
 function supplementalUpgradeRows(
   snap: DefenseSnapshot,
   nextSnap: DefenseSnapshot,
+  bubbleAttackMode: BubbleAttackMode,
 ): DefenseUpgradeCompareRow[] {
   const L = snap.level;
   const Ln = nextSnap.level;
@@ -136,9 +139,9 @@ function supplementalUpgradeRows(
     case "bubble_shotgun": {
       out.push(
         compareRow(
-          "Bubbles / volley",
-          String(BUBBLE_VOLLEY_COUNT[L]),
-          String(BUBBLE_VOLLEY_COUNT[Ln]),
+          bubbleAttackMode === "sweep" ? "Bubbles / burst" : "Bubbles / volley",
+          String(bubbleAttackMode === "sweep" ? BUBBLE_BURST.count : BUBBLE_VOLLEY_COUNT[L]),
+          String(bubbleAttackMode === "sweep" ? BUBBLE_BURST.count : BUBBLE_VOLLEY_COUNT[Ln]),
         ),
       );
       if (L === 2 && Ln === 3) {
@@ -199,12 +202,13 @@ function supplementalUpgradeRows(
  */
 export function buildDefenseUpgradeCompare(
   snap: DefenseSnapshot,
+  bubbleAttackMode: BubbleAttackMode = "spread",
 ): DefenseUpgradeCompareRow[] | null {
   if (snap.level >= 3) return null;
   const nextLevel = (snap.level + 1) as DefenseLevel;
   const nextSnap: DefenseSnapshot = { ...snap, level: nextLevel };
-  const cur = buildPlacedDefenseTooltipSpec(snap);
-  const nxt = buildPlacedDefenseTooltipSpec(nextSnap);
+  const cur = buildPlacedDefenseTooltipSpec(snap, bubbleAttackMode);
+  const nxt = buildPlacedDefenseTooltipSpec(nextSnap, bubbleAttackMode);
 
   const pick = (label: string, spec: PlacedDefenseTooltipSpec) =>
     spec.core.find((r) => r.label === label)?.value ?? "—";
@@ -214,7 +218,7 @@ export function buildDefenseUpgradeCompare(
     compareRow("Interval", pick("Interval", cur), pick("Interval", nxt)),
     compareRow("Damage", damageCoreValue(cur), damageCoreValue(nxt)),
   ];
-  rows.push(...supplementalUpgradeRows(snap, nextSnap));
+  rows.push(...supplementalUpgradeRows(snap, nextSnap, bubbleAttackMode));
   return rows;
 }
 
@@ -236,11 +240,14 @@ function tooltipRangeTiles(snap: DefenseSnapshot): string {
  */
 export function buildPlacedDefenseTooltipSpec(
   snap: DefenseSnapshot,
+  bubbleAttackMode: BubbleAttackMode = "spread",
 ): PlacedDefenseTooltipSpec {
   const title = DEFENSE_DISPLAY[snap.type];
   const L = snap.level;
   const cd = FIRE_COOLDOWN_SEC[snap.type][L];
-  const raw = DIRECT_DAMAGE[snap.type][L];
+  const raw = snap.type === "bubble_shotgun" && bubbleAttackMode === "sweep"
+    ? BUBBLE_BURST_DIRECT_DAMAGE[L]
+    : DIRECT_DAMAGE[snap.type][L];
 
   const core: TowerTooltipRow[] = [
     { label: "Targeting", value: targetLabel(snap.targetMode) },
@@ -287,7 +294,9 @@ export function buildPlacedDefenseTooltipSpec(
       break;
     }
     case "bubble_shotgun": {
-      mechanics.push("Volley — contact projectiles");
+      mechanics.push(bubbleAttackMode === "sweep"
+        ? `Experimental sweep — ${BUBBLE_BURST.count} straight projectiles, ${BUBBLE_BURST.intervalSec}s apart; locked to one path`
+        : "Volley — contact projectiles");
       if (L === 3) mechanics.push(`L3 splash damage: +${BUBBLE_SPLASH_L3}`);
       break;
     }

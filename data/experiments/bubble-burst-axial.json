@@ -1,0 +1,87 @@
+{
+  "id": "bubble-burst-axial",
+  "name": "Bubble Burst — axial",
+  "difficulty": "normal",
+  "gridSize": [
+    16,
+    10
+  ],
+  "castle": {
+    "position": [
+      14,
+      8
+    ],
+    "hp": 100,
+    "size": [
+      1,
+      1
+    ]
+  },
+  "spawnPoints": [
+    {
+      "id": "entrance",
+      "position": [
+        1,
+        4
+      ],
+      "pathIds": [
+        "lane"
+      ]
+    }
+  ],
+  "paths": [
+    {
+      "id": "lane",
+      "waypoints": [
+        [
+          1,
+          4
+        ],
+        [
+          12,
+          4
+        ],
+        [
+          12,
+          8
+        ],
+        [
+          14,
+          8
+        ]
+      ]
+    }
+  ],
+  "defenses": [
+    {
+      "id": "bubble",
+      "type": "bubble_shotgun",
+      "position": [
+        13,
+        4
+      ],
+      "level": 2,
+      "targetMode": "first"
+    }
+  ],
+  "waves": [
+    {
+      "wave": 1,
+      "prepTime": 0,
+      "isBoss": false,
+      "groups": [
+        {
+          "enemyType": "stoneclaw",
+          "count": 9,
+          "spawnId": "entrance",
+          "pathId": "lane",
+          "interval": 0.8,
+          "delay": 0,
+          "hpMultiplier": 2.8,
+          "speedMultiplier": 1
+        }
+      ]
+    }
+  ],
+  "decorations": []
+}
