@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUBBLE_BURST, BubbleBurst } from "../src/game/bubble-burst.js";
+import { BUBBLE_BURST, BubbleBurst, bubbleAttackModeFromQuery } from "../src/game/bubble-burst.js";
 import { EnemyController } from "../src/game/enemy-controller.js";
 import { buildDefenseUpgradeCompare, buildPlacedDefenseTooltipSpec } from "../src/game/placed-defense-tooltip.js";
 import { GameSession } from "../src/game/game-session.js";
@@ -19,7 +19,14 @@ function enemy(id: string, x: number, z = 0, pathId = "lane"): EnemyController {
 const angle = (origin: GridPos, aim: GridPos) => Math.atan2(aim[1] - origin[1], aim[0] - origin[0]);
 const angleDelta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-describe("experimental bubble burst", () => {
+describe("bubble burst", () => {
+  it("defaults game URLs to burst while allowing explicit legacy spread", () => {
+    expect(bubbleAttackModeFromQuery(null)).toBe("sweep");
+    expect(bubbleAttackModeFromQuery("sweep")).toBe("sweep");
+    expect(bubbleAttackModeFromQuery("invalid")).toBe("sweep");
+    expect(bubbleAttackModeFromQuery("spread")).toBe("spread");
+  });
+
   it("fires exactly ten straight shots at 90 ms intervals down a line", () => {
     const enemies = [enemy("first", 8), enemy("second", 6), enemy("third", 4)];
     const burst = new BubbleBurst([9, 0], 5, enemies[0]!, enemies);
@@ -132,25 +139,38 @@ describe("experimental bubble burst", () => {
     expect(session.getMatchStats().bubblesFired).toBe(1);
   });
 
-  it("shows the experimental count and keeps the default tooltip unchanged", () => {
+  it("uses burst details by default and supports the spread tooltip", () => {
     const snap = (axial as unknown as MapDocument).defenses[0]!;
-    expect(buildPlacedDefenseTooltipSpec(snap).mechanics[0]).toContain("Volley");
-    expect(buildPlacedDefenseTooltipSpec(snap, "sweep").mechanics[0]).toContain("10 straight projectiles");
-    expect(buildPlacedDefenseTooltipSpec(snap, "sweep").core.find(row => row.label === "Base damage")?.value).toBe("15 (pre-armor)");
-    expect(buildPlacedDefenseTooltipSpec(snap).core.find(row => row.label === "Base damage")?.value).toBe("30 (pre-armor)");
+    expect(buildPlacedDefenseTooltipSpec(snap, "spread").mechanics[0]).toContain("Volley");
+    expect(buildPlacedDefenseTooltipSpec(snap).mechanics[0]).toContain("10 straight projectiles");
+    expect(buildPlacedDefenseTooltipSpec(snap, "sweep").core.find(row => row.label === "Base damage")?.value).toBe("30 (pre-armor)");
+    expect(buildPlacedDefenseTooltipSpec(snap, "spread").core.find(row => row.label === "Base damage")?.value).toBe("30 (pre-armor)");
     const comparison = buildDefenseUpgradeCompare(snap, "sweep")!;
     expect(comparison.find(row => row.label === "Damage")).toEqual({
-      label: "Damage", before: "15 (pre-armor)", after: "24.5 (pre-armor)", changed: true,
+      label: "Damage", before: "30 (pre-armor)", after: "49 (pre-armor)", changed: true,
     });
     expect(comparison.find(row => row.label === "Bubbles / burst")).toEqual({
       label: "Bubbles / burst", before: "10", after: "10", changed: false,
     });
   });
 
+  it("lets successive burst shots damage an armored Razoreel", () => {
+    const doc = structuredClone(axial) as unknown as MapDocument;
+    doc.defenses[0]!.position = [2, 5];
+    Object.assign(doc.waves[0]!.groups[0]!, { enemyType: "razoreel", count: 1, armored: true, hpMultiplier: 100, speedMultiplier: 0.01 });
+    const session = new GameSession(doc, undefined, {});
+    session.startWaveEarly();
+    for (let i = 0; i < 150; i++) session.tick(1 / 120);
+    const [eel] = session.getEnemies().values();
+    expect(session.getMatchStats().bubblesFired).toBe(10);
+    expect(eel!.maxArmorHp - eel!.armorHp).toBeGreaterThan(30);
+  });
+
   it.each([axial, transverse])("uses the real session and projectile pipeline on $id", (map) => {
     const doc = map as unknown as MapDocument;
-    const spread = new GameSession(doc, undefined, {});
-    const sweep = new GameSession(doc, undefined, {}, "sweep");
+    const spread = new GameSession(doc, undefined, {}, "spread");
+    const sweep = new GameSession(doc, undefined, {});
+    expect(sweep.bubbleAttackMode).toBe("sweep");
     for (const session of [spread, sweep]) session.delayDefenseFire("bubble", 6.25);
     const shotAngles: number[] = [];
     for (let i = 0; i < 900; i++) {

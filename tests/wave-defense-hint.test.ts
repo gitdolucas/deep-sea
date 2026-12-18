@@ -60,7 +60,8 @@ describe("preparation defense hint", () => {
   });
 
   it("finds the best damage reduction when the citadel still needs more defenses", () => {
-    const session = new GameSession(campaignOpener as unknown as MapDocument);
+    const session = new GameSession(campaignOpener as unknown as MapDocument, undefined, undefined, "spread");
+    expect(GameSession.fromWavePrepSnapshot(session.snapshotWavePrep()!).bubbleAttackMode).toBe("spread");
     const hint = findWaveDefenseHint(session.snapshotWavePrep()!);
 
     expect(hint).toMatchObject({

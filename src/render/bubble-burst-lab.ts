@@ -11,7 +11,7 @@ import transverse from "../../data/experiments/bubble-burst-transverse.json" wit
 
 const params = new URLSearchParams(location.search);
 const isTransverse = params.get("scenario") === "transverse";
-const mode = params.get("mode") === "sweep" ? "sweep" : "spread";
+const mode = params.get("mode") === "spread" ? "spread" : "sweep";
 const doc = (isTransverse ? transverse : axial) as unknown as MapDocument;
 const tower = doc.defenses[0]!;
 const size = { width: 640, height: 420, bubbleAttackMode: mode } as const;
@@ -98,7 +98,7 @@ function compose(frame: HTMLCanvasElement): void {
   ctx.fillRect(0, 0, size.width, header);
   ctx.fillStyle = color;
   ctx.font = "bold 20px system-ui";
-  ctx.fillText(mode === "sweep" ? "RAJADA · EXPERIMENTAL" : "LEQUE · ATUAL", 18, 26);
+  ctx.fillText(mode === "sweep" ? "RAJADA · PADRÃO" : "LEQUE · ANTERIOR", 18, 26);
   ctx.font = "13px system-ui";
   ctx.fillStyle = "#a8bdd1";
   ctx.fillText(isTransverse ? "Canhão lateral • passagem transversal" : "Canhão alinhado • fila indiana", 18, 46);

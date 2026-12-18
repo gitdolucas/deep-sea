@@ -81,7 +81,7 @@
           "pathId": "path_hairpin",
           "interval": 0.43,
           "delay": 0,
-          "hpMultiplier": 1,
+          "hpMultiplier": 1.5,
           "speedMultiplier": 1
         },
         {
@@ -92,7 +92,7 @@
           "pathId": "path_upper_trench",
           "interval": 1.45,
           "delay": 8.2,
-          "hpMultiplier": 0.64,
+          "hpMultiplier": 0.96,
           "speedMultiplier": 1
         },
         {
@@ -103,7 +103,7 @@
           "pathId": "path_upper_trench",
           "interval": 1.85,
           "delay": 8.8,
-          "hpMultiplier": 0.68,
+          "hpMultiplier": 1.02,
           "speedMultiplier": 0.93
         }
       ]

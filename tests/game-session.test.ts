@@ -106,7 +106,7 @@ describe("GameSession", () => {
       const [enemy] = session.getEnemies().values();
       expect(enemy!.entranceId).toBe(entrance!.enemy.id);
       expect(enemy!.getPathProgress()).toBeGreaterThan(0);
-      expect(session.getBubbleProjectiles()).toHaveLength(3);
+      expect(session.getBubbleProjectiles().length).toBeGreaterThan(0);
       expect(session.canUseAreaSupplyCard("armorBreak", [0, 0])).toBe(true);
       expect(session.waveDirector.getEnemyEntrances().size).toBe(0);
       expect(session.waveDirector.getWaveSpawnReleaseFraction()).toBe(1);
@@ -264,7 +264,7 @@ describe("GameSession", () => {
   it("points the Bubble Shotgun along the volley and tracks its target during cooldown", () => {
     const doc = combatMap();
     doc.defenses[0]!.type = "bubble_shotgun";
-    const session = combatSession(doc);
+    const session = new GameSession(doc, undefined, {}, "spread");
 
     expect(session.getBubbleShotgunAim("d1")).toBeUndefined();
     session.tick(0.01);

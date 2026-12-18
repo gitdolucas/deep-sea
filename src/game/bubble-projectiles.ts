@@ -52,7 +52,7 @@ export type BubbleProjectileState = {
   vgx: number;
   vgz: number;
   directDamage: number;
-  /** Preserve half-point damage for the balanced sequential burst. */
+  /** Preserve fractional damage for sequential burst tuning. */
   directDamagePrecision?: "floor" | "exact";
   splash: number;
   traveled: number;
@@ -288,7 +288,7 @@ export function tickBubbleProjectiles(
       const height = !target && flight ? flight.originHeight + flight.risePerTile * p.traveled : undefined;
       emitBubbleImpact(p, position, height, popFxOut, columnFxOut);
       if (target && !p.guardedRazoreels.has(target)) {
-        // A Razoreel's plates absorb the rest of the volley that struck intact armor.
+        // Razoreel plates block remaining pellets that share this impact guard.
         if (target.enemyType === "razoreel" && target.armorHp > 0) p.guardedRazoreels.add(target);
         target.applyDamage(damageAfterArmorEffective(target, p.directDamage, p.directDamagePrecision));
       }

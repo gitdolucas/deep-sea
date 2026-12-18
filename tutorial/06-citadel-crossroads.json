@@ -461,7 +461,7 @@
           "pathId": "path_south",
           "interval": 1,
           "delay": 0,
-          "hpMultiplier": 0.52,
+          "hpMultiplier": 0.78,
           "speedMultiplier": 1.4
         },
         {
@@ -472,7 +472,7 @@
           "pathId": "path_west",
           "interval": 1,
           "delay": 1,
-          "hpMultiplier": 0.56,
+          "hpMultiplier": 0.84,
           "speedMultiplier": 1.4
         },
         {
@@ -483,7 +483,7 @@
           "pathId": "path_south",
           "interval": 0.41,
           "delay": 8.5,
-          "hpMultiplier": 1.15,
+          "hpMultiplier": 1.725,
           "speedMultiplier": 1
         },
         {
@@ -494,7 +494,7 @@
           "pathId": "path_south",
           "interval": 0.82,
           "delay": 10,
-          "hpMultiplier": 0.8,
+          "hpMultiplier": 1.2,
           "speedMultiplier": 1
         },
         {
@@ -505,7 +505,7 @@
           "pathId": "path_west",
           "interval": 0.4,
           "delay": 7.25,
-          "hpMultiplier": 0.94,
+          "hpMultiplier": 1.41,
           "speedMultiplier": 1
         },
         {
@@ -516,7 +516,7 @@
           "pathId": "path_west",
           "interval": 0.88,
           "delay": 9,
-          "hpMultiplier": 0.82,
+          "hpMultiplier": 1.23,
           "speedMultiplier": 1
         },
         {
@@ -527,7 +527,7 @@
           "pathId": "path_north",
           "interval": 0.79,
           "delay": 9,
-          "hpMultiplier": 0.82,
+          "hpMultiplier": 1.23,
           "speedMultiplier": 1
         },
         {
@@ -538,7 +538,7 @@
           "pathId": "path_east",
           "interval": 0.51,
           "delay": 7,
-          "hpMultiplier": 1,
+          "hpMultiplier": 1.5,
           "speedMultiplier": 1
         }
       ]
@@ -557,7 +557,7 @@
           "pathId": "path_north",
           "interval": 0.57,
           "delay": 0,
-          "hpMultiplier": 0.8,
+          "hpMultiplier": 1.2,
           "speedMultiplier": 1.06
         },
         {
@@ -568,7 +568,7 @@
           "pathId": "path_south",
           "interval": 0.57,
           "delay": 0.8,
-          "hpMultiplier": 0.8,
+          "hpMultiplier": 1.2,
           "speedMultiplier": 1.06
         },
         {
@@ -579,7 +579,7 @@
           "pathId": "path_east",
           "interval": 0.52,
           "delay": 5.2,
-          "hpMultiplier": 0.9,
+          "hpMultiplier": 1.35,
           "speedMultiplier": 1.08
         },
         {
@@ -590,7 +590,7 @@
           "pathId": "path_west",
           "interval": 0.63,
           "delay": 3.8,
-          "hpMultiplier": 0.9,
+          "hpMultiplier": 1.35,
           "speedMultiplier": 1
         },
         {
@@ -601,7 +601,7 @@
           "pathId": "path_west",
           "interval": 0.41,
           "delay": 0,
-          "hpMultiplier": 1.12,
+          "hpMultiplier": 1.68,
           "speedMultiplier": 1
         },
         {
@@ -612,7 +612,7 @@
           "pathId": "path_east",
           "interval": 0.4,
           "delay": 5.4,
-          "hpMultiplier": 1.12,
+          "hpMultiplier": 1.68,
           "speedMultiplier": 1
         }
       ]
@@ -631,7 +631,7 @@
           "pathId": "path_north",
           "interval": 1,
           "delay": 0,
-          "hpMultiplier": 0.92,
+          "hpMultiplier": 1.38,
           "speedMultiplier": 1.4
         },
         {
@@ -642,7 +642,7 @@
           "pathId": "path_east",
           "interval": 1,
           "delay": 2,
-          "hpMultiplier": 0.9,
+          "hpMultiplier": 1.35,
           "speedMultiplier": 1.4
         },
         {
@@ -653,7 +653,7 @@
           "pathId": "path_north",
           "interval": 0.38,
           "delay": 7.5,
-          "hpMultiplier": 1.26,
+          "hpMultiplier": 1.89,
           "speedMultiplier": 1
         },
         {
@@ -664,7 +664,7 @@
           "pathId": "path_east",
           "interval": 0.6,
           "delay": 8.25,
-          "hpMultiplier": 0.88,
+          "hpMultiplier": 1.32,
           "speedMultiplier": 1
         },
         {
@@ -675,7 +675,7 @@
           "pathId": "path_east",
           "interval": 0.45,
           "delay": 8.25,
-          "hpMultiplier": 1.24,
+          "hpMultiplier": 1.86,
           "speedMultiplier": 1
         },
         {
@@ -686,7 +686,7 @@
           "pathId": "path_south",
           "interval": 0.4,
           "delay": 5.6,
-          "hpMultiplier": 1.28,
+          "hpMultiplier": 1.92,
           "speedMultiplier": 1
         },
         {
@@ -697,7 +697,7 @@
           "pathId": "path_south",
           "interval": 0.7,
           "delay": 7.25,
-          "hpMultiplier": 0.84,
+          "hpMultiplier": 1.26,
           "speedMultiplier": 1
         },
         {
@@ -708,7 +708,7 @@
           "pathId": "path_west",
           "interval": 0.72,
           "delay": 6.5,
-          "hpMultiplier": 0.92,
+          "hpMultiplier": 1.38,
           "speedMultiplier": 1
         }
       ]
@@ -727,7 +727,7 @@
           "pathId": "path_north",
           "interval": 0.36,
           "delay": 0,
-          "hpMultiplier": 1.28,
+          "hpMultiplier": 1.92,
           "speedMultiplier": 1
         },
         {
@@ -738,7 +738,7 @@
           "pathId": "path_north",
           "interval": 0.68,
           "delay": 4.25,
-          "hpMultiplier": 0.98,
+          "hpMultiplier": 1.47,
           "speedMultiplier": 1.1
         },
         {
@@ -749,7 +749,7 @@
           "pathId": "path_east",
           "interval": 0.38,
           "delay": 0,
-          "hpMultiplier": 1.28,
+          "hpMultiplier": 1.92,
           "speedMultiplier": 1
         },
         {
@@ -760,7 +760,7 @@
           "pathId": "path_east",
           "interval": 0.74,
           "delay": 3.85,
-          "hpMultiplier": 0.88,
+          "hpMultiplier": 1.32,
           "speedMultiplier": 1
         },
         {
@@ -771,7 +771,7 @@
           "pathId": "path_south",
           "interval": 0.42,
           "delay": 0,
-          "hpMultiplier": 1.32,
+          "hpMultiplier": 1.98,
           "speedMultiplier": 1
         },
         {
@@ -782,7 +782,7 @@
           "pathId": "path_south",
           "interval": 0.74,
           "delay": 4,
-          "hpMultiplier": 0.98,
+          "hpMultiplier": 1.47,
           "speedMultiplier": 1
         },
         {
@@ -793,7 +793,7 @@
           "pathId": "path_west",
           "interval": 0.36,
           "delay": 0,
-          "hpMultiplier": 1.3,
+          "hpMultiplier": 1.95,
           "speedMultiplier": 1
         },
         {
@@ -804,7 +804,7 @@
           "pathId": "path_west",
           "interval": 0.75,
           "delay": 5.2,
-          "hpMultiplier": 0.94,
+          "hpMultiplier": 1.41,
           "speedMultiplier": 1
         }
       ]
@@ -823,7 +823,7 @@
           "pathId": "path_north",
           "interval": 1,
           "delay": 0,
-          "hpMultiplier": 1.2,
+          "hpMultiplier": 1.8,
           "speedMultiplier": 1.4
         },
         {
@@ -834,7 +834,7 @@
           "pathId": "path_south",
           "interval": 1,
           "delay": 0,
-          "hpMultiplier": 1.22,
+          "hpMultiplier": 1.83,
           "speedMultiplier": 1.4
         },
         {
@@ -845,7 +845,7 @@
           "pathId": "path_east",
           "interval": 1,
           "delay": 1.5,
-          "hpMultiplier": 1.05,
+          "hpMultiplier": 1.575,
           "speedMultiplier": 1.48
         },
         {
@@ -856,7 +856,7 @@
           "pathId": "path_west",
           "interval": 1,
           "delay": 1,
-          "hpMultiplier": 1.14,
+          "hpMultiplier": 1.71,
           "speedMultiplier": 1.4
         },
         {
@@ -867,7 +867,7 @@
           "pathId": "path_north",
           "interval": 0.35,
           "delay": 8.25,
-          "hpMultiplier": 1.12,
+          "hpMultiplier": 1.68,
           "speedMultiplier": 1
         },
         {
@@ -878,7 +878,7 @@
           "pathId": "path_north",
           "interval": 0.66,
           "delay": 10,
-          "hpMultiplier": 0.84,
+          "hpMultiplier": 1.26,
           "speedMultiplier": 1
         },
         {
@@ -889,7 +889,7 @@
           "pathId": "path_east",
           "interval": 0.56,
           "delay": 8.5,
-          "hpMultiplier": 0.96,
+          "hpMultiplier": 1.44,
           "speedMultiplier": 1
         },
         {
@@ -900,7 +900,7 @@
           "pathId": "path_east",
           "interval": 0.42,
           "delay": 9,
-          "hpMultiplier": 1.28,
+          "hpMultiplier": 1.92,
           "speedMultiplier": 1
         },
         {
@@ -911,7 +911,7 @@
           "pathId": "path_south",
           "interval": 0.38,
           "delay": 9.5,
-          "hpMultiplier": 1.2,
+          "hpMultiplier": 1.8,
           "speedMultiplier": 1
         },
         {
@@ -922,7 +922,7 @@
           "pathId": "path_south",
           "interval": 0.65,
           "delay": 11.75,
-          "hpMultiplier": 0.91,
+          "hpMultiplier": 1.365,
           "speedMultiplier": 1
         },
         {
@@ -933,7 +933,7 @@
           "pathId": "path_west",
           "interval": 0.37,
           "delay": 7.5,
-          "hpMultiplier": 1.28,
+          "hpMultiplier": 1.92,
           "speedMultiplier": 1
         },
         {
@@ -944,7 +944,7 @@
           "pathId": "path_west",
           "interval": 0.68,
           "delay": 9.75,
-          "hpMultiplier": 0.9,
+          "hpMultiplier": 1.35,
           "speedMultiplier": 1
         }
       ]

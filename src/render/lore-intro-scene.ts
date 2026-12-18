@@ -27,6 +27,7 @@ export async function playLoreScene(
     width: 1,
     height: 1,
     gameplayEffects: true,
+    bubbleAttackMode: "spread", // Preserve the scripted battle timing.
   });
   const camera = new THREE.PerspectiveCamera(50, 1, .045, 1300);
   const origin = mapGridOrigin(LORE_MAP);

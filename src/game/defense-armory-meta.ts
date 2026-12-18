@@ -43,7 +43,7 @@ export const ARMORY_DISPLAY_NAME: Record<DefenseTypeKey, string> = {
  */
 export const ARMORY_CARD_PERK: Record<DefenseTypeKey, string> = {
   arc_spine: "Chain lightning to nearby targets",
-  bubble_shotgun: "Close-range bubble volley",
+  bubble_shotgun: "Close-range bubble burst",
   vibration_zone: "Slows, periodically dazes and chips enemy armor",
   current_cannon: "Lifts enemies around the impact",
   ink_veil: "Leak reduction aura",

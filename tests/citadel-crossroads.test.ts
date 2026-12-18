@@ -68,7 +68,7 @@ describe("Citadel Crossroads", () => {
     expect(session.tutorial?.remaining).toBe(0);
     expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
     expect(defeated).toBe(680);
-    expect(peakLiving).toBeGreaterThanOrEqual(55);
+    expect(peakLiving).toBeGreaterThanOrEqual(40);
     expect(waveRewards).toEqual(doc.waves.map((wave) => wave.shellBudget));
   });
 

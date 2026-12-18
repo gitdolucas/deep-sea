@@ -1,19 +1,19 @@
 # Bubble Shotgun
 
-**Type:** AOE / Spread Cone
+**Type:** AOE / Sequential Burst
 **Best Against:** Stoneclaw
 
 ## Description
 
-Pressurized saltwater blasts in a spread cone. Each bubble bursts on contact, dealing area damage. Ideal against Stoneclaw floods.
+Ten pressurized bubbles fire sequentially along one route. Each burst tracks enemies behind the initial target; L3 bubbles deal splash damage on contact.
 
 ## Upgrade Tiers
 
-| Level | Visual                          | Spread | Behavior                                |
+| Level | Visual                          | Shots  | Behavior                                |
 |-------|----------------------------------|--------|-----------------------------------------|
-| L1    | Small coral nozzle               | 3 bubbles | Slow fire rate, narrow spread        |
-| L2    | Wider barrel, barnacle details   | 5 bubbles | Faster fire rate, wider spread       |
-| L3    | Multi-barrel cannon, glowing     | 7 bubbles | Rapid burst, AOE pop on impact       |
+| L1    | Small coral nozzle               | 10 bubbles | 15 damage per bubble               |
+| L2    | Wider barrel, barnacle details   | 10 bubbles | 30 damage per bubble               |
+| L3    | Multi-barrel cannon, glowing     | 10 bubbles | 49 damage and 15 splash per bubble |
 
 ## Totem base (grid pedestal)
 
@@ -26,15 +26,15 @@ Pressurized saltwater blasts in a spread cone. Each bubble bursts on contact, de
 ## Craca 3D model
 
 `BubbleBase` stays fixed on the tile. `BubbleAimPivot` turns the shell around the
-vertical axis to track the target used by the volley, including during cooldown.
+vertical axis to track the target used by the burst, including during cooldown.
 The shell holds its last heading when no target is in range.
 
 In the GLB, the pivot faces local +Z at rest. `BubbleMuzzle` and the two side
 markers on L3 are children of the pivot.
 
 The shell breathes at idle, builds visible bubble pressure during cooldown,
-and recoils when a volley fires. The flash and bubble visuals start at the
-moving nozzles. The L3 side nozzles emit the outside bubbles of the spread.
+and recoils as the burst fires. The flash and bubble visuals start at the
+moving nozzles. Bubbles fire sequentially from the moving muzzle.
 
 ## Sprite Specs
 
@@ -63,8 +63,8 @@ moving nozzles. The L3 side nozzles emit the outside bubbles of the spread.
 
 ## Strategic Notes
 
-- Primary counter to Stoneclaw swarms — spread damage clears groups
-- Terrain blocks targeting. Each bubble can hit a different surface along the spread.
+- Primary counter to Stoneclaw swarms — the burst sweeps along a route
+- Terrain blocks targeting. Each bubble can hit a different surface along the route.
 - At L3, bubbles splash on impact. Terrain shields enemies from the burst.
-- Less effective against single fast targets (Razoreel slips through the spread)
-- A Razoreel’s intact armor limits a volley to one direct hit on that enemy, including the volley that breaks the armor.
+- Fast targets can move out of the firing line
+- Each sequential shot can damage a Razoreel; armor reduces each hit.

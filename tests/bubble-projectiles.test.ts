@@ -19,7 +19,7 @@ function stationaryStoneclaw(id: string, position: GridPos): EnemyController {
 }
 
 describe("bubble projectiles", () => {
-  it.each([[1, 7.5], [2, 15], [3, 24.5]] as const)("balances sequential L%i damage to %d", (level, damage) => {
+  it.each([[1, 15], [2, 30], [3, 49]] as const)("balances sequential L%i damage to %d", (level, damage) => {
     const shot = spawnBubbleShot([0, 0], [1, 0], level, 0, new WeakSet());
     expect(shot.directDamage).toBe(damage);
     expect(shot.directDamagePrecision).toBe("exact");
@@ -37,7 +37,7 @@ describe("bubble projectiles", () => {
     const shot = spawnBubbleShot([0, 0], [1, 0], 1, 0, new WeakSet(), terrain, Math.atan2(1, 3));
     expect(shot.flight?.risePerTile).toBeCloseTo(1 / 3);
     tickBubbleProjectiles([shot], 1, new Map([[target.id, target]]), new EconomyController({ shells: 0 }));
-    expect(target.hp).toBe(34.5);
+    expect(target.hp).toBe(27);
   });
 
   it("does not allow sequential level-three splash to cross a cliff", () => {

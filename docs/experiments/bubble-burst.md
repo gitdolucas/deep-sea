@@ -1,7 +1,7 @@
-# Experimental Bubble Shotgun — sequential burst
+# Bubble Shotgun — sequential burst
 
-The default Bubble Shotgun remains the existing simultaneous 3/5/7-pellet spread.
-To opt into the sequential version, open `/play/?bubbleMode=sweep`. Open the
+The default Bubble Shotgun fires a sequential burst. To use the previous
+simultaneous 3/5/7-pellet spread, open `/play/?bubbleMode=spread`. Open the
 comparison lab at `/bubble-burst-lab.html?scenario=axial&mode=sweep` (or
 `scenario=transverse`, `mode=spread`).
 
@@ -15,20 +15,21 @@ comparison lab at `/bubble-burst-lab.html?scenario=axial&mode=sweep` (or
   last heading and finish the burst.
 - Target selection uses the same range and terrain visibility as the default
   defense. Each shot shares the existing 3D projectile/terrain collision,
-  including ramp and cliff impacts, protected splash, and Razoreel guarding.
+  including ramp and cliff impacts and protected splash. Each sequential shot
+  can damage a Razoreel through its armor.
 - Relocation, upgrade, downgrade, or sale cancels the unfinished burst.
 - Aiming and muzzle effects use the simulation's direction and elevation.
 
 ## Balance
 
-| Level | Spread count × direct damage | Burst count × direct damage | Cooldown (s) | Nominal direct DPS (both) |
+| Level | Spread count × direct damage | Burst count × direct damage | Cooldown (s) | Burst nominal direct DPS |
 | --- | --- | --- | --- | --- |
-| 1 | 3 × 25 | 10 × 7.5 | 1.875 | 40.0 |
-| 2 | 5 × 30 | 10 × 15 | 1.375 | 109.1 |
-| 3 | 7 × 35 | 10 × 24.5 | 0.9375 | 261.3 |
+| 1 | 3 × 25 | 10 × 15 | 1.875 | 80.0 |
+| 2 | 5 × 30 | 10 × 30 | 1.375 | 218.2 |
+| 3 | 7 × 35 | 10 × 49 | 0.9375 | 522.7 |
 
 DPS assumes all projectiles hit and excludes armor and splash. The burst
-preserves fractional direct damage; L3 splash stays at 15 per projectile.
+uses individual hits; L3 splash stays at 15 per projectile.
 Effective DPS depends on armor, positioning, cover, and hit distribution.
 
 ## Verification and captures

@@ -26,7 +26,7 @@ Each tower uses a default targeting mode. The player can cycle through modes by 
 | Tower           | Targeting        | Notes                                                                                                         |
 | --------------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
 | Tideheart Laser | Single lock-on   | Locks onto one target, beam persists until target dies or exits range. L2 locks two. L3 locks three + pierce. |
-| Bubble Shotgun  | Cone direction   | Fires toward the densest cluster in its cone. Does not lock on — aims at a position.                          |
+| Bubble Shotgun  | Route sweep      | Fires ten sequential bubbles, tracking enemies behind its first target along the same route.                   |
 | Vibration Zone  | Aura (no target) | Affects all enemies within radius. No targeting needed.                                                       |
 | Pressure Nautilus | Leads one target | Selects the landing point from the target's predicted movement when firing.                                |
 | Ink Veil        | Aura (no target) | Deploys cloud in radius. No targeting needed.                                                                 |
@@ -75,7 +75,7 @@ Each tower delivers damage differently. This affects how hits are resolved.
 | Tower           | Delivery       | Description                                                                                                                             |
 | --------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Tideheart Laser | **Hitscan**    | Instant beam — no travel time. Damage applies immediately per tick.                                                                     |
-| Bubble Shotgun  | **Projectile** | Bubbles travel in a cone spread. Each bubble is an independent projectile with travel time.                                             |
+| Bubble Shotgun  | **Projectile** | Ten bubbles fire sequentially along a route. Each has independent travel and collision.                                             |
 | Vibration Zone  | **Aura**       | Slows all enemies in radius. L3 adds periodic damage.                                                                                   |
 | Pressure Nautilus | **Projectile** | A segmented helix follows a parabolic path. It bursts into particles and leaves a circular field of orbiting mini-vortices on landing.   |
 | Ink Veil        | **Aura**       | Cloud field — debuff applies to all enemies in radius while they're inside.                                                             |
@@ -144,7 +144,7 @@ This means a Colossus inside an L3 Ink Veil drops from 8 armor to 3 — every to
 | Tower           | L1          | L2           | L3                                                 |
 | --------------- | ----------- | ------------ | -------------------------------------------------- |
 | Tideheart Laser | 2/tick      | 3/tick       | 3/tick (×3 beams)                                  |
-| Bubble Shotgun  | 25/bubble   | 30/bubble    | 35/bubble + 15 splash                              |
+| Bubble Shotgun  | 15/bubble   | 30/bubble    | 49/bubble + 15 splash                              |
 | Vibration Zone  | 0           | 0            | 2/tick (DoT)                                       |
 | Current Cannon  | 12 (center) | 19 (center)  | 28 (center)                                        |
 | Ink Veil        | 0           | 0            | 0 (utility only)                                   |
@@ -251,7 +251,7 @@ Ink Veil L3 shreds 5 armor. Every other tower's damage against armored targets i
 | Tideheart Laser L1 (2/tick)   | max(1, 2-8) = 1   | max(1, 2-3) = 1            |
 | Tideheart Laser L3 (3/tick)   | max(1, 3-8) = 1   | max(1, 3-3) = 1            |
 | Arc Spine L3 (12)             | max(1, 12-8) = 4  | max(1, 12-3) = 9           |
-| Bubble Shotgun L3 (35/bubble) | max(1, 35-8) = 27 | max(1, 35-3) = 32          |
+| Bubble Shotgun L3 (49/bubble) | max(1, 49-8) = 41 | max(1, 49-3) = 46          |
 
 
 **Best against:** Abyssal Colossus (turns armor from near-immunity into vulnerability)
