@@ -513,6 +513,7 @@ export class GameApp {
   private readonly tutorialUi?: TutorialObjectivesUi;
   private tutorialRotationCompleted = false;
   private tutorialCameraFocus?: { position: GridPos; zoom: boolean };
+  private hintCameraFocusActive = false;
   private readonly tutorialMarkerWorld = new THREE.Vector3();
   private readonly tutorialRangeGroup = new THREE.Group();
   private tutorialRangeCacheKey: string | null = null;
@@ -4415,7 +4416,7 @@ export class GameApp {
   private resumeWaveCameraIfIdle(): void {
     if (this.waveCameraResumeAt === 0 || performance.now() < this.waveCameraResumeAt ||
         this.mapBoardIntroActive || this.citadelOpening || this.mapTurn || this.mapPanActive || this.activeCanvasPointers.size !== 0 ||
-        this.boardKeyboardActive || this.placementType !== null || this.defenseDrawerOpen || this.supplyCardsUi?.areaCard || this.tutorialCameraFocus ||
+        this.boardKeyboardActive || this.placementType !== null || this.defenseDrawerOpen || this.supplyCardsUi?.areaCard || this.tutorialCameraFocus || this.prepDefenseHint?.focusPosition ||
         this.defenseFocusViewBlend > 1e-4 || this.defenseFocusZoomBlend > 1e-4 || this.placementViewBlend > 1e-4) return;
     this.resumeWaveCameraFromView();
     this.syncWaveCameraToggle();
@@ -4541,7 +4542,12 @@ export class GameApp {
         ? this.session.map.getDefenses().find((d) => d.id === id)
         : undefined;
 
-    const focusPosition = snap?.position ?? this.tutorialCameraFocus?.position;
+    const hintFocus = !snap ? this.prepDefenseHint?.focusPosition : undefined;
+    if (hintFocus && !this.hintCameraFocusActive && this.defenseFocusZoomBlend < 1e-4) {
+      this.orthoZoomAtFocusStart = this.camera.zoom;
+    }
+    this.hintCameraFocusActive = !!hintFocus;
+    const focusPosition = snap?.position ?? this.tutorialCameraFocus?.position ?? hintFocus;
     const wantDefenseBlend = focusPosition ? 1 : 0;
     const stepDef = this.reduceMotion ? 1 : 1 - Math.exp(
       -DEFENSE_FOCUS_CAMERA_SMOOTH_RATE * Math.min(dt, 0.1),
@@ -4554,7 +4560,7 @@ export class GameApp {
     );
     this.defenseFocusZoomBlend = THREE.MathUtils.lerp(
       this.defenseFocusZoomBlend,
-      snap || this.tutorialCameraFocus?.zoom ? 1 : 0,
+      snap || this.tutorialCameraFocus?.zoom || hintFocus ? 1 : 0,
       stepDef,
     );
 
@@ -4640,7 +4646,7 @@ export class GameApp {
     this.cameraCinematicPivot.lerp(this.tmpPlacementOrbitLookAt, easePlPivot);
 
     const wZoom = this.defenseFocusZoomBlend;
-    const shouldDriveDefenseZoom = snap || this.tutorialCameraFocus?.zoom || wZoom > 1e-4 || wasDefenseZooming;
+    const shouldDriveDefenseZoom = snap || this.tutorialCameraFocus?.zoom || hintFocus || wZoom > 1e-4 || wasDefenseZooming;
     const shouldDrivePlacementZoom =
       !snap && (placementWant > 0 || wPl > 1e-4);
 
