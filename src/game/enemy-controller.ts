@@ -373,7 +373,7 @@ export class EnemyController {
       this.pathProgress = contact.distance / pathLength;
       this.advanceMovementTimers(contact.time - elapsed);
       elapsed = contact.time;
-      if ("wave" in contact) this.applyVibrationHit(contact.wave);
+      if ("wave" in contact) this.applyVibrationHit(contact);
       else this.holdCannonLift(contact.hold);
     }
   }
@@ -390,10 +390,12 @@ export class EnemyController {
     return first;
   }
 
-  private applyVibrationHit(wave: VibrationWave): void {
+  private applyVibrationHit({ wave, time }: VibrationContact): void {
     // All zones share a cycle. Overlapping emitters cannot reapply either wave to this enemy.
     this.vibrationHitCycle[wave.echo] = wave.cycle;
-    this.addStun(VIBRATION_PULSE.dazeSec);
+    // Both contacts share the same end time, keeping daze active through the echo.
+    const untilEcho = wave.echo === 0 ? VIBRATION_PULSE.echoDelaySec : 0;
+    this.addStun(wave.startSec + untilEcho + VIBRATION_PULSE.travelSec - time);
     if (this.armorHp > 0) {
       this.applyDamage(Math.min(this.armorHp, wave.armorDamage));
       // Full armor destruction uses the existing shatter effect.
@@ -413,7 +415,7 @@ export class EnemyController {
     const contact = waves.length && this.firstVibrationContact(position, position, elapsed, elapsed + duration, waves);
     const step = contact ? contact.time - elapsed : duration;
     this.advanceMovementTimers(step);
-    if (contact) this.applyVibrationHit(contact.wave);
+    if (contact) this.applyVibrationHit(contact);
     return step;
   }
 

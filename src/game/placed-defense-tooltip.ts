@@ -295,7 +295,7 @@ export function buildPlacedDefenseTooltipSpec(
       const slow = VIBRATION_SLOW[L];
       mechanics.push(
         `Slow: ${Math.round(slow * 100)}% in aura`,
-        `Two waves every ${VIBRATION_PULSE.cycleSec}s, each dazes enemies for ${VIBRATION_PULSE.dazeSec}s`,
+        `Two waves every ${VIBRATION_PULSE.cycleSec}s, dazing enemies from first contact until the echo ends`,
         `Armor damage: ${VIBRATION_ARMOR_DAMAGE[L]} per wave`,
       );
       if (L === 3) mechanics.push(`Aura damage every ${VIBRATION_DOT_TICK}s, lingering for ${VIBRATION_DOT_LINGER_SEC}s after leaving`);

@@ -5,7 +5,7 @@ import { EnemyController } from "../src/game/enemy-controller.js";
 import { GameSession } from "../src/game/game-session.js";
 import type { MapDocument } from "../src/game/map-types.js";
 import type { DefenseSnapshot } from "../src/game/types.js";
-import { vibrationWavesInTick } from "../src/game/vibration-pulses.js";
+import { vibrationWaveContact, vibrationWavesInTick } from "../src/game/vibration-pulses.js";
 
 const zone: DefenseSnapshot = {
   id: "gong", type: "vibration_zone", level: 3, position: [0, 0], targetMode: "first",
@@ -33,7 +33,7 @@ describe("Vibration Zone dizzy waves", () => {
     }
   });
 
-  it("stops, releases, stops again, and never stacks matching waves from overlapping zones", () => {
+  it("holds enemies continuously through both waves even in overlapping zones", () => {
     const mob = enemy();
     const zones = [zone, { ...zone, id: "overlap", position: [0, 1] as const }];
     const hits: { start: number; end?: number; progress: number; releasedProgress?: number }[] = [];
@@ -51,20 +51,25 @@ describe("Vibration Zone dizzy waves", () => {
       }
       stunned = active;
     }
-    expect(hits).toHaveLength(4);
-    for (const hit of hits) expect(hit.end! - hit.start).toBeCloseTo(VIBRATION_PULSE.dazeSec, 1);
-    expect(hits[1]!.start).toBeGreaterThan(hits[0]!.end!);
+    expect(hits).toHaveLength(2);
+    const { stompSec, cycleSec, echoDelaySec, travelSec } = VIBRATION_PULSE;
+    for (const [cycle, hit] of hits.entries()) {
+      expect(hit.start).toBeLessThan(stompSec + cycle * cycleSec + echoDelaySec);
+      expect(hit.end).toBeCloseTo(stompSec + cycle * cycleSec + echoDelaySec + travelSec, 1);
+    }
     expect(hits[1]!.progress).toBeGreaterThan(hits[0]!.releasedProgress!);
-    expect(hits[2]!.start - hits[0]!.start).toBeGreaterThan(VIBRATION_PULSE.cycleSec - 0.2);
   });
 
   it("sweeps both pulses even in a long movement tick and leaves out-of-range enemies alone", () => {
     const mob = enemy(0.01);
     const baseline = enemy(0.01);
     const dt = 3;
-    mob.tickMovement(dt, [], undefined, vibrationWavesInTick([zone], 0, dt));
+    const waves = vibrationWavesInTick([zone], 0, dt);
+    mob.tickMovement(dt, [], undefined, waves);
     baseline.tickMovement(dt);
-    expect(mob.getPathProgress() / baseline.getPathProgress()).toBeCloseTo((dt - 2 * VIBRATION_PULSE.dazeSec) / dt);
+    const firstContact = vibrationWaveContact(waves[0]!, [1, 0], baseline.getGridPosition(), 0, dt)!;
+    const echoEnd = VIBRATION_PULSE.stompSec + VIBRATION_PULSE.echoDelaySec + VIBRATION_PULSE.travelSec;
+    expect(mob.getPathProgress() / baseline.getPathProgress()).toBeCloseTo((dt - echoEnd + firstContact) / dt);
     expect(mob.getStunElapsedSec()).toBeUndefined();
     const outside = enemy();
     const control = enemy();
@@ -117,6 +122,16 @@ describe("Vibration Zone dizzy waves", () => {
     const elapsed = VIBRATION_PULSE.stompSec + 0.5;
     mob.tickMovement(0.1, [], undefined, vibrationWavesInTick([zone], elapsed, 0.1));
     expect(mob.getStunElapsedSec()).toBeUndefined();
+    const echoStart = VIBRATION_PULSE.stompSec + VIBRATION_PULSE.echoDelaySec;
+    mob.tickMovement(0.1, [], undefined, vibrationWavesInTick([zone], echoStart, 0.1));
+    expect(mob.getStunElapsedSec()).toBeDefined();
+    const stopped = mob.getPathProgress();
+    const echoEnd = echoStart + VIBRATION_PULSE.travelSec;
+    mob.tickMovement(0.8, [], undefined, vibrationWavesInTick([zone], echoStart + 0.1, 0.8));
+    expect(mob.getPathProgress()).toBe(stopped);
+    mob.tickMovement(0.1, [], undefined, vibrationWavesInTick([zone], echoEnd - 0.06, 0.1));
+    expect(mob.getStunElapsedSec()).toBeUndefined();
+    expect(mob.getPathProgress()).toBeGreaterThan(stopped);
   });
 
   it("drives daze and armor damage with the GameSession simulation clock", () => {
@@ -142,7 +157,7 @@ describe("Vibration Zone dizzy waves", () => {
       dazed = active;
     }
     expect(session.getVibrationElapsedSec()).toBeCloseTo(3.5);
-    expect(hits).toBe(2);
+    expect(hits).toBe(1);
     const [mob] = session.getEnemies().values();
     expect(mob!.armorHp).toBe(mob!.maxArmorHp - 8);
     expect(mob!.hp).toBe(mob!.maxHp);

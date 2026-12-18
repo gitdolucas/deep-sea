@@ -101,16 +101,22 @@ describe("Vibration Zone terrain reach", () => {
     while (game.getVibrationElapsedSec() < nextStrike - 0.01) game.tick(0.01);
     const [enemy] = game.getEnemies().values();
     const armorBefore = enemy!.armorHp;
-    let dazed = false;
+    let stoppedProgress: number | undefined;
     let slowed = false;
     const echoEnd = nextStrike + VIBRATION_PULSE.echoDelaySec + VIBRATION_PULSE.travelSec;
     while (game.getVibrationElapsedSec() < echoEnd) {
       game.tick(0.01);
-      dazed ||= enemy!.getStunElapsedSec() !== undefined;
+      const stunned = enemy!.getStunElapsedSec() !== undefined;
+      if (stunned && stoppedProgress === undefined) stoppedProgress = enemy!.getPathProgress();
+      if (stoppedProgress !== undefined && game.getVibrationElapsedSec() < echoEnd - 1e-8) {
+        expect(stunned).toBe(true);
+        expect(enemy!.getPathProgress()).toBe(stoppedProgress);
+      }
       slowed ||= enemy!.isVibrationSlowed();
     }
     expect(slowed).toBe(true);
-    expect(dazed).toBe(true);
+    expect(stoppedProgress).toBeDefined();
+    expect(enemy!.getStunElapsedSec()).toBeUndefined();
     expect(armorBefore - enemy!.armorHp).toBe(8);
   });
 

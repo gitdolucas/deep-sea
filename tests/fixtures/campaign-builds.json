@@ -31,7 +31,7 @@
     [["bubble_shotgun",11,15,1],["bubble_shotgun",13,16,1],["arc_spine",7,14,1],["tideheart_laser",12,12,1],["bubble_shotgun",11,11,1]],
     [["bubble_shotgun",7,16,2],["bubble_shotgun",7,16,3],["vibration_zone",15,14,1],["bubble_shotgun",13,15,2],["bubble_shotgun",15,15,1]],
     [],
-    [["vibration_zone",9,11,1],["bubble_shotgun",10,9,3],["vibration_zone",9,13,1],["bubble_shotgun",13,15,3],["tideheart_laser",6,14,1,"strongest"],["bubble_shotgun",15,16,1]]
+    [["vibration_zone",9,11,1],["bubble_shotgun",10,9,3],["vibration_zone",9,13,1],["bubble_shotgun",13,15,3],["tideheart_laser",6,14,1,"strongest"]]
   ],
   "map_04_siege_meridian": [
     [["bubble_shotgun",9,5,1],["bubble_shotgun",5,10,1],["bubble_shotgun",11,7,1],["tideheart_laser",7,9,1]],
@@ -65,8 +65,8 @@
     [["vibration_zone",11,9,1],["bubble_shotgun",10,9,1]],
     [["bubble_shotgun",14,11,3],["bubble_shotgun",10,9,2],["tideheart_laser",13,13,1],["tideheart_laser",13,10,1,"strongest"],["tideheart_laser",16,13,1,"strongest"],["bubble_shotgun",15,9,1],["vibration_zone",13,11,1],["bubble_shotgun",15,13,2]],
     [["bubble_shotgun",7,15,1]],
-    [["bubble_shotgun",11,14,1]],
-    [["bubble_shotgun",11,6,1],["bubble_shotgun",13,9,1],["tideheart_laser",13,10,2,"strongest"],["bubble_shotgun",8,12,1]],
+    [["bubble_shotgun",11,14,1],["tideheart_laser",13,10,2,"strongest"]],
+    [["bubble_shotgun",11,6,1],["bubble_shotgun",13,9,1],["bubble_shotgun",8,12,1]],
     [["bubble_shotgun",11,11,1],["bubble_shotgun",10,9,3],["bubble_shotgun",13,6,1]],
     [["bubble_shotgun",13,14,1],["tideheart_laser",11,10,1],["bubble_shotgun",13,6,2],["bubble_shotgun",13,15,1]],
     [["vibration_zone",11,13,1],["vibration_zone",11,9,2],["bubble_shotgun",13,9,2],["vibration_zone",11,9,3]],
@@ -144,7 +144,7 @@
     [["tideheart_laser",17,16,1],["bubble_shotgun",12,17,1],["tideheart_laser",10,16,1]],
     [["bubble_shotgun",11,7,2]],
     [["vibration_zone",19,13,1],["bubble_shotgun",19,16,1],["bubble_shotgun",17,14,1]],
-    [["bubble_shotgun",18,11,1],["bubble_shotgun",12,17,2]],
+    [["bubble_shotgun",18,11,1,"closest"],["bubble_shotgun",12,17,2]],
     [["vibration_zone",7,15,1],["tideheart_laser",18,13,1,"strongest"],["bubble_shotgun",6,16,1],["bubble_shotgun",7,16,2],["bubble_shotgun",9,15,1]],
     [["tideheart_laser",7,17,1,"strongest"],["bubble_shotgun",6,16,2]],
     [["bubble_shotgun",11,13,2],["bubble_shotgun",12,17,3],["arc_spine",14,16,1],["vibration_zone",13,18,1],["tideheart_laser",16,16,1,"strongest"],["bubble_shotgun",15,18,1]]
@@ -159,8 +159,8 @@
     [["bubble_shotgun",14,8,1],["vibration_zone",9,9,1]],
     [["tideheart_laser",14,13,2],["vibration_zone",9,10,1],["bubble_shotgun",17,7,1],["tideheart_laser",11,9,1],["bubble_shotgun",15,7,1],["bubble_shotgun",13,7,1],["bubble_shotgun",7,9,1],["arc_spine",7,10,1]],
     [["bubble_shotgun",10,14,1],["bubble_shotgun",11,12,1]],
-    [],
-    [["bubble_shotgun",14,8,2],["bubble_shotgun",11,12,2],["tideheart_laser",12,12,1],["vibration_zone",12,10,1]],
+    [["bubble_shotgun",11,12,2]],
+    [["bubble_shotgun",14,8,2],["tideheart_laser",12,12,1],["vibration_zone",12,10,1]],
     [["bubble_shotgun",11,10,1],["tideheart_laser",15,8,1,"strongest"],["bubble_shotgun",17,8,1],["tideheart_laser",14,10,1,"strongest"],["bubble_shotgun",10,5,1]],
     [["vibration_zone",12,10,2],["vibration_zone",11,14,1],["arc_spine",9,12,1]],
     [["vibration_zone",11,14,2],["vibration_zone",11,14,3],["vibration_zone",15,10,1],["tideheart_laser",9,8,1],["tideheart_laser",15,8,2,"strongest"]]
@@ -173,7 +173,7 @@
     [["vibration_zone",14,18,1],["bubble_shotgun",11,14,1]],
     [["bubble_shotgun",11,18,1],["bubble_shotgun",13,18,2]],
     [["vibration_zone",14,18,2]],
-    [["bubble_shotgun",4,16,1],["bubble_shotgun",10,11,1],["tideheart_laser",12,18,1]],
+    [["bubble_shotgun",4,16,1],["bubble_shotgun",10,11,1,"strongest"],["tideheart_laser",12,18,1]],
     [["vibration_zone",17,11,1],["bubble_shotgun",7,17,1],["arc_spine",10,14,1]],
     [["bubble_shotgun",4,16,2]],
     [["bubble_shotgun",15,16,1],["bubble_shotgun",11,18,2],["bubble_shotgun",15,11,1],["bubble_shotgun",15,10,1],["tideheart_laser",14,13,1]],
@@ -206,8 +206,8 @@
     [["bubble_shotgun",5,9,2],["tideheart_laser",13,17,1,"strongest"]],
     [["bubble_shotgun",13,14,3],["tideheart_laser",12,6,1]],
     [["bubble_shotgun",11,11,1],["bubble_shotgun",13,10,2]],
-    [["arc_spine",14,13,1],["tideheart_laser",14,8,1]],
-    [["bubble_shotgun",11,11,2],["arc_spine",11,10,1],["vibration_zone",11,9,1]],
+    [["arc_spine",14,13,1],["tideheart_laser",14,8,1],["vibration_zone",11,9,1]],
+    [["bubble_shotgun",11,11,2],["arc_spine",11,10,1]],
     [["tideheart_laser",13,8,1,"strongest"],["tideheart_laser",9,8,1,"strongest"],["tideheart_laser",16,14,1,"strongest"],["bubble_shotgun",15,14,1],["bubble_shotgun",10,13,1]],
     [["bubble_shotgun",14,9,2],["tideheart_laser",18,12,1],["tideheart_laser",15,13,1]],
     [["bubble_shotgun",11,14,2],["bubble_shotgun",11,15,2],["defenseBoost",11,13,6],["bubble_shotgun",13,10,3],["tideheart_laser",7,12,1,"strongest"],["tideheart_laser",5,12,1,"strongest"],["bubble_shotgun",14,14,2]]

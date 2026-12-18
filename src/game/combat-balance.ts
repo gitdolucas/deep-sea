@@ -14,7 +14,6 @@ export const VIBRATION_PULSE = {
   stompSec: 36 / 30,
   travelSec: 0.96,
   echoDelaySec: 0.72,
-  dazeSec: 0.5,
   startRadius: 0.53,
   contactMargin: 0.32,
   verticalReach: 1,
