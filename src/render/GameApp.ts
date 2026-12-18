@@ -621,7 +621,7 @@ export class GameApp {
     }
     this.armoryDefenses = [...(this.session.availableDefenses ?? ARMORY_DEFENSE_ORDER)]
       .sort((a, b) => buildCostL1(a) - buildCostL1(b));
-    this.defenseCellUi = new DefenseCellUi(document.getElementById("gameHud"), {
+    this.defenseCellUi = new DefenseCellUi(captureSize ? null : document.getElementById("gameHud"), {
       select: (id) => this.selectDefense(id),
       upgrade: () => this.onDefenseUpgrade(),
       cycleTarget: () => this.onDefenseTargeting(),
@@ -639,7 +639,11 @@ export class GameApp {
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(captureSize ? 1 : Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(captureSize?.width ?? window.innerWidth, captureSize?.height ?? window.innerHeight);
+    this.renderer.setSize(
+      captureSize?.width ?? window.innerWidth,
+      captureSize?.height ?? window.innerHeight,
+      !captureSize,
+    );
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.mount.appendChild(this.renderer.domElement);
     if (!captureSize) {
@@ -751,6 +755,7 @@ export class GameApp {
     if (this.reduceMotion || captureSize) this.finishMapBoardIntro();
     else this.beginMapBoardIntro();
 
+    if (captureSize) return;
     const ac = { signal: this.abortController.signal };
     this.renderer.domElement.addEventListener(
       "contextmenu",
@@ -954,14 +959,27 @@ export class GameApp {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
-  /** Advance an isolated capture session by a fixed step and optionally render its next shot. */
-  captureFrame(dt: number, camera: THREE.Camera, positionCamera?: () => void): HTMLCanvasElement {
+  resizeCapture(width: number, height: number): void {
+    if (!this.captureSize) throw new Error("Capture requires a dedicated GameApp instance.");
+    this.renderer.setSize(width, height, false);
+  }
+
+  /** Advance an isolated capture session and optionally render its next shot. */
+  captureFrame(
+    dt: number,
+    camera: THREE.Camera,
+    positionCamera?: () => void,
+    stage?: (scene: THREE.Scene, defenses: ReadonlyMap<string, { root: THREE.Group }>) => void,
+  ): HTMLCanvasElement {
     if (!this.captureSize) throw new Error("Capture requires a dedicated GameApp instance.");
     this.clock.elapsedTime += dt;
     this.stepScene(dt, camera, positionCamera);
     this.updateTideheartBeamFx(camera);
     this.updateSceneAtmosphere();
-    if (positionCamera) this.cartoonOutline.render(this.renderer, this.scene, camera);
+    if (positionCamera) {
+      stage?.(this.scene, this.defenseObjects);
+      this.cartoonOutline.render(this.renderer, this.scene, camera);
+    }
     return this.renderer.domElement;
   }
 
@@ -969,8 +987,10 @@ export class GameApp {
    * Stop the render loop, release WebGL and Three.js resources, and remove listeners.
    */
   dispose(): void {
-    this.matchResult?.close();
-    this.stopGameplayTips();
+    if (!this.captureSize) {
+      this.matchResult?.close();
+      this.stopGameplayTips();
+    }
     this.tutorialArmorLesson?.dispose();
     if (this.tutorialUi) {
       this.tutorialUi.dispose();
@@ -983,7 +1003,7 @@ export class GameApp {
     this.renderer.setAnimationLoop(null);
     this.defenseCellUi.dispose();
     this.spawnWavePreview?.dispose();
-    this.syncDefenseDetailDrawerDom(null);
+    if (!this.captureSize) this.syncDefenseDetailDrawerDom(null);
     this.armoryThumbnails.dispose(disposeObject3DTree);
     this.decorationMotion?.dispose();
     this.stats.dom.remove();
@@ -4022,6 +4042,7 @@ export class GameApp {
   }
 
   private spawnDamagePopup(hit: TowerHitRecord, defenseType: DefenseTypeKey): void {
+    if (this.captureSize) return;
     const layer = document.getElementById("damageLayer");
     if (!layer) return;
     const { damage, position: [gx, gz] } = hit;

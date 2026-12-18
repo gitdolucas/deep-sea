@@ -17,6 +17,7 @@ import { markMissionCleared } from "./campaign-progress.js";
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
 import { shouldMountCannonDnaHelixLeva } from "./cannon-dna-helix-tuning.js";
 import { shouldMountInkVeilLeva } from "./ink-veil-tuning.js";
+import { mountLoreIntro } from "./lore-intro.js";
 import "./match-result.css";
 
 if (shouldMountInkVeilLeva()) {
@@ -319,3 +320,5 @@ if (!tutorial) {
     void startMission(CRACA_DEMO_MAP);
   }
 }
+
+if (mainMenu) mountLoreIntro(mainMenu);
