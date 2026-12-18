@@ -23,6 +23,9 @@ export interface BubbleColumnFxEvent {
   axis: BubbleColumnFxAxisMode;
   /** L3 splash styling on impact presets. */
   splash: boolean;
+  /** Sequential shots emit at the central nozzle and carry their simulated pitch. */
+  singleProjectile?: boolean;
+  pitchRad?: number;
   durationScale?: number;
   intensity?: number;
 }
