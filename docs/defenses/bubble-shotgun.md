@@ -1,4 +1,4 @@
-# Bubble Shotgun
+# Bubble Machine Gun
 
 **Type:** AOE / Sequential Burst
 **Best Against:** Stoneclaw

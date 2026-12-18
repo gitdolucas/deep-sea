@@ -80,7 +80,7 @@ O arsenal deve conter as seis defesas do jogo em ordem estável, sem introduzir 
 |---|---|---|
 | Arc Spine | Dano em cadeia | Alcance e saltos entre alvos |
 | Tideheart Laser | Dano sustentado | Feixe e foco em alvo |
-| Bubble Shotgun | Dano de surto, curto alcance | Dispersão e projéteis |
+| Bubble Machine Gun | Dano de surto, curto alcance | Dispersão e projéteis |
 | Vibration Zone | Controle, aura de lentidão | Área e intensidade de slow |
 | Pressure Nautilus | Controle de área | Alcance, área de impacto e efeito de controle |
 | Ink Veil | Suporte, redução de vazamentos | Área da aura e proteção da cidadela |
@@ -89,9 +89,9 @@ O arsenal deve conter as seis defesas do jogo em ordem estável, sem introduzir 
 
 Exemplos dos assets já existentes no projeto:
 
-| Arc Spine | Tideheart Laser | Bubble Shotgun |
+| Arc Spine | Tideheart Laser | Bubble Machine Gun |
 |:---:|:---:|:---:|
-| ![Arc Spine — variante Basalto](../assets/defenses/arc-spine/basalto/arc-spine-inventory.png) | ![Tideheart Laser — Astrolábio](../assets/defenses/tideheart-laser/astrolabio/tideheart-laser-astrolabio-inventory.png) | ![Bubble Shotgun — Craca](../assets/defenses/bubble-shotgun/craca/bubble-shotgun-craca-inventory.png) |
+| ![Arc Spine — variante Basalto](../assets/defenses/arc-spine/basalto/arc-spine-inventory.png) | ![Tideheart Laser — Astrolábio](../assets/defenses/tideheart-laser/astrolabio/tideheart-laser-astrolabio-inventory.png) | ![Bubble Machine Gun — Craca](../assets/defenses/bubble-shotgun/craca/bubble-shotgun-craca-inventory.png) |
 
 | Vibration Zone | Pressure Nautilus |
 |:---:|:---:|

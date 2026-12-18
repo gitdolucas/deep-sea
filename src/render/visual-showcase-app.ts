@@ -190,7 +190,7 @@ export class VisualShowcaseApp {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly mount: HTMLElement;
   /** Single scrub control for all VFX / shader time (0 = start of loop, 1 = end). */
-  /** Default highlights Bubble Shotgun mid-flight (volley visible before impact at ~0.55). */
+  /** Default highlights Bubble Machine Gun mid-flight (volley visible before impact at ~0.55). */
   private fxTick = 0.18;
   private readonly orbitControls: OrbitControls;
   private readonly seabedMat: THREE.ShaderMaterial;

@@ -49,7 +49,7 @@ export function bubbleAttackFxLevaSchema(onRemount: () => void) {
 }
 
 function BubbleAttackFxLevaPanel({ onRemount }: { onRemount: () => void }) {
-  useControls("Bubble Shotgun FX", () => bubbleAttackFxLevaSchema(onRemount), [onRemount]);
+  useControls("Bubble Machine Gun FX", () => bubbleAttackFxLevaSchema(onRemount), [onRemount]);
   return null;
 }
 
