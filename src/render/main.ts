@@ -22,12 +22,7 @@ import { CampaignSupplies, SHOP_SHELLS_PARAM, createShopTestSupplies, parseShopS
 import { loadLocalMap, loadMapPlaytest, submitMapPlaytestVictory } from "./map-builder-storage.js";
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
 import { shouldMountCannonDnaHelixLeva } from "./cannon-dna-helix-tuning.js";
-import { shouldMountInkVeilLeva } from "./ink-veil-tuning.js";
 import "./match-result.css";
-
-if (shouldMountInkVeilLeva()) {
-  void import("./mount-ink-veil-leva.js").then((m) => m.mountInkVeilLeva());
-}
 
 if (shouldMountBubbleAttackFxLeva()) {
   void import("./mount-bubble-attack-fx-leva.js").then((m) =>

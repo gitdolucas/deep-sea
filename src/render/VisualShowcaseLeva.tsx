@@ -12,8 +12,6 @@ import {
   resetShowcaseFxLoopSeconds,
   setShowcaseFxLoopSeconds,
 } from "./visual-showcase-tuning.js";
-import { inkVeilLevaSchema } from "./InkVeilLeva.js";
-import { resetInkVeilTuning } from "./ink-veil-tuning.js";
 
 /** Matches defaults in `seabed-overlay.ts` createSeabedOverlay. */
 const DEFAULT_SEABED_TILING = 0.095;
@@ -102,7 +100,6 @@ function VisualShowcaseLevaPanel({ onRemount }: { onRemount: () => void }) {
           resetBubbleColumnFxTuning();
           resetCannonDnaHelixTuning();
           resetCannonHitFxTuning();
-          resetInkVeilTuning();
           resetShowcaseFxLoopSeconds();
           const m = getVisualShowcaseRuntime()?.getSeabedMaterial();
           if (m) {
@@ -121,7 +118,6 @@ function VisualShowcaseLevaPanel({ onRemount }: { onRemount: () => void }) {
       "Pressure Nautilus FX": folder(
         cannonDnaHelixLevaSchema(onRemount, true),
       ),
-      "Ink Veil aura": folder(inkVeilLevaSchema(onRemount)),
     }),
     [onRemount],
   );

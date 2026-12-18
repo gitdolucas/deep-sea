@@ -63,6 +63,11 @@ function combatSession(doc: MapDocument): GameSession {
 }
 
 describe("GameSession", () => {
+  it("does not allow placing the retired Ink Veil defense", () => {
+    const session = combatSession({ ...combatMap(), defenses: [] });
+    expect(session.getDefensePlacementBlockReason("ink_veil", [2, 2])).toBe("unavailable");
+    expect(session.tryPurchaseDefenseL1("ink_veil", "retired", [2, 2])).toBe(false);
+  });
   it("reports intact armor hits and a single break before removing a defeated enemy", () => {
     const doc = combatMap();
     doc.waves[0]!.groups[0]!.armored = true;
