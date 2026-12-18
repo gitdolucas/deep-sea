@@ -132,7 +132,7 @@ export const DEFENSE_LEVEL_MARKER = {
   panel: { width: 0.324, height: 0.175, surfaceOffset: 0.002 },
   edge: "#497477",
   plate: "#091d24",
-  lit: "#b5fff0",
+  lit: ["#b5fff0", "#ffe28a", "#ff7881"],
   unlit: "#2d4d54",
 } as const;
 

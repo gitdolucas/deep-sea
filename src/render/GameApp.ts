@@ -4777,7 +4777,7 @@ export class GameApp {
     const { citadel } = this.board;
     if (citadel.root.visible && citadel.model) yield { root: citadel.model };
     for (const visual of this.defenseObjects.values()) {
-      if (visual.root.visible) yield { root: visual.tower };
+      if (visual.root.visible) yield { root: visual.tower, protectedParts: [visual.levelMarker.getSeeThroughMask()] };
     }
     for (const visual of this.enemyObjects.values()) {
       // The spawn shaft intentionally hides the rising character until it reaches the path.
