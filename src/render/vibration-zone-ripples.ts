@@ -60,6 +60,8 @@ varying vec2 vRadial;
 varying float vAcross;
 varying float vStrength;
 
+${VIBRATION_RIPPLE_SHAPE_GLSL}
+
 void main() {
   float echo = uv.y;
   float travel = (uPulseAge - aEmitter.w - echo * ${ECHO_DELAY_SEC}) / ${TRAVEL_SEC};
@@ -244,6 +246,7 @@ export class VibrationZoneRipples {
   private readonly origin: THREE.Vector3;
   private readonly chips?: VibrationWallChips;
   private count = 0;
+  private maxDelaySec = 0;
   private dirty = false;
   private lastVisibleStrike = -1;
   private maxDelaySec = 0;

@@ -133,6 +133,7 @@ import { createPreviewEel } from "./preview-eel.js";
 import { startEnemyEntranceVisual, type EnemyEntranceVisual } from "./enemy-entrance-visual.js";
 import { COLOSSUS_RIM_EXIT } from "./colossus-climb.js";
 import { SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
+import { COLOSSUS_RIM_EXIT } from "./colossus-climb.js";
 import { EnemyArmorBreakFx } from "./enemy-armor-break-fx.js";
 import { EnemyDazeFx } from "./enemy-daze-fx.js";
 import {
@@ -3724,7 +3725,7 @@ export class GameApp {
       const previous = this.supplyAimCell;
       const confirm = !start.touch || (previous?.[0] === cell?.gx && previous?.[1] === cell?.gz);
       this.setSupplyAimCell(cell, start.touch);
-      if (cell && confirm) void this.supplyCardsUi.cast([cell.gx, cell.gz]);
+      if (cell && confirm) this.supplyCardsUi.cast([cell.gx, cell.gz]);
       return;
     }
 
@@ -4719,7 +4720,8 @@ export class GameApp {
       if (animation === "dying") continue;
       const frozen = animation === "frost";
       const cannonDaze = animation === "air" ? cannonElapsed : undefined;
-      const combatProgress = frozen || stunElapsed !== undefined || aimingAtEnemies
+      const isRazoreel = e.enemyType === "razoreel";
+      const combatProgress = frozen || (stunElapsed !== undefined && !isRazoreel) || aimingAtEnemies
         ? e.getPathProgress() : e.getInterpolatedPathProgress(movementAlpha);
       let vis = this.enemyObjects.get(id);
       if (!vis && e.entranceId) {
@@ -4873,13 +4875,15 @@ export class GameApp {
       }
       const groundedDaze = animation === "slip" ? slipElapsed : animation === "stun" ? stunElapsed : undefined;
       const dazeElapsed = cannonDaze ?? groundedDaze;
-      const floatElapsed = isRazoreel ? dazeElapsed : undefined;
+      const stoneclawStun = e.enemyType === "stoneclaw" && animation === "stun";
+      const floatElapsed = isRazoreel || stoneclawStun ? dazeElapsed : undefined;
       let dazeWeight = 0;
       if (cannonDaze !== undefined) {
         if (!isRazoreel) poseEnemyCannonDaze(vis, cannonDaze, e.getCannonLiftWeight());
         dazeWeight = 1;
       } else if (playing && !frozen) {
-        dazeWeight = poseEnemyIceStun(vis, groundedDaze, pathYaw + slipAngle, simDt, !isRazoreel);
+        const stunPose = isRazoreel ? "none" : stoneclawStun ? "stoneclawFloat" : "wobble";
+        dazeWeight = poseEnemyIceStun(vis, groundedDaze, pathYaw + slipAngle, simDt, stunPose);
       }
       if (slope) poseEnemyOnSlope(vis, slope, heading, camera);
       if (frozen || cannonDaze !== undefined || !playing) vis.iceStun = undefined;

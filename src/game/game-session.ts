@@ -111,6 +111,7 @@ export class GameSession {
   private nextEnemyId = 1;
   private outcome: GameOutcome = "playing";
   private readonly defenseActions: DefenseAction[] = [];
+  private spellCast = false;
   private supplyCardImpacts: SupplyCardImpact[] = [];
   private frozenGround?: FrozenGround;
   private spellCast = false;
@@ -368,6 +369,8 @@ export class GameSession {
   }
 
   getDefenseCooldownRemaining(defenseId: string): number {
+    const defense = this.map.getDefenses().find((d) => d.id === defenseId);
+    if (defense?.type === "vibration_zone") return vibrationCooldownRemainingSec(this.vibrationElapsedSec);
     return Math.max(0, this.defenseCooldowns.get(defenseId) ?? 0);
   }
 

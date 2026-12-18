@@ -142,6 +142,46 @@ function createBubble(
   };
 }
 
+/** One straight burst bubble, with its own balanced direct damage and unchanged flight/splash. */
+export function spawnBubbleShot(
+  towerPos: GridPos,
+  aim: GridPos,
+  level: DefenseLevel,
+  volleyId: number,
+  guardedRazoreels: WeakSet<EnemyController>,
+): BubbleProjectileState {
+  const dx = aim[0] - towerPos[0];
+  const dz = aim[1] - towerPos[1];
+  const len = Math.hypot(dx, dz) || 1;
+  const bubble = createBubble(towerPos, dx / len, dz / len, level, volleyId, guardedRazoreels);
+  bubble.directDamage = BUBBLE_BURST_DIRECT_DAMAGE[level];
+  bubble.directDamagePrecision = "exact";
+  return bubble;
+}
+
+function createBubble(
+  origin: GridPos,
+  vgx: number,
+  vgz: number,
+  level: DefenseLevel,
+  volleyId: number | undefined,
+  guardedRazoreels: WeakSet<EnemyController>,
+): BubbleProjectileState {
+  return {
+    volleyId,
+    guardedRazoreels,
+    origin,
+    gx: origin[0],
+    gz: origin[1],
+    vgx,
+    vgz,
+    directDamage: DIRECT_DAMAGE.bubble_shotgun[level],
+    splash: level === 3 ? BUBBLE_SPLASH_L3 : 0,
+    traveled: 0,
+    maxTravel: attackRangeTiles("bubble_shotgun", level),
+  };
+}
+
 function collectKills(
   enemies: Map<string, EnemyController>,
   economy: EconomyController,

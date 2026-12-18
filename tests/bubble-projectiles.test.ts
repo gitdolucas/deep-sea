@@ -68,6 +68,26 @@ describe("bubble projectiles", () => {
     expect(spawnBubbleVolley([0, 0], [1, 0], 3).length).toBe(7);
   });
 
+  it.each([[1, 7.5, 25], [2, 15, 30], [3, 24.5, 35]] as const)(
+    "balances L%i burst to %f per bubble while preserving %i for spread",
+    (level, burstDamage, spreadDamage) => {
+      const shot = spawnBubbleShot([0, 0], [1, 0], level, 1, new WeakSet());
+      const volley = spawnBubbleVolley([0, 0], [1, 0], level);
+      expect(shot.directDamage).toBe(burstDamage);
+      expect(shot.directDamage * 10).toBe(spreadDamage * volley.length);
+      expect(volley.every(p => p.directDamage === spreadDamage)).toBe(true);
+      expect(shot.splash).toBe(level === 3 ? 15 : 0);
+
+      const target = new EnemyController({
+        id: "target", enemyType: "stoneclaw", pathId: "p",
+        waypoints: [[1, 0], [10, 0]], pathProgress: 0,
+        hp: 100, maxHp: 100, speedMultiplier: 1,
+      });
+      tickBubbleProjectiles([shot], 1, new Map([[target.id, target]]), new EconomyController({ shells: 0 }));
+      expect(target.hp).toBe(100 - (burstDamage - target.effectiveArmorValue()));
+    },
+  );
+
   it.each([[1, 4], [2, 5], [3, 6]] as const)(
     "moves level %i bubbles at 6 tiles/sec up to %i tiles",
     (level, range) => {

@@ -9,6 +9,7 @@ import {
   type EnemyModels,
 } from "./enemy-models.js";
 import { applyEnemyVariantSkin, recolorEnemyTexture } from "./enemy-variant-skins.js";
+import { stoneclawStunTuning } from "./stoneclaw-stun-tuning.js";
 import type { EntitySpriteAtlas } from "./entity-sprite-atlas.js";
 import {
   configurePixelArtTexture,
@@ -30,6 +31,8 @@ import {
   worldSizeForRazoreelFrame,
 } from "./razoreel-sprite-textures.js";
 
+type EnemyStunPose = "wobble" | "none" | "stoneclawFloat";
+
 export interface EnemyVisualBuild {
   root: THREE.Group;
   /** Carries the silhouette and its armor independently of the path anchor. */
@@ -43,7 +46,7 @@ export interface EnemyVisualBuild {
   armor?: THREE.SkinnedMesh;
   /** Fallback billboard faces the camera automatically. */
   spriteBillboard?: THREE.Sprite;
-  iceStun?: { elapsedSec: number; recoverySec?: number };
+  iceStun?: { elapsedSec: number; recoverySec?: number; pose: EnemyStunPose };
 }
 
 type EnemyAnimationState = "spawning" | "dying" | "frost" | EnemyLocomotion;
@@ -131,12 +134,13 @@ export function poseEnemyCannonDaze(visual: EnemyVisualBuild, elapsedSec: number
 
 /** Layer a stagger over the body during a slide or stun. */
 export function poseEnemyIceStun(
-  visual: EnemyVisualBuild, elapsedSec: number | undefined, yaw: number, simDt: number, wobble = true,
+  visual: EnemyVisualBuild, elapsedSec: number | undefined, yaw: number, simDt: number, pose: EnemyStunPose = "wobble",
 ): number {
   if (elapsedSec !== undefined) {
-    const stun = visual.iceStun ??= { elapsedSec };
+    const stun = visual.iceStun ??= { elapsedSec, pose };
     stun.elapsedSec = elapsedSec;
     stun.recoverySec = undefined;
+    stun.pose = pose;
   }
   const stun = visual.iceStun;
   if (!stun) return 0;
@@ -273,6 +277,7 @@ export function createEnemyVisual(
   enemyModels?: EnemyModels,
   armored = false,
   variant: EnemyVariantKey = "standard",
+  preserveArmorPalette = false,
 ): EnemyVisualBuild {
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -284,7 +289,7 @@ export function createEnemyVisual(
   const asset = enemyModels?.[enemyType];
   if (asset) {
     const instance = createEnemyModel(asset, armored);
-    if (skin || armored) applyEnemyVariantSkin(instance.model, enemyType, skin);
+    if (skin || armored) applyEnemyVariantSkin(instance.model, enemyType, skin, preserveArmorPalette);
     body.add(instance.model);
     const head = ENEMY_DAZE_FX.enemy[enemyType];
     const joint = instance.model.getObjectByName(head.joint);
