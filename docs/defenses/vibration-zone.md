@@ -7,7 +7,7 @@
 
 Resonance emitters embedded in the coral floor pulse with low-frequency waves, disrupting muscle tissue and slowing anything caught in the radius. The Colossus hates these.
 
-Every 7 seconds, the gong sends two expanding waves, 0.72 seconds apart. Contact stops an enemy and dazes it for 0.5 seconds. The aura and waves reach every enemy inside the horizontal radius on the same or an adjacent floor. Ramps and direct cliffs between two floors carry vibration in either direction. A stepped route through two successive floor levels is beyond vertical reach. Each wave removes breakable armor HP, scattering fragments from the armor. Wave damage is capped at remaining armor HP. An enemy can be hit once by each wave per cycle, even in overlapping Vibration Zones.
+Every 7 seconds, the gong sends two expanding waves, 0.72 seconds apart. Contact stops an enemy and keeps it dazed until the second wave completes its 0.96-second travel. The aura and waves reach every enemy inside the horizontal radius on the same or an adjacent floor. Ramps and direct cliffs between two floors carry vibration in either direction. A stepped route through two successive floor levels is beyond vertical reach. Each wave removes breakable armor HP, scattering fragments from the armor. Wave damage is capped at remaining armor HP. An enemy can be hit once by each wave per cycle, even in overlapping Vibration Zones.
 
 ## Upgrade Tiers
 

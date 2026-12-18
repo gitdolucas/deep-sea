@@ -206,7 +206,7 @@ describe("Resonant Bend", () => {
         expect(session.tryPurchaseDefenseL1("bubble_shotgun", "trench_bubble", [10, 7])).toBe(true);
       }
       if (index === 2) {
-        expect(session.map.trySetDefenseTargetMode("trench_bubble", "strongest")).toBe(true);
+        expect(session.map.trySetDefenseTargetMode("trench_bubble", reinforceMerge ? "first" : "strongest")).toBe(true);
         if (reinforceMerge) {
           expect(session.tryPurchaseDefenseL1("bubble_shotgun", "merge_bubble", [10, 9])).toBe(true);
         } else {

@@ -58,7 +58,7 @@ if (seeThroughTest) {
   if (title) title.textContent = ledgeTest ? "Vibration Zone · Second floor" : "Vibration Zone";
   if (intro) intro.textContent = ledgeTest
     ? `L3 on the ${sourceOnUpper ? "upper" : "lower"} floor · ${ledgeHeight}-tile wall. Reaches adjacent floors.`
-    : `Two ripples every ${VIBRATION_PULSE.cycleSec}s. Each dazes enemies for ${VIBRATION_PULSE.dazeSec}s and chips armor. Drag to pan. Scroll to zoom.`;
+    : `Two ripples every ${VIBRATION_PULSE.cycleSec}s. Enemies stay dazed from first contact until the echo ends. Both waves chip armor. Drag to pan. Scroll to zoom.`;
   fxNote?.remove();
   if (ledgeTest && legend) {
     const controls = document.createElement("nav");

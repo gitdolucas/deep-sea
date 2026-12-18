@@ -180,7 +180,7 @@ Towers can apply effects beyond raw damage. Effects have a **source** and a **du
 | Effect              | Source                                   | Duration                            | Behavior                                                            |
 | ------------------- | ---------------------------------------- | ----------------------------------- | ------------------------------------------------------------------- |
 | **Slow**            | Vibration Zone (all levels)              | While in radius                     | Reduces move speed by a percentage                                  |
-| **Daze (Vibration)** | Vibration Zone (all levels)             | 0.5s per wave, two waves per 7s cycle | Stops movement; once per wave per enemy                              |
+| **Daze (Vibration)** | Vibration Zone (all levels)             | From first contact until the second wave ends, every 7s | Stops movement continuously through both waves                              |
 | **DoT (Vibration)** | Vibration Zone L3                        | While in radius + 1s after leaving  | 2 damage every 0.5s                                                 |
 | **Burn**            | Arc Spine L3                             | 3s after hit                        | Damage per tick, does not stack — refreshes duration                |
 | **Blind**           | Ink Veil (all levels)                    | While in cloud + 0.5s after leaving | Reduces enemy damage to Citadel                                     |
