@@ -2867,30 +2867,6 @@
         text-align: right;
       }
 
-      .descent__map-builder {
-        display: inline-flex;
-        align-items: center;
-        min-height: 46px;
-        padding: 5px 12px;
-        border: 1px solid var(--d-line);
-        border-radius: var(--radius);
-        background: #122232;
-        color: var(--d-ink);
-        font: 700 0.84rem / 1.1 var(--font-ui);
-        text-decoration: none;
-        white-space: nowrap;
-        touch-action: manipulation;
-      }
-
-      .descent__map-builder:hover {
-        border-color: var(--d-cyan);
-      }
-
-      .descent__map-builder:focus-visible {
-        outline: 2px solid var(--d-ink);
-        outline-offset: 2px;
-      }
-
       .descent__victory {
         position: absolute;
         top: max(124px, calc(env(safe-area-inset-top) + 104px));
@@ -3830,9 +3806,6 @@
         .descent__topbar-end {
           gap: 6px;
         }
-        .descent__map-builder {
-          padding-inline: 8px;
-        }
         .descent__where,
         .descent__where > span {
           min-width: 0;
@@ -4385,8 +4358,7 @@
           </nav>
           <div class="descent__topbar-end">
             <span class="descent__eyebrow" id="descentProgress"></span>
-            <a class="descent__map-builder" href="/map-builder.html">Create a map</a>
-            <button type="button" id="btnCampaignShop" class="campaign-shop-trigger" aria-haspopup="dialog">
+            <button type="button" id="btnCampaignShop" class="campaign-shop-trigger" aria-haspopup="dialog" hidden>
               <span class="campaign-shell-icon" aria-hidden="true"></span>
               <span>Shop</span>
               <span id="campaignShopMenuBalance" class="campaign-shop-trigger__balance">0</span>

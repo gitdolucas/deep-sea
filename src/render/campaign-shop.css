@@ -31,6 +31,8 @@
   cursor: pointer;
 }
 
+.campaign-shop-trigger[hidden] { display: none; }
+
 .campaign-shop-trigger__balance {
   position: absolute;
   top: 2px;
