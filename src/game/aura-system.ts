@@ -32,7 +32,7 @@ export function applyAurasFromDefenses(
       const isL3 = d.level === 3;
       for (const e of enemies.values()) {
         if (!e.isAlive()) continue;
-        if (vibrationElevationInRange(d.elevation, e.elevation) &&
+        if ((terrain?.length || vibrationElevationInRange(d.elevation, e.elevation)) &&
             defenseCoverageAt(d.type, d.position, e.getGridPosition(), r, terrain) === "covered") {
           e.applyVibrationAura(slow, isL3);
         }

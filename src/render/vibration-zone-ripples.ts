@@ -3,8 +3,7 @@ import type { MapDocument } from "../game/map-types.js";
 import { MAP_TILE_SURFACE_Y, mapGridOrigin, type MapBoard } from "./board.js";
 import { VIBRATION_RIPPLE, VIBRATION_TILE_SHAKE } from "./constants.js";
 import { VIBRATION_PULSE } from "../game/combat-balance.js";
-import { terrainGroundBarrier } from "../game/map-terrain.js";
-import { vibrationArrivalSec, vibrationPulseAge } from "../game/vibration-pulses.js";
+import { vibrationArrivalSec, vibrationPulseAge, vibrationTerrainInRange } from "../game/vibration-pulses.js";
 
 export { vibrationPulseAge } from "../game/vibration-pulses.js";
 import { buildVibrationWaveSurface, VibrationWallChips, type WaveWallHit } from "./vibration-zone-terrain.js";
@@ -361,7 +360,7 @@ export class VibrationZoneRipples {
     for (const emitter of this.terrainEmitters.values()) {
       const { x: ex, z: ez } = emitter.mesh.position;
       const distance = Math.hypot(x - ex, z - ez);
-      if (distance > emitter.reach || terrainGroundBarrier(this.doc?.terrain,
+      if (distance > emitter.reach || !vibrationTerrainInRange(this.doc?.terrain,
         [ex + this.origin.x, ez + this.origin.z], [x + this.origin.x, z + this.origin.z])) continue;
       shake += sampleVibrationShake(this.age.value, distance, emitter.reach);
     }

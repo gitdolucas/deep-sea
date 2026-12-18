@@ -1,5 +1,4 @@
 import type { EnemyInstanceInput, EnemyTypeKey, GridPos } from "./types.js";
-import { terrainGroundBarrier } from "./map-terrain.js";
 import type { EnemyVariantKey } from "./enemy-variants.js";
 import {
   ARC_BURN_DAMAGE_PER_TICK,
@@ -386,10 +385,7 @@ export class EnemyController {
     for (const wave of waves) {
       if (this.vibrationHitCycle[wave.echo]! >= wave.cycle) continue;
       const time = vibrationWaveContact(wave, from, to, fromSec, toSec, this.elevation);
-      if (time === undefined || (first && time >= first.time)) continue;
-      const fraction = (time - fromSec) / (toSec - fromSec);
-      const position: GridPos = [from[0] + (to[0] - from[0]) * fraction, from[1] + (to[1] - from[1]) * fraction];
-      if (!terrainGroundBarrier(wave.terrain, wave.center, position)) first = { time, wave };
+      if (time !== undefined && (!first || time < first.time)) first = { time, wave };
     }
     return first;
   }

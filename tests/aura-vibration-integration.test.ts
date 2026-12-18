@@ -59,7 +59,7 @@ describe("vibration zone aura vs map placements", () => {
     expect(atEdge.isVibrationSlowed()).toBe(false);
   });
 
-  it("slows and damages through a continuous ramp and leaves enemies behind the trench wall untouched", () => {
+  it("slows and damages on adjacent floors through either ramps or walls", () => {
     const terrain: TerrainRegion[] = [
       { position: [1, 0], size: [1, 1], height: 0, slope: { axis: "x", endHeight: -1 } },
       { position: [2, 0], size: [2, 2], height: -1 },
@@ -87,22 +87,22 @@ describe("vibration zone aura vs map placements", () => {
 
     expect(throughRamp.isVibrationSlowed()).toBe(true);
     expect(throughRamp.hp).toBe(48);
-    expect(behindWall.isVibrationSlowed()).toBe(false);
-    expect(behindWall.hp).toBe(50);
+    expect(behindWall.isVibrationSlowed()).toBe(true);
+    expect(behindWall.hp).toBe(48);
     expect(defenseCoverageAt("vibration_zone", [0, 0], [2, 0], 4, terrain)).toBe("covered");
     expect(defenseCoverageAt("vibration_zone", [2, 0], [0, 0], 4, terrain)).toBe("covered");
-    expect(defenseCoverageAt("vibration_zone", [0, 0], [2, 1], 4, terrain)).toBe("blocked");
-    expect(defenseCoverageAt("vibration_zone", [2, 1], [0, 0], 4, terrain)).toBe("blocked");
+    expect(defenseCoverageAt("vibration_zone", [0, 0], [2, 1], 4, terrain)).toBe("covered");
+    expect(defenseCoverageAt("vibration_zone", [2, 1], [0, 0], 4, terrain)).toBe("covered");
   });
 
-  it("stops at the first wall even when the target and tower share an elevation", () => {
+  it("reaches adjacent and same-level enemies through intervening rock", () => {
     const rock: TerrainRegion = { position: [1, 0], size: [1, 1], height: 1, rock: true };
     const terrain = [rock];
     expect(terrainGroundBarrier(terrain, [0, 0], [2, 0])).toMatchObject({
       fraction: 0.25, position: [0.5, 0], lowHeight: 0, highHeight: 1, outward: [-1, 0],
     });
-    expect(defenseCoverageAt("vibration_zone", [1, 0], [0, 0], 2, terrain)).toBe("blocked");
-    expect(defenseCoverageAt("vibration_zone", [0, 0], [2, 0], 2, terrain)).toBe("blocked");
+    expect(defenseCoverageAt("vibration_zone", [1, 0], [0, 0], 2, terrain)).toBe("covered");
+    expect(defenseCoverageAt("vibration_zone", [0, 0], [2, 0], 2, terrain)).toBe("covered");
     expect(defenseCoverageAt("ink_veil", [0, 0], [2, 0], 2, terrain)).toBe("covered");
   });
 
