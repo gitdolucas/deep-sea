@@ -1,3 +1,6 @@
+import { tr } from "../i18n/runtime.js";
+import { localizeDefenseCopy } from "../i18n/defense-tooltip.js";
+import { ARMORY_DISPLAY_NAME } from "../i18n/armory.js";
 import type { PlacedDefenseTooltipSpec } from "../game/placed-defense-tooltip.js";
 
 /**
@@ -23,7 +26,7 @@ export function mountTowerHoverTip(
 
   const eyebrow = document.createElement("span");
   eyebrow.className = "tower-hover__eyebrow";
-  eyebrow.textContent = "Tactical readout · grid-linked";
+  eyebrow.textContent = tr("Tactical readout · grid-linked", "Leitura tática · conectada à grade");
 
   const titleRow = document.createElement("div");
   titleRow.className = "tower-hover__title-row";
@@ -31,7 +34,7 @@ export function mountTowerHoverTip(
   const h2 = document.createElement("h2");
   h2.className = "tower-hover__title";
   h2.id = "towerHoverTipTitle";
-  h2.textContent = spec.title;
+  h2.textContent = ARMORY_DISPLAY_NAME[spec.defenseKey];
 
   const lvl = document.createElement("span");
   lvl.className = "tower-hover__level-chip";
@@ -47,13 +50,13 @@ export function mountTowerHoverTip(
   for (const row of spec.core) {
     const dt = document.createElement("dt");
     dt.className = "tower-hover__k";
-    dt.textContent = row.label;
+    dt.textContent = localizeDefenseCopy(row.label);
 
     const dd = document.createElement("dd");
     dd.className = "tower-hover__v";
     if (row.tone === "accent") dd.classList.add("tower-hover__v--accent");
     if (row.tone === "secondary") dd.classList.add("tower-hover__v--muted");
-    dd.textContent = row.value;
+    dd.textContent = localizeDefenseCopy(row.value);
 
     dl.append(dt, dd);
   }
@@ -62,14 +65,14 @@ export function mountTowerHoverTip(
   if (spec.mechanics.length > 0) {
     const mechLabel = document.createElement("p");
     mechLabel.className = "tower-hover__mech-label";
-    mechLabel.textContent = "Mechanics";
+    mechLabel.textContent = tr("Mechanics", "Mecânicas");
     root.appendChild(mechLabel);
 
     const ul = document.createElement("ul");
     ul.className = "tower-hover__mech";
     for (const line of spec.mechanics) {
       const li = document.createElement("li");
-      li.textContent = line;
+      li.textContent = localizeDefenseCopy(line);
       ul.appendChild(li);
     }
     root.appendChild(ul);

@@ -1,5 +1,6 @@
+import { tr } from "../i18n/runtime.js";
 import { Mesh, MeshBasicMaterial, RingGeometry, type Scene } from "three";
-import { ARMORY_DISPLAY_NAME } from "../game/defense-armory-meta.js";
+import { ARMORY_DISPLAY_NAME } from "../i18n/armory.js";
 import type { GameSession } from "../game/game-session.js";
 import type { MapDocument } from "../game/map-types.js";
 import type { DefenseLevel, DefenseTypeKey, GridPos } from "../game/types.js";
@@ -100,7 +101,7 @@ export class PrepDefenseHint {
       this.worker = undefined;
       this.showResult({ kind: "unavailable" });
     };
-    this.status.textContent = "Checking next wave…";
+    this.status.textContent = tr("Checking next wave…", "Verificando próxima onda…");
     this.status.hidden = false;
     worker.postMessage(snapshot);
   }
@@ -110,23 +111,23 @@ export class PrepDefenseHint {
       case "build": {
         const { purchase: { type, position: [x, z], cost }, hpSaved, damagePrevented, survives } = result;
         const estimate = survives
-          ? `saves ~${hpSaved} HP`
-          : `blocks ~${damagePrevented} damage. More defense needed.`;
+          ? tr(`saves ~${hpSaved} HP`, `preserva ~${hpSaved} de vida`)
+          : tr(`blocks ~${damagePrevented} damage. More defense needed.`, `bloqueia ~${damagePrevented} de dano. Mais defesas são necessárias.`);
         this.showTarget(type, [x, z], 1,
-          `Place ${ARMORY_DISPLAY_NAME[type]} at (${x}, ${z}) · ${cost} shells · ${estimate}`);
+          tr(`Place ${ARMORY_DISPLAY_NAME[type]} at (${x}, ${z}) · ${cost} shells · ${estimate}`, `Posicione ${ARMORY_DISPLAY_NAME[type]} em (${x}, ${z}) · ${cost} conchas · ${estimate}`));
         break;
       }
       case "safe":
-        this.status.textContent = "Current defenses are projected to protect all citadel HP.";
+        this.status.textContent = tr("Current defenses are projected to protect all citadel HP.", "As defesas atuais devem proteger toda a vida da Cidadela.");
         break;
       case "no-improvement":
-        this.status.textContent = "No single affordable tower is projected to reduce citadel damage.";
+        this.status.textContent = tr("No single affordable tower is projected to reduce citadel damage.", "Nenhuma torre acessível sozinha deve reduzir o dano à Cidadela.");
         break;
       case "no-build":
-        this.status.textContent = "No affordable tower can cover the next wave’s routes.";
+        this.status.textContent = tr("No affordable tower can cover the next wave’s routes.", "Nenhuma torre acessível cobre as rotas da próxima onda.");
         break;
       case "unavailable":
-        this.status.textContent = "Next-wave estimate unavailable.";
+        this.status.textContent = tr("Next-wave estimate unavailable.", "Estimativa da próxima onda indisponível.");
         break;
     }
   }
@@ -136,9 +137,9 @@ export class PrepDefenseHint {
     const hasTower = !!this.session.map.getDefenseAt(objective.position);
     const upgrading = objective.action === "upgrade" && hasTower;
     const level = objective.action === "upgrade" && hasTower ? objective.level : 1;
-    const action = upgrading ? `Upgrade ${ARMORY_DISPLAY_NAME[type]} to level ${level}`
-      : `${objective.action === "upgrade" ? "Rebuild" : "Place"} ${ARMORY_DISPLAY_NAME[type]}`;
-    this.showTarget(type, [x, z], level, `${action} at (${x}, ${z})`);
+    const action = upgrading ? tr(`Upgrade ${ARMORY_DISPLAY_NAME[type]} to level ${level}`, `Melhore ${ARMORY_DISPLAY_NAME[type]} para nível ${level}`)
+      : tr(`${objective.action === "upgrade" ? "Rebuild" : "Place"} ${ARMORY_DISPLAY_NAME[type]}`, `${objective.action === "upgrade" ? "Reconstrua" : "Posicione"} ${ARMORY_DISPLAY_NAME[type]}`);
+    this.showTarget(type, [x, z], level, tr(`${action} at (${x}, ${z})`, `${action} em (${x}, ${z})`));
   }
 
   private showTarget(type: DefenseTypeKey, position: GridPos, level: DefenseLevel, text: string): void {
@@ -146,7 +147,7 @@ export class PrepDefenseHint {
     const ids = wave ? coveredWaveSpawnIds(this.doc, wave, { type, position }, level) : [];
     const labels = this.doc.spawnPoints.flatMap(({ id }, index) => ids.includes(id)
       ? [`${index < 26 ? String.fromCharCode(65 + index) : index + 1} (Spawn ${index + 1})`] : []);
-    this.status.textContent = `${text} · Covers: ${labels.length ? labels.join(", ") : "none"}`;
+    this.status.textContent = tr(`${text} · Covers: ${labels.length ? labels.join(", ") : "none"}`, `${text} · Cobre: ${labels.length ? labels.join(", ") : "nenhuma"}`);
     this.status.tabIndex = 0;
     this.marker.position.copy(worldFromGrid(...position, this.doc, TILE_MARKER_Y));
     this.targetPosition = position;

@@ -1,6 +1,11 @@
+import { installLanguageSelector, translateStaticDocument, tr } from "../i18n/runtime.js";
 import "../analytics.js";
 import { catalog, supplyCardMedia, type CatalogEntry } from "./catalog.js";
 import { enemyDossier } from "./enemy-dossier.js";
+
+document.title = tr("Deep Abyss TD | Defend the Poseidon Citadel", "Deep Abyss TD | Defenda a Cidadela de Poseidon");
+translateStaticDocument();
+installLanguageSelector(document.querySelector<HTMLElement>(".site-header")!);
 
 const catalogRoot = document.querySelector<HTMLElement>("#catalog")!;
 const groupTemplate = document.querySelector<HTMLTemplateElement>("#catalog-group")!;
@@ -36,13 +41,13 @@ function showSupplyGif(entry: CatalogEntry, id: NonNullable<CatalogEntry["supply
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   previewRequest = request;
   cardMedia.hidden = false;
-  detailImage.alt = `${entry.name} demonstration`;
+  detailImage.alt = tr(`${entry.name} demonstration`, `Demonstração de ${entry.name}`);
   let playing = false;
 
   function setPlaying(active: boolean): void {
     playing = active;
     detailImage.src = active ? `${supplyCardMedia}${id}.gif` : entry.image;
-    cardMotion.textContent = active ? "Pause GIF" : "Play GIF";
+    cardMotion.textContent = active ? tr("Pause GIF", "Pausar GIF") : tr("Play GIF", "Reproduzir GIF");
   }
 
   cardMotion.addEventListener("click", () => setPlaying(!playing), { signal });
@@ -77,9 +82,9 @@ function supplyCardInstructions(instructions: string): HTMLElement {
   section.className = "detail__card-usage";
   const heading = document.createElement("h3");
   heading.className = "detail__stats-title";
-  heading.textContent = "How to use";
+  heading.textContent = tr("How to use", "Como usar");
   const loadout = document.createElement("p");
-  loadout.textContent = "Choose a card from your inventory during the mission briefing. Each successful use consumes the equipped card.";
+  loadout.textContent = tr("Choose a card from your inventory during the mission briefing. Each successful use consumes the equipped card.", "Escolha uma carta no inventário durante a preparação da missão. Cada uso bem-sucedido consome a carta equipada.");
   const use = document.createElement("p");
   use.textContent = instructions;
   section.append(heading, loadout, use);
@@ -158,7 +163,7 @@ function statList(stats: CatalogEntry["stats"]): HTMLDListElement {
 function tierTable({ headers, rows }: NonNullable<CatalogEntry["tiers"]>): HTMLTableElement {
   const table = document.createElement("table");
   table.className = "detail__tiers";
-  table.createCaption().textContent = "Stats by level";
+  table.createCaption().textContent = tr("Stats by level", "Estatísticas por nível");
   const headerRow = table.createTHead().insertRow();
   for (const label of headers) {
     const cell = document.createElement("th");
@@ -191,14 +196,14 @@ function openDetail(entry: CatalogEntry, category: string, trigger: HTMLButtonEl
 
   const title = document.createElement("h3");
   title.className = "detail__stats-title";
-  title.textContent = "Stats";
+  title.textContent = tr("Stats", "Estatísticas");
   detailStats.replaceChildren(title, statList(entry.stats));
   if (entry.tiers) detailStats.append(tierTable(entry.tiers));
   if (entry.supplyCard) detailStats.append(supplyCardInstructions(entry.supplyCard.instructions));
   if (entry.enemyType) {
     const base = document.createElement("p");
     base.className = "enemy-dossier__base";
-    base.textContent = "Standard variant with 1× wave multipliers.";
+    base.textContent = tr("Standard variant with 1× wave multipliers.", "Variante padrão com multiplicadores de onda de 1×.");
     title.after(base);
     detailStats.append(...enemyDossier(entry.enemyType, entry.image));
     detailContent.tabIndex = 0;
@@ -243,8 +248,8 @@ for (const { id, title, entries } of catalog) {
       const attack = document.createElement("button");
       attack.className = `${art.className} defense-card__attack`;
       attack.type = "button";
-      attack.title = "Test attack";
-      attack.setAttribute("aria-label", "Test attack");
+      attack.title = tr("Test attack", "Testar ataque");
+      attack.setAttribute("aria-label", tr("Test attack", "Testar ataque"));
       name.id = `defense-name-${entry.defenseType}`;
       attack.setAttribute("aria-describedby", name.id);
       const host = document.createElement("span");

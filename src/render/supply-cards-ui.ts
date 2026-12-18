@@ -1,3 +1,5 @@
+import { tr } from "../i18n/runtime.js";
+import { supplyName, supplyDescription } from "../i18n/supplies.js";
 import type { GameSession } from "../game/game-session.js";
 import { AREA_SUPPLY_RADIUS_TILES, SUPPLY_CARDS, SUPPLY_CARD_IDS, type AreaSupplyCardId, type SupplyCardId } from "../game/supply-cards.js";
 import { claimTutorialHint } from "./tutorial-seen-hints.js";
@@ -39,11 +41,11 @@ export class SupplyCardsUi {
     this.availability = host.querySelector<HTMLElement>("#spellAvailability")!;
     this.status = host.querySelector<HTMLElement>("#supplyCardStatus")!;
     host.querySelector<HTMLElement>(".hud-spells__limit")!.textContent = session.getTutorialSpell()
-      ? "One free practice cast this mission" : "One cast per mission · pay with shells";
+      ? tr("One free practice cast this mission", "Um uso gratuito de treino nesta missão") : tr("One cast per mission · pay with shells", "Um feitiço por missão · pague com conchas");
     if (session.getTutorialSpell()) {
       this.tutorialHint.className = "tutorial-spell-hint";
       this.tutorialHint.id = "tutorialSpellHint";
-      this.tutorialHint.textContent = "Open Spells to try your free practice cast.";
+      this.tutorialHint.textContent = tr("Open Spells to try your free practice cast.", "Abra Feitiços para experimentar seu uso gratuito.");
       this.tutorialHint.hidden = true;
       host.append(this.tutorialHint);
       this.tutorialChoiceHint.className = "tutorial-spell-choice-hint";
@@ -52,10 +54,10 @@ export class SupplyCardsUi {
       this.tutorialUsedHint.setAttribute("role", "status");
       this.tutorialUsedHint.hidden = true;
       const usedText = document.createElement("p");
-      usedText.textContent = "Spell used. Only one spell can be used per mission.";
+      usedText.textContent = tr("Spell used. Only one spell can be used per mission.", "Feitiço usado. Apenas um feitiço pode ser usado por missão.");
       const close = document.createElement("button");
       close.type = "button";
-      close.textContent = "Got it";
+      close.textContent = tr("Got it", "Entendi");
       close.addEventListener("click", () => { this.tutorialUsedHint.hidden = true; }, { signal });
       this.tutorialUsedHint.append(usedText, close);
       host.append(this.tutorialUsedHint);
@@ -74,16 +76,16 @@ export class SupplyCardsUi {
       button.type = "button";
       button.className = "hud-spells__choice";
       const title = document.createElement("strong");
-      title.textContent = card.name;
+      title.textContent = supplyName(id);
       const price = document.createElement("span");
       price.className = "hud-spells__price";
       price.id = `spellPrice-${id}`;
-      price.textContent = this.session.getTutorialSpell() ? "Free practice cast" : `${card.castCost} shells`;
+      price.textContent = this.session.getTutorialSpell() ? tr("Free practice cast", "Uso gratuito de treino") : tr(`${card.castCost} shells`, `${card.castCost} conchas`);
       const effect = document.createElement("span");
       effect.className = "hud-spells__choice-effect";
       effect.id = `spellEffect-${id}`;
-      effect.textContent = card.description;
-      button.setAttribute("aria-label", id === "citadelRepair" ? "Use Citadel Repair" : `Aim ${card.name}`);
+      effect.textContent = supplyDescription(id);
+      button.setAttribute("aria-label", id === "citadelRepair" ? tr("Use Citadel Repair", "Usar Reparo da Cidadela") : tr(`Aim ${card.name}`, `Mirar ${supplyName(id)}`));
       button.setAttribute("aria-describedby", `${price.id} ${effect.id}`);
       button.append(title, price, effect);
       button.addEventListener("click", (event) => this.chooseSpell(id, event.detail === 0), { signal });
@@ -91,8 +93,8 @@ export class SupplyCardsUi {
     }
     const tutorialCard = session.getTutorialSpell();
     if (tutorialCard) this.tutorialChoiceHint.textContent = tutorialCard === "citadelRepair"
-      ? "Use Citadel Repair after the Citadel takes damage."
-      : `Select ${SUPPLY_CARDS[tutorialCard].name} to aim.`;
+      ? tr("Use Citadel Repair after the Citadel takes damage.", "Use Reparo da Cidadela depois que ela sofrer dano.")
+      : tr(`Select ${SUPPLY_CARDS[tutorialCard].name} to aim.`, `Selecione ${supplyName(tutorialCard)} para mirar.`);
     host.querySelector("#spellOptions")!.replaceChildren(
       ...(tutorialCard ? [this.tutorialChoiceHint] : []), ...this.buttons.values(),
     );
@@ -171,7 +173,7 @@ export class SupplyCardsUi {
     if (this.waitingForRepairDamage && playing && this.session.canUseRepairSupplyCard()) {
       this.waitingForRepairDamage = false;
       this.tutorialHintSeen = false;
-      this.tutorialHint.textContent = "The Citadel is damaged. Open Spells to repair it.";
+      this.tutorialHint.textContent = tr("The Citadel is damaged. Open Spells to repair it.", "A Cidadela sofreu dano. Abra Feitiços para repará-la.");
     }
     if (!playing && this.aiming) this.cancelAim();
     if (this.host.hidden === playing) this.host.hidden = !playing;
@@ -179,7 +181,7 @@ export class SupplyCardsUi {
     this.tutorialHint.hidden = !showHint;
     if (showHint) this.trigger.setAttribute("aria-describedby", this.tutorialHint.id);
     else this.trigger.removeAttribute("aria-describedby");
-    const label = spent ? "Spell used" : "Spells";
+    const label = spent ? tr("Spell used", "Feitiço usado") : tr("Spells", "Feitiços");
     const triggerText = this.trigger.querySelector("span")!;
     if (triggerText.textContent !== label) triggerText.textContent = label;
     if (this.trigger.disabled !== spent) this.trigger.disabled = spent;
@@ -202,13 +204,13 @@ export class SupplyCardsUi {
       const blocked = id === "citadelRepair" && !this.session.canUseRepairSupplyCard();
       const disabled = !playing || spent || shortfall > 0 || blocked;
       if (button.disabled !== disabled) button.disabled = disabled;
-      const reason = blocked ? "Citadel is at full health." :
-        shortfall > 0 ? `Need ${shortfall} more shells.` : "";
+      const reason = blocked ? tr("Citadel is at full health.", "A Cidadela está com vida cheia.") :
+        shortfall > 0 ? tr(`Need ${shortfall} more shells.`, `Faltam ${shortfall} conchas.`) : "";
       const effect = button.querySelector(".hud-spells__choice-effect")!;
-      const description = reason ? `${card.description} ${reason}` : card.description;
+      const description = reason ? `${supplyDescription(id)} ${reason}` : supplyDescription(id);
       if (effect.textContent !== description) effect.textContent = description;
     }
-    const reason = spent ? "Spell used this mission." : "";
+    const reason = spent ? tr("Spell used this mission.", "Feitiço usado nesta missão.") : "";
     if (this.availability.textContent !== reason) this.availability.textContent = reason;
   }
 
@@ -231,9 +233,9 @@ export class SupplyCardsUi {
 
   showAimPreview(count: number | null, touch: boolean, keyboard = false): void {
     if (!this.aiming) return;
-    const action = keyboard ? "Enter to cast." : touch ? "Tap again to cast." : "Click to cast.";
-    const text = count === null ? `Choose a tile · ${AREA_SUPPLY_RADIUS_TILES}-tile radius.` :
-      count > 0 ? `${count} ${count === 1 ? "target" : "targets"} in range · ${action}` : this.emptyAreaMessage();
+    const action = keyboard ? tr("Enter to cast.", "Pressione Enter para lançar.") : touch ? tr("Tap again to cast.", "Toque novamente para lançar.") : tr("Click to cast.", "Clique para lançar.");
+    const text = count === null ? tr(`Choose a tile · ${AREA_SUPPLY_RADIUS_TILES}-tile radius.`, `Escolha uma casa · raio de ${AREA_SUPPLY_RADIUS_TILES} casas.`) :
+      count > 0 ? tr(`${count} ${count === 1 ? "target" : "targets"} in range · ${action}`, `${count} ${count === 1 ? "alvo" : "alvos"} ao alcance · ${action}`) : this.emptyAreaMessage();
     if (text === this.aimPreview) return;
     this.aimPreview = text;
     this.status.dataset.aim = count === null ? "waiting" : count > 0 ? "valid" : "empty";
@@ -241,8 +243,8 @@ export class SupplyCardsUi {
   }
 
   private emptyAreaMessage(): string {
-    if (this.aiming === "defenseBoost") return "No upgradable defenses in range.";
-    return this.aiming === "armorBreak" ? "No armored enemies in range." : "No enemies in range.";
+    if (this.aiming === "defenseBoost") return tr("No upgradable defenses in range.", "Nenhuma defesa melhorável ao alcance.");
+    return this.aiming === "armorBreak" ? tr("No armored enemies in range.", "Nenhum inimigo blindado ao alcance.") : tr("No enemies in range.", "Nenhum inimigo ao alcance.");
   }
 
   cast(center: GridPos): void {
@@ -250,7 +252,7 @@ export class SupplyCardsUi {
     if (!card || !this.playing()) return;
     if (!this.session.economy.canAfford(this.session.getSpellCastCost(card))) {
       this.cancelAim();
-      this.status.textContent = "Not enough shells.";
+      this.status.textContent = tr("Not enough shells.", "Conchas insuficientes.");
       this.sync();
       return;
     }
@@ -263,8 +265,8 @@ export class SupplyCardsUi {
     this.showTutorialSpellUsed();
     const enemies = affected === 1 ? "enemy" : "enemies";
     const defenses = affected === 1 ? "defense" : "defenses";
-    this.status.textContent = card === "armorBreak" ? `Armor removed from ${affected} ${enemies}.` :
-      card === "freeze" ? `Froze ${affected} ${enemies}.` : `Upgraded ${affected} ${defenses}.`;
+    this.status.textContent = card === "armorBreak" ? tr(`Armor removed from ${affected} ${enemies}.`, `Armadura removida de ${affected} ${affected === 1 ? "inimigo" : "inimigos"}.`) :
+      card === "freeze" ? tr(`Froze ${affected} ${enemies}.`, `${affected} ${affected === 1 ? "inimigo congelado" : "inimigos congelados"}.`) : tr(`Upgraded ${affected} ${defenses}.`, `${affected} ${affected === 1 ? "defesa melhorada" : "defesas melhoradas"}.`);
     this.sync();
   }
 
@@ -273,15 +275,15 @@ export class SupplyCardsUi {
     if (id === "citadelRepair") {
       const restored = this.session.tryCastSpell(id);
       if (restored) this.showTutorialSpellUsed();
-      this.status.textContent = restored ? `Restored ${restored} Citadel HP.` : "Repair unavailable.";
+      this.status.textContent = restored ? tr(`Restored ${restored} Citadel HP.`, `${restored} de vida da Cidadela restaurada.`) : tr("Repair unavailable.", "Reparo indisponível.");
       this.sync();
       return;
     }
     const card = SUPPLY_CARDS[id];
     this.aiming = id;
-    this.host.querySelector("#spellName")!.textContent = card.name;
-    this.host.querySelector("#spellPrice")!.textContent = this.session.getTutorialSpell() ? "Free practice cast" : `${card.castCost} shells`;
-    this.host.querySelector("#spellEffect")!.textContent = card.description;
+    this.host.querySelector("#spellName")!.textContent = supplyName(id);
+    this.host.querySelector("#spellPrice")!.textContent = this.session.getTutorialSpell() ? tr("Free practice cast", "Uso gratuito de treino") : tr(`${card.castCost} shells`, `${card.castCost} conchas`);
+    this.host.querySelector("#spellEffect")!.textContent = supplyDescription(id);
     this.showAimPreview(null, false, keyboard);
     this.onAimChange(true, keyboard);
     this.sync();

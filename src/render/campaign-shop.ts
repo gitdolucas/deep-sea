@@ -1,8 +1,10 @@
+import { supplyName, supplyDescription } from "../i18n/supplies.js";
+import { locale, tr } from "../i18n/runtime.js";
 import { SUPPLY_CARD_IDS, SUPPLY_CARDS, type SupplyCardId } from "../game/supply-cards.js";
 import { CAMPAIGN_SUPPLIES_KEY, type CampaignSupplies } from "./campaign-supplies.js";
 import "./campaign-shop.css";
 
-const format = new Intl.NumberFormat("en-US");
+const format = new Intl.NumberFormat(locale);
 const previewBase = `${import.meta.env.BASE_URL}assets/supply-cards/`;
 
 type ShopCard = {
@@ -24,12 +26,12 @@ export class CampaignShop {
       const article = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
       article.dataset.cardId = id;
       article.querySelector(".campaign-shop__card-mark")!.textContent = card.mark;
-      article.querySelector("h3")!.textContent = card.name;
-      article.querySelector("[data-card-effect]")!.textContent = card.description;
-      article.querySelector("[data-cast-price]")!.textContent = `${card.castCost} shells per cast`;
+      article.querySelector("h3")!.textContent = supplyName(id);
+      article.querySelector("[data-card-effect]")!.textContent = supplyDescription(id);
+      article.querySelector("[data-cast-price]")!.textContent = tr(`${card.castCost} shells per cast`, `${card.castCost} conchas por uso`);
       const preview = article.querySelector<HTMLButtonElement>(".campaign-shop__preview")!;
       const image = preview.querySelector("img")!;
-      preview.setAttribute("aria-label", `Animate ${card.name} preview`);
+      preview.setAttribute("aria-label", tr(`Animate ${card.name} preview`, `Animar prévia de ${article.querySelector("h3")!.textContent}`));
       preview.addEventListener("click", () => this.setPreview(id, preview.getAttribute("aria-pressed") !== "true"));
       this.cards.set(id, { preview, image });
       this.setPreview(id, false);
@@ -66,7 +68,7 @@ export class CampaignShop {
     const balance = state?.balance ?? 0;
     const display = state ? format.format(balance) : "–";
     this.trigger.querySelector("#campaignShopMenuBalance")!.textContent = display;
-    this.trigger.setAttribute("aria-label", state ? `Shop, ${display} saved shells` : "Shop");
+    this.trigger.setAttribute("aria-label", state ? tr(`Shop, ${display} saved shells`, `Loja, ${display} conchas guardadas`) : tr("Shop", "Loja"));
     this.dialog.querySelector("#campaignShopBalance")!.textContent = display;
   }
 }

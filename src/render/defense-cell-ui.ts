@@ -1,5 +1,6 @@
+import { tr } from "../i18n/runtime.js";
 import { Vector3, type Camera } from "three";
-import { ARMORY_DISPLAY_NAME } from "../game/defense-armory-meta.js";
+import { ARMORY_DISPLAY_NAME } from "../i18n/armory.js";
 import type { DefenseSnapshot, TargetMode } from "../game/types.js";
 import type { MapDocument } from "../game/map-types.js";
 import { TARGET_MODE_CYCLE_ORDER } from "../game/targeting-system.js";
@@ -16,11 +17,11 @@ const ACTION_OBSTACLES = ".hud-vitals, #hudRightRail, #hudUtilities, #spellPanel
 const SELL_ICON = icon('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>');
 const UPGRADE_ICON = icon('<path d="M12 20V4m-6 6 6-6 6 6"/>');
 const TARGET_MODE_UI: Record<TargetMode, { label: string; glyph: string }> = {
-  first: { label: "First", glyph: icon('<path d="M3 12h13m-5-5 5 5-5 5m9-11v12"/>') },
-  last: { label: "Last", glyph: icon('<path d="M21 12H8m5-5-5 5 5 5M4 6v12"/>') },
-  strongest: { label: "Strongest", glyph: icon('<path d="M5.5 13 12 20l6.5-7c6-6-1.5-12-6.5-6-5-6-12.5 0-6.5 6ZM9 12h6m-3-3v6"/>') },
-  weakest: { label: "Weakest", glyph: icon('<path d="M5.5 13 12 20l6.5-7c6-6-1.5-12-6.5-6-5-6-12.5 0-6.5 6ZM9 12h6"/>') },
-  closest: { label: "Closest", glyph: icon('<circle cx="12" cy="12" r="6"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/><circle cx="12" cy="12" r="1"/>') },
+  first: { label: tr("First", "Primeiro"), glyph: icon('<path d="M3 12h13m-5-5 5 5-5 5m9-11v12"/>') },
+  last: { label: tr("Last", "Último"), glyph: icon('<path d="M21 12H8m5-5-5 5 5 5M4 6v12"/>') },
+  strongest: { label: tr("Strongest", "Mais forte"), glyph: icon('<path d="M5.5 13 12 20l6.5-7c6-6-1.5-12-6.5-6-5-6-12.5 0-6.5 6ZM9 12h6m-3-3v6"/>') },
+  weakest: { label: tr("Weakest", "Mais fraco"), glyph: icon('<path d="M5.5 13 12 20l6.5-7c6-6-1.5-12-6.5-6-5-6-12.5 0-6.5 6ZM9 12h6"/>') },
+  closest: { label: tr("Closest", "Mais próximo"), glyph: icon('<circle cx="12" cy="12" r="6"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/><circle cx="12" cy="12" r="1"/>') },
 };
 
 export const TARGET_PRIORITY_OPTIONS = TARGET_MODE_CYCLE_ORDER.map((mode) => TARGET_MODE_UI[mode].label).join(" · ");
@@ -83,7 +84,7 @@ export class DefenseCellUi {
     this.actions.className = "defense-cell-actions";
     this.actions.hidden = true;
     this.actions.setAttribute("role", "group");
-    this.actions.setAttribute("aria-label", "Defense quick actions");
+    this.actions.setAttribute("aria-label", tr("Defense quick actions", "Ações rápidas da defesa"));
 
     for (const button of [this.upgrade, this.target, this.sell, this.details]) {
       button.type = "button";
@@ -91,12 +92,12 @@ export class DefenseCellUi {
     }
     this.upgrade.classList.add("defense-cell-action--upgrade");
     this.upgrade.innerHTML = UPGRADE_ICON;
-    this.upgrade.append(actionCopy("Upgrade", this.upgradeLabel));
+    this.upgrade.append(actionCopy(tr("Upgrade", "Melhorar"), this.upgradeLabel));
     this.sell.classList.add("defense-cell-action--sell");
     this.sell.innerHTML = SELL_ICON;
-    this.sell.append(actionCopy("Selling", this.refundLabel));
-    this.details.innerHTML = `${icon('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>')}<span>Details</span>`;
-    this.details.setAttribute("aria-label", "Defense details");
+    this.sell.append(actionCopy(tr("Selling", "Venda"), this.refundLabel));
+    this.details.innerHTML = `${icon('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>')}<span>${tr("Details", "Detalhes")}</span>`;
+    this.details.setAttribute("aria-label", tr("Defense details", "Detalhes da defesa"));
     this.upgrade.addEventListener("click", handlers.upgrade);
     this.target.addEventListener("click", handlers.cycleTarget);
     this.sell.addEventListener("click", handlers.sell);
@@ -160,7 +161,7 @@ export class DefenseCellUi {
       marker.type = "button";
       marker.className = "defense-upgrade-marker";
       marker.dataset.defenseId = id;
-      marker.setAttribute("aria-label", `${ARMORY_DISPLAY_NAME[type]} · Upgrade available`);
+      marker.setAttribute("aria-label", tr(`${ARMORY_DISPLAY_NAME[type]} · Upgrade available`, `${ARMORY_DISPLAY_NAME[type]} · Melhoria disponível`));
       marker.innerHTML = `<span class="defense-upgrade-marker__glyph">${UPGRADE_ICON}</span>`;
       marker.addEventListener("click", () => this.handlers.select(id));
       this.layer.prepend(marker);
@@ -190,16 +191,16 @@ export class DefenseCellUi {
 
     const { upgradeCost: cost, upgradeLocked, upgradeBudgetReserve, shells, refund } = costs;
     this.actions.dataset.defenseId = snap.id;
-    const upgradeLabel = cost === null ? "Max level" : upgradeBudgetReserve
-      ? `${upgradeBudgetReserve.shells} reserved · W${upgradeBudgetReserve.wave}`
-      : `L${snap.level + 1} · ${cost} shells`;
+    const upgradeLabel = cost === null ? tr("Max level", "Nível máximo") : upgradeBudgetReserve
+      ? tr(`${upgradeBudgetReserve.shells} reserved · W${upgradeBudgetReserve.wave}`, `${upgradeBudgetReserve.shells} reservadas · O${upgradeBudgetReserve.wave}`)
+      : tr(`L${snap.level + 1} · ${cost} shells`, `N${snap.level + 1} · ${cost} conchas`);
     const upgradeTitle = cost === null
-      ? "Maximum level reached"
+      ? tr("Maximum level reached", "Nível máximo alcançado")
       : upgradeLocked
-        ? `Upgrade to level ${snap.level + 1} · Locked by tutorial objectives`
+        ? tr(`Upgrade to level ${snap.level + 1} · Locked by tutorial objectives`, `Melhorar para nível ${snap.level + 1} · Bloqueado pelos objetivos do tutorial`)
         : upgradeBudgetReserve
-          ? `Upgrade to level ${snap.level + 1} · ${upgradeBudgetReserve.shells} shells reserved for wave ${upgradeBudgetReserve.wave}`
-          : `Upgrade to level ${snap.level + 1} · ${cost} shells${shells < cost ? ` · Need ${cost - shells} more` : ""}`;
+          ? tr(`Upgrade to level ${snap.level + 1} · ${upgradeBudgetReserve.shells} shells reserved for wave ${upgradeBudgetReserve.wave}`, `Melhorar para nível ${snap.level + 1} · ${upgradeBudgetReserve.shells} conchas reservadas para a onda ${upgradeBudgetReserve.wave}`)
+          : tr(`Upgrade to level ${snap.level + 1} · ${cost} shells${shells < cost ? ` · Need ${cost - shells} more` : ""}`, `Melhorar para nível ${snap.level + 1} · ${cost} conchas${shells < cost ? ` · Faltam ${cost - shells}` : ""}`);
     if (this.upgradeLabel.textContent !== upgradeLabel) this.upgradeLabel.textContent = upgradeLabel;
     if (this.upgrade.title !== upgradeTitle) {
       this.upgrade.title = upgradeTitle;
@@ -208,10 +209,10 @@ export class DefenseCellUi {
     this.upgrade.disabled = cost === null || upgradeLocked || !!upgradeBudgetReserve || shells < cost;
     this.upgrade.classList.toggle("tutorial-upgrade-locked", upgradeLocked);
 
-    const refundLabel = `+${refund} shells`;
+    const refundLabel = tr(`+${refund} shells`, `+${refund} conchas`);
     if (this.refundLabel.textContent !== refundLabel) {
       this.refundLabel.textContent = refundLabel;
-      this.sell.setAttribute("aria-label", `Selling · ${refundLabel} refund`);
+      this.sell.setAttribute("aria-label", tr(`Selling · ${refundLabel} refund`, `Venda · reembolso de ${refundLabel}`));
     }
 
     this.target.hidden = !usesTargetPriority(snap.type);
@@ -221,8 +222,8 @@ export class DefenseCellUi {
       this.target.innerHTML = glyph;
       const priority = document.createElement("span");
       priority.textContent = label;
-      this.target.append(actionCopy("Targeting", priority));
-      this.target.title = `Targeting: ${label} · Click to cycle`;
+      this.target.append(actionCopy(tr("Targeting", "Alvo"), priority));
+      this.target.title = tr(`Targeting: ${label} · Click to cycle`, `Alvo: ${label} · Clique para alternar`);
       this.target.setAttribute("aria-label", this.target.title);
     }
 

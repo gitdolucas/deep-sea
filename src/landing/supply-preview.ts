@@ -1,3 +1,4 @@
+import { tr } from "../i18n/runtime.js";
 import * as THREE from "three";
 import { AREA_SUPPLY_RADIUS_TILES, type SupplyCardId } from "../game/supply-cards.js";
 import type { GridPos } from "../game/types.js";
@@ -10,10 +11,10 @@ import {
 } from "./supply-preview-scenario.js";
 
 const CARD_HINT: Record<SupplyCardId, string> = {
-  citadelRepair: "Click the Citadel to restore health.",
-  armorBreak: "Click near enemies to break their armor. Armor returns after 5 s.",
-  freeze: "Guide enemies with the cursor. Click to freeze them.",
-  defenseBoost: "Click near defenses to upgrade them.",
+  citadelRepair: tr("Click the Citadel to restore health.", "Clique na Cidadela para restaurar vida."),
+  armorBreak: tr("Click near enemies to break their armor. Armor returns after 5 s.", "Clique perto de inimigos para quebrar a armadura. Ela retorna após 5 s."),
+  freeze: tr("Guide enemies with the cursor. Click to freeze them.", "Guie os inimigos com o cursor. Clique para congelá-los."),
+  defenseBoost: tr("Click near defenses to upgrade them.", "Clique perto de defesas para melhorá-las."),
 };
 
 const CARD_COLOR: Record<SupplyCardId, number> = {
@@ -45,7 +46,7 @@ export async function mountSupplyPreview(
   const boost = card === "defenseBoost";
   const armor = card === "armorBreak";
   hint.textContent = CARD_HINT[card];
-  status.textContent = "Loading 3D map…";
+  status.textContent = tr("Loading 3D map…", "Carregando mapa 3D…");
   reset.hidden = true;
   board.inert = true;
   panel.hidden = false;
@@ -140,24 +141,24 @@ export async function mountSupplyPreview(
       if (!tile || disposed) return;
       if (repair) {
         if (!hasCitadel(tile)) {
-          status.textContent = "Aim at the Citadel.";
+          status.textContent = tr("Aim at the Citadel.", "Mire na Cidadela.");
           return;
         }
         const heal = session.useRepairSupplyCard();
         const hp = session.castle.getCurrentHp();
-        status.textContent = heal ? `+${heal} HP · ${hp}/${session.castle.maxHp} HP` : "The Citadel is at full health.";
+        status.textContent = heal ? `+${heal} HP · ${hp}/${session.castle.maxHp} HP` : tr("The Citadel is at full health.", "A Cidadela está com vida cheia.");
         return;
       }
       const targets = armor ? session.getAreaSupplyTargets("armorBreak", tile) : undefined;
       const count = session.useAreaSupplyCard(card, tile);
       if (targets && "enemies" in targets && count) mobs.rearm(targets.enemies, performance.now());
       if (!count) {
-        status.textContent = boost ? "No defenses below level 3 in range."
-          : armor ? "No armored enemies in range." : "No enemies in range.";
+        status.textContent = boost ? tr("No defenses below level 3 in range.", "Nenhuma defesa abaixo do nível 3 ao alcance.")
+          : armor ? tr("No armored enemies in range.", "Nenhum inimigo blindado ao alcance.") : tr("No enemies in range.", "Nenhum inimigo ao alcance.");
       } else {
-        const action = boost ? (count === 1 ? "defense upgraded" : "defenses upgraded")
-          : armor ? (count === 1 ? "enemy lost its armor" : "enemies lost their armor")
-          : count === 1 ? "enemy frozen" : "enemies frozen";
+        const action = boost ? (count === 1 ? tr("defense upgraded", "defesa melhorada") : tr("defenses upgraded", "defesas melhoradas"))
+          : armor ? (count === 1 ? tr("enemy lost its armor", "inimigo perdeu a armadura") : tr("enemies lost their armor", "inimigos perderam a armadura"))
+          : count === 1 ? tr("enemy frozen", "inimigo congelado") : tr("enemies frozen", "inimigos congelados");
         status.textContent = `${count} ${action}.`;
       }
     }
@@ -186,13 +187,13 @@ export async function mountSupplyPreview(
     function resetBoard(): void {
       if (repair) {
         session.castle.applyDamage(session.castle.getCurrentHp() - 10);
-        status.textContent = "Citadel · 10/20 HP";
+        status.textContent = tr("Citadel · 10/20 HP", "Cidadela · 10/20 de vida");
       } else {
         for (const defense of doc.defenses) {
           const currentLevel = session.map.getDefenseAt(defense.position)?.level ?? defense.level;
           for (let level = currentLevel; level > defense.level; level--) session.map.tryDecrementDefenseLevel(defense.id);
         }
-        status.textContent = "Starting levels restored.";
+        status.textContent = tr("Starting levels restored.", "Níveis iniciais restaurados.");
       }
     }
 
@@ -234,12 +235,12 @@ export async function mountSupplyPreview(
     resize.observe(board);
     board.inert = false;
     reset.hidden = !repair && !boost;
-    status.textContent = repair ? "Citadel · 10/20 HP" : "";
+    status.textContent = repair ? tr("Citadel · 10/20 HP", "Cidadela · 10/20 de vida") : "";
     let last = performance.now();
     const render = (now: number) => {
       const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
       last = now;
-      if (mobs.step(dt, target, now)) status.textContent = "Armor restored.";
+      if (mobs.step(dt, target, now)) status.textContent = tr("Armor restored.", "Armadura restaurada.");
       app.captureFrame(dt, camera, updateCamera, stage);
       frame = requestAnimationFrame(render);
     };
