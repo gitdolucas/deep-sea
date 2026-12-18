@@ -1,5 +1,4 @@
 import { defineConfig, devices } from "@playwright/test";
-import { LORE_INTRO_SEEN_KEY } from "./src/render/lore-intro-progress.js";
 
 const baseURL = "http://127.0.0.1:3000";
 
@@ -12,11 +11,6 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     baseURL,
-    // Gameplay specs start on the menu. The lore spec opts into a fresh browser.
-    storageState: {
-      cookies: [],
-      origins: [{ origin: baseURL, localStorage: [{ name: LORE_INTRO_SEEN_KEY, value: "1" }] }],
-    },
     trace: "on-first-retry",
   },
   webServer: {

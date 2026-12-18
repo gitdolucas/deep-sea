@@ -4176,10 +4176,6 @@
         pointer-events: auto;
       }
 
-      #btnReplayLore {
-        white-space: nowrap;
-      }
-
       #descentProgress {
         align-self: center;
         text-align: right;
@@ -4927,8 +4923,7 @@
         .descent__topbar-end {
           gap: 6px;
         }
-        .descent__map-builder,
-        #btnReplayLore {
+        .descent__map-builder {
           padding-inline: 8px;
         }
         .descent__where,
@@ -5079,6 +5074,25 @@
 
       #gameScreen[hidden] {
         display: none !important;
+      }
+
+      #tutorialLoading {
+        display: none;
+      }
+
+      #gameScreen[data-loading-tutorial] #tutorialLoading {
+        display: grid;
+        place-items: center;
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        margin: 0;
+        background: #060c17;
+      }
+
+      #gameScreen[data-loading-tutorial] #gameHud,
+      #gameMount[data-citadel-opening] ~ #gameHud {
+        visibility: hidden;
       }
 
       #gameMount {
@@ -5519,9 +5533,6 @@
               <span>Shop</span>
               <span id="campaignShopMenuBalance" class="campaign-shop-trigger__balance">0</span>
             </button>
-            <button type="button" id="btnReplayLore" class="descent__lore-replay" aria-haspopup="dialog" hidden>
-              Replay intro
-            </button>
           </div>
         </div>
       </div>
@@ -5680,6 +5691,7 @@
 
     <div id="gameScreen" hidden tabindex="-1">
     <div id="gameMount"></div>
+    <p id="tutorialLoading" role="status">Loading First Spark…</p>
     <nav id="cracaDemoControls" class="craca-demo-controls" aria-label="Bubble Shotgun demo" hidden>
       <button type="button" data-craca-defense="">Overview</button>
       <button type="button" data-craca-defense="craca-l1">L1</button>

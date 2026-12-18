@@ -103,6 +103,15 @@ export function campaignAtmosphereFor(difficulty: MapDifficulty) {
 export const MAP_CAMERA_OFFSET = [6, 14, 12] as const;
 export const MAP_CAMERA_TURN_SEC = 0.26;
 
+export const TUTORIAL_CITADEL_OPENING = {
+  holdSec: 0.55,
+  riseSec: 2.4,
+  gateCamera: [0.12, 1.05, 5] as const,
+  gateFocusHeight: 0.34,
+  frameWidth: 2.6,
+  frameHeight: 1.85,
+};
+
 /** Dimensions in tile units, at the camera-facing corner of a defense cell. */
 export const DEFENSE_LEVEL_MARKER = {
   offsetX: 0.303,

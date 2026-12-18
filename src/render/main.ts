@@ -24,7 +24,6 @@ import { loadLocalMap, loadMapPlaytest, submitMapPlaytestVictory } from "./map-b
 import { shouldMountBubbleAttackFxLeva } from "./bubble-attack-fx-tuning.js";
 import { shouldMountCannonDnaHelixLeva } from "./cannon-dna-helix-tuning.js";
 import { shouldMountInkVeilLeva } from "./ink-veil-tuning.js";
-import { mountLoreIntro } from "./lore-intro.js";
 import "./match-result.css";
 
 if (shouldMountInkVeilLeva()) {
@@ -233,7 +232,12 @@ const descent = mainMenu
 
 syncSkipLinkTarget();
 
-function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: SupplyCardId): MissionEndNavigation {
+function buildMissionEndNav(
+  campaign: boolean,
+  builder?: BuilderMission,
+  card?: SupplyCardId,
+  autoReturnOnVictory = false,
+): MissionEndNavigation {
   const doc = activeMissionDoc;
   if (!doc) {
     return {
@@ -253,7 +257,7 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: 
       if (campaign && !tutorial && descent && SUPPLY_CARD_IDS.some((id) => (inventory?.get(id) ?? 0) > 0)) {
         showMainMenu();
         descent.openMission(doc.id);
-      } else void startMission(doc, { campaign, builder });
+      } else void startMission(doc, { campaign, builder, autoReturnOnVictory });
     },
     nextMap: () => {
       if (!gameMount || idx < 0) return;
@@ -281,6 +285,7 @@ function buildMissionEndNav(campaign: boolean, builder?: BuilderMission, card?: 
     openShop: campaign && shop ? () => showMainMenu(true) : undefined,
     supplyCard: campaign && !tutorial && card ? { id: card, supplies } : undefined,
     returnToDescent: campaign,
+    autoReturnOnVictory,
     fixedCombatStep: campaign || Boolean(builder) || doc.id === pilotMap?.id,
     onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialLesson("armor")
       ? () => markTutorialLessonSeen("armor")
@@ -315,6 +320,7 @@ function showMainMenu(openShop = false): void {
   activeMissionDoc = null;
   activeBuilderMission = undefined;
   gameScreen?.removeAttribute("data-active-map");
+  gameScreen?.removeAttribute("data-loading-tutorial");
   gameScreen?.setAttribute("hidden", "");
   if (gameScreen) gameScreen.inert = false;
   cracaDemoControls?.setAttribute("hidden", "");
@@ -343,7 +349,14 @@ function showQuitDialog(): void {
  */
 async function startMission(
   doc: MapDocument,
-  opts: { keepMenu?: boolean; campaign?: boolean; builder?: BuilderMission; card?: SupplyCardId } = {},
+  opts: {
+    keepMenu?: boolean;
+    campaign?: boolean;
+    builder?: BuilderMission;
+    card?: SupplyCardId;
+    citadelOpening?: boolean;
+    autoReturnOnVictory?: boolean;
+  } = {},
 ): Promise<boolean> {
   if (!gameMount || (opts.campaign && prerequisite)) return false;
   const campaignMission = opts.campaign && !tutorial;
@@ -361,6 +374,7 @@ async function startMission(
   }
   gameScreen?.removeAttribute("hidden");
   gameScreen?.setAttribute("data-active-map", doc.id);
+  gameScreen?.toggleAttribute("data-loading-tutorial", opts.citadelOpening === true);
   if (gameScreen) gameScreen.inert = Boolean(opts.keepMenu);
   cracaDemoControls?.toggleAttribute("hidden", Boolean(opts.builder) || doc.id !== CRACA_DEMO_MAP.id);
   syncSkipLinkTarget();
@@ -371,10 +385,14 @@ async function startMission(
     const assets = await loadSceneAssets(doc.waves, [], playableDoc.decorations, useTerrainKit);
     if (request !== missionRequest) return false;
     const mission = new GameApp(playableDoc, gameMount,
-      buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.card), ...assets);
+      buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.card, opts.autoReturnOnVictory), ...assets);
     app = mission;
     if (opts.keepMenu) await mission.prepareReveal();
-    else mission.start({ showMissionTip: !campaignMission });
+    else {
+      mission.start({ showMissionTip: !campaignMission, citadelOpening: opts.citadelOpening });
+      gameScreen?.removeAttribute("data-loading-tutorial");
+      if (opts.citadelOpening) gameScreen?.focus({ preventScroll: true });
+    }
     return request === missionRequest;
   } catch (error) {
     if (request !== missionRequest) return false;
@@ -448,4 +466,9 @@ if (!tutorial) {
   }
 }
 
-if (mainMenu && !pilotMap && !mountLoreIntro(mainMenu, () => descent?.present())) descent?.present();
+const firstTutorial = TUTORIAL_LEVELS[0];
+if (tutorial && !standalone && params.get("start") === "1" && firstTutorial && !clearedAtLoad.has(firstTutorial.id)) {
+  void startMission(firstTutorial.document, { campaign: true, citadelOpening: true, autoReturnOnVictory: true });
+} else if (!pilotMap) {
+  descent?.present();
+}

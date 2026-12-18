@@ -100,6 +100,7 @@ import {
   SHELL_EARN_POP_DURATION_SEC,
   TIDEHEART_BEAM_FX_DURATION,
   TUTORIAL_ARMOR_LESSON,
+  TUTORIAL_CITADEL_OPENING,
   TUTORIAL_RANGE_LESSON,
 } from "./constants.js";
 import { BubbleAttackFx } from "./bubble-attack-fx.js";
@@ -398,6 +399,7 @@ export type MissionEndNavigation = {
   openShop?: () => void;
   supplyCard?: { id: SupplyCardId; supplies: CampaignSupplies };
   returnToDescent?: boolean;
+  autoReturnOnVictory?: boolean;
   /** Use the same combat timestep as the campaign balance simulations. */
   fixedCombatStep?: boolean;
   /** When supplied, teach the first armor break and record the player's acknowledgment. */
@@ -488,6 +490,12 @@ export class GameApp {
   private mapBoardIntroActive = false;
   private readonly mapBoardIntroScratchA = new THREE.Vector3();
   private readonly mapBoardIntroScratchB = new THREE.Vector3();
+  private citadelOpening?: {
+    position: THREE.Vector3;
+    focus: THREE.Vector3;
+    mapZoom: number;
+    elapsed: number;
+  };
   /** Previous session outcome for one-shot lose SFX in {@link updateUiState}. */
   private lastUiOutcome: GameOutcome | null = null;
   private missionResultReported = false;
@@ -1114,8 +1122,12 @@ export class GameApp {
     for (const { root } of this.mapBoardIntroPieces) root.visible = false;
   }
 
-  start({ showMissionTip = true }: { showMissionTip?: boolean } = {}): void {
+  start({ showMissionTip = true, citadelOpening = false }: {
+    showMissionTip?: boolean;
+    citadelOpening?: boolean;
+  } = {}): void {
     if (!this.tutorialUi) document.body.appendChild(this.stats.dom);
+    if (citadelOpening && !this.reduceMotion && !this.captureSize) this.beginCitadelOpening();
     this.clock.start();
     if (showMissionTip && !this.tutorialUi && this.session.availableDefenses && this.doc.description) {
       this.startGameplayTips(this.doc.description);
@@ -1152,6 +1164,7 @@ export class GameApp {
    * Stop the render loop, release WebGL and Three.js resources, and remove listeners.
    */
   dispose(): void {
+    if (this.citadelOpening) this.finishCitadelOpening();
     if (!this.captureSize) {
       this.matchResult?.close();
       this.stopGameplayTips();
@@ -1320,6 +1333,11 @@ export class GameApp {
     }
     const wasFullyZoomedOut = this.camera.zoom <= this.mapFullFrameZoom + 1e-5;
     const startZoom = this.recomputeMapFraming(w, h);
+    if (this.citadelOpening) {
+      this.citadelOpening.mapZoom = startZoom;
+      this.stepCitadelOpening(0);
+      return;
+    }
     this.camera.zoom = wasFullyZoomedOut ? this.mapFullFrameZoom : startZoom;
     this.camera.updateProjectionMatrix();
     this.applyCameraFromPivot();
@@ -1491,6 +1509,52 @@ export class GameApp {
       .copy(this.tmpCameraPivotWorld)
       .add(this.pivotToCameraOffset);
     this.camera.lookAt(this.tmpCameraPivotWorld);
+  }
+
+  private beginCitadelOpening(): void {
+    if (this.mapBoardIntroActive) {
+      stepMapBoardIntro(this.mapBoardIntroPieces, Infinity, this.mapBoardIntroPieceEaseSec);
+      this.finishMapBoardIntro();
+    }
+
+    const { gateCamera, gateFocusHeight } = TUTORIAL_CITADEL_OPENING;
+    const citadel = this.board.citadel.root;
+    const gate = citadel.getObjectByName("GateApproach100") ?? citadel;
+    const focus = gate.getWorldPosition(new THREE.Vector3());
+    focus.y += gateFocusHeight;
+    this.citadelOpening = {
+      position: citadel.localToWorld(new THREE.Vector3(...gateCamera)),
+      focus,
+      mapZoom: this.camera.zoom,
+      elapsed: 0,
+    };
+    this.mount.inert = true;
+    this.mount.setAttribute("data-citadel-opening", "");
+    this.stepCitadelOpening(0);
+  }
+
+  private stepCitadelOpening(dt: number): void {
+    const shot = this.citadelOpening;
+    if (!shot) return;
+    const { holdSec, riseSec, frameWidth, frameHeight } = TUTORIAL_CITADEL_OPENING;
+    shot.elapsed += Math.min(dt, 0.1);
+    const blend = THREE.MathUtils.smootherstep(shot.elapsed, holdSec, holdSec + riseSec);
+    const gateZoom = Math.min(
+      (this.camera.right - this.camera.left) / frameWidth,
+      (this.camera.top - this.camera.bottom) / frameHeight,
+    );
+    this.camera.position.copy(this.orbitRestTarget).add(this.pivotToCameraOffset).lerp(shot.position, 1 - blend);
+    this.tmpCameraPivotWorld.lerpVectors(shot.focus, this.orbitRestTarget, blend);
+    this.camera.lookAt(this.tmpCameraPivotWorld);
+    this.camera.zoom = THREE.MathUtils.lerp(gateZoom, shot.mapZoom, blend);
+    this.camera.updateProjectionMatrix();
+    if (blend === 1) this.finishCitadelOpening();
+  }
+
+  private finishCitadelOpening(): void {
+    this.citadelOpening = undefined;
+    this.mount.inert = false;
+    this.mount.removeAttribute("data-citadel-opening");
   }
 
   private bindMapRotateButton(options: AddEventListenerOptions): void {
@@ -3429,7 +3493,7 @@ export class GameApp {
   private syncTutorialGuide(): void {
     if (!this.tutorialUi) return;
     const playing = this.session.getOutcome() === "playing";
-    const visible = playing && !this.mapBoardIntroActive;
+    const visible = playing && !this.mapBoardIntroActive && !this.citadelOpening;
     const objective = this.session.tutorial?.next;
     const due = visible ? this.session.getDueTutorialObjective() : undefined;
     const tower = this.tutorialUpgradeTarget(due);
@@ -3689,7 +3753,7 @@ export class GameApp {
     }
     let tutorialCue: TutorialCombatCue | undefined;
     let simDt = 0;
-    if (this.session.getOutcome() === "playing" && !this.mapBoardIntroActive && !this.stepWaveLaunch(dt)) {
+    if (this.session.getOutcome() === "playing" && !this.mapBoardIntroActive && !this.citadelOpening && !this.stepWaveLaunch(dt)) {
       const frameDt = this.fixedCombatStep ? Math.min(dt, MAX_COMBAT_FRAME_SEC) : dt;
       const baseDt = this.defenseDrawerOpen && !this.activeTutorialLesson
         ? frameDt * DEFENSE_FOCUS_TICK_SCALE : frameDt;
@@ -3838,6 +3902,7 @@ export class GameApp {
   private frame(): void {
     this.stats.begin();
     const dt = this.clock.getDelta();
+    this.stepCitadelOpening(dt);
     this.stepScene(dt, this.camera);
     if (!this.activeTutorialLesson) this.syncTutorialGuide();
     this.updateHud();
@@ -3866,7 +3931,7 @@ export class GameApp {
     if (lesson?.stepCamera(Math.min(dt, MAX_COMBAT_FRAME_SEC))) {
       if (lesson.phase !== lessonPhase) this.syncHudSpeedControl();
       this.updateTideheartBeamFx();
-    } else if (!this.citadelDefeatShot) {
+    } else if (!this.citadelDefeatShot && !this.citadelOpening) {
       this.syncDefenseFocusCamera(dt);
       this.stepMapCameraTurn(dt);
       this.applyCameraFromPivot();
@@ -3922,7 +3987,7 @@ export class GameApp {
   private syncSpawnWavePreview(): void {
     if (!this.spawnWavePreview) return;
     const director = this.session.waveDirector;
-    const previewWave = !this.mapBoardIntroActive && this.session.getOutcome() === "playing" &&
+    const previewWave = !this.mapBoardIntroActive && !this.citadelOpening && this.session.getOutcome() === "playing" &&
       director.getPhase() !== "completed"
       ? this.session.map.getWaves()[director.getWaveIndex()]
       : undefined;
@@ -5226,6 +5291,13 @@ export class GameApp {
     if (out === "win" && this.enemyDeaths.length > 0) return;
     if (out === "lose" && this.board.citadel.isFinalCollapsePlaying()) {
       if (!awaitingShatter) this.lastUiOutcome = out;
+      return;
+    }
+    const nav = this.missionEndNav;
+    if (out === "win" && nav?.autoReturnOnVictory) {
+      queueMicrotask(() => {
+        if (!this.abortController.signal.aborted) nav.menu();
+      });
       return;
     }
     this.showMatchResult(out, tutorialFailed);

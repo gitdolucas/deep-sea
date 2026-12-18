@@ -1,5 +1,4 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { LORE_INTRO_SEEN_KEY } from "../../src/render/lore-intro-progress.js";
 import { hardMissionIds, normalMissionIds, seedTutorialProgress, tutorialMissionIds } from "./tutorial-progress.js";
 
 async function expectCentered(mission: Locator): Promise<void> {
@@ -9,38 +8,31 @@ async function expectCentered(mission: Locator): Promise<void> {
   })).toBeLessThan(2);
 }
 
-test("after lore, introduces Tutorial and reveals maps in order while diving to the saved mission", async ({ page }) => {
+test("opens the Tutorial trail and reveals maps in order while diving to the saved mission", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await seedTutorialProgress(page, tutorialMissionIds.slice(0, 2));
-  await page.addInitScript((key) => localStorage.removeItem(key), LORE_INTRO_SEEN_KEY);
-  await page.goto("/play");
-
-  const menu = page.locator("#mainMenu");
-  const lore = page.getByRole("dialog", { name: "Deep Abyss intro" });
-  const maps = menu.locator(".descent-map--mini");
-  await expect(lore).toBeVisible();
-  await expect(menu).toHaveAttribute("data-arrival", "waiting");
-  await expect(maps).toHaveCount(0);
-  await menu.evaluate((root) => {
+  await page.addInitScript(() => {
     const reveals: { index: string | undefined; time: number }[] = [];
     const observer = new MutationObserver((records) => {
+      const root = document.getElementById("mainMenu");
+      if (!root) return;
       for (const { target } of records) {
         if (target instanceof Element && target.matches(".descent-node__port")) {
           const mission = target.closest<HTMLButtonElement>(".descent-node");
           reveals.push({ index: mission?.dataset.index, time: performance.now() });
         }
       }
-      (root as HTMLElement).dataset.observedReveals = JSON.stringify(reveals);
+      root.dataset.observedReveals = JSON.stringify(reveals);
     });
-    observer.observe(root, { childList: true, subtree: true });
+    observer.observe(document, { childList: true, subtree: true });
   });
+  await page.goto("/play");
 
-  await lore.getByRole("button", { name: "Skip intro" }).click();
-  await expect(menu).toHaveAttribute("data-arrival", "intro");
-  await expect(menu.getByRole("heading", { name: "Tutorial" })).toBeInViewport();
-  await expect(menu.getByText("Learn to read enemy routes", { exact: false })).toBeVisible();
+  const menu = page.locator("#mainMenu");
+  const maps = menu.locator(".descent-map--mini");
+  await expect(page.getByRole("dialog", { name: "Deep Abyss intro" })).toHaveCount(0);
+  await expect(menu.getByRole("heading", { name: "Tutorial" })).toBeAttached();
   const continueButton = page.locator("#btnQuickDive");
-  await expect(continueButton).toBeHidden();
 
   await expect(maps).toHaveCount(4);
   const reveals = JSON.parse((await menu.getAttribute("data-observed-reveals"))!) as { index: string; time: number }[];

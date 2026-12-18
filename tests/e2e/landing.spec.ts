@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { seedTutorialProgress } from "./tutorial-progress.js";
 
 test.use({ locale: "pt-BR" });
 
 test("home links to the game and opens technical sheets with keyboard focus", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Deep\s*Abyss TD/i);
@@ -28,8 +30,25 @@ test("home links to the game and opens technical sheets with keyboard focus", as
   await expect(defense).toBeFocused();
 
   await page.getByRole("link", { name: "Play now" }).click();
-  await expect(page).toHaveURL(/\/play$/);
-  await expect(page.locator("#mainMenu")).toBeVisible();
+  await expect(page).toHaveURL(/\/tutorial\/\?start=1$/);
+  await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", "tutorial_01_first_spark");
+  await expect(page.locator("#mainMenu")).toBeHidden();
+  await expect(page.getByRole("region", { name: "Tutorial objectives" })).toContainText("Build Arc Spine", { timeout: 20_000 });
+  await expect(page.locator("#gameMount")).not.toHaveAttribute("data-citadel-opening", "");
+  await expect(page.getByRole("dialog", { name: "Deep Abyss intro" })).toHaveCount(0);
+});
+
+test("all Play links target the tutorial after it has been completed", async ({ page }) => {
+  await seedTutorialProgress(page);
+  await page.goto("/");
+  const playLinks = page.getByRole("link", { name: /^Play(?: now)?$/i });
+  await expect(playLinks).toHaveCount(3);
+  for (const link of await playLinks.all()) {
+    await expect(link).toHaveAttribute("href", "/tutorial/?start=1");
+  }
+  await page.getByRole("link", { name: "Play now" }).click();
+  await expect(page.locator("#mainMenu")).toHaveAttribute("data-trail", "tutorial");
+  await expect(page.getByRole("link", { name: "Normal", exact: true })).toHaveAttribute("href", "/play");
 });
 
 test("supply sheets fill the mobile viewport and old campaign URLs reach the game", async ({ page }) => {
