@@ -8,7 +8,7 @@ import { LORE_LEFT_PATH_ID, LORE_MAP } from "../src/render/lore-intro-scenario.j
 import { LORE_BATTLE_OVERVIEW_START, LORE_FREEZE_CUE, LORE_SURFACE_START, LORE_WAVE_START } from "../src/render/lore-intro-timeline.js";
 
 it("stages separate closeups before the Razoreel reaches the ice", () => {
-  const session = new GameSession(LORE_MAP);
+  const session = new GameSession(LORE_MAP, undefined, undefined, "spread");
   const director = session.waveDirector;
   let frame = 0;
   const advanceTo = (time: number) => {
@@ -39,7 +39,7 @@ it("stages separate closeups before the Razoreel reaches the ice", () => {
 });
 
 it("keeps mobs fighting on both routes until the camera leaves the battlefield", () => {
-  const session = new GameSession(LORE_MAP);
+  const session = new GameSession(LORE_MAP, undefined, undefined, "spread");
   const step = 1 / 60;
   const battle = new LoreIntroBattle();
   for (let frame = 1; frame <= Math.round(LORE_SURFACE_START / step); frame++) {
@@ -55,7 +55,7 @@ it("keeps mobs fighting on both routes until the camera leaves the battlefield",
 
 it.each([30, 60])("freezes the eel ahead of the boss, then lifts the boss, eel and crabs at %i render FPS", (fps) => {
   const battle = new LoreIntroBattle();
-  const session = new GameSession(LORE_MAP);
+  const session = new GameSession(LORE_MAP, undefined, undefined, "spread");
   const prepTime = LORE_MAP.waves[0]!.prepTime;
   session.tick(prepTime);
 

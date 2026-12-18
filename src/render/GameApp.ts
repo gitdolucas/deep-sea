@@ -9,6 +9,7 @@ import { TerrainDither } from "./terrain-dither.js";
 import { addRouteCoverage, ArcBlockedHopsPreview } from "./route-coverage-preview.js";
 import type { TutorialObjective } from "../game/tutorial-objectives.js";
 import type { EnemyKill, KillShellPop } from "../game/kill-shell-pop.js";
+import { bubbleAttackModeFromQuery } from "../game/bubble-burst.js";
 import { GameSession, type DefenseAction, type GameOutcome, type MatchStats } from "../game/game-session.js";
 import { AREA_SUPPLY_RADIUS_TILES, isInSupplyArea, type AreaSupplyCardId, type SupplyCardImpact } from "../game/supply-cards.js";
 import type { MissionShellReward } from "./campaign-supplies.js";
@@ -789,7 +790,7 @@ export class GameApp {
     this.hasTerrain = Boolean(doc.terrain?.length);
     // Older promo rails are timed to immediate spawns. Gameplay captures use the authored lead-in.
     const bubbleAttackMode = captureSize?.bubbleAttackMode ??
-      (new URLSearchParams(window.location.search).get("bubbleMode") === "sweep" ? "sweep" : "spread");
+      bubbleAttackModeFromQuery(new URLSearchParams(window.location.search).get("bubbleMode"));
     this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined, bubbleAttackMode);
     if (this.session.tutorial && !captureSize) {
       this.tutorialUi = new TutorialObjectivesUi(

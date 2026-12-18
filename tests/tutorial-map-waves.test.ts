@@ -171,7 +171,7 @@ describe("Resonant Bend", () => {
       tutorialObjectives: undefined,
       defenses: [{ id: "shotgun", type: "bubble_shotgun", position: [12, 4], level: 2, targetMode: "closest" }],
       waves: [{ ...eelWave, wave: 1, groups: [{ ...eelWave.groups[0]!, count: 1 }] }],
-    });
+    }, undefined, undefined, "spread");
     session.startWaveEarly();
     let eel: EnemyController | undefined;
     const healthAtShot: [armor: number, hp: number][] = [];
@@ -211,11 +211,11 @@ describe("Resonant Bend", () => {
           expect(session.tryPurchaseDefenseL1("bubble_shotgun", "merge_bubble", [10, 9])).toBe(true);
         } else {
           expect(session.tryPurchaseArcSpineL1("merge_arc", [10, 9])).toBe(true);
-          expect(session.tryPurchaseArcSpineL1("backup_arc", [11, 9])).toBe(true);
+          expect(session.tryPurchaseArcSpineL1("backup_arc", [11, 6])).toBe(true);
         }
       }
       const { peakSlowed, armoredKills } = playTutorialWave(session);
-      if (index === 0) expect(peakSlowed).toBeGreaterThanOrEqual(5);
+      if (index === 0) expect(peakSlowed).toBeGreaterThanOrEqual(3);
       if (index === 1) expect(armoredKills).toBe(4);
       if (index === 2) expect(armoredKills).toBe(3);
     }

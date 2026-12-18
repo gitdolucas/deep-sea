@@ -43,7 +43,7 @@ import {
   cycleTargetMode,
   type TargetingContext,
 } from "./targeting-system.js";
-import { BubbleBurst, bubbleTargetPitch, type BubbleAttackMode, type BubbleBurstShot } from "./bubble-burst.js";
+import { BubbleBurst, bubbleTargetPitch, DEFAULT_BUBBLE_ATTACK_MODE, type BubbleAttackMode, type BubbleBurstShot } from "./bubble-burst.js";
 import type { BubbleColumnFxEvent } from "./bubble-column-fx-events.js";
 import type { EnemyKill, KillShellPop } from "./kill-shell-pop.js";
 import type { WaveFeedbackUiState } from "./wave-types.js";
@@ -96,6 +96,7 @@ export type DefensePlacementBlockReason = TowerTileBlockReason | "occupied" | "u
 type PrepBubble = Omit<BubbleProjectileState, "guardedRazoreels">;
 export type WavePrepSnapshot = {
   map: MapDocument;
+  bubbleAttackMode: BubbleAttackMode;
   shells: number;
   castleHp: number;
   cooldowns: readonly (readonly [string, number])[];
@@ -156,7 +157,7 @@ export class GameSession {
     private readonly doc: MapDocument,
     economy?: Partial<EconomyInitialState>,
     entranceSeconds?: Readonly<Partial<Record<EnemyTypeKey, number>>>,
-    readonly bubbleAttackMode: BubbleAttackMode = "spread",
+    readonly bubbleAttackMode: BubbleAttackMode = DEFAULT_BUBBLE_ATTACK_MODE,
   ) {
     this.map = new MapController(doc);
     this.availableDefenses = doc.availableDefenses;
@@ -200,6 +201,7 @@ export class GameSession {
         waves: [wave],
         tutorialObjectives: tutorial?.objectives.filter((objective) => !tutorial.isDone(objective)),
       },
+      bubbleAttackMode: this.bubbleAttackMode,
       shells: this.economy.getShells(),
       castleHp: this.castle.getCurrentHp(),
       cooldowns: defenses.map(({ id }) => [id, this.getDefenseCooldownRemaining(id)]),
@@ -210,7 +212,7 @@ export class GameSession {
   }
 
   static fromWavePrepSnapshot(snapshot: WavePrepSnapshot): GameSession {
-    const session = new GameSession(snapshot.map, { shells: snapshot.shells });
+    const session = new GameSession(snapshot.map, { shells: snapshot.shells }, undefined, snapshot.bubbleAttackMode);
     session.castle.applyDamage(session.castle.maxHp - snapshot.castleHp);
     for (const [id, cooldown] of snapshot.cooldowns) session.defenseCooldowns.set(id, cooldown);
     for (const [id, phase] of snapshot.laserBeamPhases) session.laserBeamAccum.set(id, phase);
@@ -918,10 +920,10 @@ export class GameSession {
     }
   }
 
-  private fireBurstBubble(snap: DefenseSnapshot, burst: BubbleBurst, shot: BubbleBurstShot): void {
+  private fireBurstBubble(snap: DefenseSnapshot, shot: BubbleBurstShot): void {
     const seed = (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0;
     this.bubbleProjectiles.push(spawnBubbleShot(
-      snap.position, shot.aim, snap.level, seed, burst.guardedRazoreels, this.map.terrain, shot.pitchRad,
+      snap.position, shot.aim, snap.level, seed, new WeakSet<EnemyController>(), this.map.terrain, shot.pitchRad,
     ));
     this.matchStats.bubblesFired++;
     this.bubbleColumnFxEvents.push({
@@ -936,7 +938,7 @@ export class GameSession {
     const burst = this.bubbleBursts.get(snap.id);
     this.defenseCooldowns.set(snap.id, Math.max(0, cooldown));
     if (burst) {
-      for (const shot of burst.tick(dt, enemies)) this.fireBurstBubble(snap, burst, shot);
+      for (const shot of burst.tick(dt, enemies)) this.fireBurstBubble(snap, shot);
       this.bubbleShotgunAims.set(snap.id, burst.aim);
       this.bubbleShotgunPitches.set(snap.id, burst.pitchRad);
       if (burst.finished) this.bubbleBursts.delete(snap.id);
@@ -954,7 +956,7 @@ export class GameSession {
     this.bubbleBursts.set(snap.id, nextBurst);
     this.bubbleShotgunAims.set(snap.id, nextBurst.aim);
     this.bubbleShotgunPitches.set(snap.id, nextBurst.pitchRad);
-    this.fireBurstBubble(snap, nextBurst, nextBurst.shot);
+    this.fireBurstBubble(snap, nextBurst.shot);
     this.defenseCooldowns.set(snap.id, fireIntervalFor(snap.type, snap.level));
   }
 

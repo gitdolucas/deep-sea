@@ -20,7 +20,7 @@ import {
   auraRadiusTiles,
   FIRE_COOLDOWN_SEC,
 } from "./combat-balance.js";
-import { BUBBLE_BURST, type BubbleAttackMode } from "./bubble-burst.js";
+import { BUBBLE_BURST, DEFAULT_BUBBLE_ATTACK_MODE, type BubbleAttackMode } from "./bubble-burst.js";
 import { CHAIN_DAMAGE_FALLOFF } from "./damage-resolver.js";
 import {
   arcSpineChainSearchRadius,
@@ -202,7 +202,7 @@ function supplementalUpgradeRows(
  */
 export function buildDefenseUpgradeCompare(
   snap: DefenseSnapshot,
-  bubbleAttackMode: BubbleAttackMode = "spread",
+  bubbleAttackMode: BubbleAttackMode = DEFAULT_BUBBLE_ATTACK_MODE,
 ): DefenseUpgradeCompareRow[] | null {
   if (snap.level >= 3) return null;
   const nextLevel = (snap.level + 1) as DefenseLevel;
@@ -240,7 +240,7 @@ function tooltipRangeTiles(snap: DefenseSnapshot): string {
  */
 export function buildPlacedDefenseTooltipSpec(
   snap: DefenseSnapshot,
-  bubbleAttackMode: BubbleAttackMode = "spread",
+  bubbleAttackMode: BubbleAttackMode = DEFAULT_BUBBLE_ATTACK_MODE,
 ): PlacedDefenseTooltipSpec {
   const title = DEFENSE_DISPLAY[snap.type];
   const L = snap.level;
@@ -295,7 +295,7 @@ export function buildPlacedDefenseTooltipSpec(
     }
     case "bubble_shotgun": {
       mechanics.push(bubbleAttackMode === "sweep"
-        ? `Experimental sweep — ${BUBBLE_BURST.count} straight projectiles, ${BUBBLE_BURST.intervalSec}s apart; locked to one path`
+        ? `Burst — ${BUBBLE_BURST.count} straight projectiles, ${BUBBLE_BURST.intervalSec}s apart; locked to one path`
         : "Volley — contact projectiles");
       if (L === 3) mechanics.push(`L3 splash damage: +${BUBBLE_SPLASH_L3}`);
       break;

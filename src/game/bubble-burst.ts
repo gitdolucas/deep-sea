@@ -3,8 +3,12 @@ import { defenseCoverageAt, sightHeightAt } from "./defense-coverage.js";
 import type { TerrainRegion } from "./map-types.js";
 import type { GridPos } from "./types.js";
 
-/** Experimental alternative to the default simultaneous spread volley. */
+/** Sequential burst or the legacy simultaneous spread volley. */
 export type BubbleAttackMode = "spread" | "sweep";
+export const DEFAULT_BUBBLE_ATTACK_MODE: BubbleAttackMode = "sweep";
+export function bubbleAttackModeFromQuery(value: string | null): BubbleAttackMode {
+  return value === "spread" ? "spread" : DEFAULT_BUBBLE_ATTACK_MODE;
+}
 export type BubbleBurstShot = { aim: GridPos; pitchRad: number };
 
 export const BUBBLE_BURST = {
@@ -38,7 +42,6 @@ function angleDifference(from: number, to: number): number {
  */
 export class BubbleBurst {
   readonly pathId: string;
-  readonly guardedRazoreels = new WeakSet<EnemyController>();
   private target: EnemyController;
   private angle: number;
   private pitch: number;
