@@ -12,7 +12,10 @@
     "test:e2e": "playwright test",
     "validate-map": "node scripts/validate-map.mjs",
     "capture:bubble-burst": "node --import tsx scripts/capture-bubble-burst-diagram.mts",
-    "capture:bubble-burst:3d": "node scripts/capture-bubble-burst.mjs"
+    "capture:bubble-burst:3d": "node scripts/capture-bubble-burst.mjs",
+    "showcase:capture": "node scripts/capture-showcase-real.mjs",
+    "showcase:pt": "remotion render remotion/index.tsx ShowcasePT output/showcase-pt.mp4",
+    "showcase:en": "remotion render remotion/index.tsx ShowcaseEN output/showcase-en.mp4"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
@@ -27,10 +30,13 @@
     "vitest": "^3.0.5"
   },
   "dependencies": {
+    "@remotion/cli": "^4.0.550",
+    "@remotion/renderer": "^4.0.550",
     "@vercel/analytics": "^2.0.1",
     "leva": "^0.10.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
+    "remotion": "^4.0.550",
     "stats.js": "^0.17.0",
     "three": "^0.183.2"
   }
