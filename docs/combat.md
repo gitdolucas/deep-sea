@@ -144,7 +144,7 @@ This means a Colossus inside an L3 Ink Veil drops from 8 armor to 3 — every to
 | Tower           | L1          | L2           | L3                                                 |
 | --------------- | ----------- | ------------ | -------------------------------------------------- |
 | Tideheart Laser | 2/tick      | 3/tick       | 3/tick (×3 beams)                                  |
-| Bubble Machine Gun  | 15/bubble   | 30/bubble    | 49/bubble + 15 splash                              |
+| Bubble Machine Gun  | 9/bubble    | 19/bubble    | 31/bubble + 9 splash                              |
 | Vibration Zone  | 0           | 0            | 2/tick (DoT)                                       |
 | Current Cannon  | 12 (center) | 19 (center)  | 28 (center)                                        |
 | Ink Veil        | 0           | 0            | 0 (utility only)                                   |
@@ -251,7 +251,7 @@ Ink Veil L3 shreds 5 armor. Every other tower's damage against armored targets i
 | Tideheart Laser L1 (2/tick)   | max(1, 2-8) = 1   | max(1, 2-3) = 1            |
 | Tideheart Laser L3 (3/tick)   | max(1, 3-8) = 1   | max(1, 3-3) = 1            |
 | Arc Spine L3 (12)             | max(1, 12-8) = 4  | max(1, 12-3) = 9           |
-| Bubble Machine Gun L3 (49/bubble) | max(1, 49-8) = 41 | max(1, 49-3) = 46          |
+| Bubble Machine Gun L3 (31/bubble) | max(1, 31-8) = 23 | max(1, 31-3) = 28          |
 
 
 **Best against:** Abyssal Colossus (turns armor from near-immunity into vulnerability)

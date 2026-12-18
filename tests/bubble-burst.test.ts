@@ -143,11 +143,11 @@ describe("bubble burst", () => {
     const snap = (axial as unknown as MapDocument).defenses[0]!;
     expect(buildPlacedDefenseTooltipSpec(snap, "spread").mechanics[0]).toContain("Volley");
     expect(buildPlacedDefenseTooltipSpec(snap).mechanics[0]).toContain("10 straight projectiles");
-    expect(buildPlacedDefenseTooltipSpec(snap, "sweep").core.find(row => row.label === "Base damage")?.value).toBe("30 (pre-armor)");
-    expect(buildPlacedDefenseTooltipSpec(snap, "spread").core.find(row => row.label === "Base damage")?.value).toBe("30 (pre-armor)");
+    expect(buildPlacedDefenseTooltipSpec(snap, "sweep").core.find(row => row.label === "Base damage")?.value).toBe("19 (pre-armor)");
+    expect(buildPlacedDefenseTooltipSpec(snap, "spread").core.find(row => row.label === "Base damage")?.value).toBe("19 (pre-armor)");
     const comparison = buildDefenseUpgradeCompare(snap, "sweep")!;
     expect(comparison.find(row => row.label === "Damage")).toEqual({
-      label: "Damage", before: "30 (pre-armor)", after: "49 (pre-armor)", changed: true,
+      label: "Damage", before: "19 (pre-armor)", after: "31 (pre-armor)", changed: true,
     });
     expect(comparison.find(row => row.label === "Bubbles / burst")).toEqual({
       label: "Bubbles / burst", before: "10", after: "10", changed: false,
