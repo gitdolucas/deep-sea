@@ -249,3 +249,47 @@ test("level segments light up blue, yellow, then red", async ({ page }) => {
   const unlit = [45, 77, 84];
   expect(levels).toEqual([[blue, unlit, unlit], [blue, yellow, unlit], [blue, yellow, red]]);
 });
+
+test("the owner's cooldown ring stays behind its level marker", async ({ page }) => {
+  await page.route("**/cooldown-level-test", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Cooldown marker</title>" }));
+  await page.goto("/cooldown-level-test");
+  const result = await page.evaluate(async () => {
+    const markerUrl = "/src/render/defense-level-marker.ts";
+    const threeUrl = (await (await fetch(markerUrl)).text()).match(/import \* as THREE from "([^"]+)"/)![1]!;
+    const THREE: typeof import("three") = await import(threeUrl);
+    const { DefenseLevelMarker } = await import(markerUrl) as typeof import("../../src/render/defense-level-marker.js");
+    const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, preserveDrawingBuffer: true });
+    renderer.setSize(200, 200);
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.01, 10);
+    const direction = new THREE.Vector3(6, 14, 12).normalize();
+    const owner = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.8, depthWrite: false }));
+    ring.userData.behindDefenseLevelMarker = true;
+    owner.add(ring);
+    const marker = new DefenseLevelMarker(2, owner);
+    const center = marker.getCenterPosition(new THREE.Vector3());
+    camera.position.copy(center).add(direction);
+    camera.lookAt(center);
+    ring.position.copy(center).addScaledVector(direction, -0.15);
+    ring.quaternion.copy(camera.quaternion);
+    scene.add(new THREE.AmbientLight(0xffffff), marker);
+    const read = (x: number, y: number) => {
+      renderer.render(scene, camera);
+      const gl = renderer.getContext();
+      const color = new Uint8Array(4);
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, color);
+      return [...color];
+    };
+    const baseline = read(100, 100);
+    scene.add(owner);
+    const protectedCenter = read(100, 100);
+    const ringOutside = read(35, 100);
+    scene.remove(owner);
+    const bareOutside = read(35, 100);
+    renderer.dispose();
+    return { baseline, protectedCenter, ringOutside, bareOutside };
+  });
+  expect(result.protectedCenter).toEqual(result.baseline);
+  expect(result.ringOutside).not.toEqual(result.bareOutside);
+});

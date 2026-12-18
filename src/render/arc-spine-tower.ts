@@ -66,6 +66,7 @@ export class ArcSpineTower extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshSt
       }),
     );
     ring.name = name;
+    ring.userData.behindDefenseLevelMarker = true;
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = ARC_SPINE_MOTION.groundOffset;
     ring.visible = false;
