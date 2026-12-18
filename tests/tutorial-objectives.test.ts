@@ -70,6 +70,35 @@ describe("guided tutorial missions", () => {
     expect(session.getOutcome()).toBe("win");
   });
 
+  it("covers both routes in Tideheart Reach from the marked bubble position", () => {
+    const original = TUTORIAL_LEVELS.find(({ name }) => name === "Tideheart Reach")!.document;
+    const playThroughWaveThree = (position: [number, number]) => {
+      const doc = structuredClone(original);
+      for (const objective of doc.tutorialObjectives!) {
+        if (objective.defense === "bubble_shotgun" && objective.position[0] === 9 && objective.position[1] === 7) {
+          objective.position = position;
+        }
+      }
+      const session = new GameSession(doc);
+      for (const wave of doc.waves.slice(0, 3)) {
+        for (const objective of doc.tutorialObjectives!.filter((step) => step.wave === wave.wave)) {
+          if (objective.action === "build") {
+            expect(session.tryPurchaseDefenseL1(objective.defense, `d${session.map.getDefenses().length}`, objective.position)).toBe(true);
+          } else {
+            expect(session.tryUpgradeDefense(session.map.getDefenseAt(objective.position)!.id)).toBe(true);
+          }
+        }
+        session.startWaveEarly();
+        for (let frame = 0; frame < 3600 && session.getOutcome() === "playing" && session.waveDirector.getPhase() === "active"; frame++) {
+          session.tick(1 / 30);
+        }
+      }
+      return session.castle.getCurrentHp();
+    };
+    expect(playThroughWaveThree([9, 7])).toBe(original.castle.hp);
+    expect(playThroughWaveThree([12, 7])).toBeLessThan(original.castle.hp);
+  });
+
   it("covers a build shortfall only on the due tile", () => {
     const doc: MapDocument = {
       ...firstSpark as unknown as MapDocument,
