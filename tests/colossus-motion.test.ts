@@ -169,12 +169,17 @@ describe("Colossus skeletal motion", () => {
     expect(motion.move.getEffectiveWeight()).toBe(1);
   });
 
-  it("keeps facing down the lane while the chest shakes faster than the lateral skid", () => {
+  it("keeps facing down the lane as both knees and the chest shake faster than the skid", () => {
     const { model, motion, joint } = actor();
     const chest = joint("Chest"), pelvis = joint("Pelvis");
     const heading = { dx: .6, dz: .8 };
     const dt = 1 / 120;
     const pitch: number[] = [], drift: number[] = [];
+    const legs = ["L", "R"].map(side => ({
+      hip: joint("Hip" + side), knee: joint("Knee" + side), foot: joint("Foot" + side), swings: [] as number[],
+    }));
+    const p = new THREE.Vector3();
+    const sideways = (bone: THREE.Object3D) => model.worldToLocal(bone.getWorldPosition(p)).x * model.scale.x;
     for (let frame = -60; frame < 240; frame++) {
       faceEnemyModel(model, heading);
       stepEnemyModelMotion(motion, .35 * dt, dt, "slip");
@@ -182,6 +187,10 @@ describe("Colossus skeletal motion", () => {
       expect(model.rotation.y).toBeCloseTo(Math.atan2(heading.dx, heading.dz), 5);
       pitch.push(chest.rotation.x);
       drift.push(pelvis.position.x * model.scale.x);
+      for (const { hip, knee, foot, swings } of legs) {
+        // Measure the bend independently of the lateral translation of the body.
+        swings.push(sideways(knee) - (sideways(hip) + sideways(foot)) / 2);
+      }
     }
     const reversals = (values: number[]) => values.filter((v, i) =>
       i > 0 && i + 1 < values.length && (v - values[i - 1]!) * (values[i + 1]! - v) < 0,
@@ -189,6 +198,10 @@ describe("Colossus skeletal motion", () => {
     // Two seconds of Stoneclaw's 5.5 Hz shake and 2.2 Hz side-to-side drift.
     expect(Math.abs(reversals(pitch) - 22)).toBeLessThanOrEqual(1);
     expect(Math.abs(reversals(drift) - 9)).toBeLessThanOrEqual(1);
+    for (const { swings } of legs) {
+      expect(Math.abs(reversals(swings) - 22)).toBeLessThanOrEqual(1);
+      expect(Math.max(...swings) - Math.min(...swings)).toBeGreaterThan(.06);
+    }
   });
 
   it.each([false, true])("keeps both knees stable entering and leaving ice, armored = %s", (armored) => {
