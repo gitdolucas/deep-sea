@@ -72,6 +72,7 @@ describe("WaveDirector", () => {
 
     expect(wd.getPhase()).toBe("prep");
     expect(wd.getPrepRemaining()).toBe(2);
+    expect([...wd.getPendingSpawnIds()]).toEqual(["s1"]);
 
     wd.tick(2);
     expect(wd.getPhase()).toBe("active");
@@ -87,6 +88,7 @@ describe("WaveDirector", () => {
     expect(spawned).toHaveLength(2);
     expect(wd.isWaveSpawnComplete()).toBe(true);
     expect(wd.getWaveSpawnReleaseFraction()).toBe(1);
+    expect([...wd.getPendingSpawnIds()]).toEqual([]);
   });
 
   it("reports spawn release fraction during active wave", () => {
@@ -126,6 +128,8 @@ describe("WaveDirector", () => {
       assignEnemyId: () => String(spawned.length),
     }, {});
 
+    expect([...wd.getPendingSpawnIds()]).toEqual(["s1", "s2"]);
+    expect(wd.getPendingWaveGroups().map((group) => group.pathId)).toEqual(["p1", "p1", "p2"]);
     wd.skipPrep();
     wd.tick(0.125);
     expect(wd.getFirstSpawnDelayRemaining("s1")).toBe(0.125);
@@ -139,6 +143,8 @@ describe("WaveDirector", () => {
     wd.tick(0.75);
     expect(spawned).toHaveLength(3);
     expect(wd.getFirstSpawnDelayRemaining("s2")).toBeUndefined();
+    expect([...wd.getPendingSpawnIds()]).toEqual(["s1"]);
+    expect(wd.getPendingWaveGroups().map((group) => group.pathId)).toEqual(["p1"]);
 
     wd.tick(1);
     wd.tryAdvanceWaveIfCleared(0);

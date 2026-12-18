@@ -424,13 +424,28 @@
       .hud-mission-rail__mgmt .wave-progress,
       .hud-mission-rail__mgmt #hudSpeed,
       .hud-mission-rail__mgmt .hud-send-cluster,
-      .hud-mission-rail__mgmt #btnMainMenu {
+      .hud-mission-rail__mgmt #btnMainMenu,
+      .hud-mission-rail__mgmt #waveCameraToggle {
         pointer-events: auto;
         width: 100%;
         max-width: 100%;
         min-width: 0;
         box-sizing: border-box;
         align-self: stretch;
+      }
+
+      #waveCameraToggle {
+        border: 1px solid var(--panel-edge);
+        border-radius: var(--radius);
+        background: #0b2335;
+        color: #bde7f7;
+        font: 600 0.8rem var(--font-ui);
+        min-height: 36px;
+        cursor: pointer;
+      }
+      #waveCameraToggle[aria-pressed="true"] {
+        border-color: var(--biolume);
+        color: var(--biolume);
       }
 
       .hud-mission-rail__mgmt .hud-send-cluster #sendWave {
@@ -778,6 +793,11 @@
 
         .send-wave-btn__label--short {
           display: inline;
+        }
+
+        .hud-mission-rail__mgmt #waveCameraToggle {
+          grid-column: 1 / -1;
+          order: 5;
         }
 
         .hud-mission-rail__mgmt #btnMainMenu {
@@ -5818,6 +5838,7 @@
               </button>
               <p id="sendWaveSub" class="send-wave-sub" aria-live="polite"></p>
             </div>
+            <button type="button" id="waveCameraToggle" aria-pressed="false" hidden>Auto camera: off</button>
             <button
               type="button"
               id="btnMainMenu"

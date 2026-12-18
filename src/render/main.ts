@@ -8,7 +8,7 @@ import type { MapDocument } from "../game/map-types.js";
 import { SUPPLY_CARD_IDS, type SupplyCardId } from "../game/supply-cards.js";
 import { GameApp, type MissionEndNavigation } from "./GameApp.js";
 import { loadSceneAssets } from "./scene-assets.js";
-import { CAMPAIGNS, NIGHTMARE_LEVELS, campaignForDifficulty } from "./levels.js";
+import { CAMPAIGNS, NIGHTMARE_LEVELS, NORMAL_LEVELS, campaignForDifficulty } from "./levels.js";
 import {
   hasCompletedTutorial,
   hasSeenTutorialLesson,
@@ -58,7 +58,9 @@ const mapPlaytestId = params.get("mapPlaytest");
 const localMapId = params.get("customMap");
 const multilevel = params.get("multilevel");
 const pilotMap = multilevel === "1" ? terracedTrench : multilevel === "trench" ? trenchTraverse : undefined;
-const standalone = mapPlaytestId !== null || localMapId !== null || Boolean(pilotMap) ||
+const cameraDemo = params.get("cameraDemo");
+const hasCameraDemo = cameraDemo === "single" || cameraDemo === "multi" || cameraDemo === "sequence";
+const standalone = hasCameraDemo || mapPlaytestId !== null || localMapId !== null || Boolean(pilotMap) ||
   ["playtest", "armor", "craca"].some((key) => params.get(key) === "1");
 const tutorial = ["/tutorial", "/tutorial/", "/tutorial/index.html"].includes(location.pathname) ||
   (!params.has("difficulty") && !tutorialComplete && !standalone);
@@ -286,7 +288,7 @@ function buildMissionEndNav(
     supplyCard: campaign && !tutorial && card ? { id: card, supplies } : undefined,
     returnToDescent: campaign,
     autoReturnOnVictory,
-    fixedCombatStep: campaign || Boolean(builder) || doc.id === pilotMap?.id,
+    fixedCombatStep: campaign || Boolean(builder) || doc.id === pilotMap?.id || hasCameraDemo,
     onTutorialArmorLessonContinue: tutorial && campaign && !hasSeenTutorialLesson("armor")
       ? () => markTutorialLessonSeen("armor")
       : undefined,
@@ -455,6 +457,27 @@ if (!tutorial) {
     } catch {
       returnToBuilder("erro");
     }
+  } else if (hasCameraDemo) {
+    const map = NORMAL_LEVELS.find(({ id }) => id === "normal_02_split_shoals")!.document;
+    const first = map.waves[0]!;
+    const groups = first.groups.map((group) => ({ ...group, delay: 0 }));
+    const waves = cameraDemo === "sequence" ? [
+      { ...first, prepTime: 15, groups: groups.slice(0, 1) },
+      { ...first, wave: first.wave + 1, prepTime: 8, groups: groups.slice(1) },
+    ] : [{ ...first, prepTime: 15, groups: cameraDemo === "single" ? groups.slice(0, 1) : groups }];
+    void startMission({
+      ...map,
+      id: `camera-demo-${cameraDemo}`,
+      name: cameraDemo === "sequence" ? "Camera · Sequential fronts" :
+        cameraDemo === "single" ? "Camera · Single wave" : "Camera · Simultaneous fronts",
+      castle: { ...map.castle, hp: 36 },
+      defenses: [
+        { id: "camera-north", type: "vibration_zone", position: [3, 2], level: 1, targetMode: "first" },
+        { id: "camera-east", type: "current_cannon", position: [13, 3], level: 1, targetMode: "last" },
+        { id: "camera-citadel", type: "arc_spine", position: [6, 10], level: 1, targetMode: "last" },
+      ],
+      waves,
+    });
   } else if (playtestDocument) {
     void startMission(playtestDocument);
   } else if (isValidMapDocument(pilotMap)) {
@@ -469,6 +492,6 @@ if (!tutorial) {
 const firstTutorial = TUTORIAL_LEVELS[0];
 if (tutorial && !standalone && params.get("start") === "1" && firstTutorial && !clearedAtLoad.has(firstTutorial.id)) {
   void startMission(firstTutorial.document, { campaign: true, citadelOpening: true, autoReturnOnVictory: true });
-} else if (!pilotMap) {
+} else if (!pilotMap && !hasCameraDemo) {
   descent?.present();
 }

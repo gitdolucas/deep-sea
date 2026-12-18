@@ -70,6 +70,18 @@ export class WaveDirector {
     return this.entrances;
   }
 
+  /** Groups that still have enemies to release in the current wave. */
+  getPendingWaveGroups(): readonly WaveGroupDefinition[] {
+    const wave = this.map.getWaves()[this.waveIndex];
+    if (!wave || this.phase === "completed") return [];
+    return wave.groups.filter((group, i) => (this.groupStates?.[i]?.remainingToSpawn ?? group.count) > 0);
+  }
+
+  /** Spawn mouths that still have enemies to release in the current wave. */
+  getPendingSpawnIds(): ReadonlySet<string> {
+    return new Set(this.getPendingWaveGroups().map((group) => group.spawnId));
+  }
+
   /** Delay until the first enemy starts emerging at this spawn. */
   getFirstSpawnDelayRemaining(spawnId: string): number | undefined {
     if (this.phase !== "active" || !this.groupStates || this.startedSpawns.has(spawnId)) return;
