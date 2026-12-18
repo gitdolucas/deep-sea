@@ -111,6 +111,9 @@ export class SupplyCardsUi {
     this.sync();
   }
 
+  get isSpellInteractionActive(): boolean {
+    return !this.panel.hidden || this.aiming !== null || this.tutorialUsedTimer !== undefined || (this.tutorialUsedHint.isConnected && !this.tutorialUsedHint.hidden);
+  }
   get areaCard(): AreaSupplyCardId | null { return this.aiming; }
   get tutorialAreaCard(): AreaSupplyCardId | null { return this.tutorialGuidanceActive ? this.aiming : null; }
 
@@ -134,6 +137,7 @@ export class SupplyCardsUi {
     this.onTutorialSpellCast();
     this.tutorialGuidanceActive = false;
     this.setPanelOpen(false);
+    if (this.session.map.id !== "tutorial_01_first_spark") return;
     window.clearTimeout(this.tutorialUsedTimer);
     this.tutorialUsedTimer = window.setTimeout(() => {
       this.tutorialUsedTimer = undefined;
