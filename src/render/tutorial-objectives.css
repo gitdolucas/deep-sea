@@ -165,6 +165,16 @@
 }
 
 .tutorial-guide-callout[hidden] { display: none; }
+.tutorial-guide-callout--arrow-only {
+  width: 22px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0;
+}
+
 
 .tutorial-guide-callout::after {
   content: "";
@@ -186,6 +196,7 @@
 }
 
 #sendWave.tutorial-send-wave-target .tutorial-send-wave-hint { display: block; }
+#sendWave.tutorial-send-wave-seen .tutorial-send-wave-hint { display: none; }
 
 #sendWave.tutorial-send-wave-target::after {
   content: "";
