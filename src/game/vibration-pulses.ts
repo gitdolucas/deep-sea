@@ -21,39 +21,13 @@ export function vibrationElevationInRange(source = 0, target = 0): boolean {
   return Math.abs(source - target) <= VIBRATION_PULSE.verticalReach + EPSILON;
 }
 
-const terrainFloors = new WeakMap<readonly TerrainRegion[], readonly number[]>();
-
-function floorHeights(terrain: readonly TerrainRegion[]): readonly number[] {
-  let floors = terrainFloors.get(terrain);
-  if (!floors) {
-    floors = [...new Set([0, ...terrain.flatMap(region => [region.height, region.slope?.endHeight ?? region.height])])].sort((a, b) => a - b);
-    terrainFloors.set(terrain, floors);
-  }
-  return floors;
-}
-
-/** Floor coordinates interpolate along ramps and count distinct terrain levels. */
-function floorCoordinate(floors: readonly number[], height: number): number {
-  const upper = floors.findIndex(floor => floor >= height);
-  if (upper <= 0) return upper === 0 ? 0 : floors.length - 1;
-  const lower = floors[upper - 1]!;
-  return upper - 1 + (height - lower) / (floors[upper]! - lower);
-}
-
-/** Physical heights reachable from the source's floor and its adjacent floors. */
+/** Physical height band covered by the source's floor and its neighbors. */
 export function vibrationTerrainHeightRange(terrain: readonly TerrainRegion[], from: GridPos): readonly [number, number] {
-  const floors = floorHeights(terrain);
-  const source = floorCoordinate(floors, terrainHeightAt(terrain, from));
-  const heightAt = (coordinate: number) => {
-    const lower = Math.max(0, Math.min(floors.length - 1, Math.floor(coordinate)));
-    const upper = Math.min(floors.length - 1, lower + 1);
-    const fraction = Math.max(0, Math.min(1, coordinate - lower));
-    return floors[lower]! + fraction * (floors[upper]! - floors[lower]!);
-  };
-  return [heightAt(source - VIBRATION_PULSE.verticalReach), heightAt(source + VIBRATION_PULSE.verticalReach)];
+  const source = terrainHeightAt(terrain, from);
+  return [source - VIBRATION_PULSE.verticalReach, source + VIBRATION_PULSE.verticalReach];
 }
 
-/** A direct tall ledge connects two floors even if intermediate heights exist elsewhere. */
+/** A direct cliff connects two adjacent surfaces even when it is taller than one tile. */
 export function vibrationTerrainInRange(terrain: readonly TerrainRegion[] | undefined, from: GridPos, to: GridPos): boolean {
   if (!terrain?.length) return true;
   const targetHeight = terrainHeightAt(terrain, to);
@@ -62,8 +36,11 @@ export function vibrationTerrainInRange(terrain: readonly TerrainRegion[] | unde
   if (terrainRegionAt(terrain, from)?.slope || terrainRegionAt(terrain, to)?.slope) return false;
   const sourceHeight = terrainHeightAt(terrain, from);
   const wall = terrainGroundBarrier(terrain, from, to);
-  return !!wall && Math.abs(wall.lowHeight - Math.min(sourceHeight, targetHeight)) <= EPSILON &&
-    Math.abs(wall.highHeight - Math.max(sourceHeight, targetHeight)) <= EPSILON;
+  if (!wall || Math.abs(wall.lowHeight - Math.min(sourceHeight, targetHeight)) > EPSILON ||
+      Math.abs(wall.highHeight - Math.max(sourceHeight, targetHeight)) > EPSILON) return false;
+  // Both directions must encounter the same cliff, with no other intervening step.
+  const reverse = terrainGroundBarrier(terrain, to, from);
+  return !!reverse && Math.abs(wall.fraction + reverse.fraction - 1) <= EPSILON;
 }
 
 export function vibrationPulseAge(elapsedSec: number): number {
