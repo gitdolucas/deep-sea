@@ -1,3 +1,5 @@
+import { tr } from "../i18n/runtime.js";
+import { supplyName } from "../i18n/supplies.js";
 import { Vector3, type Camera } from "three";
 import { SUPPLY_CARDS, type AreaSupplyCardId } from "../game/supply-cards.js";
 import type { MapDocument } from "../game/map-types.js";
@@ -33,7 +35,7 @@ export class TutorialSpellTarget {
 
   update(position: GridPos | undefined, card: AreaSupplyCardId | undefined, camera: Camera, announce = false): void {
     if (!position || !card) { this.marker.hidden = true; this.status.textContent = ""; return; }
-    const status = announce ? `Suggested tile: column ${position[0] + 1}, row ${position[1] + 1}. Use arrow keys and Enter to cast.` : "";
+    const status = announce ? tr(`Suggested tile: column ${position[0] + 1}, row ${position[1] + 1}. Use arrow keys and Enter to cast.`, `Casa sugerida: coluna ${position[0] + 1}, linha ${position[1] + 1}. Use as setas e Enter para lançar.`) : "";
     if (this.status.textContent !== status) this.status.textContent = status;
     const screen = this.screenPosition(position, camera);
     if (!screen) { this.marker.hidden = true; return; }
@@ -44,7 +46,7 @@ export class TutorialSpellTarget {
     this.marker.hidden = false;
     this.marker.dataset.gridX = String(position[0]);
     this.marker.dataset.gridZ = String(position[1]);
-    const text = `Target this tile to cast ${SUPPLY_CARDS[card].name}.`;
+    const text = tr(`Target this tile to cast ${SUPPLY_CARDS[card].name}.`, `Mire nesta casa para lançar ${supplyName(card)}.`);
     if (this.hint.textContent !== text) this.hint.textContent = text;
     const [x, y] = screen;
     this.marker.style.left = `${x}px`;

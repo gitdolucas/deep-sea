@@ -1,3 +1,4 @@
+import { tr } from "../i18n/runtime.js";
 import "./tutorial-level-hint.css";
 
 /** A dismissible explanation anchored to the actual Citadel health HUD. */
@@ -15,13 +16,13 @@ export class TutorialCitadelHint {
     this.card.hidden = true;
     const title = document.createElement("strong");
     title.id = "tutorialCitadelHintTitle";
-    title.textContent = "Citadel health";
+    title.textContent = tr("Citadel health", "Vida da Cidadela");
     const description = document.createElement("p");
     description.id = "tutorialCitadelHintDescription";
-    description.textContent = "Enemies that reach the Citadel damage it. Watch its health here and keep it above zero.";
+    description.textContent = tr("Enemies that reach the Citadel damage it. Watch its health here and keep it above zero.", "Inimigos que chegam à Cidadela causam dano. Acompanhe a vida aqui e mantenha-a acima de zero.");
     const dismiss = document.createElement("button");
     dismiss.type = "button";
-    dismiss.textContent = "Got it";
+    dismiss.textContent = tr("Got it", "Entendi");
     dismiss.addEventListener("click", () => { this.close(); onDismiss(); });
     this.card.append(title, description, dismiss);
     host.append(this.card);

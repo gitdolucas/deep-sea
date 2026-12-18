@@ -1,3 +1,4 @@
+import { tr } from "../i18n/runtime.js";
 import { MathUtils, type OrthographicCamera, type Vector3 } from "three";
 import { TUTORIAL_ARMOR_LESSON } from "./constants.js";
 import "./tutorial-combat-lesson.css";
@@ -6,17 +7,17 @@ type LessonPhase = "approach" | "paused" | "return";
 
 const LESSON_COPY = {
   armor: {
-    title: "Armor broken",
-    description: "Armored enemies become enraged when their armor breaks. This one now moves faster.",
+    title: tr("Armor broken", "Armadura quebrada"),
+    description: tr("Armored enemies become enraged when their armor breaks. This one now moves faster.", "Inimigos blindados ficam enfurecidos quando a armadura quebra. Este agora se move mais rápido."),
   },
   stun: {
-    title: "Vibration stun",
-    description: "Vibration Zone pulses briefly stun enemies, giving your defenses more time to attack.",
+    title: tr("Vibration stun", "Atordoamento por vibração"),
+    description: tr("Vibration Zone pulses briefly stun enemies, giving your defenses more time to attack.", "Os pulsos da Zona de Vibração atordoam inimigos por um instante, dando mais tempo para suas defesas atacarem."),
   },
-  spell: { title: "Spell unlocked", description: "" },
+  spell: { title: tr("Spell unlocked", "Feitiço desbloqueado"), description: "" },
   range: {
-    title: "Blind spot",
-    description: "This enemy is within the laser’s radius. The pillar blocks the beam. Amber marks blind spots in the range preview.",
+    title: tr("Blind spot", "Ponto cego"),
+    description: tr("This enemy is within the laser’s radius. The pillar blocks the beam. Amber marks blind spots in the range preview.", "Este inimigo está no alcance do laser. O pilar bloqueia o raio. A cor âmbar marca pontos cegos na prévia de alcance."),
   },
 } as const;
 
@@ -58,7 +59,7 @@ export class TutorialCombatLesson {
     const button = document.createElement("button");
     button.type = "button";
     button.autofocus = true;
-    button.textContent = "Continue";
+    button.textContent = tr("Continue", "Continuar");
     button.addEventListener("click", () => {
       if (this.shot?.phase !== "paused") return;
       this.shot.phase = "return";

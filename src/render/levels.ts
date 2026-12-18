@@ -1,3 +1,5 @@
+import { localizeCampaignMap } from "../i18n/campaign-maps.js";
+import { tr } from "../i18n/runtime.js";
 import type { MapDifficulty, MapDocument } from "../game/map-types.js";
 
 export type LevelEntry = {
@@ -19,15 +21,18 @@ const hardMaps = import.meta.glob<MapDocument>("../../data/campaign/hard/map-[0-
   import: "default",
 });
 
-function orderedLevels(maps: Record<string, MapDocument>): readonly LevelEntry[] {
+function orderedLevels(maps: Record<string, MapDocument>, difficulty: MapDifficulty): readonly LevelEntry[] {
   return Object.entries(maps)
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([, document]) => ({ id: document.id, name: document.name, document }));
+    .map(([, document]) => {
+      const localized = localizeCampaignMap(document, difficulty);
+      return { id: localized.id, name: localized.name, document: localized };
+    });
 }
 
-export const NORMAL_LEVELS = orderedLevels(normalMaps);
-export const HARD_LEVELS = orderedLevels(hardMaps);
-export const NIGHTMARE_LEVELS = orderedLevels(nightmareMaps);
+export const NORMAL_LEVELS = orderedLevels(normalMaps, "normal");
+export const HARD_LEVELS = orderedLevels(hardMaps, "hard");
+export const NIGHTMARE_LEVELS = orderedLevels(nightmareMaps, "nightmare");
 
 type Campaign = {
   difficulty: MapDifficulty;
@@ -51,7 +56,7 @@ export const CAMPAIGNS: readonly Campaign[] = [
   normalCampaign,
   {
     difficulty: "hard",
-    label: "Hard",
+    label: tr("Hard", "Difícil"),
     href: "/play?difficulty=hard",
     levels: HARD_LEVELS,
     sequential: true,
@@ -59,7 +64,7 @@ export const CAMPAIGNS: readonly Campaign[] = [
   },
   {
     difficulty: "nightmare",
-    label: "Nightmare",
+    label: tr("Nightmare", "Pesadelo"),
     href: "/play?difficulty=nightmare",
     levels: NIGHTMARE_LEVELS,
     sequential: false,

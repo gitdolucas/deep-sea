@@ -1,3 +1,4 @@
+import { localizeTutorialMap } from "../i18n/tutorial-maps.js";
 import type { MapDocument } from "../game/map-types.js";
 import { hasClearedTrail } from "./campaign-progress.js";
 import type { LevelEntry } from "./levels.js";
@@ -24,7 +25,8 @@ export const TUTORIAL_LEVELS: readonly (LevelEntry & { number: string })[] = Obj
   .sort(([left], [right]) => left.localeCompare(right))
   .map(([path, document]) => {
     const filename = path.slice(path.lastIndexOf("/") + 1);
-    return { id: document.id, name: document.name, document, number: filename.slice(0, 2) };
+    const localized = localizeTutorialMap(document);
+    return { id: localized.id, name: localized.name, document: localized, number: filename.slice(0, 2) };
   });
 
 export function hasCompletedTutorial(cleared?: ReadonlySet<string>): boolean {

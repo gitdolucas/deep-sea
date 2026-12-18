@@ -1,3 +1,4 @@
+import { installLanguageSelector, translateStaticDocument, tr } from "../i18n/runtime.js";
 import terracedTrench from "../../data/maps/terraced-trench.json" with { type: "json" };
 import trenchTraverse from "../../data/maps/trench-traverse.json" with { type: "json" };
 import { logLevelResult } from "../analytics.js";
@@ -41,13 +42,16 @@ if (shouldMountCannonDnaHelixLeva()) {
   );
 }
 
+translateStaticDocument();
+installLanguageSelector(document.querySelector<HTMLElement>(".descent__topbar-end")!);
+
 const PLAYTEST_SESSION_KEY = "deepSeaPlaytestMap";
 const TUTORIAL_HREF = "/tutorial/";
 const TRAIL_DESCRIPTIONS = {
-  tutorial: "Learn to read enemy routes, build your defenses, and hold the Citadel.",
-  normal: "Defend the Citadel across three depth zones as new enemies and branching routes test your defenses.",
-  hard: "Hold split routes against tougher waves. Plan where to spend your shells before the pressure builds.",
-  nightmare: "Face all four enemy variants in the deepest waters, where every breach threatens the Citadel.",
+  tutorial: tr("Learn to read enemy routes, build your defenses, and hold the Citadel.", "Aprenda a entender as rotas inimigas, construir defesas e proteger a Cidadela."),
+  normal: tr("Defend the Citadel across three depth zones as new enemies and branching routes test your defenses.", "Defenda a Cidadela em três zonas de profundidade contra novos inimigos e rotas ramificadas."),
+  hard: tr("Hold split routes against tougher waves. Plan where to spend your shells before the pressure builds.", "Defenda rotas divididas contra ondas mais fortes. Planeje onde gastar suas conchas."),
+  nightmare: tr("Face all four enemy variants in the deepest waters, where every breach threatens the Citadel.", "Enfrente as quatro variantes inimigas nas águas mais profundas, onde cada invasão ameaça a Cidadela."),
 };
 const params = new URLSearchParams(location.search);
 const shopShells = parseShopShells(params.get(SHOP_SHELLS_PARAM));
@@ -91,7 +95,7 @@ function trailPrerequisites(cleared: ReadonlySet<string>) {
       prerequisites.set(trail.difficulty, {
         href: firstIncomplete.href,
         label: firstIncomplete.label,
-        message: `Complete ${previousTrail.label} to unlock.`,
+        message: tr(`Complete ${previousTrail.label} to unlock.`, `Conclua ${previousTrail.label} para desbloquear.`),
       });
     } else if (!hasClearedTrail(trail.levels, cleared)) {
       firstIncomplete = trail;
@@ -175,7 +179,7 @@ function updateTrailLinks(cleared: ReadonlySet<string>): void {
       icon?.setAttribute("href", completed ? "#trailCheck" : "#trailUnlocked");
       link.href = href;
       link.removeAttribute("aria-disabled");
-      link.setAttribute("aria-description", completed ? "Completed." : "Unlocked.");
+      link.setAttribute("aria-description", completed ? tr("Completed.", "Concluído.") : tr("Unlocked.", "Desbloqueado."));
       link.removeAttribute("title");
       link.removeAttribute("tabindex");
     }
@@ -193,10 +197,10 @@ function syncSkipLinkTarget(): void {
   );
   if (gameVisible && !menuVisible) {
     skipToContent.href = "#gameScreen";
-    skipToContent.textContent = "Skip to game";
+    skipToContent.textContent = tr("Skip to game", "Ir para o jogo");
   } else {
     skipToContent.href = "#mainMenu";
-    skipToContent.textContent = "Skip to main menu";
+    skipToContent.textContent = tr("Skip to main menu", "Ir para o menu principal");
   }
 }
 
@@ -341,8 +345,8 @@ function hideQuitDialog(): void {
 
 function showQuitDialog(): void {
   const title = document.getElementById("quitDialogTitle");
-  if (title) title.textContent = activeBuilderMission ? "Return to Map Builder?" : "Return to main menu?";
-  if (quitConfirmYes) quitConfirmYes.textContent = activeBuilderMission ? "Back to Map Builder" : "Return to menu";
+  if (title) title.textContent = activeBuilderMission ? tr("Return to Map Builder?", "Voltar ao editor de mapas?") : tr("Return to main menu?", "Voltar ao menu principal?");
+  if (quitConfirmYes) quitConfirmYes.textContent = activeBuilderMission ? tr("Back to Map Builder", "Voltar ao editor de mapas") : tr("Return to menu", "Voltar ao menu");
   quitDialog?.classList.add("visible");
   quitConfirmNo?.focus();
 }
