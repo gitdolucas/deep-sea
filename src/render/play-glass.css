@@ -1,0 +1,78 @@
+/* Extend the tactical HUD's Optical Glass material to campaign navigation. */
+#mainMenu {
+  --menu-glass-edge: rgba(199, 223, 215, .27);
+  --menu-glass-surface: linear-gradient(155deg, rgba(35, 44, 43, .92), rgba(24, 33, 33, .94) 78%);
+  --menu-glass-control: rgba(194, 218, 211, .08);
+  --menu-glass-highlight: inset 0 1px rgba(224, 234, 230, .08);
+  --d-panel: rgba(35, 44, 43, .82);
+  --d-line: var(--menu-glass-edge);
+}
+
+#mainMenu .descent__topbar {
+  background: linear-gradient(180deg, rgba(18, 27, 27, .96), rgba(18, 27, 27, .86) calc(100% - 32px), transparent);
+}
+
+#mainMenu .descent__trail-link:not([aria-current="page"]),
+#mainMenu .descent__map-builder,
+#mainMenu .campaign-shop-trigger,
+#mainMenu .descent__ghost,
+#mainMenu .descent__close {
+  background: var(--menu-glass-surface);
+  border-color: var(--menu-glass-edge);
+  box-shadow: var(--menu-glass-highlight);
+}
+
+#mainMenu .descent__trail-link[aria-disabled="true"] {
+  color: #b6c3bf;
+  background: rgba(24, 33, 33, .9);
+}
+
+#mainMenu .descent__trail-link[aria-current="page"] {
+  box-shadow: 0 0 20px color-mix(in srgb, var(--trail-light) 24%, transparent), var(--menu-glass-highlight);
+}
+
+#mainMenu .descent__stat,
+#mainMenu .descent__threat,
+#mainMenu .descent__chip:not(.descent__chip--difficulty) {
+  background: var(--menu-glass-control);
+  border-color: var(--menu-glass-edge);
+  box-shadow: var(--menu-glass-highlight);
+}
+
+#mainMenu .campaign-shop {
+  border: 1px solid var(--menu-glass-edge);
+  border-radius: 8px;
+  background: #182121;
+  box-shadow: 0 20px 64px #0008, var(--menu-glass-highlight);
+}
+
+#mainMenu .campaign-shop__header {
+  background: linear-gradient(155deg, rgba(45, 56, 54, .96), rgba(24, 33, 33, .97));
+  border-color: rgba(199, 223, 215, .16);
+}
+
+#mainMenu .campaign-shop__card {
+  background: rgba(194, 218, 211, .06);
+  border-color: rgba(199, 223, 215, .16);
+  box-shadow: var(--menu-glass-highlight);
+}
+
+#mainMenu .campaign-shop-trigger {
+  border-color: rgba(222, 194, 138, .45);
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  #mainMenu .campaign-shop {
+    background: var(--menu-glass-surface);
+    -webkit-backdrop-filter: blur(12px) saturate(.72);
+    backdrop-filter: blur(12px) saturate(.72);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  #mainMenu .campaign-shop {
+    background: #182121;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
