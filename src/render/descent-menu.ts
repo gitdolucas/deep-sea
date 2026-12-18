@@ -3,6 +3,7 @@ import { SUPPLY_CARD_IDS, SUPPLY_CARDS, type SupplyCardId } from "../game/supply
 import type { EnemyStatRange } from "../game/enemy-variant-counts.js";
 import type { LevelEntry } from "./levels.js";
 import { loadClearedMissions } from "./campaign-progress.js";
+import { buildMapSvg, createMapLens, elevationColor, svgEl } from "./descent-map.js";
 import { setEnemyPortrait } from "./enemy-portraits.js";
 import {
   DESCENT_ZONES,
@@ -10,6 +11,7 @@ import {
   formatDepth,
   mapPreviewGeometry,
   missionDepths,
+  previewRelief,
   summarizeMission,
   zoneForDepth,
   type MapPreviewGeometry,
@@ -48,8 +50,6 @@ export interface DescentMenuOptions {
   /** Called after the menu finished dissolving and is hidden. */
   onHidden?: () => void;
 }
-
-const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** Horizontal node positions along the trail, % of track width (wide / narrow layouts). */
 const TRAIL_X = [32, 54, 68, 52, 30, 19, 36, 57, 70, 54, 32, 21, 37, 59, 70, 52, 36];
@@ -102,87 +102,6 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function svgEl<K extends keyof SVGElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string | number>,
-): SVGElementTagNameMap[K] {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-  return node;
-}
-
-let patternSeq = 0;
-
-/** Draw the same orthographic silhouette in both the porthole and the lens. */
-function buildMapSvg(geo: MapPreviewGeometry, variant: "mini" | "lens"): SVGSVGElement {
-  const svg = svgEl("svg", { viewBox: geo.viewBox, "aria-hidden": "true", focusable: "false" });
-  svg.classList.add(`descent-map--${variant}`);
-  const id = `descentSand${++patternSeq}`;
-  const defs = svgEl("defs", {});
-  const pattern = svgEl("pattern", { id, width: 2, height: 2, patternUnits: "userSpaceOnUse" });
-  pattern.append(
-    svgEl("rect", { width: 2, height: 2, fill: "#b39669" }),
-    svgEl("path", { d: "M0 0h1v1h-1zM1 1h1v1h-1z", fill: "#c0a477" }),
-    svgEl("path", {
-      d: "M0 0H2M0 1H2M0 0V2M1 0V2", fill: "none", stroke: "#725c45",
-      "stroke-opacity": 0.42, "stroke-width": 0.06,
-    }),
-  );
-  defs.append(pattern);
-  svg.append(defs);
-
-  const groundTransform = `matrix(${geo.axes.join(" ")} 0 0)`;
-  const [rightX, downX, rightZ, downZ] = geo.axes;
-  type Point = [number, number];
-  const point = (x: number, z: number): Point => [rightX * x + rightZ * z, downX * x + downZ * z];
-  const slab = (
-    x: number, z: number, w: number, d: number, base: number, height: number,
-    colors: readonly [top: string, right: string, front: string],
-  ): void => {
-    const vertical = height * geo.verticalScale;
-    const raised = svgEl("g", { transform: `translate(0 ${-(base + height) * geo.verticalScale})` });
-    const top = svgEl("g", { transform: groundTransform });
-    const side = (a: Point, b: Point, fill: string): SVGPolygonElement => {
-      const extend = ([sx, sy]: Point): string => `${sx},${sy + vertical}`;
-      return svgEl("polygon", { points: `${a} ${b} ${extend(b)} ${extend(a)}`, fill });
-    };
-    const edge = point(x + w, z + d);
-    top.append(svgEl("rect", { x, y: z, width: w, height: d, fill: colors[0] }));
-    raised.append(
-      side(point(x + w, z), edge, colors[1]),
-      side(edge, point(x, z + d), colors[2]),
-      top,
-    );
-    svg.append(raised);
-  };
-
-  slab(0, 0, geo.width, geo.depth, -0.7, 0.7, [`url(#${id})`, "#70583f", "#413344"]);
-  const ground = svgEl("g", { transform: groundTransform });
-  ground.append(svgEl("path", { d: geo.pathCellsD, fill: "#37c4bd" }));
-  if (variant === "lens") {
-    const flow = svgEl("path", {
-      d: geo.pathD, fill: "none", stroke: "#e6fffa", "stroke-width": 0.16,
-      "stroke-dasharray": "0.35 0.65", opacity: 0.9,
-    });
-    flow.classList.add("descent-map__flow");
-    ground.append(flow);
-  }
-  svg.append(ground);
-
-  const { x, y: z, w, h: d } = geo.castle;
-  const features = [
-    ...geo.spawns.map((spawn) => ({
-      ...spawn, w: 1, d: 1, height: 0.26, colors: ["#ff716b", "#bb3b52", "#812d46"] as const,
-    })),
-    { x, z, w, d, height: 1.15, colors: ["#35e5ff", "#147eb8", "#17568d"] as const },
-  ];
-  features.sort((a, b) => a.x + a.z - b.x - b.z);
-  for (const feature of features) {
-    slab(feature.x, feature.z, feature.w, feature.d, 0, feature.height, feature.colors);
-  }
-  return svg;
-}
-
 function lensRing(): SVGSVGElement {
   const svg = svgEl("svg", { viewBox: "0 0 100 100", "aria-hidden": "true", focusable: "false" });
   svg.classList.add("descent-lens__ring");
@@ -233,6 +152,7 @@ export class DescentMenu {
   private readonly cloud: HTMLElement;
   private readonly lens: HTMLElement;
   private readonly lensSlot: HTMLElement;
+  private readonly mapLens: ReturnType<typeof createMapLens>;
   private readonly brief: HTMLDialogElement;
   private readonly briefScroll: HTMLElement;
   private readonly status: HTMLElement;
@@ -296,6 +216,7 @@ export class DescentMenu {
     this.cloud = q("#descentCloud");
     this.lens = q("#descentFlyingLens");
     this.lensSlot = q("#descentLensSlot");
+    this.mapLens = createMapLens(this.lensSlot);
     this.brief = q("#descentBrief");
     this.briefScroll = q(".descent__brief-scroll");
     this.status = q("#descentStatus");
@@ -486,7 +407,7 @@ export class DescentMenu {
   private revealMap(index: number): void {
     const item = this.nodeItems[index]!;
     const port = item.querySelector(".descent-node__port")!;
-    if (!port.firstChild) port.append(buildMapSvg(this.geos[index]!, "mini"));
+    if (!port.firstChild) port.append(buildMapSvg(this.geos[index]!, "mini").svg);
     item.classList.add("is-revealed");
     const center = this.centers[index];
     if (center) this.track.style.setProperty("--revealed-depth", `${center.y + item.offsetHeight / 2}px`);
@@ -764,6 +685,7 @@ export class DescentMenu {
   }
 
   private setPhase(phase: Phase): void {
+    if (phase !== "brief") this.mapLens.stop();
     this.phase = phase;
     this.root.dataset.phase = phase;
     const busy = phase !== "trail";
@@ -849,10 +771,17 @@ export class DescentMenu {
   }
 
   private setLensMap(index: number): void {
+    const geo = this.geos[index]!;
+    const relief = previewRelief(geo.terrain);
     this.lens.querySelector(".descent-map--mini")?.remove();
-    this.lens.append(buildMapSvg(this.geos[index]!, "mini"));
-    this.lensSlot.querySelector(".descent-map--lens")?.remove();
-    this.lensSlot.append(buildMapSvg(this.geos[index]!, "lens"));
+    this.lens.append(buildMapSvg(geo, "mini").svg);
+    this.mapLens.show(geo, relief);
+    const scale = this.brief.querySelector("#descentElevation")!;
+    scale.replaceChildren(...(relief.cells.length ? relief.levels : []).map((height) => {
+      const item = el("li", "", height === 0 ? "0" : height > 0 ? `↑ +${height}` : `↓ −${-height}`);
+      item.style.setProperty("--swatch", elevationColor(height));
+      return item;
+    }));
   }
 
   private fillBrief(index: number): void {

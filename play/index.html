@@ -4406,6 +4406,13 @@
         height: 70%;
       }
 
+      .descent-lens .descent-map--lens.descent-map--relief {
+        left: 5%;
+        top: 5%;
+        width: 90%;
+        height: 90%;
+      }
+
       #mainMenu[data-phase="brief"] .descent__lens-slot:not(.is-pending) .descent-map__flow {
         animation: descent-flow 1.2s linear infinite;
       }
@@ -4533,6 +4540,63 @@
         width: min(560px, 62vh, 40vw);
         aspect-ratio: 1;
         flex-shrink: 0;
+        overflow: visible;
+        touch-action: none;
+        user-select: none;
+        cursor: grab;
+      }
+
+      .descent__lens-slot.is-dragging {
+        cursor: grabbing;
+      }
+
+      .descent__lens-slot:focus-visible,
+      .descent__reset-view:focus-visible {
+        outline: 2px solid var(--d-cyan);
+        outline-offset: 4px;
+      }
+
+      .descent__orbit-hint {
+        position: absolute;
+        bottom: 9%;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        color: #a3cedf;
+        font: 500 10px/1 var(--d-mono);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        pointer-events: none;
+      }
+
+      .descent__reset-view:not([hidden]) + .descent__orbit-hint {
+        display: none;
+      }
+
+      .descent__reset-view {
+        position: absolute;
+        bottom: 0;
+        right: 0;
+        z-index: 1;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: 50%;
+        border: 1px solid #39738b;
+        background: #071a2e;
+        color: #a3eaff;
+        cursor: pointer;
+      }
+
+      .descent__reset-view:hover {
+        color: white;
+        border-color: var(--d-cyan);
+      }
+
+      .descent__reset-view svg {
+        vertical-align: middle;
       }
 
       .descent__lens-slot.is-pending {
@@ -4554,6 +4618,30 @@
         content: "■";
         margin-right: 6px;
         color: var(--swatch);
+      }
+
+      .descent__elevation {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px 3px;
+        margin: -6px 0 0;
+        padding: 0;
+        list-style: none;
+        font: 600 12px var(--d-mono);
+        color: #cee3f6;
+        animation: descent-fade-up 0.6s ease 0.5s both;
+      }
+
+      .descent__elevation:empty {
+        display: none;
+      }
+
+      .descent__elevation li {
+        min-width: 44px;
+        padding: 6px 4px 0;
+        text-align: center;
+        border-top: 5px solid var(--swatch);
       }
 
       .descent__brief-body {
@@ -4891,6 +4979,9 @@
         }
         .descent__lens-slot {
           width: min(72vw, 340px, 44vh);
+        }
+        .descent__lens-slot:has(.descent-map--relief) {
+          width: min(100%, 460px, 54vh);
         }
         .descent__stats {
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5634,7 +5725,21 @@
         <div class="descent__brief-scroll">
           <div class="descent__brief-layout">
           <div class="descent__brief-visual">
-            <div class="descent-lens descent__lens-slot" id="descentLensSlot" aria-hidden="true"></div>
+            <div class="descent-lens descent__lens-slot" id="descentLensSlot" tabindex="0" role="group"
+              aria-label="Map preview. Use arrow keys to rotate and tilt. Press Home to reset.">
+              <button class="descent__reset-view" type="button" aria-label="Reset map view" title="Reset map view (Home)" hidden>
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 5v6h6M3.5 11a8.5 8.5 0 1 1 2 6.5"/>
+                </svg>
+              </button>
+              <span class="descent__orbit-hint" aria-hidden="true">
+                <svg width="20" height="16" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 13c3.6-.8 6-2.6 6-4.8C22 5.3 17.5 3 12 3S2 5.3 2 8.2c0 2.8 4.5 5 10 5m-3-3 3 3-3 3"/>
+                </svg>
+                Drag to rotate
+              </span>
+            </div>
+            <ul id="descentElevation" class="descent__elevation" aria-label="Elevation relative to the seabed"></ul>
             <ul class="descent__legend" aria-label="Map legend">
               <li class="descent__eyebrow" style="--swatch: #ff5a5a">Spawn trench</li>
               <li class="descent__eyebrow" style="--swatch: #00d4ff">Citadel</li>
