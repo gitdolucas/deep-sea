@@ -77,7 +77,7 @@ import {
   shouldPlayCitadelDestroyedSfx,
   type CombatSfxId,
 } from "./game-sfx.js";
-import { placementCinematicPivotForCellWorld } from "./placement-camera-math.js";
+import { fitPlayableBoardFrame, placementCinematicPivotForCellWorld, playableBoardFramePoints } from "./placement-camera-math.js";
 import { TutorialBlockedBeam } from "./tutorial-blocked-beam.js";
 import { TutorialCombatLesson } from "./tutorial-combat-lesson.js";
 import { TUTORIAL_TIDEHEART_MISSION_ID } from "./tutorial-levels.js";
@@ -665,6 +665,11 @@ export class GameApp {
    * at the rest pivot. Used as the minimum zoom and zoom-out snap target.
    */
   private mapFullFrameZoom = 1;
+  /** Fit the playable board and the stone border, without the surrounding sand bands. */
+  private mapBoardFrameZoom = 1;
+  private readonly mapBoardFramePivot = new THREE.Vector3();
+  private readonly placementBoardFramePivot = new THREE.Vector3();
+  private readonly mapBoardFitPoints: readonly THREE.Vector3[];
   private readonly mapFitCornerPool: THREE.Vector3[] = Array.from(
     { length: 8 },
     () => new THREE.Vector3(),
@@ -734,6 +739,7 @@ export class GameApp {
     },
   ) {
     this.doc = doc;
+    this.mapBoardFitPoints = playableBoardFramePoints(doc, MAP_TILE_SURFACE_Y, MAP_STONE_BORDER_WIDTH);
     this.vibrationRipples = new VibrationZoneRipples(this.scene, doc);
     this.hasTerrain = Boolean(doc.terrain?.length);
     // Older promo rails are timed to immediate spawns. Gameplay captures use the authored lead-in.
@@ -892,7 +898,11 @@ export class GameApp {
         this.camera, this.mount, this.reduceMotion, "range", missionEndNav.onTutorialRangeLessonContinue,
       );
     }
-    this.camera.zoom = this.recomputeMapFraming(w0, h0);
+    const cameraParams = new URLSearchParams(location.search);
+    const autoCameraByDefault = !captureSize && cameraParams.get("smartCamera") !== "0";
+    const startZoom = this.recomputeMapFraming(w0, h0);
+    this.camera.zoom = autoCameraByDefault ? this.mapBoardFrameZoom : startZoom;
+    this.cameraCinematicPivot.copy(autoCameraByDefault ? this.mapBoardFramePivot : this.orbitRestTarget);
     this.camera.updateProjectionMatrix();
     this.mapPanOffset.set(0, 0, 0);
     this.applyCameraFromPivot();
@@ -907,13 +917,12 @@ export class GameApp {
     }
     const ac = { signal: this.abortController.signal };
     this.bindMapRotateButton(ac);
-    const cameraParams = new URLSearchParams(location.search);
     this.waveCameraToggle = document.querySelector<HTMLButtonElement>("#waveCameraToggle") ?? undefined;
     if (this.waveCameraToggle) {
       this.waveCameraToggle.hidden = false;
       this.waveCameraToggle.addEventListener("click", () => this.setWaveCameraEnabled(!this.waveCameraEnabled), ac);
     }
-    this.setWaveCameraEnabled(cameraParams.get("smartCamera") !== "0");
+    this.setWaveCameraEnabled(autoCameraByDefault);
     // Any input during the initial overview or manual navigation restarts the inactivity window.
     for (const event of ["pointerdown", "pointermove", "pointerup", "wheel", "keydown"] as const) {
       window.addEventListener(event, () => this.extendWaveCameraPause(), { ...ac, passive: true });
@@ -1146,8 +1155,14 @@ export class GameApp {
     citadelOpening?: boolean;
   } = {}): void {
     if (!this.tutorialUi) document.body.appendChild(this.stats.dom);
-    // Let the player see the full map before automatic framing begins.
-    this.pauseWaveCamera();
+    // Let the player see the playable board before automatic framing begins.
+    if (this.waveCameraEnabled) {
+      this.cameraCinematicPivot.copy(this.mapBoardFramePivot);
+      this.mapPanOffset.set(0, 0, 0);
+      this.camera.zoom = this.mapBoardFrameZoom;
+      this.camera.updateProjectionMatrix();
+      this.pauseWaveCamera();
+    }
     if (citadelOpening && !this.reduceMotion && !this.captureSize) this.beginCitadelOpening();
     this.clock.start();
     if (showMissionTip && !this.tutorialUi && this.session.availableDefenses && this.doc.description) {
@@ -1355,13 +1370,25 @@ export class GameApp {
     }
     const currentZoom = this.camera.zoom;
     const wasFullyZoomedOut = currentZoom <= this.mapFullFrameZoom + 1e-5;
+    const wasBoardOverview = Math.abs(currentZoom - this.mapBoardFrameZoom) < 1e-4 &&
+      this.tmpCameraPivotWorld.copy(this.cameraCinematicPivot).add(this.mapPanOffset).distanceToSquared(this.mapBoardFramePivot) < 1e-8;
     const startZoom = this.recomputeMapFraming(w, h);
     if (this.citadelOpening) {
-      this.citadelOpening.mapZoom = startZoom;
+      this.citadelOpening.mapZoom = this.waveCameraEnabled ? this.mapBoardFrameZoom : startZoom;
+      if (this.waveCameraEnabled) {
+        this.cameraCinematicPivot.copy(this.orbitRestTarget);
+        this.mapPanOffset.copy(this.mapBoardFramePivot).sub(this.orbitRestTarget);
+      }
       this.stepCitadelOpening(0);
       return;
     }
-    this.camera.zoom = this.waveCameraEnabled ? currentZoom : wasFullyZoomedOut ? this.mapFullFrameZoom : startZoom;
+    if (this.waveCameraEnabled && wasBoardOverview) {
+      this.camera.zoom = this.mapBoardFrameZoom;
+      this.cameraCinematicPivot.copy(this.mapBoardFramePivot);
+      this.mapPanOffset.set(0, 0, 0);
+      if (this.followingWaveCamera) this.resumeWaveCameraFromView();
+      else this.transferWaveCameraToManualView();
+    } else this.camera.zoom = this.waveCameraEnabled ? currentZoom : wasFullyZoomedOut ? this.mapFullFrameZoom : startZoom;
     this.camera.updateProjectionMatrix();
     this.applyCameraFromPivot();
   }
@@ -1498,9 +1525,15 @@ export class GameApp {
   private recomputeMapFraming(width: number, height: number): number {
     this.updateOrthoFrustum(width, height);
     this.syncCameraForMapFitProbe(this.orbitRestTarget);
-    this.mapFullFrameZoom = this.zoomToFitMap(ORTHO_MAP_FIT_GRID_PAD + MAP_BOARD_BORDER_WIDTH);
+    this.recomputeMapOverviewZooms();
     const borderPad = this.hasTerrain ? ORTHO_TERRAIN_START_BORDER_PAD : ORTHO_MAP_START_BORDER_PAD;
     return this.zoomToFitMap(ORTHO_MAP_FIT_GRID_PAD + MAP_STONE_BORDER_WIDTH + borderPad);
+  }
+
+  private recomputeMapOverviewZooms(): void {
+    this.mapFullFrameZoom = this.zoomToFitMap(ORTHO_MAP_FIT_GRID_PAD + MAP_BOARD_BORDER_WIDTH);
+    this.mapBoardFrameZoom = fitPlayableBoardFrame(this.mapBoardFitPoints, this.camera, this.pivotToCameraOffset,
+      { left: -0.94, right: 0.94, bottom: -0.94, top: 0.94 }, this.mapBoardFramePivot, ORTHO_MAX_ZOOM);
   }
 
   /** Largest orthographic zoom that keeps the padded map bounds in frame. */
@@ -1566,8 +1599,9 @@ export class GameApp {
       (this.camera.right - this.camera.left) / frameWidth,
       (this.camera.top - this.camera.bottom) / frameHeight,
     );
-    this.camera.position.copy(this.orbitRestTarget).add(this.pivotToCameraOffset).lerp(shot.position, 1 - blend);
-    this.tmpCameraPivotWorld.lerpVectors(shot.focus, this.orbitRestTarget, blend);
+    const overviewPivot = this.waveCameraEnabled ? this.mapBoardFramePivot : this.orbitRestTarget;
+    this.camera.position.copy(overviewPivot).add(this.pivotToCameraOffset).lerp(shot.position, 1 - blend);
+    this.tmpCameraPivotWorld.lerpVectors(shot.focus, overviewPivot, blend);
     this.camera.lookAt(this.tmpCameraPivotWorld);
     this.camera.zoom = THREE.MathUtils.lerp(gateZoom, shot.mapZoom, blend);
     this.camera.updateProjectionMatrix();
@@ -1649,7 +1683,7 @@ export class GameApp {
     if (turn.completesTutorial) this.tutorialRotationCompleted = true;
     const zoom = this.camera.zoom;
     this.syncCameraForMapFitProbe(this.orbitRestTarget);
-    this.mapFullFrameZoom = this.zoomToFitMap(ORTHO_MAP_FIT_GRID_PAD + MAP_BOARD_BORDER_WIDTH);
+    this.recomputeMapOverviewZooms();
     this.camera.zoom = this.waveCameraEnabled ? zoom : turn.wasZoomedOut ? this.mapFullFrameZoom : Math.max(zoom, this.mapFullFrameZoom);
     this.camera.updateProjectionMatrix();
     this.applyCameraFromPivot();
@@ -4118,6 +4152,21 @@ export class GameApp {
     return { left: -0.88, right: 0.88, top, bottom: Math.min(bottom, top - 0.18) };
   }
 
+  private placementBoardArea(): WaveCameraArea {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const dock = document.getElementById("placementDock")?.getBoundingClientRect();
+    const area: WaveCameraArea = { left: -0.94, right: 0.94, bottom: -0.94, top: 0.94 };
+    if (!dock?.height) return area;
+    if (dock.left < width * 0.1 && dock.width < width * 0.4) {
+      // Short landscape layouts place the construction dock against the left edge.
+      area.left = Math.max(area.left, 2 * (dock.right + 12) / width - 1);
+    } else {
+      area.bottom = THREE.MathUtils.clamp(1 - 2 * (dock.top - 12) / height, area.bottom, area.top - 0.2);
+    }
+    return area;
+  }
+
   private stepWaveCamera(dt: number, trackWave: boolean): void {
     const points: THREE.Vector3[] = [];
     if (trackWave) {
@@ -4159,7 +4208,12 @@ export class GameApp {
         } else points.push(worldFromGrid(...defense.position, this.doc, DEFENSE_FOCUS_LOOK_AT_Y));
       }
     }
-    this.waveCamera.step(dt, this.camera, this.pivotToCameraOffset, points, this.waveCameraArea(), this.orbitRestTarget, this.mapFullFrameZoom);
+    const overviewPivot = this.placementType !== null ? this.placementBoardFramePivot : this.mapBoardFramePivot;
+    const overviewZoom = this.placementType !== null
+      ? fitPlayableBoardFrame(this.mapBoardFitPoints, this.camera, this.pivotToCameraOffset,
+        this.placementBoardArea(), overviewPivot, ORTHO_MAX_ZOOM)
+      : this.mapBoardFrameZoom;
+    this.waveCamera.step(dt, this.camera, this.pivotToCameraOffset, points, this.waveCameraArea(), overviewPivot, overviewZoom);
   }
 
   /**

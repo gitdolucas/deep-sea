@@ -4,7 +4,9 @@ import type { MapDocument } from "../src/game/map-types.js";
 import { worldFromGrid } from "../src/render/board.js";
 import {
   effectiveLookAtWorld,
+  fitPlayableBoardFrame,
   placementCinematicPivotForCellWorld,
+  playableBoardFramePoints,
 } from "../src/render/placement-camera-math.js";
 
 /** Matches {@link DEFENSE_FOCUS_LOOK_AT_Y} in GameApp (placement / defense framing). */
@@ -128,5 +130,33 @@ describe("placement pivot with real grid → world mapping", () => {
       const eff = effectiveLookAtWorld(cinematic, pan, new THREE.Vector3());
       expect(eff.distanceTo(cellWorld)).toBeLessThan(1e-9);
     }
+  });
+});
+
+
+describe("fitPlayableBoardFrame", () => {
+  it("frames the actual stone border and terrain above the construction dock", () => {
+    const points = playableBoardFramePoints({ gridSize: [24, 20], terrain: [
+      { position: [9, 4], size: [5, 5], height: 4 },
+      { position: [16, 12], size: [5, 3], height: -2, slope: { axis: "x", endHeight: 0 } },
+    ] }, 0.057, 1);
+    const camera = new THREE.OrthographicCamera(-24, 24, 14, -14, 0.1, 200);
+    const offset = new THREE.Vector3(6, 14, 12).setLength(40);
+    const pivot = new THREE.Vector3();
+    const area = { left: -0.94, right: 0.94, bottom: -0.4, top: 0.94 };
+    camera.zoom = fitPlayableBoardFrame(points, camera, offset, area, pivot, 20);
+    camera.position.copy(pivot).add(offset);
+    camera.lookAt(pivot);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    const projected = points.map(point => point.clone().project(camera));
+    for (const point of projected) {
+      expect(point.x).toBeGreaterThan(area.left);
+      expect(point.x).toBeLessThan(area.right);
+      expect(point.y).toBeGreaterThan(area.bottom);
+      expect(point.y).toBeLessThan(area.top);
+    }
+    const ySpan = Math.max(...projected.map(point => point.y)) - Math.min(...projected.map(point => point.y));
+    expect(ySpan).toBeGreaterThan((area.top - area.bottom) * 0.9);
   });
 });

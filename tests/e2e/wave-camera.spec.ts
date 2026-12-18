@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import splitShoals from "../../data/campaign/normal/map-02-split-shoals.json" with { type: "json" };
+import wardensRun from "../../data/campaign/normal/map-13-wardens-run.json" with { type: "json" };
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
@@ -60,4 +61,41 @@ test("the initial full map overview yields to the upcoming flank after inactivit
   await expect(active).toBeInViewport();
   await expect(page.locator('.spawn-wave-chip[data-spawn-id="east_trench"]')).toBeVisible();
   await expect(page.locator("#waveProgressHost")).toHaveAttribute("data-wave-state", "not_started");
+});
+
+
+test("placement overview fits the stone border rather than the surrounding sand", async ({ page }) => {
+  const wave = wardensRun.waves[0]!;
+  const map = {
+    ...wardensRun,
+    id: "camera-placement-board-fit",
+    name: "Placement board framing",
+    startingShells: 200,
+    waves: [{ ...wave, prepTime: 30, groups: wardensRun.spawnPoints.map(spawn => ({
+      ...wave.groups[0]!, spawnId: spawn.id, pathId: spawn.pathIds[0]!, count: 1, delay: 0,
+    })) }],
+  };
+  await page.addInitScript(doc => localStorage.setItem("deepSeaPlaytestMap", JSON.stringify(doc)), map);
+  await page.goto("/play?playtest=1");
+  const camera = page.locator("#waveCameraToggle");
+  await expect(camera).toHaveText("Auto camera: paused");
+  await page.locator("#hudSpeed").selectOption("0");
+  const chips = page.locator(".spawn-wave-chip:not([hidden])");
+  const span = () => chips.evaluateAll(elements => {
+    const x = elements.map(element => Number.parseFloat((element as HTMLElement).style.left));
+    const y = elements.map(element => Number.parseFloat((element as HTMLElement).style.top));
+    return Math.max(Math.max(...x) - Math.min(...x), Math.max(...y) - Math.min(...y));
+  });
+  await expect(chips).toHaveCount(4);
+  const boardSpan = await span();
+  expect(boardSpan).toBeGreaterThan(45);
+  await expect(camera).toHaveText("Auto camera: on", { timeout: 8_000 });
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await expect(page.locator("#placementDock")).toBeVisible();
+  await page.waitForTimeout(2200);
+  await expect(chips).toHaveCount(4);
+  const placementSpan = await span();
+  const visibleHeight = await page.locator("#placementDock").evaluate(dock => dock.getBoundingClientRect().top / window.innerHeight);
+  expect(placementSpan).toBeGreaterThan(boardSpan * visibleHeight * 0.85);
+  expect(placementSpan).toBeLessThan(boardSpan * 1.1);
 });
