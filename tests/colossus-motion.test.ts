@@ -159,7 +159,7 @@ describe("Colossus skeletal motion", () => {
     }
     expect(feet.every(boot => boot.extended)).toBe(true);
     expect(crossings).toBe(3);
-    // The shoulders return once while the feet complete three full cycles.
+    // Five arm circles and three kick cycles share one Float loop.
     expect(joint("ShoulderL").quaternion.angleTo(shoulder)).toBeLessThan(1e-5);
     const still = ankle.getWorldPosition(position).clone();
     stepEnemyModelMotion(motion, 0, 0, "slip");
@@ -167,6 +167,34 @@ describe("Colossus skeletal motion", () => {
     for (let i = 0; i < 36; i++) step("walk");
     expect(motion.float!.action.getEffectiveWeight()).toBe(0);
     expect(motion.move.getEffectiveWeight()).toBe(1);
+  });
+
+  it.each([30, 60])("circles the arms twice per second, half a turn apart, at %i fps on ice", fps => {
+    const { model, motion, joint } = actor();
+    const chest = joint("Chest");
+    const wrist = (side: string) => {
+      const hand = joint("Hand" + side).getWorldPosition(new THREE.Vector3());
+      const offset = chest.worldToLocal(hand).sub(joint("Shoulder" + side).position).multiplyScalar(model.scale.x);
+      if (side === "L") offset.x *= -1;
+      return offset;
+    };
+    // Measure in mirrored shoulder space to exclude the shake and the motion down the lane.
+    const step = () => stepEnemyModelMotion(motion, 0, 1 / fps, "slip");
+    for (let i = 0; i < fps / 2; i++) step();
+    const center = wrist("R").lerp(wrist("L"), .5);
+    const start = wrist("R").sub(center);
+    const radius = start.length();
+    expect(radius).toBeGreaterThan(.3);
+    for (let i = 1; i <= fps; i++) {
+      step();
+      const phase = 4 * Math.PI * i / fps;
+      const right = wrist("R").sub(center);
+      const left = wrist("L").sub(center);
+      expect(left.clone().add(right).length()).toBeLessThan(1e-5);
+      expect(right.length()).toBeCloseTo(radius, 5);
+      expect(right.dot(start) / radius ** 2).toBeCloseTo(Math.cos(phase), 5);
+      expect(right.y / radius).toBeCloseTo(Math.sin(phase), 5);
+    }
   });
 
   it("keeps facing down the lane as both knees and the chest shake faster than the skid", () => {

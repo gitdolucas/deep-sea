@@ -395,6 +395,7 @@ export class ColossusMotion {
       hand.rotateX(-sign * weight * 0.14 * sin(beat - 1.15) + 0.2 * stagger * sin(sway - sign));
     }
     if (guardWeight > 0) this.guard.brace(beat, guardWeight, this.turn, lean);
+    if (slide > 0) this.guard.circleArms(this.slideTime, slide);
     this.tentacles(this.elapsed, 0.62 + 0.46 * weight + 0.69 * stagger + 0.26 * guardWeight, 1);
     if (air < 1) this.clearGround(ground, 1 - air);
   }
