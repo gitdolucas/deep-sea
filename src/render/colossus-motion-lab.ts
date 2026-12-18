@@ -3,7 +3,6 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { ENEMY_BASE_SPEED_TILES_PER_SEC, ENEMY_ENTRANCE_SECONDS, ENRAGED_ENEMY_SPEED_MULT } from "../game/enemy-stats.js";
-import { iceSlipAngle } from "./supply-card-fx.js";
 import { CartoonOutline } from "./cartoon-outline.js";
 import { CLIMB_EDGE_Z, CLIMB_RISE } from "./colossus-climb.js";
 import { COLORS } from "./constants.js";
@@ -32,7 +31,7 @@ const descriptions: Record<Mode, string> = {
   spawn: "Escalada de uma célula · apoio das mãos, impulso e apresentação de gladiador.",
   stun: "Caminhada → tontura no solo → retomada da marcha.",
   air: "Suspensão → busca de equilíbrio → pouso.",
-  slip: "Deslize no gelo · braços de Suspenso, pés rápidos e corpo rente ao chão.",
+  slip: "Deslize no gelo · tronco chacoalha, pés à frente e apoio alternado nos calcanhares.",
   run: "Guarda lateral → quebra da armadura → marcha acelerada.",
   death: "Morte · joelhos cedem, braços tentam segurar o peso e o peito toca o chão.",
 };
@@ -233,6 +232,7 @@ function frameActor(blend: number, resetView = false): void {
     followClimb = climbing;
     camera.position.set(3.45, 1.85, 3.35).add(controls.target);
     if (mode === "death") camera.position.set(-3.91, 1.13, 1.97).add(controls.target);
+    if (mode === "slip") camera.position.set(3.81, 0.72, 2.12).add(controls.target);
     if (mode === "run") camera.position.set(1.45, 1.02, 4.1).add(controls.target);
   }
   // Reveal the leading boot in profile, then the palms from the front. Orbit input takes over.
@@ -351,7 +351,6 @@ function update(dt: number): void {
   visual.body.rotation.set(0, 0, 0);
   const heading = { dx: direction.x, dz: direction.z };
   faceEnemyModel(visual.model, heading);
-  if (locomotion === "slip") visual.model.rotation.y += iceSlipAngle(dazed!);
   let dazeWeight = 0;
   if (airborne !== undefined) {
     poseEnemyCannonDaze(visual, airborne, liftWeight);
