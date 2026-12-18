@@ -41,6 +41,8 @@ import {
   formatTideheartDamageBonus,
 } from "../game/placed-defense-tooltip.js";
 import { hotbarIndexFromKey } from "../game/hotbar-key.js";
+import { COMBAT_STEP_SEC } from "../game/wave-types.js";
+import { PrepDefenseHint } from "./prep-defense-hint.js";
 import type {
   DefenseLevel,
   DefenseSnapshot,
@@ -273,7 +275,6 @@ const SEND_WAVE_SWEEP_SEC = 0.24;
 /** User-selectable simulation speeds (real-time factor after focus scale). */
 const SIM_TIME_SCALES = [0, 0.15, 0.25, 0.5, 1, 2, 5, 10] as const;
 const TUTORIAL_SLOW_SCALE = SIM_TIME_SCALES[1];
-const COMBAT_STEP_SEC = 1 / 30;
 const MAX_COMBAT_FRAME_SEC = 0.1;
 const STONECLAW_WALL_OFFSET = SPAWN_SHAFT_RADIUS - 0.14;
 const STONECLAW_RIM_EXIT = SPAWN_SHAFT_RADIUS + 0.06;
@@ -462,6 +463,7 @@ export class GameApp {
   private readonly hasTerrain: boolean;
   private placementCoverageKey: string | null = null;
   private readonly armoryDefenses: readonly DefenseTypeKey[];
+  private readonly prepDefenseHint?: PrepDefenseHint;
   private readonly armoryCards: readonly DefenseTypeKey[];
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -798,6 +800,8 @@ export class GameApp {
       this.tutorialRangeGroup.visible = false;
       this.scene.add(this.tutorialRangeGroup);
     }
+    const prepHint = document.getElementById("prepDefenseHint");
+    if (prepHint && !captureSize) this.prepDefenseHint = new PrepDefenseHint(prepHint, this.scene, this.session, doc);
     this.armoryDefenses = [...(this.session.availableDefenses ?? ARMORY_DEFENSE_ORDER)]
       .sort((a, b) => buildCostL1(a) - buildCostL1(b));
     // Surface the sixth defense in the standard armory without adding a build option.
@@ -1303,6 +1307,7 @@ export class GameApp {
     this.renderer.setAnimationLoop(null);
     this.defenseCellUi.dispose();
     this.spawnWavePreview?.dispose();
+    this.prepDefenseHint?.dispose();
     this.placementHud?.hide();
     if (!this.captureSize) this.syncDefenseDetailDrawerDom(null);
     this.armoryThumbnails.dispose(disposeObject3DTree);
@@ -4206,6 +4211,7 @@ export class GameApp {
     this.supplyCardFx?.update(Math.min(dt, MAX_COMBAT_FRAME_SEC), this.camera);
     this.syncTutorialMarker();
     this.syncSpawnWavePreview();
+    this.prepDefenseHint?.sync(!this.mapBoardIntroActive && !this.waveLaunch);
     this.syncEnemyVitalVisibility();
     this.combatFeedback?.update(this.camera, this.clock.elapsedTime,
       this.placementType !== null || this.defenseDrawerOpen || Boolean(this.supplyCardsUi?.areaCard));

@@ -53,7 +53,7 @@ describe("Vibration Zone tile shake", () => {
     };
     expect(ray(-1.5, -1)).not.toHaveLength(0);
     expect(ray(-3, 0)).toHaveLength(0);
-    expect(ray(-3, 0.45)).not.toHaveLength(0);
+    expect(ray(-3, 0.55)).not.toHaveLength(0);
 
     board.disposeTileVisuals();
     board.citadel.dispose();

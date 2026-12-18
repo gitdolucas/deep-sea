@@ -93,6 +93,16 @@ export type DefenseMoveStep = "up" | "down" | "left" | "right";
 
 export type DefensePlacementBlockReason = TowerTileBlockReason | "occupied" | "unavailable" | "tutorial" | "ended";
 
+type PrepBubble = Omit<BubbleProjectileState, "guardedRazoreels">;
+export type WavePrepSnapshot = {
+  map: MapDocument;
+  shells: number;
+  castleHp: number;
+  cooldowns: readonly (readonly [string, number])[];
+  laserBeamPhases: readonly (readonly [string, number])[];
+  bubbles: readonly PrepBubble[];
+};
+
 /**
  * Headless game loop: waves, auras, DoTs, movement, leaks, tower fire, economy/castle.
  */
@@ -143,7 +153,7 @@ export class GameSession {
   private killShellPops: EnemyKill[] = [];
 
   constructor(
-    doc: MapDocument,
+    private readonly doc: MapDocument,
     economy?: Partial<EconomyInitialState>,
     entranceSeconds?: Readonly<Partial<Record<EnemyTypeKey, number>>>,
     readonly bubbleAttackMode: BubbleAttackMode = "spread",
@@ -174,6 +184,47 @@ export class GameSession {
       assignEnemyId: () => `enemy_${this.nextEnemyId++}`,
       onWaveStarted: (wave) => this.economy.beginWave(wave),
     }, entranceSeconds);
+  }
+
+  snapshotWavePrep(): WavePrepSnapshot | undefined {
+    if (this.outcome !== "playing" || this.waveDirector.getPhase() !== "prep") return;
+    const tutorial = this.tutorial;
+    if (tutorial && !this.getTutorialBuildTarget()) return;
+    const wave = this.map.getWaves()[this.waveDirector.getWaveIndex()];
+    if (!wave) return;
+    const defenses = this.map.snapshotDefenses();
+    return {
+      map: {
+        ...this.doc,
+        defenses,
+        waves: [wave],
+        tutorialObjectives: tutorial?.objectives.filter((objective) => !tutorial.isDone(objective)),
+      },
+      shells: this.economy.getShells(),
+      castleHp: this.castle.getCurrentHp(),
+      cooldowns: defenses.map(({ id }) => [id, this.getDefenseCooldownRemaining(id)]),
+      laserBeamPhases: [...this.laserBeamAccum],
+      // Cannon bolts target enemies from the finished wave only. Bubbles can hit new arrivals.
+      bubbles: this.bubbleProjectiles.map(({ guardedRazoreels, ...bubble }) => bubble),
+    };
+  }
+
+  static fromWavePrepSnapshot(snapshot: WavePrepSnapshot): GameSession {
+    const session = new GameSession(snapshot.map, { shells: snapshot.shells });
+    session.castle.applyDamage(session.castle.maxHp - snapshot.castleHp);
+    for (const [id, cooldown] of snapshot.cooldowns) session.defenseCooldowns.set(id, cooldown);
+    for (const [id, phase] of snapshot.laserBeamPhases) session.laserBeamAccum.set(id, phase);
+    const guardsByVolley = new Map<number | undefined, WeakSet<EnemyController>>();
+    session.bubbleProjectiles = snapshot.bubbles.map((bubble) => {
+      // Past enemies are gone. Pellets still share guard tracking for new enemies.
+      let guardedRazoreels = guardsByVolley.get(bubble.volleyId);
+      if (!guardedRazoreels) {
+        guardedRazoreels = new WeakSet();
+        guardsByVolley.set(bubble.volleyId, guardedRazoreels);
+      }
+      return { ...bubble, guardedRazoreels };
+    });
+    return session;
   }
 
   private targetingCtx(): TargetingContext {

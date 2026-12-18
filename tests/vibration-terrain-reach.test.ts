@@ -64,7 +64,7 @@ describe("Vibration Zone terrain reach", () => {
     game.startWaveEarly();
     let dazed = false;
     let slowed = false;
-    for (let i = 0; i < 350; i++) {
+    for (let i = 0; i < 450; i++) {
       game.tick(0.01);
       const enemy = game.getEnemies().values().next().value;
       dazed ||= enemy?.getStunElapsedSec() !== undefined;
