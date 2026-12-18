@@ -13,7 +13,7 @@ import { bubbleAttackModeFromQuery } from "../game/bubble-burst.js";
 import { GameSession, type DefenseAction, type GameOutcome, type MatchStats } from "../game/game-session.js";
 import { AREA_SUPPLY_RADIUS_TILES, isInSupplyArea, type AreaSupplyCardId, type SupplyCardImpact } from "../game/supply-cards.js";
 import type { MissionShellReward } from "./campaign-supplies.js";
-import { SupplyCardsUi } from "./supply-cards-ui.js";
+import { SupplyCardsUi, TUTORIAL_SPELL_USED_DELAY_MS } from "./supply-cards-ui.js";
 import { ARMOR_BAR_RETRACT_SEC, SUPPLY_FX_COLORS, SupplyCardFx, iceSlipAngle, realignIceSlipYaw } from "./supply-card-fx.js";
 import {
   DefenseController,
@@ -491,6 +491,7 @@ export class GameApp {
   /** Simulation time scale (0 = pause gameplay tick; visuals still run). */
   private simTimeScale: SimTimeScale = 1;
   private lastRunningTimeScale: Exclude<SimTimeScale, 0> = 1;
+  private tutorialSpellDemoUntil = 0;
   private readonly fixedCombatStep: boolean;
   private combatRemainder = 0;
   private readonly tutorialArmorLesson?: TutorialCombatLesson;
@@ -1201,7 +1202,7 @@ export class GameApp {
           this.setSupplyAimCell(null);
           this.supplyCardFx?.clearAim();
         }
-      });
+      }, () => this.startTutorialSpellDemonstration());
     }
 
     this.ensureDefenseInventoryGrid();
@@ -3869,8 +3870,17 @@ export class GameApp {
     }
   }
 
+  private get tutorialSpellDemoActive(): boolean {
+    return performance.now() < this.tutorialSpellDemoUntil;
+  }
+
+  private startTutorialSpellDemonstration(): void {
+    this.tutorialSpellDemoUntil = performance.now() + TUTORIAL_SPELL_USED_DELAY_MS;
+    if (this.simTimeScale === 0) this.setSimTimeScale(this.lastRunningTimeScale);
+  }
+
   private tutorialSlowActive(): boolean {
-    return this.session.getOutcome() === "playing" &&
+    return !this.tutorialSpellDemoActive && this.session.getOutcome() === "playing" &&
       this.session.waveDirector.getPhase() === "active" && this.session.getDueTutorialObjective() !== undefined;
   }
 
@@ -3884,6 +3894,7 @@ export class GameApp {
   private getEffectiveSimTimeScale(): SimTimeScale {
     const lessonPhase = this.activeTutorialLesson?.phase;
     if (lessonPhase) return lessonPhase === "paused" ? 0 : TUTORIAL_SLOW_SCALE;
+    if (this.tutorialSpellDemoActive && this.simTimeScale > 0 && this.simTimeScale < 1) return 1;
     return this.tutorialSlowActive() && this.simTimeScale > TUTORIAL_SLOW_SCALE
       ? TUTORIAL_SLOW_SCALE
       : this.simTimeScale;
@@ -4191,7 +4202,7 @@ export class GameApp {
   }
 
   private nextTutorialCombatCue(): TutorialCombatCue | undefined {
-    if (this.activeTutorialLesson || this.session.getOutcome() !== "playing") return;
+    if (this.activeTutorialLesson || this.tutorialSpellDemoActive || this.session.getOutcome() !== "playing") return;
     const watchArmor = this.tutorialArmorLesson?.ready;
     const watchStun = this.tutorialStunLesson?.ready;
     const tower = this.tutorialRangeLesson?.ready && this.tutorialRangeTarget

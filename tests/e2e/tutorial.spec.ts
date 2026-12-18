@@ -143,10 +143,18 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await page.mouse.click(x, y);
   await expect(objectives).toContainText("1 / 2");
   await expect(speed).toHaveValue("0.15");
-  await expect(callout).toContainText("Select the marked defense");
+  await expect(callout).toContainText("Select the marked defense to upgrade it");
   await page.getByRole("button", { name: "Select marked Arc Spine" }).click();
-  await expect(callout).toContainText("Use the highlighted upgrade button");
-  await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
+  await expect(callout).toContainText("Upgrade Arc Spine to level 2.");
+  const upgrade = page.locator(".tutorial-upgrade-target").filter({ visible: true });
+  const upgradeArrowOffset = async () => {
+    const box = (await callout.boundingBox())!;
+    const button = (await upgrade.boundingBox())!;
+    const arrowX = await callout.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--tutorial-arrow-x")));
+    return Math.abs(box.x + arrowX - (button.x + button.width / 2));
+  };
+  await expect.poll(upgradeArrowOffset).toBeLessThan(2);
+  await upgrade.click();
   await expect(objectives).toContainText("2 / 2");
   await expect(objectives).not.toContainText("Cyan marks the route in range.");
   await expect(speed).toHaveValue("2");

@@ -119,7 +119,9 @@ export class TutorialObjectivesUi {
     let hint = "";
     if (objective && state) {
       const action = !state.due ? `Prepare for wave ${objective.wave}`
-        : state.hasTower ? state.selected ? "Use the highlighted upgrade button" : "Select the marked defense"
+        : state.hasTower ? state.selected
+          ? `Upgrade ${ARMORY_DISPLAY_NAME[objective.defense]} to level ${objective.action === "upgrade" ? objective.level : 2}.`
+          : "Select the marked defense to upgrade it"
         : state.rotationRequired ? "Rotate 90° to reveal the marked tile"
         : state.placing ? "Build on the marked tile"
         : state.placingOther ? "Cancel placement to select the highlighted tower"

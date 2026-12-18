@@ -2,7 +2,7 @@ import type { GameSession } from "../game/game-session.js";
 import { AREA_SUPPLY_RADIUS_TILES, SUPPLY_CARDS, SUPPLY_CARD_IDS, type AreaSupplyCardId, type SupplyCardId } from "../game/supply-cards.js";
 import type { GridPos } from "../game/types.js";
 
-const TUTORIAL_SPELL_USED_DELAY_MS = 3000;
+export const TUTORIAL_SPELL_USED_DELAY_MS = 3000;
 
 export class SupplyCardsUi {
   private readonly trigger: HTMLButtonElement;
@@ -27,6 +27,7 @@ export class SupplyCardsUi {
     private readonly session: GameSession,
     private readonly signal: AbortSignal,
     private readonly onAimChange: (active: boolean, keyboard?: boolean) => void,
+    private readonly onTutorialSpellCast: () => void,
   ) {
     this.trigger = host.querySelector<HTMLButtonElement>("#btnSpells")!;
     this.panel = host.querySelector<HTMLElement>("#spellPanel")!;
@@ -130,6 +131,7 @@ export class SupplyCardsUi {
 
   private showTutorialSpellUsed(): void {
     if (!this.session.getTutorialSpell()) return;
+    this.onTutorialSpellCast();
     this.tutorialGuidanceActive = false;
     this.setPanelOpen(false);
     window.clearTimeout(this.tutorialUsedTimer);

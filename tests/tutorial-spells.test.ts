@@ -4,6 +4,7 @@ import bubble from "../tutorial/03-bubble-narrows.json" with { type: "json" };
 import tideheart from "../tutorial/05-tideheart-reach.json" with { type: "json" };
 import crossroads from "../tutorial/06-citadel-crossroads.json" with { type: "json" };
 import { GameSession } from "../src/game/game-session.js";
+import { isInSupplyArea } from "../src/game/supply-cards.js";
 import type { MapDocument } from "../src/game/map-types.js";
 
 function enemyAppears(session: GameSession, armored = false) {
@@ -29,6 +30,23 @@ describe("tutorial spell training", () => {
     expect(session.tryCastSpell("freeze", enemy.getGridPosition())).toBeGreaterThan(0);
     expect(session.economy.getShells()).toBe(shells);
     expect(session.tryCastSpell("freeze", enemy.getGridPosition())).toBe(0);
+  });
+
+  it("lets the next First Spark enemy enter the ice before it melts", () => {
+    const session = new GameSession(first as unknown as MapDocument);
+    expect(session.tryPurchaseDefenseL1("arc_spine", "tower", [6, 3])).toBe(true);
+    const firstEnemy = enemyAppears(session);
+    expect(session.unlockTutorialSpellIfReady()).toBe(true);
+    const p = firstEnemy.getGridPosition();
+    const center = [Math.round(p[0]), Math.round(p[1])] as const;
+    expect(session.tryCastSpell("freeze", center)).toBe(1);
+    let newcomerEntered = false;
+    for (let i = 0; i < 90 && session.getFrozenGround(); i++) {
+      session.tick(1 / 30);
+      if ([...session.getEnemies().values()].some((enemy) => enemy.id !== firstEnemy.id &&
+          isInSupplyArea(center, enemy.getGridPosition()))) newcomerEntered = true;
+    }
+    expect(newcomerEntered).toBe(true);
   });
 
   it("offers Armor Break only once an armored enemy is present", () => {
