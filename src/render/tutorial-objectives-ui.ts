@@ -2,6 +2,7 @@ import { Vector3, type Camera } from "three";
 import { ARMORY_DISPLAY_NAME } from "../game/defense-armory-meta.js";
 import type { TutorialObjective, TutorialObjectives } from "../game/tutorial-objectives.js";
 import type { DefenseTypeKey } from "../game/types.js";
+import { claimTutorialHint } from "./tutorial-seen-hints.js";
 import { mountDefenseInventoryThumb } from "./entity-sprite-dom.js";
 import "./tutorial-objectives.css";
 
@@ -41,6 +42,12 @@ export class TutorialObjectivesUi {
   private readonly marker = document.createElement("button");
   private readonly callout = document.createElement("div");
   private calloutTarget: HTMLElement | null = null;
+  private calloutIsUpgrade = false;
+  private upgradeCalloutSuppressed = false;
+  private calloutKey: string | undefined;
+  private shownKey: string | undefined;
+  private shownObjective: TutorialObjective | undefined;
+  private showCalloutText = true;
   private readonly projected = new Vector3();
   private lastObjective: TutorialObjective | undefined;
 
@@ -139,6 +146,11 @@ export class TutorialObjectivesUi {
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.hint.hidden = !hint;
     this.updateCalloutText();
+    this.calloutIsUpgrade = objective?.action === "upgrade" && !!state?.hasTower;
+    this.calloutKey = !visible || !objective || !state?.due || state.rotationRequired || state.placing ? undefined
+      : state.hasTower ? state.selected ? "upgrade-button" : "select-upgrade"
+      : state.placingOther ? "cancel-placement"
+      : state.armoryExpanded ? "select-defense" : "open-defenses";
     this.calloutTarget = !visible || !objective || !state?.due || state.rotationRequired ? null
       : state.hasTower ? state.selected
         ? [...document.querySelectorAll<HTMLElement>(".tutorial-upgrade-target")].find((el) => el.getClientRects().length > 0) ?? null
@@ -146,6 +158,12 @@ export class TutorialObjectivesUi {
       : state.placing ? null
       : state.placingOther ? document.getElementById("invCancel")
       : state.armoryExpanded ? this.armoryTarget : document.getElementById("btnDefensesToggle");
+    this.positionCallout();
+  }
+
+  setUpgradeCalloutSuppressed(suppressed: boolean): void {
+    if (this.upgradeCalloutSuppressed === suppressed) return;
+    this.upgradeCalloutSuppressed = suppressed;
     this.positionCallout();
   }
 
@@ -187,7 +205,7 @@ export class TutorialObjectivesUi {
 
   private positionCallout(): void {
     const target = this.calloutTarget;
-    if (!target || target.hidden || !target.getClientRects().length) {
+    if ((this.upgradeCalloutSuppressed && this.calloutIsUpgrade) || !target || target.hidden || !target.getClientRects().length) {
       this.callout.hidden = true;
       return;
     }
@@ -196,6 +214,13 @@ export class TutorialObjectivesUi {
       this.callout.hidden = true;
       return;
     }
+    const key = this.calloutKey && (this.calloutIsUpgrade || this.rangeHint.hidden ? this.calloutKey : `${this.calloutKey}:${this.rangeHint.textContent}`);
+    if (key && (this.shownKey !== key || this.shownObjective !== this.lastObjective)) {
+      this.shownKey = key;
+      this.shownObjective = this.lastObjective;
+      this.showCalloutText = claimTutorialHint(key);
+    }
+    this.callout.classList.toggle("tutorial-guide-callout--arrow-only", !this.showCalloutText);
     this.callout.hidden = false;
     const box = this.callout.getBoundingClientRect();
     const gap = 20;

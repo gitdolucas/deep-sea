@@ -63,9 +63,9 @@ describe("tutorial spell training", () => {
 
   it("teaches Defense Boost at the guided upgrade and records the objective", () => {
     const map = tideheart as unknown as MapDocument;
-    const session = new GameSession({ ...map, waves: [map.waves[2]!], tutorialObjectives: [
-      { wave: 3, action: "build", defense: "tideheart_laser", position: [7, 6] },
-      { wave: 3, action: "upgrade", defense: "tideheart_laser", position: [7, 6], level: 2 },
+    const session = new GameSession({ ...map, waves: [map.waves[4]!], tutorialObjectives: [
+      { wave: 5, action: "build", defense: "tideheart_laser", position: [7, 6] },
+      { wave: 5, action: "upgrade", defense: "tideheart_laser", position: [7, 6], level: 2 },
     ] });
     expect(session.unlockTutorialSpellIfReady()).toBe(false);
     expect(session.tryPurchaseDefenseL1("tideheart_laser", "laser", [7, 6])).toBe(true);
