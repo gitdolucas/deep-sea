@@ -26,31 +26,6 @@
   clip-path: polygon(50% 0, 100% 53%, 68% 53%, 68% 100%, 32% 100%, 32% 53%, 0 53%);
 }
 
-.tutorial-spell-lesson {
-  inset: auto;
-  margin: 0;
-}
-
-.tutorial-spell-lesson::before {
-  left: calc(var(--spell-lesson-arrow-x, 50%) - 11px);
-  top: 100%;
-  bottom: auto;
-  clip-path: polygon(32% 0, 68% 0, 68% 47%, 100% 47%, 50% 100%, 0 47%, 32% 47%);
-}
-
-#gameScreen:has(.tutorial-combat-lesson.tutorial-spell-lesson) :is(#gameHud, #gameplayTips) {
-  opacity: 1;
-  visibility: visible;
-}
-
-#gameScreen:has(.tutorial-spell-lesson[open]) #btnSpells {
-  color: #ffe496;
-  border-color: #ffe496;
-  outline: 2px solid #ffe496;
-}
-
-#gameScreen:has(.tutorial-spell-lesson[open]) .tutorial-spell-hint { display: none; }
-
 .tutorial-combat-lesson::backdrop {
   background: radial-gradient(ellipse at center, transparent 20%, #0208119c 100%);
 }
@@ -222,3 +197,28 @@
   padding: 8px 10px;
 }
 .tutorial-spell-target__hint::after { left: calc(var(--target-arrow-x) - 11px); }
+
+.tutorial-spell-lesson {
+  inset: auto;
+  margin: 0;
+}
+
+.tutorial-spell-lesson::before {
+  left: calc(var(--spell-lesson-arrow-x, 50%) - 11px);
+  top: 100%;
+  bottom: auto;
+  clip-path: polygon(32% 0, 68% 0, 68% 47%, 100% 47%, 50% 100%, 0 47%, 32% 47%);
+}
+
+#gameScreen:has(.tutorial-combat-lesson.tutorial-spell-lesson) :is(#gameHud, #gameplayTips) {
+  opacity: 1;
+  visibility: visible;
+}
+
+#gameScreen:has(.tutorial-spell-lesson[open]) #btnSpells {
+  color: #ffe496;
+  border-color: #ffe496;
+  outline: 2px solid #ffe496;
+}
+
+#gameScreen:has(.tutorial-spell-lesson[open]) .tutorial-spell-hint { display: none; }
