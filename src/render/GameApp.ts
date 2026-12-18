@@ -4141,18 +4141,13 @@ export class GameApp {
           points.push(visual.root.position.clone().add(new THREE.Vector3(0, visual.hpBarY * visual.root.scale.y, 0)));
         } else points.push(worldFromGrid(...entrance.position, this.doc, MAP_TILE_SURFACE_Y));
       }
+      // Pending groups also describe the routes that will be active during the next tide's preparation.
       const remainingPaths: RemainingWavePath[] = [];
-      if (director.getPhase() === "active") {
-        for (const [pathId, progress] of rearProgress) {
-          const waypoints = this.session.map.getPathWaypoints(pathId);
-          if (waypoints) remainingPaths.push({ waypoints, progress });
-        }
+      for (const [pathId, progress] of rearProgress) {
+        const waypoints = this.session.map.getPathWaypoints(pathId);
+        if (waypoints) remainingPaths.push({ waypoints, progress });
       }
-      const defenses = this.session.map.getDefenses();
-      // Preparation is also a management phase: keep existing defenses accessible for upgrades.
-      const framedDefenses = director.getPhase() === "prep" ? defenses :
-        waveReachableDefenses(defenses, remainingPaths, this.doc.terrain, this.waveCoverageCache);
-      for (const defense of framedDefenses) {
+      for (const defense of waveReachableDefenses(this.session.map.getDefenses(), remainingPaths, this.doc.terrain, this.waveCoverageCache)) {
         const visual = this.defenseObjects.get(defense.id);
         if (visual) {
           points.push(visual.root.position.clone());

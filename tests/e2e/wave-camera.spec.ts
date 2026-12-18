@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
+import splitShoals from "../../data/campaign/normal/map-02-split-shoals.json" with { type: "json" };
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-test("preparation frames existing defenses for upgrades alongside the next spawn", async ({ page }) => {
+test("preparation frames reachable defenses for upgrades alongside the next spawn", async ({ page }) => {
   await page.goto("/play?cameraDemo=sequence");
   const camera = page.locator("#waveCameraToggle");
   await expect(camera).toHaveAttribute("aria-pressed", "true");
@@ -24,4 +25,32 @@ test("preparation frames existing defenses for upgrades alongside the next spawn
   await expect(upgrade).toContainText("To L3");
   await expect(camera).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#waveProgressHost")).toHaveAttribute("data-wave-state", "preparation");
+});
+
+
+test("preparation focuses only the flank reached by the upcoming wave", async ({ page }) => {
+  const wave = splitShoals.waves[0]!;
+  const map = {
+    ...splitShoals,
+    id: "camera-prep-flank",
+    name: "Camera prep test",
+    startingShells: 200,
+    defenses: [
+      { id: "active-defense", type: "current_cannon", position: [13, 3], level: 1, targetMode: "first" },
+      { id: "idle-defense", type: "vibration_zone", position: [0, 12], level: 1, targetMode: "first" },
+    ],
+    waves: [{ ...wave, prepTime: 15, groups: wave.groups.filter(group => group.spawnId === "east_trench").map(group => ({ ...group, delay: 0 })) }],
+  };
+  await page.addInitScript(doc => localStorage.setItem("deepSeaPlaytestMap", JSON.stringify(doc)), map);
+  await page.goto("/play?playtest=1");
+  await expect(page.locator("#waveCameraToggle")).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#hudSpeed").selectOption("0");
+
+  const active = page.locator('.defense-upgrade-marker[data-defense-id="active-defense"]');
+  const idle = page.locator('.defense-upgrade-marker[data-defense-id="idle-defense"]');
+  await expect(idle).toHaveCount(1);
+  await expect(idle).toBeHidden({ timeout: 10_000 });
+  await expect(active).toBeInViewport();
+  await expect(page.locator('.spawn-wave-chip[data-spawn-id="east_trench"]')).toBeVisible();
+  await expect(page.locator("#waveProgressHost")).toHaveAttribute("data-wave-state", "not_started");
 });
