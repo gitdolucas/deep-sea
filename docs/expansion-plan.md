@@ -6,12 +6,12 @@ Variar decisões de posicionamento, cobertura e gasto de conchas. Primeiro, test
 
 **Mapa piloto.** Terraced Trench. Rodar `npm run dev` e abrir `/play/?multilevel=1`. Patamares nas alturas 0 e 1, ligados por rampa. Uma unidade equivale à largura de uma célula. Mobs acompanham a inclinação da rampa. O pilar avulso tem topo plano para construir e abriga parte da curva baixa.
 
-**Cobertura.** Manter o alcance horizontal de cada defesa no piloto. Tideheart Laser, Bubble Shotgun e Arc Spine usam a mesma linha de visão. Bolhas estouram ao tocar no terreno. Arc Spine testa o terreno de novo a cada salto. Do alto, o laser cobre a rampa. No fundo, Bubble Shotgun cobre a curva de perto. Vibration Zone segura inimigos na saída da curva. Ao posicionar ou selecionar uma defesa, mostrar o raio e destacar em ciano a rota em alcance. Âmbar marca trechos bloqueados pelo terreno. Durante a onda, traços em âmbar mostram os saltos barrados do Arc Spine. Combate e prévia usam a mesma regra de cobertura.
+**Cobertura.** Manter o alcance horizontal de cada defesa no piloto. Tideheart Laser, Bubble Machine Gun e Arc Spine usam a mesma linha de visão. Bolhas estouram ao tocar no terreno. Arc Spine testa o terreno de novo a cada salto. Do alto, o laser cobre a rampa. No fundo, Bubble Machine Gun cobre a curva de perto. Vibration Zone segura inimigos na saída da curva. Ao posicionar ou selecionar uma defesa, mostrar o raio e destacar em ciano a rota em alcance. Âmbar marca trechos bloqueados pelo terreno. Durante a onda, traços em âmbar mostram os saltos barrados do Arc Spine. Combate e prévia usam a mesma regra de cobertura.
 
 | Onda | O que testa |
 | --- | --- |
 | 1 | Rampa exposta. Tempo de tiro do laser no patamar alto. |
-| 2 | Curva abrigada. Cobertura curta da Bubble Shotgun no fundo. |
+| 2 | Curva abrigada. Cobertura curta da Bubble Machine Gun no fundo. |
 | 3 | Pressão nos dois trechos. Onde gastar as conchas restantes. |
 
 **Segundo mapa.** Trench Traverse em `/play/?multilevel=trench`. A rota parte do nível 2 e cruza os níveis 1, 0 e −1. A última rampa sobe ao nível 0, onde fica a Cidadela. Dá para construir nas plataformas, no fundo e no pilar dentro da trincheira.

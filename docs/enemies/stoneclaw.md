@@ -100,4 +100,4 @@ Art direction for the ground treatment calls for a small calcareous disk with a 
 ## Counters
 
 - **Strong against:** Single-target weapons (wastes their shots)
-- **Weak against:** Bubble Shotgun (AOE spread), Arc Spine (chain damage)
+- **Weak against:** Bubble Machine Gun (AOE spread), Arc Spine (chain damage)

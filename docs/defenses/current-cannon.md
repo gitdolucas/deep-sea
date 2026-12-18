@@ -7,7 +7,7 @@
 
 The shell turns toward the aim point while its stone base stays fixed. The muzzle is angled 42° upward and fires a segmented helix along a parabolic path toward the target's predicted position. On contact, particles burst outward and mini-funnels orbit the landing point. The landing tile takes full damage, and the rest of the circular blast takes 50% damage before armor. The field catches all enemies inside or entering, including the Abyssal Colossus, and releases them when it ends. Damage applies only on impact.
 
-Available in the campaign armory on key **5**. Its firing interval is twice that of the Bubble Shotgun at the same level. Every upgrade adds one tile to the Nautilus's firing range. A shell clears terrain when its arc stays above it. An arc that intersects terrain explodes at the first contact. The range preview marks clear arcs in cyan and blocked arcs in amber.
+Available in the campaign armory on key **5**. Its firing interval is twice that of the Bubble Machine Gun at the same level. Every upgrade adds one tile to the Nautilus's firing range. A shell clears terrain when its arc stays above it. An arc that intersects terrain explodes at the first contact. The range preview marks clear arcs in cyan and blocked arcs in amber.
 
 ## Upgrade Tiers
 

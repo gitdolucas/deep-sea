@@ -101,7 +101,7 @@ describe("TargetingSystem", () => {
     ).toBe("n");
   });
 
-  it("bubble shotgun aim uses selectTarget tile (single in-range enemy, zig-zag path)", () => {
+  it("bubble machine gun aim uses selectTarget tile (single in-range enemy, zig-zag path)", () => {
     const castleCtx = { castlePosition: [9, 11] as const };
     const defense = new DefenseController({
       id: "bub",
@@ -136,7 +136,7 @@ describe("TargetingSystem", () => {
     expect(aim[1]).toBeCloseTo(p[1], 5);
   });
 
-  it("bubble shotgun aim follows first target, not centroid of pack", () => {
+  it("bubble machine gun aim follows first target, not centroid of pack", () => {
     const defense = new DefenseController({
       id: "bub",
       type: "bubble_shotgun",

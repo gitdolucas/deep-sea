@@ -4,7 +4,7 @@ import type { DefenseTypeKey } from "./types.js";
 export const DEFENSE_BUILD_COST_L1: Record<DefenseTypeKey, number> = {
   arc_spine: 25,
   tideheart_laser: 32,
-  bubble_shotgun: 32,
+  bubble_shotgun: 64,
   vibration_zone: 35,
   current_cannon: 50,
   ink_veil: 27,
