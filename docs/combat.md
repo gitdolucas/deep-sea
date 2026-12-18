@@ -17,7 +17,7 @@ Each tower uses a default targeting mode. The player can cycle through modes by 
 | Last      | Target the enemy farthest from the Citadel   | Current Cannon            |
 | Strongest | Target the enemy with the highest current HP | —                         |
 | Weakest   | Target the enemy with the lowest current HP  | —                         |
-| Closest   | Target the nearest enemy to the tower itself | Bubble Shotgun, Arc Spine |
+| Closest   | Target the nearest enemy to the tower itself | Bubble Machine Gun, Arc Spine |
 
 
 ### Targeting Rules by Tower
@@ -26,7 +26,7 @@ Each tower uses a default targeting mode. The player can cycle through modes by 
 | Tower           | Targeting        | Notes                                                                                                         |
 | --------------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
 | Tideheart Laser | Single lock-on   | Locks onto one target, beam persists until target dies or exits range. L2 locks two. L3 locks three + pierce. |
-| Bubble Shotgun  | Route sweep      | Fires ten sequential bubbles, tracking enemies behind its first target along the same route.                   |
+| Bubble Machine Gun  | Route sweep      | Fires ten sequential bubbles, tracking enemies behind its first target along the same route.                   |
 | Vibration Zone  | Aura (no target) | Affects all enemies within radius. No targeting needed.                                                       |
 | Pressure Nautilus | Leads one target | Selects the landing point from the target's predicted movement when firing.                                |
 | Ink Veil        | Aura (no target) | Deploys cloud in radius. No targeting needed.                                                                 |
@@ -58,7 +58,7 @@ Every tower follows this loop:
 | Tower           | L1                                    | L2   | L3                              |
 | --------------- | ------------------------------------- | ---- | ------------------------------- |
 | Tideheart Laser | 0.1s (continuous beam, DPS tick rate) | 0.1s | 0.08s                           |
-| Bubble Shotgun  | 1.875s                                | 1.375s | 0.9375s                       |
+| Bubble Machine Gun  | 1.875s                                | 1.375s | 0.9375s                       |
 | Vibration Zone  | Continuous slow                      | Continuous slow | Continuous slow + 0.5s damage ticks |
 | Current Cannon  | 3.75s                                 | 2.75s  | 1.875s                        |
 | Ink Veil        | 3.0s (cloud redeploy)                 | 3.0s | Persistent (no cooldown)        |
@@ -75,7 +75,7 @@ Each tower delivers damage differently. This affects how hits are resolved.
 | Tower           | Delivery       | Description                                                                                                                             |
 | --------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Tideheart Laser | **Hitscan**    | Instant beam — no travel time. Damage applies immediately per tick.                                                                     |
-| Bubble Shotgun  | **Projectile** | Ten bubbles fire sequentially along a route. Each has independent travel and collision.                                             |
+| Bubble Machine Gun  | **Projectile** | Ten bubbles fire sequentially along a route. Each has independent travel and collision.                                             |
 | Vibration Zone  | **Aura**       | Slows all enemies in radius. L3 adds periodic damage.                                                                                   |
 | Pressure Nautilus | **Projectile** | A segmented helix follows a parabolic path. It bursts into particles and leaves a circular field of orbiting mini-vortices on landing.   |
 | Ink Veil        | **Aura**       | Cloud field — debuff applies to all enemies in radius while they're inside.                                                             |
@@ -85,7 +85,7 @@ Each tower delivers damage differently. This affects how hits are resolved.
 ### Projectile Properties
 
 
-| Property      | Bubble Shotgun                       | Current Cannon                       |
+| Property      | Bubble Machine Gun                       | Current Cannon                       |
 | ------------- | ------------------------------------ | ------------------------------------ |
 | Speed         | Medium                               | Fast                                 |
 | Can miss?     | Yes — if target moves out of path    | Yes — the landing point is fixed at launch |
@@ -144,7 +144,7 @@ This means a Colossus inside an L3 Ink Veil drops from 8 armor to 3 — every to
 | Tower           | L1          | L2           | L3                                                 |
 | --------------- | ----------- | ------------ | -------------------------------------------------- |
 | Tideheart Laser | 2/tick      | 3/tick       | 3/tick (×3 beams)                                  |
-| Bubble Shotgun  | 15/bubble   | 30/bubble    | 49/bubble + 15 splash                              |
+| Bubble Machine Gun  | 15/bubble   | 30/bubble    | 49/bubble + 15 splash                              |
 | Vibration Zone  | 0           | 0            | 2/tick (DoT)                                       |
 | Current Cannon  | 12 (center) | 19 (center)  | 28 (center)                                        |
 | Ink Veil        | 0           | 0            | 0 (utility only)                                   |
@@ -251,7 +251,7 @@ Ink Veil L3 shreds 5 armor. Every other tower's damage against armored targets i
 | Tideheart Laser L1 (2/tick)   | max(1, 2-8) = 1   | max(1, 2-3) = 1            |
 | Tideheart Laser L3 (3/tick)   | max(1, 3-8) = 1   | max(1, 3-3) = 1            |
 | Arc Spine L3 (12)             | max(1, 12-8) = 4  | max(1, 12-3) = 9           |
-| Bubble Shotgun L3 (49/bubble) | max(1, 49-8) = 41 | max(1, 49-3) = 46          |
+| Bubble Machine Gun L3 (49/bubble) | max(1, 49-8) = 41 | max(1, 49-3) = 46          |
 
 
 **Best against:** Abyssal Colossus (turns armor from near-immunity into vulnerability)
@@ -284,9 +284,9 @@ Current Cannon can hold groups inside the ink cloud, giving other towers time to
 
 ---
 
-### Combo: Bubble Shotgun L3 + Arc Spine — "Chain Pop"
+### Combo: Bubble Machine Gun L3 + Arc Spine — "Chain Pop"
 
-Bubble Shotgun L3 splash groups enemies closer together. Arc Spine then chains more efficiently across the tighter cluster.
+Bubble Machine Gun L3 splash groups enemies closer together. Arc Spine then chains more efficiently across the tighter cluster.
 
 **Best against:** Dense Stoneclaw waves
 
@@ -456,7 +456,7 @@ At all levels, the Pressure Nautilus suspends the Colossus if it is inside the f
 |                 | Razoreel (Fast/No Armor)    | Stoneclaw (Swarm/Light Armor) | Colossus (Tank/Heavy Armor)     |
 | --------------- | --------------------------- | ----------------------------- | ------------------------------- |
 | Tideheart Laser | ★★★ Precision killer        | ★☆☆ Wastes single target      | ★★☆ Sustained DPS, L3 pierce    |
-| Bubble Shotgun  | ★☆☆ Too fast, dodges        | ★★★ AOE clears groups         | ★☆☆ Armor blocks most damage    |
+| Bubble Machine Gun  | ★☆☆ Too fast, dodges        | ★★★ AOE clears groups         | ★☆☆ Armor blocks most damage    |
 | Vibration Zone  | ★☆☆ L1 too slow, L2+ ok     | ★★☆ Slows + L3 DoT            | ★★★ Slows the unstoppable       |
 | Current Cannon  | ★★★ Stun holds fast targets | ★★☆ Stun + splash             | ★★☆ Stun + lift                 |
 | Ink Veil        | ★★☆ Reduces leak damage     | ★★☆ Reduces leak damage       | ★★★ L3 armor shred is essential |

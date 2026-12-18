@@ -117,7 +117,7 @@ function VisualShowcaseLevaPanel({ onRemount }: { onRemount: () => void }) {
           onRemount();
         }),
       }),
-      "Bubble Shotgun FX": folder(bubbleAttackFxLevaSchema(onRemount)),
+      "Bubble Machine Gun FX": folder(bubbleAttackFxLevaSchema(onRemount)),
       "Pressure Nautilus FX": folder(
         cannonDnaHelixLevaSchema(onRemount, true),
       ),
