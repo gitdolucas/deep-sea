@@ -309,6 +309,7 @@ export function createMapLens(slot: HTMLElement) {
       map = buildMapSvg(geo, "lens", relief);
       slot.append(map.svg);
     },
+    projection: () => previewProjection(geo.width, geo.depth, yaw, pitch),
     stop,
   };
 }
