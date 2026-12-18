@@ -1,0 +1,34 @@
+{
+  "defenses": {
+    "arc_spine": "docs/defenses/arc-spine.md",
+    "bubble_shotgun": "docs/defenses/bubble-shotgun.md",
+    "current_cannon": "docs/defenses/current-cannon.md",
+    "ink_veil": "docs/defenses/ink-veil.md",
+    "tideheart_laser": "docs/defenses/tideheart-laser.md",
+    "vibration_zone": "docs/defenses/vibration-zone.md"
+  },
+  "enemies": {
+    "stoneclaw": "docs/enemies/stoneclaw.md",
+    "razoreel": "docs/enemies/razoreel.md",
+    "abyssal_colossus": "docs/enemies/abyssal-colossus.md",
+    "skeleton_corsair": "docs/enemies/skeleton-corsair.md",
+    "abyssal_captain": "docs/enemies/abyssal-captain.md"
+  },
+  "sources": {
+    "src/game/bubble-burst.ts": ["bubble_shotgun", "stoneclaw", "razoreel"],
+    "src/game/bubble-projectiles.ts": ["bubble_shotgun", "stoneclaw", "razoreel"],
+    "src/game/vibration-pulses.ts": ["vibration_zone", "abyssal_colossus", "razoreel"],
+    "src/game/cannon-field.ts": ["current_cannon", "abyssal_colossus", "razoreel"],
+    "src/game/cannon-projectiles.ts": ["current_cannon", "abyssal_colossus", "razoreel"],
+    "src/game/cannon-trajectory.ts": ["current_cannon", "abyssal_colossus", "razoreel"],
+    "src/game/enemy-stats.ts": ["@all"],
+    "src/game/enemy-variants.ts": ["@enemies"],
+    "src/game/enemy-spawner.ts": ["@enemies"],
+    "src/game/enemy-variant-counts.ts": ["@enemies"],
+    "src/game/defense-build-costs.ts": ["@defenses"],
+    "src/game/defense-economy.ts": ["@defenses"],
+    "src/game/defense-controller.ts": ["@all"],
+    "src/game/combat-balance.ts": ["@all"],
+    "src/game/aura-system.ts": ["@all"]
+  }
+}

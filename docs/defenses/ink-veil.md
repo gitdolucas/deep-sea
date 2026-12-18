@@ -5,15 +5,17 @@
 
 ## Description
 
-A defensive tower that releases a cloud of dark bio-ink, blinding enemies and reducing their accuracy against your Citadel walls.
+A continuous aura reduces Citadel damage from enemies inside it. Its effect lingers for 0.5 seconds after leaving; overlapping auras apply the strongest reduction. At L3 it also reduces flat armor by 5 while the enemy is inside. Ink Veil is implemented but is not currently offered in the campaign armory.
 
 ## Upgrade Tiers
 
-| Level | Visual                             | Coverage | Behavior                                 |
-|-------|-------------------------------------|----------|------------------------------------------|
-| L1    | Small ink sac on a coral stalk      | Small    | Short-duration blind cloud               |
-| L2    | Larger sac, darker ink              | Medium   | Wider cloud, longer duration             |
-| L3    | Ink storm generator                 | Large    | Persistent ink storm, also reduces armor |
+| Level | Aura radius | Citadel damage reduction | Armor reduction |
+|-------|-------------|--------------------------|-----------------|
+| L1 | 4.5 tiles | 30% | 0 |
+| L2 | 5.5 tiles | 50% | 0 |
+| L3 | 6.5 tiles | 70% | 5 |
+
+See [aura rules](../../src/game/aura-system.ts) and [combat balance](../../src/game/combat-balance.ts).
 
 ## Totem base (grid pedestal)
 
@@ -44,9 +46,9 @@ A defensive tower that releases a cloud of dark bio-ink, blinding enemies and re
 
 | Action   | Cost (Shells) |
 |----------|---------------|
-| Build    | Base cost     |
-| L1 -> L2 | 2x base cost |
-| L2 -> L3 | 4x base cost |
+| Build    | 27 |
+| L1 -> L2 | 54 |
+| L2 -> L3 | 108 |
 
 ## Strategic Notes
 

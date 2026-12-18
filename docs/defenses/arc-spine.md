@@ -5,7 +5,7 @@
 
 ## Description
 
-Chains a bio-electric pulse between nearby enemies. The more enemies clustered together, the more devastating the chain. Stoneclaw waves are its prey.
+Chains a bio-electric pulse between nearby enemies. Each jump deals 80% of the previous raw damage, rounded down before armor. L3 burns only the primary target for 2 damage every 0.5 seconds over 3 seconds. [Damage resolver](../../src/game/damage-resolver.ts) · [Combat balance](../../src/game/combat-balance.ts)
 
 ## Upgrade Tiers
 
@@ -14,6 +14,8 @@ Chains a bio-electric pulse between nearby enemies. The more enemies clustered t
 | L1    | Small spine antenna               | 2      | Chains to 2 targets                      |
 | L2    | Taller spine, crystal nodes       | 4      | Chains to 4 targets                      |
 | L3    | Full arc array, crackling         | 6      | Chains to 6 targets, leaves burn DoT     |
+
+Initial targeting range is 3.75 / 5 / 5 tiles; jump radius is 2.5 / 4.0625 / 5 tiles. Base damage is 12 / 15 / 18 and firing intervals are 1.275 / 1.02 / 0.85 seconds. [Range](../../src/game/combat-balance.ts) · [Chain radius](../../src/game/defense-controller.ts)
 
 ## Totem base (grid pedestal)
 
@@ -44,9 +46,9 @@ Chains a bio-electric pulse between nearby enemies. The more enemies clustered t
 
 | Action   | Cost (Shells) |
 |----------|---------------|
-| Build    | Base cost     |
-| L1 -> L2 | 2x base cost |
-| L2 -> L3 | 4x base cost |
+| Build    | 25 |
+| L1 -> L2 | 50 |
+| L2 -> L3 | 100 |
 
 ## Strategic Notes
 

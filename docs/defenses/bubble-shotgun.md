@@ -5,15 +5,19 @@
 
 ## Description
 
-Six pressurized bubbles fire sequentially along one route. Each burst tracks enemies behind the initial target; L3 bubbles deal splash damage on contact.
+The default attack fires six straight bubbles at 0.09-second intervals (0.45 seconds from first to last). The first shot uses the selected target priority; the rest stay on that route and track eligible enemies behind the initial target. The turret turns at up to 2.4 rad/s, so shots follow its current heading while it turns. If no eligible target remains, the burst finishes on its last heading. Relocation, upgrade, downgrade, or sale cancels an unfinished burst.
+
+Each projectile travels at 6 tiles per second and collides independently with enemies or terrain. Terrain blocks target acquisition and can stop projectiles; cover also protects against splash. At L3, each impact deals 9 splash damage to other enemies in range, not the direct target. Direct and splash damage are listed before armor.
+
+The optional legacy mode (`/play/?bubbleMode=spread`) fires a simultaneous 3/5/7-projectile spread with 16/19/22 direct damage by level; L3 retains 9 splash damage.
 
 ## Upgrade Tiers
 
-| Level | Visual                          | Shots  | Behavior                                |
-|-------|----------------------------------|--------|-----------------------------------------|
-| L1    | Small coral nozzle               | 6 bubbles | 9 damage per bubble               |
-| L2    | Wider barrel, barnacle details   | 6 bubbles | 19 damage per bubble               |
-| L3    | Multi-barrel cannon, glowing     | 6 bubbles | 31 damage and 9 splash per bubble |
+| Level | Range | Burst | Cooldown | Damage per bubble (before armor) |
+|-------|-------|-------|----------|----------------------------------|
+| L1 | 4 tiles | 6 bubbles | 1.875 s | 9 direct |
+| L2 | 5 tiles | 6 bubbles | 1.375 s | 19 direct |
+| L3 | 6 tiles | 6 bubbles | 0.9375 s | 31 direct; 9 splash to nearby enemies |
 
 ## Totem base (grid pedestal)
 
@@ -57,9 +61,11 @@ moving nozzles. Bubbles fire sequentially from the moving muzzle.
 
 | Action   | Cost (Shells) |
 |----------|---------------|
-| Build    | Base cost     |
-| L1 -> L2 | 2x base cost |
-| L2 -> L3 | 4x base cost |
+| Build    | 64 |
+| L1 -> L2 | 128 |
+| L2 -> L3 | 256 |
+
+These are standard costs; tutorial objectives and cards can alter the amount paid.
 
 ## Strategic Notes
 
@@ -68,3 +74,9 @@ moving nozzles. Bubbles fire sequentially from the moving muzzle.
 - At L3, bubbles splash on impact. Terrain shields enemies from the burst.
 - Fast targets can move out of the firing line
 - Each sequential shot can damage a Razoreel; armor reduces each hit.
+
+## Implementation references
+
+- [Burst targeting and timing](../../src/game/bubble-burst.ts) · [Projectile collisions and damage](../../src/game/bubble-projectiles.ts) · [Balance and range](../../src/game/combat-balance.ts)
+- [Build costs](../../src/game/defense-build-costs.ts) · [Upgrade costs](../../src/game/defense-controller.ts)
+- [Burst comparison and verification](../experiments/bubble-burst.md)

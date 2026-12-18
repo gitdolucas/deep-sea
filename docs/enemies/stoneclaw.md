@@ -6,7 +6,7 @@
 
 ## Lore
 
-Bottom-dwellers, barely a threat alone. Their shells absorb the Murk's energy and calcify into crude armor. They march in vast numbers, mindlessly, relentlessly. Easy to kill — but they come in waves so thick they clog the coral paths, blocking your line of sight and slowing your defenses' targeting. They are not a weapon. They are a flood.
+Bottom-dwellers, barely a threat alone. Their shells absorb the Murk's energy and calcify into crude armor. They march in vast numbers, mindlessly, relentlessly. Easy to kill alone, they threaten defenses through sheer numbers. They are not a weapon. They are a flood.
 
 > "A thousand pebbles can still bury a citadel."
 
@@ -100,4 +100,4 @@ Art direction for the ground treatment calls for a small calcareous disk with a 
 ## Counters
 
 - **Strong against:** Single-target weapons (wastes their shots)
-- **Weak against:** Bubble Machine Gun (AOE spread), Arc Spine (chain damage)
+- **Weak against:** Bubble Machine Gun (sequential burst; L3 splash), Arc Spine (chain damage)
