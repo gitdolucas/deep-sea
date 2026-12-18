@@ -1,0 +1,33 @@
+name: Technical sheets
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  technical-sheets:
+    name: technical-sheets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test checker
+        run: node --test scripts/check-technical-sheets.test.mjs
+      - name: Check affected sheets
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Use the trusted base checker once it exists, so a PR cannot weaken it for itself.
+          if git cat-file -e "$BASE_SHA:scripts/check-technical-sheets.mjs" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/check-technical-sheets.mjs" > "$RUNNER_TEMP/check-technical-sheets.mjs"
+          else
+            cp scripts/check-technical-sheets.mjs "$RUNNER_TEMP/check-technical-sheets.mjs"
+          fi
+          node "$RUNNER_TEMP/check-technical-sheets.mjs" "$BASE_SHA"

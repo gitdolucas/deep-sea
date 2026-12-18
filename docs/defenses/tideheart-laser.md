@@ -1,11 +1,11 @@
 # Tideheart Laser
 
-**Type:** Single Target / Precision
+**Type:** Multi-target / Precision
 **Best Against:** Razoreel
 
 ## Description
 
-Refined Tideheart Crystal energy fired in a tight beam. Shreds Razoreels mid-sprint. Maximum precision, single target focus.
+Refined Tideheart Crystal energy fires independently at up to one, two, or three distinct targets by level. Terrain blocks line of sight. Each tower gains 0.5% damage per five hits on the same enemy, with no cap; the bonus applies after armor.
 
 ## Upgrade Tiers
 
@@ -13,7 +13,7 @@ Refined Tideheart Crystal energy fired in a tight beam. Shreds Razoreels mid-spr
 |-------|----------------------------------|--------|-----------------------------------------|
 | L1    | Single dim beam, small crystal   | Short  | Single target, steady beam              |
 | L2    | Dual beam, medium crystal        | Medium | Dual target capability                  |
-| L3    | Triple rotating beam, large crystal | Long | Pierces through enemies, triple beam    |
+| L3    | Triple rotating beam, large crystal | Long | Up to three independent targets |
 
 ## Totem base (grid pedestal)
 
@@ -42,24 +42,24 @@ Refined Tideheart Crystal energy fired in a tight beam. Shreds Razoreels mid-spr
 
 ## Damage (per tick, before armor)
 
-Authoritative tick cadence: `docs/combat.md` (Attack Speed). Values below are **50% of** the original 4 / 5 / 6 design (L2: 5×0.5 rounded to 3).
+Base damage is applied independently to each selected target. Range is 5 / 6 / 7 tiles and tick interval is 0.1 / 0.1 / 0.08 seconds at L1 / L2 / L3. See [combat balance](../../src/game/combat-balance.ts) and [target selection](../../src/game/game-session.ts).
 
 | Level | Damage / tick |
 |-------|---------------|
 | L1    | 2             |
 | L2    | 3             |
-| L3    | 3 (×3 beams + pierce) |
+| L3    | 3 per target (up to 3 targets) |
 
 ## Build Cost
 
 | Action   | Cost (Shells) |
 |----------|---------------|
-| Build    | Base cost     |
-| L1 -> L2 | 2x base cost |
-| L2 -> L3 | 4x base cost |
+| Build    | 32 |
+| L1 -> L2 | 64 |
+| L2 -> L3 | 128 |
 
 ## Strategic Notes
 
 - Primary counter to Razoreels — precision damage on fast targets
-- At L3, piercing beam can hit multiple enemies in a line
+- At L3, independent beams target up to three distinct enemies
 - Pairs well with Vibration Zone to slow targets into the beam path

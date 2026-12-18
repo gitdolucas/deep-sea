@@ -7,7 +7,7 @@
 
 Resonance emitters embedded in the coral floor pulse with low-frequency waves, disrupting muscle tissue and slowing anything caught in the radius. The Colossus hates these.
 
-Every 7 seconds, the gong sends two expanding waves, 0.72 seconds apart. Contact stops an enemy and keeps it dazed until the second wave completes its 0.96-second travel. The aura and waves reach every enemy inside the horizontal radius on the same or an adjacent floor. Ramps and direct cliffs between two floors carry vibration in either direction. A stepped route through two successive floor levels is beyond vertical reach. Each wave removes breakable armor HP, scattering fragments from the armor. Wave damage is capped at remaining armor HP. An enemy can be hit once by each wave per cycle, even in overlapping Vibration Zones.
+The aura continuously slows enemies in range. Every 7 seconds, the gong sends two expanding waves, 0.72 seconds apart. Contact stops an enemy and keeps it dazed until the second wave completes its 0.96-second travel. The aura and waves reach every enemy inside the horizontal radius on the same or an adjacent floor. Ramps and direct cliffs between two floors carry vibration in either direction. A stepped route through two successive floor levels is beyond vertical reach. Each wave removes breakable armor HP, scattering fragments from the armor. Wave damage is capped at remaining armor HP. An enemy can be hit once by each wave per cycle, even in overlapping Vibration Zones. Overlapping auras apply only the strongest slow; L3 damage does not stack. L3 damage persists for 1 second after leaving the aura.
 
 ## Upgrade Tiers
 
@@ -46,9 +46,11 @@ Every 7 seconds, the gong sends two expanding waves, 0.72 seconds apart. Contact
 
 | Action   | Cost (Shells) |
 |----------|---------------|
-| Build    | Base cost     |
-| L1 -> L2 | 2x base cost |
-| L2 -> L3 | 4x base cost |
+| Build    | 35 |
+| L1 -> L2 | 70 |
+| L2 -> L3 | 140 |
+
+These are standard costs; tutorial objectives and cards can alter the amount paid.
 
 ## Strategic Notes
 
@@ -56,3 +58,9 @@ Every 7 seconds, the gong sends two expanding waves, 0.72 seconds apart. Contact
 - At L3, adds damage over time on top of slow — becomes a real threat to Stonecrabs too
 - Razoreels move through too fast for full effect at L1 — needs L2+ to matter
 - Place at chokepoints for maximum coverage
+
+## Implementation references
+
+- [Balance, radius and pulse timing](../../src/game/combat-balance.ts)
+- [Aura and overlap rules](../../src/game/aura-system.ts) · [Wave contacts and terrain reach](../../src/game/vibration-pulses.ts) · [Enemy effects](../../src/game/enemy-controller.ts)
+- [Build costs](../../src/game/defense-build-costs.ts) · [Upgrade costs](../../src/game/defense-controller.ts)

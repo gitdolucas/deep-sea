@@ -145,4 +145,4 @@ Art direction for the ground treatment calls for a wide Murk puddle with a broke
 ## Counters
 
 - **Strong against:** Single low-DPS towers
-- **Weak against:** Vibration Zone (slows it even further), Tideheart Laser L3 (piercing sustained DPS)
+- **Weak against:** Vibration Zone (slows it even further), Tideheart Laser L3 (sustained damage)
