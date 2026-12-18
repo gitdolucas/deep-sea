@@ -15,7 +15,6 @@ Objetivo: defender a Cidadela posicionando e melhorando defesas, lendo as prévi
 | Tideheart Laser | Feixe sustentado; níveis superiores ampliam alvos, e o nível 3 perfura. Mostre alvo resistente sob fogo contínuo, depois a melhoria. |
 | Vibration Zone | Lentidão de 30/40/50% nos níveis 1/2/3; dois pulsos atordoam e desgastam armadura. Nível 3 causa dano periódico. Grave a passagem pela aura e os dois pulsos. |
 | Pressure Nautilus (`current_cannon`) | Projétil em arco causa dano na área e campo suspende inimigos temporariamente; raio e duração aumentam com nível. Grave disparo, impacto e descida. |
-| Ink Veil | Nuvem reduz dano causado à Cidadela por inimigos afetados em 30/50/70%; nível 3 reduz armadura. Mostre nuvem e HUD da Cidadela antes/depois de um vazamento. |
 
 Combos demonstráveis: Vibration + Laser = mais tempo sob feixe; Vibration + Arc = grupo desacelerado dentro da corrente elétrica; Nautilus + dano = grupo suspenso sob fogo. Confira resultados no material capturado antes de afirmar causa.
 
@@ -80,7 +79,7 @@ Cada linha corresponde ao mesmo corte nas duas versões; narração é opcional.
 Gravar 8–15 s úteis por item, mais 2–3 s de margem em cada ponta. Mesmo conteúdo em PT/EN com textos e interface localizados; guardar gameplay limpo sem legendas. Formato sugerido: 16:9 em 1920×1080 para leitura do mapa; adaptar versões verticais após testar enquadramento.
 
 - **Tutorial:** posicionar → iniciar onda → primeira corrente → upgrade. PT “Aprenda a defender” / EN “Learn to defend”.
-- **Seis defesas:** um clipe por defesa, mostrando antes → ação → consequência; incluir níveis 1 e 3 quando efeito mudar. Usar nomes da tabela.
+- **Cinco defesas:** um clipe por defesa, mostrando antes → ação → consequência; incluir níveis 1 e 3 quando efeito mudar. Usar nomes da tabela.
 - **Três inimigos:** um clipe por espécie, mostrando entrada, movimento e reação sob fogo. Uma montagem extra de variantes compara standard/swift/guard/heavy com identificação na tela.
 - **Quatro magias:** um clipe por carta, com estado anterior, lançamento e efeito; Repair inclui HUD.
 - **Terreno:** duas tomadas lado a lado ou consecutivas: disparo bloqueado por desnível e linha livre; depois uma rampa.
