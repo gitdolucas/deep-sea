@@ -40,6 +40,12 @@ Shells are spent on:
 | Vibration Zone    | 35                  |
 | Pressure Nautilus | 50                  |
 
+### Tutorial reserve
+
+During a guided tutorial mission, the game reserves the cost of the next wave with unfinished objectives. The reserve includes all required builds and upgrade steps for that wave and does not assume future enemy rewards. Optional builds and upgrades cannot spend the reserve; completing a future required action early releases its share.
+
+Required actions remain available. When their full price would consume the reserve, the tutorial covers the difference. The HUD shows the assistance and the reserved amount. Downgrade and salvage refunds count only shells the player actually paid, not tutorial assistance. This rule does not apply outside guided tutorial missions.
+
 ## Economy Flow
 
 ```

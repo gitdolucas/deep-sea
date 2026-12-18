@@ -111,12 +111,15 @@ describe("tutorial spell training", () => {
     expect(session.tutorial?.remaining).toBe(0);
   });
 
-  it("unlocks Citadel Repair but only permits a cast after damage", () => {
+  it("unlocks Citadel Repair only after damage, including in wave one", () => {
     const map = crossroads as unknown as MapDocument;
-    const session = new GameSession({ ...map, waves: [map.waves[1]!] });
-    expect(session.unlockTutorialSpellIfReady()).toBe(true);
+    const session = new GameSession(map);
+    expect(session.unlockTutorialSpellIfReady()).toBe(false);
+    const secondWave = new GameSession({ ...map, waves: [map.waves[1]!] });
+    expect(secondWave.unlockTutorialSpellIfReady()).toBe(false);
     expect(session.tryCastSpell("citadelRepair")).toBe(0);
     session.castle.applyDamage(3);
+    expect(session.unlockTutorialSpellIfReady()).toBe(true);
     const shells = session.economy.getShells();
     expect(session.tryCastSpell("citadelRepair")).toBe(3);
     expect(session.economy.getShells()).toBe(shells);

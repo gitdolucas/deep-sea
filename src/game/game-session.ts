@@ -49,6 +49,7 @@ import type { EnemyKill, KillShellPop } from "./kill-shell-pop.js";
 import type { WaveFeedbackUiState } from "./wave-types.js";
 import { TutorialObjectives, type TutorialObjective } from "./tutorial-objectives.js";
 import { TUTORIAL_SPELLS } from "./tutorial-spells.js";
+import { tutorialBudgetBlocked, tutorialShellReserve, type TutorialBudgetAction, type TutorialShellReserve } from "./tutorial-budget.js";
 import {
   spawnBubbleVolley,
   spawnBubbleShot,
@@ -335,6 +336,7 @@ export class GameSession {
     const ready = lesson.card === "freeze" ? enemies.length > 0
       : lesson.card === "armorBreak" ? enemies.some((enemy) => enemy.armorHp > 0)
       : lesson.card === "defenseBoost" ? this.map.getDefenses().some((defense) => defense.level < 3)
+      : lesson.card === "citadelRepair" ? !this.castle.isDestroyed() && this.castle.getCurrentHp() < this.castle.maxHp
       : true;
     if (!ready) return false;
     this.tutorialSpellUnlocked = true;
@@ -560,6 +562,31 @@ export class GameSession {
     });
   }
 
+  /** Shells needed for the next wave with unfinished tutorial objectives. */
+  getTutorialShellReserve(action?: TutorialBudgetAction): TutorialShellReserve | undefined {
+    const wave = this.map.getWaves()[this.waveDirector.getWaveIndex()]?.wave ?? 0;
+    return tutorialShellReserve(this.tutorial, wave, this.map.getDefenses(), action);
+  }
+
+  private isTutorialBudgetBlocked(action: TutorialBudgetAction, cost: number): boolean {
+    const due = this.getDueTutorialObjective();
+    // Required actions retain their existing shortfall assistance.
+    if (due && this.tutorial?.matches(due, action.defense, action.position) &&
+        (action.action === "build" || due.action === "upgrade")) return false;
+    return tutorialBudgetBlocked(this.economy.getShells(), cost, this.getTutorialShellReserve(), this.getTutorialShellReserve(action));
+  }
+
+  isTutorialBuildBudgetLocked(type: DefenseTypeKey, position: GridPos): boolean {
+    return this.isTutorialBudgetBlocked({ action: "build", defense: type, position, level: 1 }, this.getDefenseBuildCost(type, position));
+  }
+
+  isTutorialUpgradeBudgetLocked(defense: DefenseSnapshot): boolean {
+    const cost = this.getDefenseUpgradeCost(defense);
+    return cost !== null && this.isTutorialBudgetBlocked({
+      action: "upgrade", defense: defense.type, position: defense.position, level: (defense.level + 1) as DefenseLevel,
+    }, cost);
+  }
+
   getDefenseBuildCost(type: DefenseTypeKey, position: GridPos): number {
     return this.tutorialAdjustedCost("build", type, position, buildCostL1(type));
   }
@@ -583,9 +610,10 @@ export class GameSession {
   ): number {
     const objective = this.getDueTutorialObjective();
     if (!objective || !this.tutorial?.matches(objective, type, position)) return cost;
-    // An upgrade objective can also cover replacing its missing tower.
+    // Required actions retain shortfall assistance without consuming the next wave's reserve.
     if (action === "upgrade" && objective.action !== "upgrade") return cost;
-    return Math.min(cost, this.economy.getShells());
+    const reserve = this.getTutorialShellReserve()?.shells ?? 0;
+    return Math.min(cost, Math.max(0, this.economy.getShells() - reserve));
   }
 
   private recordDefenseCredit(defense: DefenseSnapshot, credit: number): void {
@@ -605,7 +633,7 @@ export class GameSession {
   ): boolean {
     if (!this.canPlaceDefense(type, position)) return false;
     const cost = this.getDefenseBuildCost(type, position);
-    if (!this.economy.trySpend(cost)) return false;
+    if (this.isTutorialBuildBudgetLocked(type, position) || !this.economy.trySpend(cost)) return false;
     const defense = {
       id: defenseId,
       type,
@@ -642,7 +670,7 @@ export class GameSession {
     if (!before || before.level >= 3 || (!coveredByCard && this.isTutorialUpgradeLocked(before))) return false;
     const normalCost = DefenseController.upgradeShellCost(before.level, buildCostL1(before.type));
     const cost = coveredByCard ? 0 : this.getDefenseUpgradeCost(before);
-    if (normalCost === null || cost === null || !this.economy.trySpend(cost)) return false;
+    if (normalCost === null || cost === null || (!coveredByCard && this.isTutorialUpgradeBudgetLocked(before)) || !this.economy.trySpend(cost)) return false;
     if (!this.map.tryIncrementDefenseLevel(defenseId)) {
       this.economy.refund(cost);
       return false;
