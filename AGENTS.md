@@ -12,6 +12,7 @@
 
 2. **Show changes live in Codex.** Attach the worktree to the chat. Before the first edit, open the right-hand Codex panel and keep it visible throughout the task. For game changes, follow the preview instructions below. For all other changes, including documentation and configuration, show the worktree's live diff or the file being edited. Leave the final result open.
 3. **Finish with a pull request.** Run the relevant checks, commit only the task's changes, and push the branch to `origin`. Open a pull request against `main`, attach it to the Codex chat, and share its link and the check results in the final reply.
+4. **Sync local main after merging a pull request.** Fetch `origin/main` and fast-forward the local `main` branch, including its checked-out worktree if present. Preserve all uncommitted work; never force an update or discard changes. If the update cannot be completed safely, report the blocker.
 
 ## Live game preview
 
