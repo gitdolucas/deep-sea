@@ -27,16 +27,16 @@ function loadBubbleShotgunModel(level: DefenseLevel): Promise<BubbleShotgunModel
     const head = pivot?.getObjectByName("BubbleHead");
     if (!pivot || !(base instanceof THREE.Mesh) || !(head instanceof THREE.Mesh) ||
         base.parent !== pivot.parent || !pivot.getObjectByName("BubbleMuzzle")) {
-      throw new Error("Expected separate Bubble Shotgun base, aiming head and muzzle");
+      throw new Error("Expected separate Bubble Machine Gun base, aiming head and muzzle");
     }
     const bounds = new THREE.Box3().setFromObject(scene);
-    if (bounds.isEmpty()) throw new Error("Empty Bubble Shotgun model");
+    if (bounds.isEmpty()) throw new Error("Empty Bubble Machine Gun model");
     base.geometry.userData.sharedBubbleShotgunModel = true;
     head.geometry.userData.sharedBubbleShotgunModel = true;
     return { scene, height: bounds.max.y };
   }).catch((error: unknown) => {
     loads.delete(level);
-    console.warn(`[deep-sea] Failed to load Bubble Shotgun L${level}. Using fallback visual.`, error);
+    console.warn(`[deep-sea] Failed to load Bubble Machine Gun L${level}. Using fallback visual.`, error);
     return null;
   });
   loads.set(level, promise);

@@ -28,7 +28,7 @@ Um recife vivo do Pacto Abissal brota sobre o ponto onde um inimigo cai. O póli
 
 ## Teste de jogo
 
-- Na mesma curva, compare um Jardim ao lado da Bubble Shotgun com outro antes do primeiro ponto de abate. O primeiro deve plantar onde o grupo seguinte passa.
+- Na mesma curva, compare um Jardim ao lado da Bubble Machine Gun com outro antes do primeiro ponto de abate. O primeiro deve plantar onde o grupo seguinte passa.
 - Abata a [Salpa Costureira](../enemies/salpa-costureira.md) à frente do cardume. Confira o broto na posição do abate. Se o grupo passar pelo broto enquanto ele arma, use a [Maré de Retorno](../spells/mare-de-retorno.md) para trazê-lo de volta.
 - Confira um broto por abate onde dois Jardins se sobrepõem. Um estouro que derruba vários inimigos deve consumir um pólipo, contar cada abate uma vez e encerrar o efeito.
 

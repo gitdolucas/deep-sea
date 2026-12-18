@@ -1,6 +1,6 @@
-# Bubble Shotgun — sequential burst
+# Bubble Machine Gun — sequential burst
 
-The default Bubble Shotgun fires a sequential burst. To use the previous
+The default Bubble Machine Gun fires a sequential burst. To use the previous
 simultaneous 3/5/7-pellet spread, open `/play/?bubbleMode=spread`. Open the
 comparison lab at `/bubble-burst-lab.html?scenario=axial&mode=sweep` (or
 `scenario=transverse`, `mode=spread`).

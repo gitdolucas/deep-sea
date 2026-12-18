@@ -32,7 +32,7 @@ export const ARMORY_ROLE_TAGS: Record<DefenseTypeKey, readonly string[]> = {
 export const ARMORY_DISPLAY_NAME: Record<DefenseTypeKey, string> = {
   arc_spine: "Arc Spine",
   tideheart_laser: "Tideheart Laser",
-  bubble_shotgun: "Bubble Shotgun",
+  bubble_shotgun: "Bubble Machine Gun",
   vibration_zone: "Vibration Zone",
   current_cannon: "Pressure Nautilus",
   ink_veil: "Ink Veil",

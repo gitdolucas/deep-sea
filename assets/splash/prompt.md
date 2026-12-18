@@ -9,7 +9,7 @@ Prominently featured enemies in dynamic action:
 
 Defensive towers placed along the coral paths:
 - Tideheart Laser firing a precise cyan beam at a Razoreel.
-- Bubble Shotgun releasing a cone of bursting bubbles.
+- Bubble Machine Gun releasing a cone of bursting bubbles.
 - Vibration Zone emitting glowing ripple rings.
 - Current Cannon pushing enemies back with swirling water currents.
 - Ink Veil releasing dark bio-ink clouds.

@@ -7,7 +7,7 @@ Lote 1. São 11 efeitos com três variações cada. Os masters WAV são PCM mono
 - [Prévia MP3](../output/deep-sea-combat-sfx.mp3)
 - [Gravação da mix em partida](../output/deep-sea-combat-mix-partida.mp3)
 
-A prévia usa o primeiro take de cada efeito. Ordem de escuta → Arc Spine e elos, Bubble Shotgun e estouro, Vibration Zone, Current Cannon e impacto, Ink Veil, Tideheart Laser, impacto e quebra de armadura.
+A prévia usa o primeiro take de cada efeito. Ordem de escuta → Arc Spine e elos, Bubble Machine Gun e estouro, Vibration Zone, Current Cannon e impacto, Ink Veil, Tideheart Laser, impacto e quebra de armadura.
 
 ## Gatilhos e mix
 
@@ -17,8 +17,8 @@ Cada nome recebe os sufixos `-01.ogg`, `-02.ogg` e `-03.ogg`. Ganhos na escala l
 |---|---:|---:|---:|---:|---|
 | Arc Spine · `arc-spine-fire` | 206 ms | 0,085 | 3 | 3 | `GameApp.applyCombatVfx`, na descarga primária com `chainLightningVfx` e ao menos um alvo. |
 | Elos da Arc Spine · `arc-spine-chain` | 112 ms | 0,049 | 3 | 2 | No mesmo evento, um estalo curto por elo adicional até o limite de vozes. |
-| Bubble Shotgun · `bubble-shotgun-fire` | 244 ms | 0,080 | 3 | 3 | `GameApp.syncBubbleAttackFx`, uma vez por rajada no evento `bubble_shotgun_muzzle`. |
-| Estouro da Bubble Shotgun · `bubble-shotgun-impact` | 153 ms | 0,051 | 3 | 2 | Na mesma função, agrupar os contatos de `consumeBubblePopFx()` da janela de áudio. |
+| Bubble Machine Gun · `bubble-shotgun-fire` | 244 ms | 0,080 | 3 | 3 | `GameApp.syncBubbleAttackFx`, uma vez por rajada no evento `bubble_shotgun_muzzle`. |
+| Estouro da Bubble Machine Gun · `bubble-shotgun-impact` | 153 ms | 0,051 | 3 | 2 | Na mesma função, agrupar os contatos de `consumeBubblePopFx()` da janela de áudio. |
 | Vibration Zone · `vibration-zone-pulse` | 592 ms | 0,069 | 3 | 2 | `GameApp.syncDefenses`, nas duas batidas do gongo, compartilhadas pelos emissores. A segunda batida tem ganho 25% maior. |
 | Current Cannon · `current-cannon-fire` | 319 ms | 0,093 | 3 | 2 | `GameApp.syncCannonAttackFx`, na primeira observação do projétil em voo. |
 | Impacto do Current Cannon · `current-cannon-impact` | 414 ms | 0,083 | 3 | 2 | `GameApp.applyCombatVfx`, quando houver `evt.cannonBlast`, inclusive quando o campo cair fora dos inimigos. |
