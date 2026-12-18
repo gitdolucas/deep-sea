@@ -107,8 +107,12 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(objectives).toContainText("0 / 2");
   await expect(objectives.locator(".tutorial-objectives__image img")).toBeVisible();
   await expect(marker).toBeHidden();
+  const callout = page.locator(".tutorial-guide-callout");
+  await expect(callout).toBeVisible();
+  await expect(page.locator("#prepDefenseHint")).toBeHidden();
+  await expect(callout).toContainText("Select the highlighted tower in the armory");
   await expect(arcSpine).toHaveCSS("border-top-color", "rgb(255, 228, 150)");
-  await expect.poll(() => arcSpine.evaluate((card) => getComputedStyle(card, "::after").backgroundColor))
+  await expect.poll(() => callout.evaluate((el) => getComputedStyle(el, "::after").backgroundColor))
     .toBe("rgb(255, 228, 150)");
   await armory.click();
   await expect(armory).toHaveCSS("border-top-color", "rgb(255, 228, 150)");
@@ -122,6 +126,7 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(arcSpine).not.toHaveClass(/tutorial-armory-target/);
   await expect(marker).toHaveAttribute("data-action", "build");
   await expect(marker).toBeVisible();
+  await expect(callout).toContainText("Build on the marked tile");
   await expect(objectives).toContainText("Cyan marks the route in range.");
   const canvasCenterX = page.viewportSize()!.width / 2;
   await expect.poll(async () => {
@@ -138,7 +143,9 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await page.mouse.click(x, y);
   await expect(objectives).toContainText("1 / 2");
   await expect(speed).toHaveValue("0.15");
+  await expect(callout).toContainText("Select the marked defense");
   await page.getByRole("button", { name: "Select marked Arc Spine" }).click();
+  await expect(callout).toContainText("Use the highlighted upgrade button");
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
   await expect(objectives).toContainText("2 / 2");
   await expect(objectives).not.toContainText("Cyan marks the route in range.");
@@ -182,17 +189,24 @@ test("Send Wave is highlighted when only future tutorial objectives remain", asy
   const objectives = page.getByRole("region", { name: "Tutorial objectives" });
   const send = page.locator("#sendWave");
   const tower = page.locator('#defenseInventoryGrid [data-defense="arc_spine"]');
+  const hint = send.locator(".tutorial-send-wave-hint");
 
+  await expect(hint).toBeHidden();
   await expect(send).not.toHaveClass(/tutorial-send-wave-target/);
   await tower.click();
   await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
   await expect(objectives).toContainText("1 / 3");
   await expect(send).toHaveClass(/tutorial-send-wave-target/);
   await expect(send).toHaveCSS("border-top-color", "rgb(255, 228, 150)");
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveText("Start the next wave when your defenses are ready.");
+  await expect(send).toHaveAccessibleDescription("Start the next wave when your defenses are ready.");
+  expect((await hint.boundingBox())!.y).toBeGreaterThan((await send.boundingBox())!.y);
 
   await page.locator("#hudSpeed").selectOption("2");
   await send.click();
   await expect(send).toBeDisabled();
+  await expect(hint).toBeHidden();
   await expect(send).not.toHaveClass(/tutorial-send-wave-target/);
   await expect(tower).toHaveClass(/tutorial-armory-target/, { timeout: 35_000 });
   await expect(send).toBeEnabled();
