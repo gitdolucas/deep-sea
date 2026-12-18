@@ -2,6 +2,7 @@ import { Vector3, type Camera } from "three";
 import { ARMORY_DISPLAY_NAME } from "../game/defense-armory-meta.js";
 import type { TutorialObjective, TutorialObjectives } from "../game/tutorial-objectives.js";
 import type { DefenseTypeKey } from "../game/types.js";
+import { claimTutorialHint } from "./tutorial-seen-hints.js";
 import { mountDefenseInventoryThumb } from "./entity-sprite-dom.js";
 import "./tutorial-objectives.css";
 
@@ -33,6 +34,7 @@ export class TutorialObjectivesUi {
   private readonly image = document.createElement("span");
   private readonly title = document.createElement("strong");
   private readonly hint = document.createElement("p");
+  private readonly creditHint = document.createElement("p");
   private readonly rangeHint = document.createElement("p");
   private readonly rotateHint = document.getElementById("tutorialRotateHint");
   private readonly rotateButton = document.getElementById("rotateMapCamera");
@@ -41,6 +43,12 @@ export class TutorialObjectivesUi {
   private readonly marker = document.createElement("button");
   private readonly callout = document.createElement("div");
   private calloutTarget: HTMLElement | null = null;
+  private calloutIsUpgrade = false;
+  private upgradeCalloutSuppressed = false;
+  private calloutKey: string | undefined;
+  private shownKey: string | undefined;
+  private shownObjective: TutorialObjective | undefined;
+  private showCalloutText = true;
   private readonly projected = new Vector3();
   private lastObjective: TutorialObjective | undefined;
 
@@ -74,7 +82,8 @@ export class TutorialObjectivesUi {
     const copy = document.createElement("div");
     copy.setAttribute("aria-live", "polite");
     this.rangeHint.hidden = true;
-    copy.append(this.title, this.hint, this.rangeHint);
+    this.creditHint.hidden = true;
+    copy.append(this.title, this.hint, this.creditHint, this.rangeHint);
     this.current.append(this.image, copy);
     this.panel.append(details, this.current);
     document.getElementById("hudMissionRail")?.append(this.panel);
@@ -128,6 +137,7 @@ export class TutorialObjectivesUi {
         : state.armoryExpanded ? "Select the highlighted tower in the armory"
         : "Open Defenses and select the highlighted tower";
       const credit = state.coveredShells > 0 ? ` · Tutorial covers ${state.coveredShells} shells` : "";
+      this.creditHint.textContent = credit ? credit.slice(3) : "";
       const status = state.slow ? " · Slow motion" : "";
       hint = action + credit + status;
       this.marker.disabled = state.rotationRequired || (!state.hasTower && !state.placing);
@@ -139,6 +149,11 @@ export class TutorialObjectivesUi {
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.hint.hidden = !hint;
     this.updateCalloutText();
+    this.calloutIsUpgrade = objective?.action === "upgrade" && !!state?.hasTower;
+    this.calloutKey = !visible || !objective || !state?.due || state.rotationRequired || state.placing ? undefined
+      : state.hasTower ? state.selected ? "upgrade-button" : "select-upgrade"
+      : state.placingOther ? "cancel-placement"
+      : state.armoryExpanded ? "select-defense" : "open-defenses";
     this.calloutTarget = !visible || !objective || !state?.due || state.rotationRequired ? null
       : state.hasTower ? state.selected
         ? [...document.querySelectorAll<HTMLElement>(".tutorial-upgrade-target")].find((el) => el.getClientRects().length > 0) ?? null
@@ -146,6 +161,12 @@ export class TutorialObjectivesUi {
       : state.placing ? null
       : state.placingOther ? document.getElementById("invCancel")
       : state.armoryExpanded ? this.armoryTarget : document.getElementById("btnDefensesToggle");
+    this.positionCallout();
+  }
+
+  setUpgradeCalloutSuppressed(suppressed: boolean): void {
+    if (this.upgradeCalloutSuppressed === suppressed) return;
+    this.upgradeCalloutSuppressed = suppressed;
     this.positionCallout();
   }
 
@@ -187,16 +208,31 @@ export class TutorialObjectivesUi {
 
   private positionCallout(): void {
     const target = this.calloutTarget;
-    if (!target || target.hidden || !target.getClientRects().length) {
+    if ((this.upgradeCalloutSuppressed && this.calloutIsUpgrade) || !target || target.hidden || !target.getClientRects().length) {
       this.callout.hidden = true;
+      this.hint.hidden = !this.hint.textContent;
+      this.hint.classList.remove("sr-only");
+      this.creditHint.hidden = true;
       return;
     }
     const rect = target.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0 || rect.bottom < 0 || rect.top > window.innerHeight) {
       this.callout.hidden = true;
+      this.hint.hidden = !this.hint.textContent;
+      this.hint.classList.remove("sr-only");
+      this.creditHint.hidden = true;
       return;
     }
+    const key = this.calloutKey && (this.calloutIsUpgrade || this.rangeHint.hidden ? this.calloutKey : `${this.calloutKey}:${this.rangeHint.textContent}`);
+    if (key && (this.shownKey !== key || this.shownObjective !== this.lastObjective)) {
+      this.shownKey = key;
+      this.shownObjective = this.lastObjective;
+      this.showCalloutText = claimTutorialHint(key);
+    }
+    this.callout.classList.toggle("tutorial-guide-callout--arrow-only", !this.showCalloutText);
     this.callout.hidden = false;
+    this.hint.classList.add("sr-only");
+    this.creditHint.hidden = this.showCalloutText || !this.creditHint.textContent;
     const box = this.callout.getBoundingClientRect();
     const gap = 20;
     const above = rect.top >= box.height + gap + 8;

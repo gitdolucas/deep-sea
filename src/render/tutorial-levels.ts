@@ -48,3 +48,13 @@ export function markTutorialLessonSeen(lesson: TutorialLesson): void {
     // The in-memory flag also covers retries when storage is blocked.
   }
 }
+
+/** Restore the one-time combat lessons for a replay. */
+export function resetTutorialLessons(): void {
+  seenLessons.clear();
+  try {
+    for (const key of Object.values(LESSON_STORAGE_KEYS)) localStorage.removeItem(key);
+  } catch {
+    // In-memory lesson state remains reset.
+  }
+}

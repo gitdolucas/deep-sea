@@ -1,5 +1,6 @@
 import type { GameSession } from "../game/game-session.js";
 import { AREA_SUPPLY_RADIUS_TILES, SUPPLY_CARDS, SUPPLY_CARD_IDS, type AreaSupplyCardId, type SupplyCardId } from "../game/supply-cards.js";
+import { claimTutorialHint } from "./tutorial-seen-hints.js";
 import type { GridPos } from "../game/types.js";
 
 export const TUTORIAL_SPELL_USED_DELAY_MS = 3000;
@@ -18,6 +19,7 @@ export class SupplyCardsUi {
   private readonly tutorialHint = document.createElement("p");
   private tutorialHintSeen = false;
   private tutorialGuidanceActive = false;
+  private waitingForRepairDamage = false;
   private readonly tutorialChoiceHint = document.createElement("p");
   private readonly tutorialUsedHint = document.createElement("div");
   private tutorialUsedTimer: number | undefined;
@@ -111,13 +113,25 @@ export class SupplyCardsUi {
     this.sync();
   }
 
+  get isSpellInteractionActive(): boolean {
+    return !this.panel.hidden || this.aiming !== null || this.tutorialUsedTimer !== undefined || (this.tutorialUsedHint.isConnected && !this.tutorialUsedHint.hidden);
+  }
+  get isTutorialSpellGuidanceVisible(): boolean { return this.tutorialGuidanceActive && !this.panel.hidden; }
   get areaCard(): AreaSupplyCardId | null { return this.aiming; }
   get tutorialAreaCard(): AreaSupplyCardId | null { return this.tutorialGuidanceActive ? this.aiming : null; }
 
   startTutorialSpellGuide(): void {
     if (!this.session.getTutorialSpell() || !this.playing() || this.session.hasCastSpell()) return;
     this.tutorialGuidanceActive = true;
+    if (this.session.getTutorialSpell() !== "citadelRepair") {
+      this.tutorialChoiceHint.classList.toggle("tutorial-spell-hint--arrow-only", !claimTutorialHint("spell-select"));
+    }
     this.tutorialHintSeen = true;
+    // Introduce the spell even in a perfect run, but never open a disabled repair card.
+    if (this.session.getTutorialSpell() === "citadelRepair" && !this.session.canUseRepairSupplyCard()) {
+      this.waitingForRepairDamage = true;
+      return;
+    }
     this.setPanelOpen(true);
     const focusChoice = () => {
       if (!this.playing() || this.panel.hidden) return;
@@ -134,6 +148,7 @@ export class SupplyCardsUi {
     this.onTutorialSpellCast();
     this.tutorialGuidanceActive = false;
     this.setPanelOpen(false);
+    if (this.session.map.id !== "tutorial_01_first_spark") return;
     window.clearTimeout(this.tutorialUsedTimer);
     this.tutorialUsedTimer = window.setTimeout(() => {
       this.tutorialUsedTimer = undefined;
@@ -145,9 +160,14 @@ export class SupplyCardsUi {
   sync(): void {
     const playing = this.playing() && (!this.session.tutorial || this.session.isTutorialSpellUnlocked());
     const spent = this.session.hasCastSpell();
+    if (this.waitingForRepairDamage && playing && this.session.canUseRepairSupplyCard()) {
+      this.waitingForRepairDamage = false;
+      this.tutorialHintSeen = false;
+      this.tutorialHint.textContent = "The Citadel is damaged. Open Spells to repair it.";
+    }
     if (!playing && this.aiming) this.cancelAim();
     if (this.host.hidden === playing) this.host.hidden = !playing;
-    const showHint = !!this.session.getTutorialSpell() && playing && !spent && !this.tutorialHintSeen;
+    const showHint = !!this.session.getTutorialSpell() && playing && !spent && !this.tutorialHintSeen && this.panel.hidden;
     this.tutorialHint.hidden = !showHint;
     if (showHint) this.trigger.setAttribute("aria-describedby", this.tutorialHint.id);
     else this.trigger.removeAttribute("aria-describedby");
