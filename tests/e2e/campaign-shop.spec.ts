@@ -68,25 +68,27 @@ async function targetEffectOffsets(page: Page, card: "defenseBoost" | "armorBrea
   }, card);
 }
 
-test("shop fits a narrow tutorial menu and restores focus on close", async ({ page }) => {
+test("shop trigger is omitted from the campaign navigation", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/tutorial/");
-  const trigger = page.getByRole("button", { name: "Shop, 0 saved shells" });
-  await expect(trigger).toBeInViewport({ ratio: 1 });
-  await expect(page.locator("#btnQuickDive")).toBeInViewport({ ratio: 1 });
-  await trigger.click();
-  const shop = page.getByRole("dialog", { name: "Shell Shop" });
-  await expect(shop.getByRole("heading", { name: "Citadel Repair" })).toBeInViewport({ ratio: 1 });
-  await expect(shop.getByText("60 shells per cast", { exact: true })).toBeVisible();
-  await shop.getByRole("button", { name: "Close shop" }).click();
-  await expect(trigger).toBeFocused();
+  await expect(page.locator("#btnCampaignShop")).toBeHidden();
+  await expect(page.locator(".descent__map-builder")).toHaveCount(0);
+  await expect(page.getByLabel("Language")).toBeInViewport({ ratio: 1 });
 });
+
+// The shop is temporarily hidden from navigation; exercise the dialog independently.
+async function openShopForTest(page: Page): Promise<void> {
+  await page.locator("#btnCampaignShop").evaluate((element: HTMLButtonElement) => {
+    element.hidden = false;
+    element.click();
+  });
+}
 
 test("each shop card has a playable preview with a reduced-motion poster", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/play");
   const trigger = page.locator("#btnCampaignShop");
-  await trigger.click();
+  await openShopForTest(page);
   const shop = page.getByRole("dialog", { name: "Shell Shop" });
   for (const [id, card] of Object.entries(SUPPLY_CARDS)) {
     const preview = shop.getByRole("button", { name: `Animate ${card.name} preview` });
@@ -118,13 +120,13 @@ test("the catalog shows match prices without spending the campaign wallet", asyn
   await page.goto("/play?shopShells=1200");
   const shop = page.getByRole("dialog", { name: "Shell Shop" });
   const balance = shop.locator("#campaignShopBalance");
-  await page.locator("#btnCampaignShop").click();
+  await openShopForTest(page);
   await expect(balance).toHaveText("1,200");
   await expect(shop.locator('[data-card-id="freeze"] [data-cast-price]')).toHaveText("65 shells per cast");
   await expect(shop.getByRole("button", { name: /Buy/ })).toHaveCount(0);
 
   await page.goto("/play");
-  await page.locator("#btnCampaignShop").click();
+  await openShopForTest(page);
   await expect(balance).toHaveText("123");
   expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), CAMPAIGN_SUPPLIES_KEY)).toEqual({
     balance: 123, cards: { freeze: 2 },

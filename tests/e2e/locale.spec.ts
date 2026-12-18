@@ -6,7 +6,8 @@ test("language selection persists across the game and landing page", async ({ pa
   await page.getByLabel("Language").selectOption("pt-BR");
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(page.getByRole("button", { name: /Missão 1: Primeira Faísca/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Loja, 0 conchas guardadas/ })).toBeVisible();
+  await expect(page.locator("#btnCampaignShop")).toBeHidden();
+  await expect(page.getByRole("link", { name: "Criar mapa" })).toHaveCount(0);
   await page.reload();
   await expect(page.getByLabel("Idioma")).toHaveValue("pt-BR");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaClearedMissions"))).toBe(JSON.stringify(["tutorial_01_first_spark"]));
@@ -46,12 +47,12 @@ test("map builder respects a saved Portuguese preference", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Continuar para ondas →" })).toBeVisible();
 });
 
-test("language and shop remain reachable on a narrow screen", async ({ page }) => {
+test("language remains reachable on a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => localStorage.setItem("deepSeaLocale", "pt-BR"));
   await page.goto("/play");
   await expect(page.getByLabel("Idioma")).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: /Loja, 0 conchas guardadas/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#btnCampaignShop")).toBeHidden();
 });
 
 test("language can be changed when local storage is blocked", async ({ page }) => {
@@ -63,4 +64,32 @@ test("language can be changed when local storage is blocked", async ({ page }) =
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(page.getByLabel("Idioma")).toHaveValue("pt-BR");
   await expect(page).toHaveURL(/lang=pt-BR/);
+});
+
+for (const width of [320, 540, 720, 768, 1024, 1280]) {
+  test(`campaign navigation and language selector do not overlap at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(() => localStorage.setItem("deepSeaLocale", "pt-BR"));
+    await page.goto("/play");
+    const selector = page.getByLabel("Idioma");
+    await expect(selector).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#btnCampaignShop")).toBeHidden();
+    await expect(page.locator(".descent__map-builder")).toHaveCount(0);
+    const selectBox = await selector.boundingBox();
+    const navigation = page.locator(".descent__trail-nav");
+    await expect(navigation).toBeInViewport({ ratio: 1 });
+    const navBox = await navigation.boundingBox();
+    expect(selectBox).not.toBeNull();
+    expect(navBox).not.toBeNull();
+    const overlap = selectBox!.x < navBox!.x + navBox!.width && selectBox!.x + selectBox!.width > navBox!.x &&
+      selectBox!.y < navBox!.y + navBox!.height && selectBox!.y + selectBox!.height > navBox!.y;
+    expect(overlap).toBe(false);
+  });
+}
+
+test("language selector remains visible in the landing header on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  await expect(page.getByLabel("Language")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".site-header__play")).toBeInViewport({ ratio: 1 });
 });

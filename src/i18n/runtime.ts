@@ -19,6 +19,11 @@ export function installLanguageSelector(container: HTMLElement): void {
   const caption = document.createElement("span");
   caption.textContent = tr("Language", "Idioma");
   label.append(caption);
+  const icon = document.createElement("span");
+  icon.className = "language-selector__icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9Z"/></svg>';
+  label.append(icon);
   const select = document.createElement("select");
   select.setAttribute("aria-label", tr("Language", "Idioma"));
   for (const [value, name] of [["en", "English"], ["pt-BR", "Português (Brasil)"]] as const) {

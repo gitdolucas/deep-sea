@@ -1,10 +1,66 @@
-.language-selector { display: inline-flex; align-items: center; gap: .4rem; color: #d6f7fb; font: 600 .75rem system-ui, sans-serif; }
-.language-selector select { max-width: 10rem; border: 1px solid #4a9eaa; border-radius: .35rem; padding: .35rem; background: #082e3a; color: #fff; font: inherit; }
-.language-selector select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-@media (max-width: 480px) {
-  .language-selector { font-size: .65rem; gap: 0; }
-  .language-selector > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .language-selector select { max-width: 6.5rem; padding: .25rem; }
+/* Language is a compact piece of navigation chrome, shared by both headers. */
+.language-selector {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #446d7c;
+  border-radius: 4px;
+  background: linear-gradient(145deg, #152f40, #0b1d2b);
+  color: #c6f8f4;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.language-selector:hover { border-color: #8df1e8; }
+.language-selector:focus-within { outline: 2px solid #a3fff1; outline-offset: 3px; }
+.language-selector > span:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.language-selector__icon {
+  display: flex;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-left: 11px;
+  color: #82ddd8;
+  pointer-events: none;
+}
+.language-selector__icon svg { width: 100%; height: 100%; }
+.language-selector::after {
+  content: "";
+  position: absolute;
+  right: 13px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  pointer-events: none;
+}
+.language-selector select {
+  appearance: none;
+  min-height: 42px;
+  width: 146px;
+  padding: 0 30px 0 9px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #eefdfb;
+  font: 700 .78rem / 1.2 var(--font-ui, var(--heading, sans-serif));
+  cursor: pointer;
+}
+.language-selector option { color: #eefdfb; background: #102433; }
+@media (max-width: 540px) {
+  .language-selector select { width: 140px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .language-selector { transition: none; }
 }
 
 html[lang="pt-BR"] #mainMenu .descent__status::before { content: "Varredura de sonar"; }

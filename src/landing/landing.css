@@ -843,7 +843,9 @@ html:has(.detail[open]) { overflow: hidden; }
 }
 
 @media (max-width: 600px) {
+  .site-header { flex-wrap: wrap; padding-block: .75rem; }
   .site-header nav { display: none; }
+  .site-header .language-selector { margin-left: auto; }
   .hero {
     min-height: 0;
     padding-top: clamp(12.75rem, 55vw, 20rem);
