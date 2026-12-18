@@ -1,8 +1,11 @@
 import { attackRangeTiles, auraRadiusTiles } from "./combat-balance.js";
+import { defenseCoverageAt, defenseEngagementRadius } from "./defense-coverage.js";
+import { planCannonTrajectory } from "./cannon-trajectory.js";
+import type { MapDocument, WaveDefinition } from "./map-types.js";
 import { ARMORY_DEFENSE_ORDER, buildCostL1 } from "./defense-build-costs.js";
 import { GameSession, type WavePrepSnapshot } from "./game-session.js";
 import { distanceSqPointToSegment } from "./spatial.js";
-import type { DefenseTypeKey, GridPos } from "./types.js";
+import type { DefenseLevel, DefenseTypeKey, GridPos } from "./types.js";
 import { COMBAT_STEP_SEC } from "./wave-types.js";
 
 const MAX_WAVE_TICKS = 4 * 60 / COMBAT_STEP_SEC;
@@ -19,6 +22,34 @@ type DefensePurchase = {
 export type WaveDefenseHint =
   | { kind: "build"; purchase: DefensePurchase; damagePrevented: number; hpSaved: number; survives: boolean }
   | { kind: "safe" | "no-build" | "no-improvement" | "unavailable" };
+
+/** Spawns with at least one next-wave route reachable by the suggested level-one defense. */
+export function coveredWaveSpawnIds(
+  doc: MapDocument, wave: WaveDefinition, purchase: Pick<DefensePurchase, "type" | "position">,
+  level: DefenseLevel = 1,
+): string[] {
+  const { type, position } = purchase;
+  const radius = defenseEngagementRadius(type, level);
+  const paths = new Map(doc.paths.map((path) => [path.id, path]));
+  const covered = new Set<string>();
+  for (const group of wave.groups) {
+    const waypoints = paths.get(group.pathId)?.waypoints;
+    if (!waypoints || covered.has(group.spawnId)) continue;
+    for (let i = 1; i < waypoints.length && !covered.has(group.spawnId); i++) {
+      const [ax, az] = waypoints[i - 1]!;
+      const [bx, bz] = waypoints[i]!;
+      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2));
+      for (let step = 0; step <= steps; step++) {
+        const point: GridPos = [ax + (bx - ax) * step / steps, az + (bz - az) * step / steps];
+        if (defenseCoverageAt(type, position, point, radius, doc.terrain) !== "covered") continue;
+        if (type === "current_cannon" && planCannonTrajectory(position, point, level, doc.terrain).terrainImpact) continue;
+        covered.add(group.spawnId);
+        break;
+      }
+    }
+  }
+  return doc.spawnPoints.filter(({ id }) => covered.has(id)).map(({ id }) => id);
+}
 
 function* affordableBuilds(session: GameSession): Generator<DefensePurchase> {
   const guided = session.getTutorialBuildTarget();
