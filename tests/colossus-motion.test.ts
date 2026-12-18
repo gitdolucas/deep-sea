@@ -208,7 +208,7 @@ describe("Colossus skeletal motion", () => {
     }));
     const p = new THREE.Vector3();
     const sideways = (bone: THREE.Object3D) => model.worldToLocal(bone.getWorldPosition(p)).x * model.scale.x;
-    for (let frame = -60; frame < 240; frame++) {
+    for (let frame = -60; frame < 480; frame++) {
       faceEnemyModel(model, heading);
       stepEnemyModelMotion(motion, .35 * dt, dt, "slip");
       if (frame < 0) continue;
@@ -223,7 +223,7 @@ describe("Colossus skeletal motion", () => {
     const reversals = (values: number[]) => values.filter((v, i) =>
       i > 0 && i + 1 < values.length && (v - values[i - 1]!) * (values[i + 1]! - v) < 0,
     ).length;
-    // Two seconds of Stoneclaw's 5.5 Hz shake and 2.2 Hz side-to-side drift.
+    // Four seconds of 2.75 Hz shake and 1.1 Hz side-to-side drift, two reversals per cycle.
     expect(Math.abs(reversals(pitch) - 22)).toBeLessThanOrEqual(1);
     expect(Math.abs(reversals(drift) - 9)).toBeLessThanOrEqual(1);
     for (const { swings } of legs) {

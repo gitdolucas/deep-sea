@@ -8,10 +8,10 @@ import { ColossusGuard, GUARD_STRIDE, guardFoot } from "./colossus-guard.js";
 const { clamp, damp, smoothstep } = THREE.MathUtils;
 const { sin, cos, PI } = Math;
 const TAU = PI * 2;
-// Stoneclaw's shake rhythm, applied above the planted heels instead of lifting the root.
+// Half of Stoneclaw's tempo for the heavier Colossus. Arm circles and kicks keep their own cadence.
 const ICE_SHAKE = {
-  drift: TAU * 2.2, lateral: 0.09,
-  shake: TAU * 5.5, pitch: THREE.MathUtils.degToRad(8.65), roll: THREE.MathUtils.degToRad(4.3),
+  drift: TAU * 1.1, lateral: 0.09,
+  shake: TAU * 2.75, pitch: THREE.MathUtils.degToRad(8.65), roll: THREE.MathUtils.degToRad(4.3),
 };
 const flatSole = new THREE.Quaternion(0, Math.SQRT1_2, Math.SQRT1_2, 0);
 const pitchAxis = new THREE.Vector3(1, 0, 0);
