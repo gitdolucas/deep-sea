@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { REINFORCEMENTS } from "./fixtures/tutorial-reinforcements.js";
 import { GameSession } from "../src/game/game-session.js";
 import { buildCostL1 } from "../src/game/defense-build-costs.js";
 import { DefenseController } from "../src/game/defense-controller.js";
@@ -51,6 +52,14 @@ describe("guided tutorial missions", () => {
             .toBe(Math.min(DefenseController.upgradeShellCost(defense!.level, buildCostL1(objective.defense))!, session.economy.getShells()));
           expect(session.tryUpgradeDefense(defense!.id)).toBe(true);
         }
+      }
+      // Later maps leave reinforcement choices to the player after the guided action.
+      for (const extra of (REINFORCEMENTS[doc.id] ?? []).filter((step) => step.wave === wave.wave)) {
+        const defense = session.map.getDefenseAt(extra.position);
+        const success = extra.action === "build"
+          ? session.tryPurchaseDefenseL1(extra.defense, `optional_${extra.position.join("_")}`, extra.position)
+          : defense && session.tryUpgradeDefense(defense.id);
+        expect(success, `Optional ${extra.action} in wave ${wave.wave}`).toBe(true);
       }
       if (launch === "Send Wave") {
         session.startWaveEarly();
@@ -144,7 +153,7 @@ describe("guided tutorial missions", () => {
     expect(session.tryUpgradeDefense("guided")).toBe(false);
   });
 
-  it("protects shells while waiting for later objectives and unlocks each marked action in order", () => {
+  it("allows early reinforcement while preserving the scheduled upgrade lesson", () => {
     const doc: MapDocument = {
       ...firstSpark as unknown as MapDocument,
       startingShells: 350,
@@ -160,27 +169,27 @@ describe("guided tutorial missions", () => {
     expect(session.tryPurchaseArcSpineL1("early", [8, 6])).toBe(false);
     expect(session.economy.getShells()).toBe(350);
     expect(session.tryPurchaseArcSpineL1("first", [6, 3])).toBe(true);
-    expect(session.tryPurchaseArcSpineL1("early", [8, 6])).toBe(false);
+    expect(session.tryPurchaseArcSpineL1("early", [8, 6])).toBe(true);
     expect(session.tryUpgradeDefense("first")).toBe(false);
     expect(session.tryMoveDefenseStep("first", "down")).toBe(false);
-    expect(session.economy.getShells()).toBe(325);
-
-    session.startWaveEarly();
-    session.tick(1 / 30);
-    expect(session.tryPurchaseArcSpineL1("second", [8, 6])).toBe(true);
-    expect(session.tryUpgradeDefense("first")).toBe(false);
-    expect(session.tryUpgradeDefense("second")).toBe(false);
     expect(session.economy.getShells()).toBe(300);
 
     session.startWaveEarly();
     session.tick(1 / 30);
-    expect(session.tryUpgradeDefense("second")).toBe(false);
+    expect(session.tutorial?.remaining).toBe(1);
+    expect(session.tryUpgradeDefense("first")).toBe(false);
+    expect(session.tryUpgradeDefense("early")).toBe(false);
+    expect(session.economy.getShells()).toBe(300);
+
+    session.startWaveEarly();
+    session.tick(1 / 30);
+    expect(session.tryUpgradeDefense("early")).toBe(false);
     expect(session.tryUpgradeDefense("first")).toBe(true);
     expect(session.tutorial?.remaining).toBe(1);
     expect(session.tryUpgradeDefense("first")).toBe(true);
     expect(session.tutorial?.remaining).toBe(0);
-    expect(session.tryUpgradeDefense("second")).toBe(true);
-    expect(session.tryPurchaseArcSpineL1("extra", [2, 1])).toBe(false);
+    expect(session.tryUpgradeDefense("early")).toBe(true);
+    expect(session.tryPurchaseArcSpineL1("extra", [2, 1])).toBe(true);
   });
 
   it("allows rebuilding a missing defense on its due upgrade tile", () => {

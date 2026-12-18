@@ -43,9 +43,20 @@ export class TutorialObjectives {
   }
 
   record(action: TutorialObjective["action"], defense: DefenseSnapshot): void {
-    const objective = this.next;
-    if (!objective || objective.action !== action || !this.matches(objective, defense.type, defense.position)) return;
-    if (objective.action === "upgrade" && defense.level < objective.level) return;
-    this.completed.add(objective);
+    // Area spells can satisfy several upgrade objectives at once, including later ones.
+    if (action === "upgrade") {
+      for (const objective of this.objectives) {
+        if (objective.action === "upgrade" && this.matches(objective, defense.type, defense.position) &&
+            defense.level >= objective.level) this.completed.add(objective);
+      }
+      return;
+    }
+    // A player may place the right tower before its guided wave begins.
+    for (const objective of this.objectives) {
+      if (objective.action === "build" && !this.isDone(objective) && this.matches(objective, defense.type, defense.position)) {
+        this.completed.add(objective);
+        break;
+      }
+    }
   }
 }

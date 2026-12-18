@@ -34,6 +34,7 @@ export class TutorialObjectivesUi {
   private readonly image = document.createElement("span");
   private readonly title = document.createElement("strong");
   private readonly hint = document.createElement("p");
+  private readonly creditHint = document.createElement("p");
   private readonly rangeHint = document.createElement("p");
   private readonly rotateHint = document.getElementById("tutorialRotateHint");
   private readonly rotateButton = document.getElementById("rotateMapCamera");
@@ -81,7 +82,8 @@ export class TutorialObjectivesUi {
     const copy = document.createElement("div");
     copy.setAttribute("aria-live", "polite");
     this.rangeHint.hidden = true;
-    copy.append(this.title, this.hint, this.rangeHint);
+    this.creditHint.hidden = true;
+    copy.append(this.title, this.hint, this.creditHint, this.rangeHint);
     this.current.append(this.image, copy);
     this.panel.append(details, this.current);
     document.getElementById("hudMissionRail")?.append(this.panel);
@@ -135,6 +137,7 @@ export class TutorialObjectivesUi {
         : state.armoryExpanded ? "Select the highlighted tower in the armory"
         : "Open Defenses and select the highlighted tower";
       const credit = state.coveredShells > 0 ? ` · Tutorial covers ${state.coveredShells} shells` : "";
+      this.creditHint.textContent = credit ? credit.slice(3) : "";
       const status = state.slow ? " · Slow motion" : "";
       hint = action + credit + status;
       this.marker.disabled = state.rotationRequired || (!state.hasTower && !state.placing);
@@ -207,11 +210,17 @@ export class TutorialObjectivesUi {
     const target = this.calloutTarget;
     if ((this.upgradeCalloutSuppressed && this.calloutIsUpgrade) || !target || target.hidden || !target.getClientRects().length) {
       this.callout.hidden = true;
+      this.hint.hidden = !this.hint.textContent;
+      this.hint.classList.remove("sr-only");
+      this.creditHint.hidden = true;
       return;
     }
     const rect = target.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0 || rect.bottom < 0 || rect.top > window.innerHeight) {
       this.callout.hidden = true;
+      this.hint.hidden = !this.hint.textContent;
+      this.hint.classList.remove("sr-only");
+      this.creditHint.hidden = true;
       return;
     }
     const key = this.calloutKey && (this.calloutIsUpgrade || this.rangeHint.hidden ? this.calloutKey : `${this.calloutKey}:${this.rangeHint.textContent}`);
@@ -222,6 +231,8 @@ export class TutorialObjectivesUi {
     }
     this.callout.classList.toggle("tutorial-guide-callout--arrow-only", !this.showCalloutText);
     this.callout.hidden = false;
+    this.hint.classList.add("sr-only");
+    this.creditHint.hidden = this.showCalloutText || !this.creditHint.textContent;
     const box = this.callout.getBoundingClientRect();
     const gap = 20;
     const above = rect.top >= box.height + gap + 8;

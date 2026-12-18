@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import map from "../tutorial/06-citadel-crossroads.json" with { type: "json" };
+import { REINFORCEMENTS } from "./fixtures/tutorial-reinforcements.js";
 import { GameSession } from "../src/game/game-session.js";
 import { analyzeMapStrategyHints } from "../src/game/map-strategy-hints.js";
 import type { MapDocument } from "../src/game/map-types.js";
@@ -23,6 +24,14 @@ function playCrossroads(guideThroughWave: number) {
         ? session.tryPurchaseDefenseL1(objective.defense, id, objective.position)
         : session.tryUpgradeDefense(id);
       expect(success, `Wave ${wave.wave}, ${objective.action} ${id}`).toBe(true);
+    }
+    // After the opening lessons, the same defenses are independent player choices.
+    for (const extra of (REINFORCEMENTS[doc.id] ?? []).filter((step) => step.wave === wave.wave && step.wave <= guideThroughWave)) {
+      const defense = session.map.getDefenseAt(extra.position);
+      const success = extra.action === "build"
+        ? session.tryPurchaseDefenseL1(extra.defense, `defense-${extra.position.join("-")}`, extra.position)
+        : defense && session.tryUpgradeDefense(defense.id);
+      expect(success, `Wave ${wave.wave}, optional ${extra.action}`).toBe(true);
     }
     let shellsDropped = 0;
     const earnedBeforeWave = session.economy.getTotalShellsEarned();
@@ -62,7 +71,7 @@ describe("Citadel Crossroads", () => {
     expect(new Set(finale.groups.map((group) => `${group.enemyType}:${group.armored}`)).size).toBe(6);
   });
 
-  it("funds the guided defense and pays the exact budget on each full clear", () => {
+  it("funds independent reinforcements and pays the exact budget on each full clear", () => {
     const { session, defeated, peakLiving, waveRewards } = playCrossroads(10);
     expect(session.getOutcome()).toBe("win");
     expect(session.tutorial?.remaining).toBe(0);

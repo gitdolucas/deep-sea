@@ -13,3 +13,16 @@ export function claimTutorialHint(key: string): boolean {
   seenHints.add(key);
   return !seen;
 }
+
+/** Restore text guidance on the next appearance, including when storage is unavailable. */
+export function resetTutorialHints(): void {
+  seenHints.clear();
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(STORAGE_PREFIX)) localStorage.removeItem(key);
+    }
+  } catch {
+    // In-memory guidance remains reset.
+  }
+}
