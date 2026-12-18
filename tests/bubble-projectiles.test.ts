@@ -19,11 +19,11 @@ function stationaryStoneclaw(id: string, position: GridPos): EnemyController {
 }
 
 describe("bubble projectiles", () => {
-  it.each([[1, 15], [2, 30], [3, 49]] as const)("balances sequential L%i damage to %d", (level, damage) => {
+  it.each([[1, 9], [2, 19], [3, 31]] as const)("balances sequential L%i damage to %d", (level, damage) => {
     const shot = spawnBubbleShot([0, 0], [1, 0], level, 0, new WeakSet());
     expect(shot.directDamage).toBe(damage);
     expect(shot.directDamagePrecision).toBe("exact");
-    expect(shot.splash).toBe(level === 3 ? 15 : 0);
+    expect(shot.splash).toBe(level === 3 ? 9 : 0);
     if (level < 3) {
       const target = stationaryStoneclaw("target", [2, 0]);
       tickBubbleProjectiles([shot], 1, new Map([[target.id, target]]), new EconomyController({ shells: 0 }));
@@ -37,7 +37,7 @@ describe("bubble projectiles", () => {
     const shot = spawnBubbleShot([0, 0], [1, 0], 1, 0, new WeakSet(), terrain, Math.atan2(1, 3));
     expect(shot.flight?.risePerTile).toBeCloseTo(1 / 3);
     tickBubbleProjectiles([shot], 1, new Map([[target.id, target]]), new EconomyController({ shells: 0 }));
-    expect(target.hp).toBe(27);
+    expect(target.hp).toBe(33);
   });
 
   it("does not allow sequential level-three splash to cross a cliff", () => {
@@ -98,7 +98,7 @@ describe("bubble projectiles", () => {
     const center = spawnBubbleVolley([0, 0], [3, 0], 1, 0, terrain)[1]!;
 
     tickBubbleProjectiles([center], 0.3, enemies, new EconomyController({ shells: 0 }));
-    expect(first.hp).toBe(17);
+    expect(first.hp).toBe(26);
     expect(second.hp).toBe(40);
   });
 
@@ -111,7 +111,7 @@ describe("bubble projectiles", () => {
 
     tickBubbleProjectiles([center], 0.3, enemies, new EconomyController({ shells: 0 }));
     expect(first.hp).toBe(40);
-    expect(nearer.hp).toBe(17);
+    expect(nearer.hp).toBe(26);
   });
 
   it("bursts a spread pellet on the cliff while a clear pellet reaches the target", () => {
@@ -129,7 +129,7 @@ describe("bubble projectiles", () => {
     expect(cliffPop.gz).toBeGreaterThan(0.5);
     expect(cliffPop.height).toBeCloseTo(0.6);
     expect(columns.find((column) => column.height === cliffPop.height)?.to?.[0]).toBeLessThan(cliffPop.gx);
-    expect(stoneclaw.hp).toBe(17);
+    expect(stoneclaw.hp).toBe(26);
     expect(bubbles).toHaveLength(0);
   });
 
@@ -189,7 +189,7 @@ describe("bubble projectiles", () => {
     expect(columns[0]!.to).toBeDefined();
   });
 
-  it.each([[3, 17], [4, 17], [4.1, 40]])(
+  it.each([[3, 26], [4, 26], [4.1, 40]])(
     "clips the last flight segment with a Stoneclaw at %d tiles",
     (x, expectedHp) => {
       const stoneclaw = new EnemyController({

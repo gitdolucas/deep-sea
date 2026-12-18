@@ -5,7 +5,7 @@ import { LORE_LEFT_PATH_ID } from "./lore-intro-scenario.js";
 import { LORE_EEL_FOLLOW_START, LORE_FREEZE_CUE, LORE_SURFACE_START } from "./lore-intro-timeline.js";
 
 const LORE_CANNON_RELOAD_SEC = 3;
-const BOSS_SLIDE_SPEED_MULTIPLIER = 9.5;
+const BOSS_SLIDE_SPEED_MULTIPLIER = 12.5;
 const BOSS_RECOVERY_SPEED_MULTIPLIER = 3.7;
 
 export class LoreIntroBattle {

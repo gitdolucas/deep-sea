@@ -35,7 +35,7 @@ Shells are spent on:
 | Default armory    | Build cost (shells) |
 |-------------------|---------------------|
 | Arc Spine         | 25                  |
-| Bubble Shotgun    | 32                  |
+| Bubble Machine Gun    | 64                  |
 | Tideheart Laser   | 32                  |
 | Vibration Zone    | 35                  |
 | Pressure Nautilus | 50                  |

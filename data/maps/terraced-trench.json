@@ -3,7 +3,7 @@
   "name": "Terraced Trench",
   "description": "Build on the shelf or the stone pillar to cover the approaches, or defend the bend below.",
   "difficulty": "normal",
-  "startingShells": 39,
+  "startingShells": 64,
   "availableDefenses": ["tideheart_laser", "bubble_shotgun", "vibration_zone"],
   "gridSize": [17, 12],
   "terrain": [

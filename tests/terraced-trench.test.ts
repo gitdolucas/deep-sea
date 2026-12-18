@@ -88,19 +88,16 @@ describe("Terraced Trench", () => {
   });
 
   type Build = readonly [type: DefenseTypeKey, position: GridPos];
-  const earlyLowerBubble: Build = ["bubble_shotgun", [4, 9]];
-  const bendBubble: Build = ["bubble_shotgun", [8, 7]];
-  const exitVibration: Build = ["vibration_zone", [10, 7]];
   const openings: { name: string; builds: readonly (readonly Build[])[] }[] = [
     { name: "laser on the upper shelf", builds: [
       [["tideheart_laser", upperLaser]],
-      [["bubble_shotgun", [11, 7]], earlyLowerBubble],
-      [exitVibration],
+      [["tideheart_laser", [9, 7]], ["tideheart_laser", [11, 5]]],
+      [["tideheart_laser", [2, 5]], ["tideheart_laser", [8, 10]]],
     ] },
-    { name: "shotgun at the lower bend", builds: [
-      [bendBubble],
-      [earlyLowerBubble],
-      [["tideheart_laser", [12, 7]], exitVibration],
+    { name: "machine gun at the lower bend", builds: [
+      [["bubble_shotgun", [8, 7]]],
+      [["tideheart_laser", [8, 11]]],
+      [["tideheart_laser", [13, 4]], ["tideheart_laser", [5, 9]]],
     ] },
   ];
 

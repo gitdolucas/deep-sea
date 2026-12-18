@@ -1,14 +1,14 @@
 {
   "id": "tutorial_05_tideheart_reach",
   "name": "Tideheart Reach",
-  "description": "Build Tideheart Laser on the pillar inside the long bend. It can track enemies as they descend the shelves. Upgrade it for the armored Colossus in wave 3 and cover the right route with Bubble Shotgun.",
+  "description": "Build Tideheart Laser on the pillar inside the long bend. It can track enemies as they descend the shelves. Upgrade it for the armored Colossus in wave 3 and cover the right route with Bubble Machine Gun.",
   "difficulty": "hard",
-  "startingShells": 82,
+  "startingShells": 120,
   "availableDefenses": ["arc_spine", "bubble_shotgun", "vibration_zone", "tideheart_laser"],
   "tutorialObjectives": [
     { "wave": 1, "action": "build", "defense": "tideheart_laser", "position": [7, 6] },
     { "wave": 3, "action": "upgrade", "defense": "tideheart_laser", "position": [7, 6], "level": 2 },
-    { "wave": 3, "action": "build", "defense": "bubble_shotgun", "position": [12, 7] },
+    { "wave": 3, "action": "build", "defense": "bubble_shotgun", "position": [9, 7] },
     { "wave": 4, "action": "build", "defense": "tideheart_laser", "position": [12, 4] },
     { "wave": 4, "action": "build", "defense": "arc_spine", "position": [6, 5] },
     { "wave": 4, "action": "build", "defense": "bubble_shotgun", "position": [7, 5] },
@@ -17,7 +17,7 @@
     { "wave": 5, "action": "build", "defense": "vibration_zone", "position": [12, 5] },
     { "wave": 5, "action": "upgrade", "defense": "vibration_zone", "position": [12, 5], "level": 2 },
     { "wave": 6, "action": "upgrade", "defense": "tideheart_laser", "position": [7, 6], "level": 3 },
-    { "wave": 6, "action": "upgrade", "defense": "bubble_shotgun", "position": [12, 7], "level": 2 }
+    { "wave": 6, "action": "upgrade", "defense": "bubble_shotgun", "position": [9, 7], "level": 2 }
   ],
   "gridSize": [15, 13],
   "terrain": [
@@ -93,7 +93,7 @@
           "pathId": "path_reach",
           "interval": 1,
           "delay": 0,
-          "hpMultiplier": 0.4,
+          "hpMultiplier": 0.32,
           "speedMultiplier": 1.4
         },
         {
@@ -104,7 +104,7 @@
           "pathId": "path_right_trench",
           "interval": 0.56,
           "delay": 14,
-          "hpMultiplier": 0.8,
+          "hpMultiplier": 0.64,
           "speedMultiplier": 1
         }
       ]
@@ -235,7 +235,7 @@
           "pathId": "path_reach",
           "interval": 1,
           "delay": 0,
-          "hpMultiplier": 0.555,
+          "hpMultiplier": 0.3552,
           "speedMultiplier": 1.4
         },
         {
@@ -246,7 +246,7 @@
           "pathId": "path_right_trench",
           "interval": 1,
           "delay": 2,
-          "hpMultiplier": 0.555,
+          "hpMultiplier": 0.3552,
           "speedMultiplier": 1.4
         },
         {
@@ -257,7 +257,7 @@
           "pathId": "path_reach",
           "interval": 0.4,
           "delay": 6.5,
-          "hpMultiplier": 1.85,
+          "hpMultiplier": 1.184,
           "speedMultiplier": 1
         },
         {
@@ -268,7 +268,7 @@
           "pathId": "path_reach",
           "interval": 0.64,
           "delay": 8,
-          "hpMultiplier": 1.665,
+          "hpMultiplier": 1.0656,
           "speedMultiplier": 1
         },
         {
@@ -279,7 +279,7 @@
           "pathId": "path_right_trench",
           "interval": 0.86,
           "delay": 8,
-          "hpMultiplier": 1.332,
+          "hpMultiplier": 0.85248,
           "speedMultiplier": 1
         },
         {
@@ -290,7 +290,7 @@
           "pathId": "path_right_trench",
           "interval": 1.04,
           "delay": 9.25,
-          "hpMultiplier": 1.258,
+          "hpMultiplier": 0.80512,
           "speedMultiplier": 1
         }
       ]

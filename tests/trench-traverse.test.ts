@@ -53,9 +53,9 @@ describe("Trench Traverse", () => {
 
   it("wins all three waves using the trench floor and pillar", () => {
     const builds: readonly (readonly (readonly [DefenseTypeKey, GridPos])[])[] = [
-      [["bubble_shotgun", [13, 7]], ["bubble_shotgun", [15, 7]]],
+      [["bubble_shotgun", [13, 7]], ["tideheart_laser", [11, 3]]],
       [["tideheart_laser", [15, 9]]],
-      [["vibration_zone", [13, 9]], ["bubble_shotgun", [16, 7]]],
+      [["tideheart_laser", [12, 6]], ["tideheart_laser", [11, 6]]],
     ];
     const game = new GameSession(doc);
     expect(game.canPlaceDefense("tideheart_laser", [10, 7])).toBe(false);

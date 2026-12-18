@@ -3,7 +3,7 @@
   "name": "Trench Traverse",
   "description": "Enemies emerge from two entrances on the high shelf, cross on the first ramp, and climb out of the trench toward the Citadel. Build on the ledges, the trench floor, or the pillar above it.",
   "difficulty": "normal",
-  "startingShells": 68,
+  "startingShells": 96,
   "availableDefenses": ["tideheart_laser", "bubble_shotgun", "vibration_zone", "arc_spine", "current_cannon"],
   "gridSize": [23, 12],
   "terrain": [

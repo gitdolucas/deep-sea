@@ -80,7 +80,7 @@ Optional rectangular regions with an integer `position` (first tile), `size` (wi
 
 A ramp interpolates from `height` at the region's negative edge to `endHeight` at its positive edge along `x` or `z`. Match the ramp ends to their adjacent surfaces for continuous enemy movement. Routes can cross ramps. Defenses can stand on flat rock tops. Entrances and the citadel require level ground outside solid rock. Solid rock must be off-route.
 
-The Tideheart Laser, Bubble Shotgun, and Arc Spine use horizontal engagement radii and check line of sight against terrain. Any intervening surface can block a shot, including a height-zero bank around a trench. Route previews show the obstruction. Each bubble bursts at the first surface its own trajectory intersects. Arc Spine repeats the terrain check from each enemy it hits. During a wave, dashed amber lines show where a closer jump is blocked. Pressure Nautilus traces a ballistic arc. Its route preview marks arcs that hit terrain before reaching the target.
+The Tideheart Laser, Bubble Machine Gun, and Arc Spine use horizontal engagement radii and check line of sight against terrain. Any intervening surface can block a shot, including a height-zero bank around a trench. Route previews show the obstruction. Each bubble bursts at the first surface its own trajectory intersects. Arc Spine repeats the terrain check from each enemy it hits. During a wave, dashed amber lines show where a closer jump is blocked. Pressure Nautilus traces a ballistic arc. Its route preview marks arcs that hit terrain before reaching the target.
 
 ### `tutorialObjectives`
 
@@ -169,7 +169,7 @@ Use `availableDefenses` to set which towers the player can buy. The armory and i
 | Key               | Tower           |
 |-------------------|-----------------|
 | `tideheart_laser` | Tideheart Laser |
-| `bubble_shotgun`  | Bubble Shotgun  |
+| `bubble_shotgun`  | Bubble Machine Gun  |
 | `vibration_zone`  | Vibration Zone  |
 | `current_cannon`  | Current Cannon  |
 | `ink_veil`        | Ink Veil        |

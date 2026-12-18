@@ -1,9 +1,9 @@
 {
   "id": "tutorial_04_resonant_bend",
   "name": "Resonant Bend",
-  "description": "Slow the first swarm in the hairpin with Vibration Zone, then use Bubble Shotgun and Arc Spine to cover the bend. Cover the upper trench and reinforce the merge before the final rush.",
+  "description": "Slow the first swarm in the hairpin with Vibration Zone, then use Bubble Machine Gun and Arc Spine to cover the bend. Cover the upper trench and reinforce the merge before the final rush.",
   "difficulty": "normal",
-  "startingShells": 90,
+  "startingShells": 124,
   "availableDefenses": ["arc_spine", "bubble_shotgun", "vibration_zone"],
   "tutorialObjectives": [
     { "wave": 1, "action": "build", "defense": "vibration_zone", "position": [6, 4] },
@@ -63,7 +63,7 @@
           "pathId": "path_upper_trench",
           "interval": 3.4,
           "delay": 0,
-          "hpMultiplier": 0.6,
+          "hpMultiplier": 0.4,
           "speedMultiplier": 0.93
         }
       ]
@@ -103,7 +103,7 @@
           "pathId": "path_upper_trench",
           "interval": 1.85,
           "delay": 8.8,
-          "hpMultiplier": 1.02,
+          "hpMultiplier": 0.4,
           "speedMultiplier": 0.93
         }
       ]
