@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { seedTutorialProgress } from "./tutorial-progress.js";
+import { readdirSync, readFileSync } from "node:fs";
+import { hardMissionIds, normalMissionIds, seedTutorialProgress, tutorialMissionIds } from "./tutorial-progress.js";
+
+const nightmareMissionIds = readdirSync(new URL("../../data/campaign/", import.meta.url))
+  .filter((name) => /^map-\d\d-.*\.json$/.test(name))
+  .sort()
+  .map((name) => (JSON.parse(readFileSync(new URL(`../../data/campaign/${name}`, import.meta.url), "utf8")) as { id: string }).id);
 
 test.use({ locale: "pt-BR" });
 
@@ -38,7 +44,7 @@ test("home links to the game and opens technical sheets with keyboard focus", as
   await expect(page.getByRole("dialog", { name: "Deep Abyss intro" })).toHaveCount(0);
 });
 
-test("all Play links target the tutorial after it has been completed", async ({ page }) => {
+test("Play links resume the campaign after the tutorial", async ({ page }) => {
   await seedTutorialProgress(page);
   await page.goto("/");
   const playLinks = page.getByRole("link", { name: /^Play(?: now)?$/i });
@@ -47,8 +53,33 @@ test("all Play links target the tutorial after it has been completed", async ({ 
     await expect(link).toHaveAttribute("href", "/tutorial/?start=1");
   }
   await page.getByRole("link", { name: "Play now" }).click();
+  await expect(page).toHaveURL(/\/play$/);
+  await expect(page.locator("#mainMenu")).toHaveAttribute("data-trail", "normal");
+  await expect(page.getByRole("button", { name: /Mission 1: Lantern Bend/ })).toHaveAttribute("aria-current", "step");
+});
+
+for (const scenario of [
+  { name: "unfinished tutorial", cleared: tutorialMissionIds.slice(0, 2), trail: "tutorial", mission: 3, url: /\/tutorial\/\?start=1$/ },
+  { name: "normal progress", cleared: [...tutorialMissionIds, ...normalMissionIds.slice(0, 2)], trail: "normal", mission: 3, url: /\/play$/ },
+  { name: "hard progress", cleared: [...tutorialMissionIds, ...normalMissionIds, ...hardMissionIds.slice(0, 2)], trail: "hard", mission: 3, url: /\/play\?difficulty=hard$/ },
+  { name: "nightmare unlocked", cleared: [...tutorialMissionIds, ...normalMissionIds, ...hardMissionIds], trail: "nightmare", mission: 1, url: /\/play\?difficulty=nightmare$/ },
+  { name: "nightmare progress", cleared: [...tutorialMissionIds, ...normalMissionIds, ...hardMissionIds, ...nightmareMissionIds.slice(0, 2)], trail: "nightmare", mission: 3, url: /\/play\?difficulty=nightmare$/ },
+  { name: "completed campaign", cleared: [...tutorialMissionIds, ...normalMissionIds, ...hardMissionIds, ...nightmareMissionIds], trail: "nightmare", mission: nightmareMissionIds.length, url: /\/play\?difficulty=nightmare$/ },
+]) {
+  test(`start link resumes ${scenario.name}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await seedTutorialProgress(page, scenario.cleared);
+    await page.goto("/tutorial/?start=1");
+    await expect(page).toHaveURL(scenario.url);
+    await expect(page.locator("#mainMenu")).toHaveAttribute("data-trail", scenario.trail);
+    await expect(page.getByRole("button", { name: new RegExp(`Mission ${scenario.mission}:`) })).toHaveAttribute("aria-current", "step");
+  });
+}
+
+test("tutorial tab remains available after progressing", async ({ page }) => {
+  await seedTutorialProgress(page, [...tutorialMissionIds, ...normalMissionIds]);
+  await page.goto("/tutorial/");
   await expect(page.locator("#mainMenu")).toHaveAttribute("data-trail", "tutorial");
-  await expect(page.getByRole("link", { name: "Normal", exact: true })).toHaveAttribute("href", "/play");
 });
 
 test("supply sheets fill the mobile viewport and old campaign URLs reach the game", async ({ page }) => {

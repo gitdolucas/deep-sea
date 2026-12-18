@@ -61,9 +61,14 @@ const cameraDemo = params.get("cameraDemo");
 const hasCameraDemo = cameraDemo === "single" || cameraDemo === "multi" || cameraDemo === "sequence";
 const standalone = hasCameraDemo || mapPlaytestId !== null || localMapId !== null || Boolean(pilotMap) ||
   ["playtest", "armor", "craca"].some((key) => params.get(key) === "1");
-const tutorial = ["/tutorial", "/tutorial/", "/tutorial/index.html"].includes(location.pathname) ||
+const tutorialPath = ["/tutorial", "/tutorial/", "/tutorial/index.html"].includes(location.pathname);
+const resumeCampaign = tutorialPath && params.get("start") === "1" && tutorialComplete && !standalone
+  ? CAMPAIGNS.find(({ levels }) => !hasClearedTrail(levels, clearedAtLoad)) ?? CAMPAIGNS.at(-1)
+  : undefined;
+if (resumeCampaign) history.replaceState(history.state, "", withShopShells(resumeCampaign.href));
+const tutorial = (tutorialPath && !resumeCampaign) ||
   (!params.has("difficulty") && !tutorialComplete && !standalone);
-const selectedCampaign = campaignForDifficulty(params.get("difficulty"));
+const selectedCampaign = resumeCampaign ?? campaignForDifficulty(params.get("difficulty"));
 const activeTrail = tutorial ? "tutorial" : selectedCampaign.difficulty;
 const trails = [
   { difficulty: "tutorial", label: "Tutorial", href: TUTORIAL_HREF, levels: TUTORIAL_LEVELS },
