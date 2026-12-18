@@ -143,7 +143,7 @@ export class TutorialObjectivesUi {
       : state.hasTower ? state.selected
         ? [...document.querySelectorAll<HTMLElement>(".tutorial-upgrade-target")].find((el) => el.getClientRects().length > 0) ?? null
         : this.marker
-      : state.placing ? this.marker
+      : state.placing ? null
       : state.placingOther ? document.getElementById("invCancel")
       : state.armoryExpanded ? this.armoryTarget : document.getElementById("btnDefensesToggle");
     this.positionCallout();

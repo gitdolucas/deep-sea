@@ -126,7 +126,7 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(arcSpine).not.toHaveClass(/tutorial-armory-target/);
   await expect(marker).toHaveAttribute("data-action", "build");
   await expect(marker).toBeVisible();
-  await expect(callout).toContainText("Build on the marked tile");
+  await expect(callout).toBeHidden();
   await expect(objectives).toContainText("Cyan marks the route in range.");
   const canvasCenterX = page.viewportSize()!.width / 2;
   await expect.poll(async () => {
