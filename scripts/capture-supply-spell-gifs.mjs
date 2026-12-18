@@ -81,6 +81,8 @@ try {
     await page.locator("#mainMenu").waitFor({ state: "hidden", timeout: 60_000 });
     await page.waitForFunction(() => Boolean(window.__supplyCaptureGame));
     await page.waitForFunction(() => !window.__supplyCaptureGame.mapBoardIntroActive, { timeout: 30_000 });
+    // Keep the framing steady when a wave starts and throughout the cast.
+    await page.evaluate(() => window.__supplyCaptureGame.setWaveCameraEnabled(false));
 
     if (spell === "citadelRepair") {
       await page.evaluate(() => window.__supplyCaptureGame.session.castle.applyDamage(4));
@@ -154,12 +156,10 @@ import os, sys
 centers = {'citadelRepair': (380, 420), 'armorBreak': (320, 320), 'freeze': (320, 320), 'defenseBoost': (320, 320)}
 cx, cy = centers[os.path.basename(sys.argv[1])]
 frames = []
-for index, path in enumerate(sorted(glob(os.path.join(sys.argv[1], '*.png')))):
+for path in sorted(glob(os.path.join(sys.argv[1], '*.png'))):
     source = Image.open(path).convert('RGB')
-    # The first four frames precede the cast. Move closer before it happens.
-    progress = min(index / 3, 1)
-    progress = progress * progress * (3 - 2 * progress)
-    half = round(160 - 64 * progress)
+    # Keep the same close framing throughout the loop.
+    half = 96
     image = source.crop((cx - half, cy - half, cx + half, cy + half)).resize((320, 320), Image.Resampling.LANCZOS)
     frames.append(image)
 if not frames:
