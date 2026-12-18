@@ -75,6 +75,17 @@ export class SupplyCardsUi {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "hud-spells__choice";
+      const preview = document.createElement("picture");
+      preview.className = "hud-spells__preview-frame";
+      const animation = document.createElement("source");
+      animation.type = "image/gif";
+      animation.media = "(prefers-reduced-motion: no-preference)";
+      animation.srcset = `${import.meta.env.BASE_URL}assets/supply-cards/${id}.gif`;
+      const poster = document.createElement("img");
+      poster.src = `${import.meta.env.BASE_URL}assets/supply-cards/${id}.jpg`;
+      poster.alt = "";
+      poster.setAttribute("aria-hidden", "true");
+      preview.append(animation, poster);
       const title = document.createElement("strong");
       title.textContent = supplyName(id);
       const price = document.createElement("span");
@@ -87,7 +98,7 @@ export class SupplyCardsUi {
       effect.textContent = supplyDescription(id);
       button.setAttribute("aria-label", id === "citadelRepair" ? tr("Use Citadel Repair", "Usar Reparo da Cidadela") : tr(`Aim ${card.name}`, `Mirar ${supplyName(id)}`));
       button.setAttribute("aria-describedby", `${price.id} ${effect.id}`);
-      button.append(title, price, effect);
+      button.append(preview, title, price, effect);
       button.addEventListener("click", (event) => this.chooseSpell(id, event.detail === 0), { signal });
       this.buttons.set(id, button);
     }
