@@ -212,6 +212,29 @@ export class DefenseLevelMarker extends THREE.Group {
     }
     tower.traverse((part) => {
       if (!(part instanceof THREE.Mesh || part instanceof THREE.Sprite)) return;
+      if (part instanceof THREE.Mesh && part.userData.behindDefenseLevelMarker) {
+        const beforeRender = part.onBeforeRender;
+        const afterRender = part.onAfterRender;
+        let restore: Partial<THREE.Material> | undefined;
+        part.onBeforeRender = (renderer, scene, camera, geometry, material, group) => {
+          beforeRender.call(part, renderer, scene, camera, geometry, material, group);
+          this.markGroundEffectExclusion(renderer, scene, camera);
+          restore = {
+            stencilWrite: material.stencilWrite, stencilRef: material.stencilRef,
+            stencilFunc: material.stencilFunc, stencilZPass: material.stencilZPass,
+            stencilZFail: material.stencilZFail, stencilFail: material.stencilFail,
+          };
+          Object.assign(material, {
+            stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc,
+            stencilZPass: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilFail: THREE.KeepStencilOp,
+          });
+        };
+        part.onAfterRender = (renderer, scene, camera, geometry, material, group) => {
+          if (restore) Object.assign(material, restore);
+          afterRender.call(part, renderer, scene, camera, geometry, material, group);
+        };
+        return;
+      }
       const afterRender = part.onAfterRender;
       part.onAfterRender = (renderer, scene, camera, geometry, material, group) => {
         afterRender.call(part, renderer, scene, camera, geometry, material, group);
@@ -224,6 +247,30 @@ export class DefenseLevelMarker extends THREE.Group {
         this.towerDraws.push({ part, geometry, material, group: group as unknown as THREE.GeometryGroup });
       };
     });
+  }
+
+  /** Exclude only this marker from its owner's transparent ground effects. */
+  private markGroundEffectExclusion(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {
+    renderer.clearStencil();
+    const stone = this.stone;
+    stone.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, stone.matrixWorld);
+    stone.normalMatrix.getNormalMatrix(stone.modelViewMatrix);
+    const material = stone.material;
+    const restore = {
+      colorWrite: material.colorWrite, depthWrite: material.depthWrite, depthTest: material.depthTest,
+      stencilWrite: material.stencilWrite, stencilRef: material.stencilRef, stencilFunc: material.stencilFunc,
+      stencilZPass: material.stencilZPass, stencilZFail: material.stencilZFail, stencilFail: material.stencilFail,
+    };
+    try {
+      Object.assign(material, {
+        colorWrite: false, depthWrite: false, depthTest: false,
+        stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc,
+        stencilZPass: THREE.ReplaceStencilOp, stencilZFail: THREE.KeepStencilOp, stencilFail: THREE.KeepStencilOp,
+      });
+      renderer.renderBufferDirect(camera, scene, stone.geometry, material, stone, null!);
+    } finally {
+      Object.assign(material, restore);
+    }
   }
 
   private drawOverTower(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {

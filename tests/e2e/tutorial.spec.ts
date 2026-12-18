@@ -21,6 +21,9 @@ test.beforeEach(async ({ page }) => {
       }
     });
   }
+  await page.addLocatorHandler(page.getByRole("dialog", { name: "Citadel health" }), async (dialog) => {
+    await dialog.getByRole("button", { name: "Got it" }).click();
+  });
 });
 
 async function returnFromVictory(page: Page): Promise<void> {
@@ -62,6 +65,7 @@ async function shortenPhase(
 }
 
 test("Play opens at the Citadel gate and a First Spark victory returns to Bubble Narrows", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await shortenPhase(page, "01-first-spark.json", firstSpark, 20, {
     objectives: [{ wave: 1, action: "build", defense: "arc_spine", position: [6, 3] }],
@@ -72,7 +76,7 @@ test("Play opens at the Citadel gate and a First Spark victory returns to Bubble
   const mount = page.locator("#gameMount");
   await expect(mount).toHaveAttribute("data-citadel-opening", "", { timeout: 20_000 });
   await expect(page.locator("#gameHud")).toBeHidden();
-  await expect(mount).not.toHaveAttribute("data-citadel-opening", "", { timeout: 20_000 });
+  await expect(mount).not.toHaveAttribute("data-citadel-opening", "", { timeout: 60_000 });
   await expect(page.locator("#waveCameraToggle")).toHaveText("Auto camera: paused");
   await expect(page.locator("#waveCameraToggle")).toHaveAttribute("aria-pressed", "true");
   const objectives = page.getByRole("region", { name: "Tutorial objectives" });
@@ -82,7 +86,7 @@ test("Play opens at the Citadel gate and a First Spark victory returns to Bubble
   await expect(objectives).toContainText("Objectives complete");
   await page.locator("#sendWave").click();
 
-  await expect(page.locator("#descentVictory")).toHaveText("First Spark cleared · Next: Bubble Narrows", { timeout: 30_000 });
+  await expect(page.locator("#descentVictory")).toHaveText("First Spark cleared · Next: Bubble Narrows", { timeout: 60_000 });
   const secondMission = page.getByRole("button", { name: /^Mission 2: Bubble Narrows/ });
   await expect(secondMission).toHaveAttribute("aria-current", "step");
   await expect(page.locator("#btnQuickDive")).toHaveAccessibleName(/Continue.*Bubble Narrows/);

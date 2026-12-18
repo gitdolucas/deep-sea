@@ -89,6 +89,7 @@ import { WaveCamera, waveReachableDefenses, type RemainingWavePath, type WaveCam
 import { claimTutorialHint } from "./tutorial-seen-hints.js";
 import { TutorialObjectivesUi } from "./tutorial-objectives-ui.js";
 import { TutorialLevelHint } from "./tutorial-level-hint.js";
+import { TutorialCitadelHint } from "./tutorial-citadel-hint.js";
 import { buildDecorationsGroup } from "./decorations.js";
 import { CartoonOutline } from "./cartoon-outline.js";
 import { ActorSeeThrough, type SeeThroughTarget } from "./actor-see-through.js";
@@ -514,6 +515,9 @@ export class GameApp {
   };
   private readonly tutorialUi?: TutorialObjectivesUi;
   private readonly tutorialLevelHint?: TutorialLevelHint;
+  private readonly tutorialCitadelHint?: TutorialCitadelHint;
+  private tutorialCitadelHintPending = false;
+  private tutorialCitadelHitSeen = false;
   private tutorialLevelHintDefenseId?: string;
   private readonly tutorialLevelHintWorld = new THREE.Vector3();
   private tutorialRotationCompleted = false;
@@ -823,6 +827,10 @@ export class GameApp {
         this.tutorialLevelHintDefenseId = undefined;
         this.syncHudSpeedControl();
       });
+      const citadelHud = document.getElementById("citadelHudHost");
+      if (hud && citadelHud && doc.id === "tutorial_01_first_spark") {
+        this.tutorialCitadelHint = new TutorialCitadelHint(hud, citadelHud, () => this.syncHudSpeedControl());
+      }
       this.tutorialRangeGroup.name = "tutorial-range-highlight";
       this.tutorialRangeGroup.visible = false;
       this.scene.add(this.tutorialRangeGroup);
@@ -1340,6 +1348,7 @@ export class GameApp {
     this.tutorialRangeLesson?.dispose();
     this.disposeTutorialRangeSight();
     this.tutorialLevelHint?.dispose();
+    this.tutorialCitadelHint?.dispose();
     if (this.tutorialUi) {
       this.tutorialUi.dispose();
       document.getElementById("defenseDetailUpgrade")?.classList.remove("tutorial-upgrade-target", "tutorial-upgrade-locked");
@@ -3863,7 +3872,7 @@ export class GameApp {
 
   private syncHudSpeedControl(): void {
     const scale = this.getEffectiveSimTimeScale();
-    const disabled = this.session.getOutcome() !== "playing" || this.activeTutorialLesson !== undefined || this.tutorialLevelHasPriority;
+    const disabled = this.session.getOutcome() !== "playing" || this.activeTutorialLesson !== undefined || this.tutorialLevelHasPriority || this.tutorialCitadelHasPriority;
     const select = document.querySelector<HTMLSelectElement>("#hudSpeed");
     if (select) {
       const value = String(scale);
@@ -3906,7 +3915,7 @@ export class GameApp {
   private getEffectiveSimTimeScale(): SimTimeScale {
     const lessonPhase = this.activeTutorialLesson?.phase;
     if (lessonPhase) return lessonPhase === "paused" ? 0 : TUTORIAL_SLOW_SCALE;
-    if (this.tutorialLevelHasPriority) return 0;
+    if (this.tutorialLevelHasPriority || this.tutorialCitadelHasPriority) return 0;
     if (this.tutorialSpellDemoActive && this.simTimeScale > 0 && this.simTimeScale < 1) return 1;
     if (this.supplyCardsUi?.isTutorialSpellGuidanceVisible && this.simTimeScale > TUTORIAL_SLOW_SCALE) return TUTORIAL_SLOW_SCALE;
     return this.tutorialSlowActive() && this.simTimeScale > TUTORIAL_SLOW_SCALE
@@ -3937,8 +3946,22 @@ export class GameApp {
     return !!this.tutorialSpellLesson?.active || !!this.supplyCardsUi?.hasTutorialSpellPriority;
   }
 
+  private get tutorialCitadelHasPriority(): boolean {
+    return !!this.tutorialCitadelHint?.active && !this.tutorialSpellHasPriority && !this.activeTutorialLesson;
+  }
+
   private get tutorialLevelHasPriority(): boolean {
-    return !!this.tutorialLevelHint?.active && !this.tutorialSpellHasPriority;
+    return !!this.tutorialLevelHint?.active && !this.tutorialSpellHasPriority && !this.tutorialCitadelHasPriority;
+  }
+
+  private syncTutorialCitadelHint(): void {
+    const hint = this.tutorialCitadelHint;
+    if (!hint || !this.tutorialCitadelHintPending || hint.active || this.tutorialSpellHasPriority ||
+        this.activeTutorialLesson || this.tutorialSpellDemoActive || this.tutorialLevelHint?.active ||
+        this.session.getOutcome() !== "playing") return;
+    this.tutorialCitadelHintPending = false;
+    hint.show();
+    this.syncHudSpeedControl();
   }
 
   private queueTutorialLevelHint(id: string): void {
@@ -3950,7 +3973,7 @@ export class GameApp {
   private syncTutorialLevelHint(): void {
     const id = this.tutorialLevelHintDefenseId;
     const hint = this.tutorialLevelHint;
-    if (!id || !hint || hint.active || this.tutorialSpellHasPriority || this.activeTutorialLesson || this.tutorialSpellDemoActive) return;
+    if (!id || !hint || hint.active || this.tutorialSpellHasPriority || this.activeTutorialLesson || this.tutorialSpellDemoActive || this.tutorialCitadelHint?.active || this.tutorialCitadelHintPending) return;
     const defense = this.session.map.getDefenses().find((item) => item.id === id);
     if (!defense || defense.level !== 2 || this.session.getOutcome() !== "playing") {
       this.tutorialLevelHintDefenseId = undefined;
@@ -3976,7 +3999,7 @@ export class GameApp {
     const buildTarget = visible ? this.session.getTutorialBuildTarget() : undefined;
     const placing = buildTarget !== undefined && buildTarget.defense === this.placementType;
     const rotationRequired = this.tutorialRotationRequired;
-    const guideBlocked = this.tutorialSpellHasPriority || this.tutorialLevelHasPriority;
+    const guideBlocked = this.tutorialSpellHasPriority || this.tutorialLevelHasPriority || this.tutorialCitadelHasPriority;
     this.tutorialUi.highlightArmory(!guideBlocked && !placing ? buildTarget?.defense : undefined);
     this.tutorialUi.setRotateHint(visible && !guideBlocked && rotationRequired);
     const levelDefense = this.tutorialLevelHasPriority
@@ -4024,7 +4047,7 @@ export class GameApp {
     const focus = this.tutorialCameraFocus;
     const tower = this.tutorialUpgradeTarget(due);
     const active = focus && this.session.getOutcome() === "playing" &&
-      !this.activeTutorialLesson && !this.tutorialSpellHasPriority && !this.tutorialLevelHasPriority && !this.defenseDrawerOpen;
+      !this.activeTutorialLesson && !this.tutorialSpellHasPriority && !this.tutorialLevelHasPriority && !this.tutorialCitadelHasPriority && !this.defenseDrawerOpen;
     const greenMarker = tower && this.defenseCellUi.getTutorialUpgradeMarker(tower.id);
     const showMarker = active && (!tower || (tower.id !== this.selectedDefenseId && !greenMarker));
     const position = showMarker
@@ -4252,6 +4275,13 @@ export class GameApp {
         this.combatRemainder %= COMBAT_STEP_SEC;
         return cue;
       }
+      // Stop at the first Citadel hit, even while fast-forwarding several combat steps.
+      if (this.tutorialCitadelHint && !this.tutorialCitadelHitSeen && this.prevCastleHp !== null &&
+          this.session.castle.getCurrentHp() < this.prevCastleHp && !this.tutorialSpellHasPriority &&
+          !this.tutorialSpellDemoActive && !this.tutorialLevelHint?.active) {
+        this.combatRemainder %= COMBAT_STEP_SEC;
+        return;
+      }
     }
     if (director.getPhase() !== "active" || this.session.getOutcome() !== "playing") {
       this.combatRemainder = 0;
@@ -4259,7 +4289,7 @@ export class GameApp {
   }
 
   private nextTutorialCombatCue(): TutorialCombatCue | undefined {
-    if (this.activeTutorialLesson || this.tutorialLevelHint?.active || this.tutorialSpellDemoActive || this.session.getOutcome() !== "playing") return;
+    if (this.activeTutorialLesson || this.tutorialLevelHint?.active || this.tutorialCitadelHint?.active || this.tutorialSpellDemoActive || this.session.getOutcome() !== "playing") return;
     const watchArmor = this.tutorialArmorLesson?.ready;
     const watchStun = this.tutorialStunLesson?.ready;
     const tower = this.tutorialRangeLesson?.ready && this.tutorialRangeTarget
@@ -4323,8 +4353,10 @@ export class GameApp {
     const dt = this.clock.getDelta();
     this.stepCitadelOpening(dt);
     this.stepScene(dt, this.camera);
+    this.updateHud();
+    this.syncTutorialCitadelHint();
     this.syncTutorialLevelHint();
-    const guideBlocked = this.tutorialSpellHasPriority || this.tutorialLevelHasPriority;
+    const guideBlocked = this.tutorialSpellHasPriority || this.tutorialLevelHasPriority || this.tutorialCitadelHasPriority;
     this.tutorialUi?.setGuideSuppressed(guideBlocked);
     if (guideBlocked) {
       this.tutorialUi?.setRotateHint(false);
@@ -4334,7 +4366,7 @@ export class GameApp {
       document.getElementById("defenseDetailUpgrade")?.classList.remove("tutorial-upgrade-target");
     }
     if (!this.activeTutorialLesson) this.syncTutorialGuide();
-    this.updateHud();
+    this.tutorialCitadelHint?.update(this.tutorialCitadelHasPriority);
     this.syncWaveProgress();
     this.refreshInventoryUi();
     this.updateUiState();
@@ -5440,7 +5472,7 @@ export class GameApp {
     this.camera.updateMatrixWorld();
     const shells = this.session.economy.getShells();
     let selectedFound = false;
-    const showUpgradeMarkers = this.placementType === null && !this.supplyCardsUi?.areaCard && !this.tutorialSpellHasPriority && !this.tutorialLevelHasPriority;
+    const showUpgradeMarkers = this.placementType === null && !this.supplyCardsUi?.areaCard && !this.tutorialSpellHasPriority && !this.tutorialLevelHasPriority && !this.tutorialCitadelHasPriority;
     for (const snap of this.session.map.getDefenses()) {
       const visual = this.defenseObjects.get(snap.id);
       if (!visual) continue;
@@ -5788,7 +5820,13 @@ export class GameApp {
         castle.textContent = `${hp} / ${maxHp}`;
         this.syncCitadelHpSegments(hp, maxHp);
         citadelHost?.classList.toggle("citadel-hud--critical", hp <= maxHp / 4);
-        if (this.prevCastleHp !== null && hp < this.prevCastleHp) this.citadelHitUntil = now + 0.65;
+        if (this.prevCastleHp !== null && hp < this.prevCastleHp) {
+          this.citadelHitUntil = now + 0.65;
+          if (this.tutorialCitadelHint && !this.tutorialCitadelHitSeen && this.session.getOutcome() === "playing") {
+            this.tutorialCitadelHitSeen = true;
+            this.tutorialCitadelHintPending = true;
+          }
+        }
         this.prevCastleHp = hp;
       }
       citadelHost?.classList.toggle("citadel-hud--hit", now < this.citadelHitUntil);
@@ -5843,7 +5881,7 @@ export class GameApp {
       send.classList.toggle("wave-active", waveActive);
       const wasGuided = send.classList.contains("tutorial-send-wave-target");
       const guided = this.tutorialUi !== undefined && !this.mapBoardIntroActive && !this.citadelOpening &&
-        !this.activeTutorialLesson && !this.tutorialSpellHasPriority && !this.tutorialLevelHasPriority && send.getClientRects().length > 0 && !send.disabled &&
+        !this.activeTutorialLesson && !this.tutorialSpellHasPriority && !this.tutorialLevelHasPriority && !this.tutorialCitadelHasPriority && send.getClientRects().length > 0 && !send.disabled &&
         this.session.getDueTutorialObjective() === undefined;
       if (guided && !wasGuided) send.classList.toggle("tutorial-send-wave-seen", !claimTutorialHint("send-wave"));
       send.classList.toggle("tutorial-send-wave-target", guided);

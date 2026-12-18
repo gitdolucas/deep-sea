@@ -55,3 +55,9 @@
   bottom: 100%;
   clip-path: polygon(50% 0, 100% 53%, 68% 53%, 68% 100%, 32% 100%, 32% 53%, 0 53%);
 }
+
+.tutorial-citadel-health-target {
+  outline: 2px solid #ffe496;
+  outline-offset: 3px;
+  border-radius: 4px;
+}

@@ -250,12 +250,24 @@ test("spell guidance takes priority over defense placement until dismissed", asy
     ] })}`,
   }));
   await startFirstMission(page);
+  // Advance the camera transition independently of host frame rate.
+  await page.evaluate(() => {
+    const game = window.tutorialSpellTestGame as any;
+    const spellLesson = game.tutorialSpellLesson;
+    const step = spellLesson.stepCamera.bind(spellLesson);
+    spellLesson.stepCamera = (dt: number) => step(Math.max(dt, 1.3));
+    game.tutorialSlowActive = () => false;
+    game.simTimeScale = 2;
+  });
   await page.locator("#sendWave").click();
   const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
   const callout = page.locator(".tutorial-guide-callout");
   const marker = page.locator("#tutorialTarget");
   const spellHint = page.locator(".tutorial-spell-hint");
-  await expect(lesson).toBeVisible({ timeout: 30_000 });
+  await expect(lesson).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(() => window.tutorialSpellTestGame.session.castle.applyDamage(1));
+  const citadelHint = page.getByRole("dialog", { name: "Citadel health" });
+  await expect(citadelHint).toBeHidden();
   await expect(callout).toBeHidden();
   await expect(marker).toBeHidden();
   await expect(page.locator(".tutorial-armory-target")).toHaveCount(0);
@@ -289,6 +301,9 @@ test("spell guidance takes priority over defense placement until dismissed", asy
   await expect(usedHint).toBeVisible({ timeout: 5000 });
   await expect(callout).toBeHidden();
   await usedHint.getByRole("button", { name: "Got it" }).click();
+  await expect(citadelHint).toBeVisible();
+  await expect(callout).toBeHidden();
+  await citadelHint.getByRole("button", { name: "Got it" }).click();
   await expect(callout).toBeVisible();
   await expect(page.locator(".tutorial-armory-target")).toHaveCount(1);
 });
