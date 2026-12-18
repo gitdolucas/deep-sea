@@ -5678,6 +5678,7 @@ export class GameApp {
         : phase === "completed" ? "All waves complete."
         : phase !== "prep" ? "Wave in progress. Available during next preparation."
         : this.waveLaunch ? "Releasing wave."
+        : send?.classList.contains("tutorial-send-wave-target") ? "Start the next wave when your defenses are ready."
         : "";
       if (sendSub.textContent !== reason) sendSub.textContent = reason;
       if (send && send.title !== reason) send.title = reason;

@@ -173,17 +173,24 @@ test("Send Wave is highlighted when only future tutorial objectives remain", asy
   const objectives = page.getByRole("region", { name: "Tutorial objectives" });
   const send = page.locator("#sendWave");
   const tower = page.locator('#defenseInventoryGrid [data-defense="arc_spine"]');
+  const hint = send.locator(".tutorial-send-wave-hint");
 
+  await expect(hint).toBeHidden();
   await expect(send).not.toHaveClass(/tutorial-send-wave-target/);
   await tower.click();
   await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
   await expect(objectives).toContainText("1 / 3");
   await expect(send).toHaveClass(/tutorial-send-wave-target/);
   await expect(send).toHaveCSS("border-top-color", "rgb(255, 228, 150)");
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveText("Start the next wave when your defenses are ready.");
+  await expect(send).toHaveAccessibleDescription("Start the next wave when your defenses are ready.");
+  expect((await hint.boundingBox())!.y).toBeGreaterThan((await send.boundingBox())!.y);
 
   await page.locator("#hudSpeed").selectOption("2");
   await send.click();
   await expect(send).toBeDisabled();
+  await expect(hint).toBeHidden();
   await expect(send).not.toHaveClass(/tutorial-send-wave-target/);
   await expect(tower).toHaveClass(/tutorial-armory-target/, { timeout: 35_000 });
   await expect(send).toBeEnabled();

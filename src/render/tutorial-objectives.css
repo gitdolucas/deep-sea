@@ -149,6 +149,43 @@
   outline-offset: 3px;
 }
 
+#sendWave { position: relative; }
+
+.tutorial-send-wave-hint {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 20px);
+  right: 0;
+  width: max-content;
+  max-width: min(15rem, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 8px 10px;
+  color: #ffe496;
+  background: var(--hud-surface-deep);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px #0006;
+  font: 600 calc(var(--hud-scale, 1) * 0.82rem) / 1.3 var(--font-ui);
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+
+#sendWave.tutorial-send-wave-target .tutorial-send-wave-hint { display: block; }
+
+#sendWave.tutorial-send-wave-target::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 1px);
+  left: calc(50% - 11px);
+  width: 22px;
+  height: 19px;
+  background: #ffe496;
+  pointer-events: none;
+  clip-path: polygon(50% 0, 100% 53%, 68% 53%, 68% 100%, 32% 100%, 32% 53%, 0 53%);
+}
+
 #sendWave.tutorial-send-wave-target,
 #rotateMapCamera.tutorial-rotate-target {
   border-color: #ffe496;
