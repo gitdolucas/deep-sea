@@ -3,13 +3,21 @@ import campaignOpener from "../data/campaign/map-01-tutorial.json" with { type: 
 import splitCurrent from "../tutorial/02-split-current.json" with { type: "json" };
 import { GameSession } from "../src/game/game-session.js";
 import type { MapDocument } from "../src/game/map-types.js";
-import { findWaveDefenseHint } from "../src/game/wave-defense-hint.js";
+import { coveredWaveSpawnIds, findWaveDefenseHint } from "../src/game/wave-defense-hint.js";
 import { COMBAT_STEP_SEC } from "../src/game/wave-types.js";
 
 const guidedMap = splitCurrent as unknown as MapDocument;
 const freeMap = { ...guidedMap, tutorialObjectives: undefined };
 
 describe("preparation defense hint", () => {
+  it("reports only next-wave spawns with a reachable route", () => {
+    const purchase = { type: "arc_spine" as const, position: [2, 4] as const };
+    expect(coveredWaveSpawnIds(guidedMap, guidedMap.waves[0]!, purchase)).toEqual(["spawn_left"]);
+    expect(coveredWaveSpawnIds(guidedMap, guidedMap.waves[1]!, purchase)).toEqual([]);
+    const both = { ...guidedMap.waves[0]!, groups: [...guidedMap.waves[0]!.groups, ...guidedMap.waves[1]!.groups] };
+    expect(coveredWaveSpawnIds(guidedMap, both, purchase)).toEqual(["spawn_left"]);
+  });
+
   it("finds a legal placement that protects the citadel and leaves the live session untouched", () => {
     const session = new GameSession(freeMap);
     const hint = findWaveDefenseHint(structuredClone(session.snapshotWavePrep()!));
