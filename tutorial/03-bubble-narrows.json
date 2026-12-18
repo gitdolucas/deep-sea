@@ -1,7 +1,7 @@
 {
   "id": "tutorial_03_bubble_narrows",
   "name": "Bubble Narrows",
-  "description": "Set Bubble Shotgun near the shared bend. Razoreels descend a short ramp from the upper shelf in wave 2. Reinforce the bend before armored Stoneclaws lead the final attack.",
+  "description": "Set Bubble Machine Gun near the shared bend. Razoreels descend a short ramp from the upper shelf in wave 2. Reinforce the bend before armored Stoneclaws lead the final attack.",
   "difficulty": "normal",
   "startingShells": 66,
   "availableDefenses": ["arc_spine", "bubble_shotgun"],
