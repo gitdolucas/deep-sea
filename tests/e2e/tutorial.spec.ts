@@ -151,15 +151,17 @@ test("an overdue objective slows the wave and the highlighted controls advance t
   await expect(callout).toContainText("Select the marked defense to upgrade it");
   await page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target").click();
   await expect(callout).toContainText("Upgrade Arc Spine to level 2.");
+  await expect(callout).toBeVisible();
   const upgrade = page.locator(".tutorial-upgrade-target").filter({ visible: true });
   const upgradeArrowOffset = async () => {
     const box = (await callout.boundingBox())!;
     const button = (await upgrade.boundingBox())!;
     const arrowX = await callout.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--tutorial-arrow-x")));
-    return Math.abs(box.x + arrowX - (button.x + button.width / 2));
+    return box && button ? Math.abs(box.x + arrowX - (button.x + button.width / 2)) : Infinity;
   };
   await expect.poll(upgradeArrowOffset).toBeLessThan(2);
   await upgrade.click();
+  await page.getByRole("dialog", { name: "Defense level" }).getByRole("button", { name: "Got it" }).click();
   await expect(objectives).toContainText("2 / 2");
   await expect(objectives).not.toContainText("Cyan marks the route in range.");
   await expect(speed).toHaveValue("2");
@@ -212,6 +214,24 @@ test("previously shown upgrade guidance keeps its highlight and arrow without te
   await expect(page.locator(".tutorial-upgrade-target").filter({ visible: true })).toBeVisible();
   await expect(callout).toHaveClass(/tutorial-guide-callout--arrow-only/);
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
+  const levelHint = page.getByRole("dialog", { name: "Defense level" });
+  await expect(levelHint).toBeVisible();
+  await expect(levelHint).toContainText("Two lights mean level 2");
+  const levelRing = page.locator(".tutorial-level-ring");
+  await expect(levelRing).toBeVisible();
+  await expect.poll(async () => {
+    const card = (await levelHint.boundingBox())!;
+    const ring = (await levelRing.boundingBox())!;
+    const arrow = await levelHint.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--level-hint-arrow-x")));
+    return Math.abs(card.x + arrow - (ring.x + ring.width / 2));
+  }).toBeLessThan(2);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaTutorialHint.level-marker"))).toBe("1");
+  await expect(callout).toBeHidden();
+  await expect(page.locator("#hudSpeed")).toHaveValue("0");
+  await expect(page.locator("#hudSpeed")).toBeDisabled();
+  await expect(levelHint.getByRole("button", { name: "Got it" })).toBeFocused();
+  await levelHint.getByRole("button", { name: "Got it" }).click();
+  await expect(levelHint).toBeHidden();
   await expect(page.locator("#sendWave")).toHaveClass(/tutorial-send-wave-seen/);
   await expect(page.locator(".tutorial-send-wave-hint")).toBeHidden();
   await expect.poll(() => page.locator("#sendWave").evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("tutorial-arrow-up");
@@ -340,6 +360,7 @@ test("the first armor break slows Bubble Narrows before pausing for Continue", a
   await build("arc_spine", "Arc Spine");
   await page.locator(".defense-upgrade-marker.tutorial-green-upgrade-target").click({ timeout: 30_000 });
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
+  await page.getByRole("dialog", { name: "Defense level" }).getByRole("button", { name: "Got it" }).click();
   await build("bubble_shotgun", "Bubble Machine Gun");
 
   const lessonCard = page.locator(".tutorial-armor-lesson");

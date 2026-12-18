@@ -150,3 +150,69 @@ test("level marker only takes priority over its own defense model", async ({ pag
   expect(pixels.corners[1]![1]).toBeCloseTo(pixels.corners[0]![1]!);
   expect(pixels.blockedPlate).toEqual([255, 0, 0, 255]);
 });
+
+
+test("selected defense outline does not cross its level marker", async ({ page }) => {
+  const markerUrl = "/src/render/defense-level-marker.ts";
+  const outlineUrl = "/src/render/cartoon-outline.ts";
+  const module = await (await page.request.get(markerUrl)).text();
+  const threeUrl = module.match(/import \* as THREE from "([^"]+)"/)?.[1];
+  expect(threeUrl).toBeDefined();
+  await page.route("**/outline-level-render-check", (route) => route.fulfill({
+    contentType: "text/html", body: "<!doctype html><title>Outline and level marker</title>",
+  }));
+  await page.goto("/outline-level-render-check");
+  const restored = await page.evaluate(async ({ threeUrl, markerUrl, outlineUrl }) => {
+    const THREE: typeof import("three") = await import(threeUrl!);
+    const { DefenseLevelMarker } = await import(markerUrl);
+    const { CartoonOutline } = await import(outlineUrl);
+    const renderer = new THREE.WebGLRenderer({ antialias: false, stencil: true, preserveDrawingBuffer: true });
+    renderer.setSize(160, 160);
+    try {
+      const scene = new THREE.Scene();
+      const camera = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.01, 10);
+      const direction = new THREE.Vector3(6, 14, 12).normalize();
+      const owner = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+      const outline = new CartoonOutline();
+      outline.apply(owner);
+      outline.setSelected(owner, true);
+      const marker = new DefenseLevelMarker(2, owner, outline);
+      const center = marker.getCenterPosition(new THREE.Vector3());
+      camera.position.copy(center).add(direction);
+      camera.lookAt(center);
+      scene.add(new THREE.AmbientLight(0xffffff), marker);
+      const pixels = () => {
+        renderer.render(scene, camera);
+        const gl = renderer.getContext();
+        const data = new Uint8Array(160 * 160 * 4);
+        gl.readPixels(0, 0, 160, 160, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        return data;
+      };
+      const baseline = pixels();
+      scene.add(owner);
+      const mask = outline.maskVisibleHull.bind(outline);
+      let best = 0;
+      for (let offset = -0.24; offset <= 0.24; offset += 0.02) {
+        owner.position.copy(center).addScaledVector(direction, 0.25);
+        owner.position.x += offset;
+        outline.maskVisibleHull = () => {};
+        const broken = pixels();
+        outline.maskVisibleHull = mask;
+        const fixed = pixels();
+        let count = 0;
+        for (let i = 0; i < baseline.length; i += 4) {
+          const white = (p: Uint8Array) => p[i]! > 235 && p[i + 1]! > 235 && p[i + 2]! > 235;
+          if (!white(baseline) && white(broken) && !white(fixed) &&
+              Math.abs(fixed[i]! - baseline[i]!) < 5 && Math.abs(fixed[i + 1]! - baseline[i + 1]!) < 5 &&
+              Math.abs(fixed[i + 2]! - baseline[i + 2]!) < 5) count++;
+        }
+        best = Math.max(best, count);
+      }
+      outline.dispose();
+      return best;
+    } finally {
+      renderer.dispose();
+    }
+  }, { threeUrl, markerUrl, outlineUrl });
+  expect(restored).toBeGreaterThan(0);
+});
