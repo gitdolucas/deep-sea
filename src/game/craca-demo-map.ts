@@ -10,7 +10,7 @@ const lanes = [
 
 export const CRACA_DEMO_MAP: MapDocument = {
   id: "craca-demo",
-  name: "Bubble Shotgun L1–L3",
+  name: "Bubble Machine Gun L1–L3",
   difficulty: "normal",
   gridSize: [13, 9],
   castle: { position: castle, hp: 43, size: [1, 1] },

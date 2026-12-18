@@ -33,7 +33,7 @@ export function tideheartDamageBonusForHits(hits: number): number {
 export const DIRECT_DAMAGE: Record<DefenseTypeKey, Record<DefenseLevel, number>> =
   {
     tideheart_laser: { 1: 2, 2: 3, 3: 3 },
-    bubble_shotgun: { 1: 25, 2: 30, 3: 35 },
+    bubble_shotgun: { 1: 16, 2: 19, 3: 22 },
     vibration_zone: { 1: 0, 2: 0, 3: VIBRATION_DOT_DAMAGE_PER_TICK },
     /** Full damage in the impact tile. Neighboring tiles take splash damage. */
     current_cannon: { 1: 12, 2: 19, 3: 28 },
@@ -43,10 +43,10 @@ export const DIRECT_DAMAGE: Record<DefenseTypeKey, Record<DefenseLevel, number>>
   };
 
 /** Per-shot burst damage, balanced for sequential impacts and campaign defenses. */
-export const BUBBLE_BURST_DIRECT_DAMAGE: Readonly<Record<DefenseLevel, number>> = { 1: 15, 2: 30, 3: 49 };
+export const BUBBLE_BURST_DIRECT_DAMAGE: Readonly<Record<DefenseLevel, number>> = { 1: 9, 2: 19, 3: 31 };
 
 /** Bubble L3 extra splash damage (docs/combat.md §4). */
-export const BUBBLE_SPLASH_L3 = 15;
+export const BUBBLE_SPLASH_L3 = 9;
 
 const BUBBLE_SHOTGUN_COOLDOWN_SEC = { 1: 1.875, 2: 1.375, 3: 0.9375 };
 const CANNON_COOLDOWN_MULTIPLIER = 2;

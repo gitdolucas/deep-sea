@@ -158,7 +158,7 @@ describe("Normal campaign maps", () => {
     expect(replay(document, [
       [["arc_spine", 2, 3, 1]],
       [["arc_spine", 4, 4, 1], ["arc_spine", 6, 6, 1]],
-      [["bubble_shotgun", 9, 6, 1]],
+      [["arc_spine", 4, 3, 1]],
     ], false)).toBe("win");
   });
 });

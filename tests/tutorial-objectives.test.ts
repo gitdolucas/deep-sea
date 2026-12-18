@@ -43,12 +43,12 @@ describe("guided tutorial missions", () => {
         if (objective.action === "build") {
           const id = `guided_${session.map.getDefenses().length}`;
           expect(session.getDefenseBuildCost(objective.defense, objective.position))
-            .toBe(buildCostL1(objective.defense));
+            .toBe(Math.min(buildCostL1(objective.defense), session.economy.getShells()));
           expect(session.tryPurchaseDefenseL1(objective.defense, id, objective.position)).toBe(true);
         } else {
           const defense = session.map.getDefenseAt(objective.position);
           expect(session.getDefenseUpgradeCost(defense!))
-            .toBe(DefenseController.upgradeShellCost(defense!.level, buildCostL1(objective.defense)));
+            .toBe(Math.min(DefenseController.upgradeShellCost(defense!.level, buildCostL1(objective.defense))!, session.economy.getShells()));
           expect(session.tryUpgradeDefense(defense!.id)).toBe(true);
         }
       }
@@ -68,6 +68,35 @@ describe("guided tutorial missions", () => {
 
     expect(session.tutorial?.remaining).toBe(0);
     expect(session.getOutcome()).toBe("win");
+  });
+
+  it("covers both routes in Tideheart Reach from the marked bubble position", () => {
+    const original = TUTORIAL_LEVELS.find(({ name }) => name === "Tideheart Reach")!.document;
+    const playThroughWaveThree = (position: [number, number]) => {
+      const doc = structuredClone(original);
+      for (const objective of doc.tutorialObjectives!) {
+        if (objective.defense === "bubble_shotgun" && objective.position[0] === 9 && objective.position[1] === 7) {
+          objective.position = position;
+        }
+      }
+      const session = new GameSession(doc);
+      for (const wave of doc.waves.slice(0, 3)) {
+        for (const objective of doc.tutorialObjectives!.filter((step) => step.wave === wave.wave)) {
+          if (objective.action === "build") {
+            expect(session.tryPurchaseDefenseL1(objective.defense, `d${session.map.getDefenses().length}`, objective.position)).toBe(true);
+          } else {
+            expect(session.tryUpgradeDefense(session.map.getDefenseAt(objective.position)!.id)).toBe(true);
+          }
+        }
+        session.startWaveEarly();
+        for (let frame = 0; frame < 3600 && session.getOutcome() === "playing" && session.waveDirector.getPhase() === "active"; frame++) {
+          session.tick(1 / 30);
+        }
+      }
+      return session.castle.getCurrentHp();
+    };
+    expect(playThroughWaveThree([9, 7])).toBe(original.castle.hp);
+    expect(playThroughWaveThree([12, 7])).toBeLessThan(original.castle.hp);
   });
 
   it("covers a build shortfall only on the due tile", () => {

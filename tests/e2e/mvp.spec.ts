@@ -118,7 +118,7 @@ test("in-game HUD shows mission controls and upcoming enemies by spawn", async (
 
   const armory = page.locator("#defenseInventoryGrid");
   await expect(armory.locator(".defense-inventory__title")).toHaveText([
-    "Arc Spine", "Bubble Shotgun", "Tideheart Laser", "Vibration Zone", "Pressure Nautilus", "Ink Veil",
+    "Arc Spine", "Bubble Machine Gun", "Tideheart Laser", "Vibration Zone", "Pressure Nautilus", "Ink Veil",
   ]);
   await expect(armory.locator("[data-defense-cost]")).toHaveText(["25", "32", "32", "35", "50", String(buildCostL1("ink_veil"))]);
   const inkVeil = armory.getByRole("button", { name: /^Ink Veil\./ });

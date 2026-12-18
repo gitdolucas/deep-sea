@@ -27,7 +27,7 @@ describe("bubble burst", () => {
     expect(bubbleAttackModeFromQuery("spread")).toBe("spread");
   });
 
-  it("fires exactly ten straight shots at 90 ms intervals down a line", () => {
+  it("fires exactly six straight shots at 90 ms intervals down a line", () => {
     const enemies = [enemy("first", 8), enemy("second", 6), enemy("third", 4)];
     const burst = new BubbleBurst([9, 0], 5, enemies[0]!, enemies);
     const shots = [burst.aim];
@@ -35,7 +35,7 @@ describe("bubble burst", () => {
     shots.push(...burst.tick(0.001, enemies).map(shot => shot.aim));
     expect(shots).toHaveLength(2);
     shots.push(...burst.tick(1, enemies).map(shot => shot.aim));
-    expect(shots).toHaveLength(BUBBLE_BURST.count);
+    expect(shots).toHaveLength(6);
     expect(burst.finished).toBe(true);
     for (const aim of shots) expect(aim).toEqual([8, expect.closeTo(0, 6)]);
     expect(burst.tick(1, enemies)).toEqual([]);
@@ -46,7 +46,7 @@ describe("bubble burst", () => {
     const origin: GridPos = [5, 2];
     const burst = new BubbleBurst(origin, 5, enemies[0]!, enemies);
     const angles = [angle(origin, burst.aim)];
-    for (let i = 1; i < 10; i++) {
+    for (let i = 1; i < BUBBLE_BURST.count; i++) {
       const shots = burst.tick(BUBBLE_BURST.intervalSec, enemies);
       expect(shots).toHaveLength(1);
       angles.push(angle(origin, shots[0]!.aim));
@@ -56,7 +56,8 @@ describe("bubble burst", () => {
       expect(delta).toBeLessThanOrEqual(1e-6);
       expect(Math.abs(delta)).toBeLessThanOrEqual(BUBBLE_BURST.turnRateRadPerSec * BUBBLE_BURST.intervalSec + 1e-6);
     }
-    expect(angles.at(-1)).toBeCloseTo(-3 * Math.PI / 4, 2);
+    expect(angles.at(-1)!).toBeLessThan(angles[0]!);
+    expect(angles.at(-1)!).toBeGreaterThan(-3 * Math.PI / 4);
   });
 
   it("does not change routes when the locked route is empty", () => {
@@ -66,7 +67,7 @@ describe("bubble burst", () => {
     const burst = new BubbleBurst(origin, 6, initial, [initial, other]);
     const aim = burst.aim;
     const shots = burst.tick(1, [other]);
-    expect(shots).toHaveLength(9);
+    expect(shots).toHaveLength(5);
     expect(shots.every(shot => shot.aim[0] === aim[0] && shot.aim[1] === aim[1])).toBe(true);
     expect(burst.pathId).toBe("lane");
   });
@@ -102,14 +103,15 @@ describe("bubble burst", () => {
     const burst = new BubbleBurst(origin, 5, enemies[0]!, enemies, terrain);
     expect(burst.pitchRad).toBeCloseTo(Math.atan2(1, Math.sqrt(8)));
     let prior = burst.shot;
-    for (let i = 1; i < 10; i++) {
+    for (let i = 1; i < BUBBLE_BURST.count; i++) {
       const [next] = burst.tick(BUBBLE_BURST.intervalSec, enemies);
       expect(next).toBeDefined();
       expect(Math.hypot(angleDelta(angle(origin, prior.aim), angle(origin, next!.aim)), next!.pitchRad - prior.pitchRad))
         .toBeLessThanOrEqual(BUBBLE_BURST.turnRateRadPerSec * BUBBLE_BURST.intervalSec + 1e-6);
       prior = next!;
     }
-    expect(prior.pitchRad).toBeCloseTo(0);
+    expect(prior.pitchRad).toBeGreaterThan(0);
+    expect(prior.pitchRad).toBeLessThan(Math.atan2(1, Math.sqrt(8)));
   });
 
   it("fires a downward 3D burst from an elevated tower in the real session", () => {
@@ -123,7 +125,7 @@ describe("bubble burst", () => {
     expect(shot.flight?.originHeight).toBeCloseTo(1.6);
     expect(shot.flight?.risePerTile).toBeLessThan(0);
     for (let i = 0; i < 120; i++) session.tick(1 / 120);
-    expect(session.getMatchStats().bubblesFired).toBe(10);
+    expect(session.getMatchStats().bubblesFired).toBe(6);
     expect(session.getMatchStats().damageDealt).toBeGreaterThan(0);
   });
 
@@ -142,15 +144,15 @@ describe("bubble burst", () => {
   it("uses burst details by default and supports the spread tooltip", () => {
     const snap = (axial as unknown as MapDocument).defenses[0]!;
     expect(buildPlacedDefenseTooltipSpec(snap, "spread").mechanics[0]).toContain("Volley");
-    expect(buildPlacedDefenseTooltipSpec(snap).mechanics[0]).toContain("10 straight projectiles");
-    expect(buildPlacedDefenseTooltipSpec(snap, "sweep").core.find(row => row.label === "Base damage")?.value).toBe("30 (pre-armor)");
-    expect(buildPlacedDefenseTooltipSpec(snap, "spread").core.find(row => row.label === "Base damage")?.value).toBe("30 (pre-armor)");
+    expect(buildPlacedDefenseTooltipSpec(snap).mechanics[0]).toContain("6 straight projectiles");
+    expect(buildPlacedDefenseTooltipSpec(snap, "sweep").core.find(row => row.label === "Base damage")?.value).toBe("19 (pre-armor)");
+    expect(buildPlacedDefenseTooltipSpec(snap, "spread").core.find(row => row.label === "Base damage")?.value).toBe("19 (pre-armor)");
     const comparison = buildDefenseUpgradeCompare(snap, "sweep")!;
     expect(comparison.find(row => row.label === "Damage")).toEqual({
-      label: "Damage", before: "30 (pre-armor)", after: "49 (pre-armor)", changed: true,
+      label: "Damage", before: "19 (pre-armor)", after: "31 (pre-armor)", changed: true,
     });
     expect(comparison.find(row => row.label === "Bubbles / burst")).toEqual({
-      label: "Bubbles / burst", before: "10", after: "10", changed: false,
+      label: "Bubbles / burst", before: "6", after: "6", changed: false,
     });
   });
 
@@ -162,7 +164,7 @@ describe("bubble burst", () => {
     session.startWaveEarly();
     for (let i = 0; i < 150; i++) session.tick(1 / 120);
     const [eel] = session.getEnemies().values();
-    expect(session.getMatchStats().bubblesFired).toBe(10);
+    expect(session.getMatchStats().bubblesFired).toBe(6);
     expect(eel!.maxArmorHp - eel!.armorHp).toBeGreaterThan(30);
   });
 
@@ -185,11 +187,11 @@ describe("bubble burst", () => {
       }
     }
     expect(spread.getMatchStats().bubblesFired).toBe(5);
-    expect(sweep.getMatchStats().bubblesFired).toBe(10);
-    expect(shotAngles).toHaveLength(10);
+    expect(sweep.getMatchStats().bubblesFired).toBe(6);
+    expect(shotAngles).toHaveLength(6);
     expect(sweep.getMatchStats().damageDealt).toBeGreaterThan(0);
     expect(sweep.isBubbleBurstActive("bubble")).toBe(false);
-    const totalTurn = Math.abs(angleDelta(shotAngles[0]!, shotAngles[9]!));
+    const totalTurn = Math.abs(angleDelta(shotAngles[0]!, shotAngles[5]!));
     if (map.id.endsWith("axial")) expect(totalTurn).toBeCloseTo(0, 6);
     else expect(totalTurn).toBeGreaterThan(0.5);
   });

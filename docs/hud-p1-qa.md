@@ -7,7 +7,7 @@ Playtest integrado e checklist da seção 12 de `abyssal-tactical-hud.md`. Execu
 | Item da especificação | Resultado | Evidência |
 |---|---|---|
 | HUD vital legível nos estados da partida | OK | HP, shells, onda, progresso, pausa, velocidade e Send Wave verificados durante preparação, spawn, limpeza, inspeção, construção e mira. Capturas desktop e mobile. |
-| Seis defesas, variantes e níveis existentes | OK | Arc Spine, Bubble Shotgun, Vibration Zone, Tideheart Laser, Pressure Nautilus e Ink Veil, todas construídas e evoluídas de L1 a L3. Modelos, indicador de nível e aura de Ink Veil verificados. |
+| Seis defesas, variantes e níveis existentes | OK | Arc Spine, Bubble Machine Gun, Vibration Zone, Tideheart Laser, Pressure Nautilus e Ink Veil, todas construídas e evoluídas de L1 a L3. Modelos, indicador de nível e aura de Ink Veil verificados. |
 | Construção, saldo exato/insuficiente, cancelamento e troca de seleção | OK | Tile válido e rota proibida, saldo chegando a zero, custo faltante, troca de defesa, Escape, toque interrompido. Nenhum gasto indevido. |
 | Upgrade, Targeting e Selling | OK | Custo e diferenças entre níveis comparados com as funções do jogo, targeting alternado quando disponível, venda confirmada pelo valor de salvage real. |
 | Previsão individual por spawn | OK | Simulação com dez portais A–J, quantidades por tipo de inimigo, previsão fora do tabuleiro e lista alternativa para portais fora da vista. |
