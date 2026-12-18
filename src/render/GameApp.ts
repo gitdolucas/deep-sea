@@ -82,6 +82,7 @@ import {
 import { fitPlayableBoardFrame, placementCinematicPivotForCellWorld, playableBoardFramePoints } from "./placement-camera-math.js";
 import { TutorialBlockedBeam } from "./tutorial-blocked-beam.js";
 import { TutorialCombatLesson } from "./tutorial-combat-lesson.js";
+import { TUTORIAL_SPELLS } from "../game/tutorial-spells.js";
 import { TUTORIAL_TIDEHEART_MISSION_ID } from "./tutorial-levels.js";
 import { WaveCamera, waveReachableDefenses, type RemainingWavePath, type WaveCameraArea, type WaveCoverageCache } from "./wave-camera.js";
 import { TutorialObjectivesUi } from "./tutorial-objectives-ui.js";
@@ -412,10 +413,13 @@ export type MissionEndNavigation = {
   /** When supplied, teach the first armor break and record the player's acknowledgment. */
   onTutorialArmorLessonContinue?: () => void;
   onTutorialRangeLessonContinue?: () => void;
+  onTutorialStunLessonContinue?: () => void;
 };
 
 type TutorialCombatCue =
   | { kind: "armor"; enemyId: string }
+  | { kind: "stun"; enemyId: string }
+  | { kind: "spell"; position: GridPos }
   | { kind: "range"; enemyId: string; tower: DefenseSnapshot; enemyPosition: GridPos };
 
 const RANGE_PREVIEW_Y = 0.14;
@@ -483,6 +487,8 @@ export class GameApp {
   private readonly fixedCombatStep: boolean;
   private combatRemainder = 0;
   private readonly tutorialArmorLesson?: TutorialCombatLesson;
+  private readonly tutorialStunLesson?: TutorialCombatLesson;
+  private readonly tutorialSpellLesson?: TutorialCombatLesson;
   private readonly tutorialRangeLesson?: TutorialCombatLesson;
   private readonly tutorialRangeTarget?: GridPos;
   private tutorialRangeSight?: {
@@ -959,6 +965,18 @@ export class GameApp {
         this.camera, this.mount, this.reduceMotion, "armor", missionEndNav.onTutorialArmorLessonContinue,
       );
     }
+    if (missionEndNav?.onTutorialStunLessonContinue && !captureSize &&
+        doc.tutorialObjectives?.some((objective) => objective.defense === "vibration_zone")) {
+      this.tutorialStunLesson = new TutorialCombatLesson(
+        this.camera, this.mount, this.reduceMotion, "stun", missionEndNav.onTutorialStunLessonContinue,
+      );
+    }
+    const spellTraining = this.session.tutorial && TUTORIAL_SPELLS[doc.id];
+    if (spellTraining && !captureSize) {
+      this.tutorialSpellLesson = new TutorialCombatLesson(
+        this.camera, this.mount, this.reduceMotion, "spell", () => {}, spellTraining.description,
+      );
+    }
     const firstObjective = doc.tutorialObjectives?.[0];
     if (missionEndNav?.onTutorialRangeLessonContinue && !captureSize && this.hasTerrain &&
         firstObjective?.action === "build" && firstObjective.defense === "tideheart_laser") {
@@ -1293,6 +1311,8 @@ export class GameApp {
     }
     this.combatFeedback?.dispose();
     this.tutorialArmorLesson?.dispose();
+    this.tutorialStunLesson?.dispose();
+    this.tutorialSpellLesson?.dispose();
     this.tutorialRangeLesson?.dispose();
     this.disposeTutorialRangeSight();
     if (this.tutorialUi) {
@@ -3805,6 +3825,8 @@ export class GameApp {
   }
 
   private get activeTutorialLesson(): TutorialCombatLesson | undefined {
+    if (this.tutorialSpellLesson?.active) return this.tutorialSpellLesson;
+    if (this.tutorialStunLesson?.active) return this.tutorialStunLesson;
     if (this.tutorialRangeLesson?.active) return this.tutorialRangeLesson;
     if (this.tutorialArmorLesson?.active) return this.tutorialArmorLesson;
   }
@@ -4086,7 +4108,7 @@ export class GameApp {
     const director = this.session.waveDirector;
     if (director.getPhase() === "prep" && (this.session.tutorial || !this.missionEndNav?.returnToDescent)) {
       this.session.tick(Math.min(simDt, director.getPrepRemaining() || Number.EPSILON));
-      return;
+      return this.nextTutorialCombatCue();
     }
 
     this.combatRemainder += simDt;
@@ -4121,20 +4143,31 @@ export class GameApp {
   private nextTutorialCombatCue(): TutorialCombatCue | undefined {
     if (this.activeTutorialLesson || this.session.getOutcome() !== "playing") return;
     const watchArmor = this.tutorialArmorLesson?.ready;
+    const watchStun = this.tutorialStunLesson?.ready;
     const tower = this.tutorialRangeLesson?.ready && this.tutorialRangeTarget
       ? this.session.map.getDefenseAt(this.tutorialRangeTarget)
       : undefined;
-    if (!watchArmor && !tower) return;
+    if (!watchArmor && !watchStun && !tower && !this.tutorialSpellLesson?.ready) return;
 
     const reach = tower ? defenseEngagementRadius(tower.type, tower.level) : 0;
     for (const enemy of this.session.getEnemies().values()) {
       if (!enemy.isAlive()) continue;
       if (watchArmor && enemy.isEnraged()) return { kind: "armor", enemyId: enemy.id };
+      if (watchStun && enemy.isVibrationStunned()) return { kind: "stun", enemyId: enemy.id };
       if (tower?.type !== "tideheart_laser") continue;
       const enemyPosition = enemy.getGridPosition();
       if (defenseCoverageAt(tower.type, tower.position, enemyPosition, reach, this.doc.terrain) === "blocked") {
         return { kind: "range", enemyId: enemy.id, tower, enemyPosition };
       }
+    }
+    if (this.tutorialSpellLesson?.ready && this.session.unlockTutorialSpellIfReady()) {
+      const spell = this.session.getTutorialSpell();
+      const enemy = [...this.session.getEnemies().values()].find((e) => e.isAlive() &&
+        (spell !== "armorBreak" || e.armorHp > 0));
+      const position = spell === "citadelRepair" ? this.doc.castle.position
+        : spell === "defenseBoost" ? this.session.getDueTutorialObjective()?.position
+        : enemy?.getGridPosition();
+      return { kind: "spell", position: position ?? this.doc.castle.position };
     }
   }
 
@@ -4212,7 +4245,7 @@ export class GameApp {
     this.supplyCardFx?.update(Math.min(dt, MAX_COMBAT_FRAME_SEC), this.camera);
     this.syncTutorialMarker();
     this.syncSpawnWavePreview();
-    this.prepDefenseHint?.sync(!this.mapBoardIntroActive && !this.waveLaunch);
+    this.prepDefenseHint?.sync(!this.session.tutorial && !this.mapBoardIntroActive && !this.waveLaunch);
     this.syncEnemyVitalVisibility();
     this.combatFeedback?.update(this.camera, this.clock.elapsedTime,
       this.placementType !== null || this.defenseDrawerOpen || Boolean(this.supplyCardsUi?.areaCard));
@@ -5034,14 +5067,18 @@ export class GameApp {
   }
 
   private startTutorialCombatLesson(cue: TutorialCombatCue): void {
-    if (cue.kind === "armor") {
+    if (cue.kind === "spell") {
+      if (!this.tutorialSpellLesson) return;
+      this.tutorialSpellLesson.start(worldFromGrid(...cue.position, this.doc, MAP_TILE_SURFACE_Y), TUTORIAL_RANGE_LESSON.frameSize);
+    } else if (cue.kind === "armor" || cue.kind === "stun") {
       const enemy = this.enemyObjects.get(cue.enemyId);
-      if (!enemy || !this.tutorialArmorLesson) return;
+      const lesson = cue.kind === "armor" ? this.tutorialArmorLesson : this.tutorialStunLesson;
+      if (!enemy || !lesson) return;
       const height = enemy.hpBarY * enemy.root.scale.y;
       const cameraOffset = this.pivotToCameraOffset.clone();
       cameraOffset.y += height * TUTORIAL_ARMOR_LESSON.centerHeightRatio;
       const frameSize = Math.max(TUTORIAL_ARMOR_LESSON.minFrameSize, height * TUTORIAL_ARMOR_LESSON.framePadding);
-      this.tutorialArmorLesson.start(enemy.root.position, frameSize, cameraOffset);
+      lesson.start(enemy.root.position, frameSize, cameraOffset);
     } else {
       if (!this.tutorialRangeLesson) return;
       const eye = worldFromGrid(...cue.enemyPosition, this.doc, SIGHT_HEIGHT);

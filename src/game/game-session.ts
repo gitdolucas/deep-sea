@@ -48,6 +48,7 @@ import type { BubbleColumnFxEvent } from "./bubble-column-fx-events.js";
 import type { EnemyKill, KillShellPop } from "./kill-shell-pop.js";
 import type { WaveFeedbackUiState } from "./wave-types.js";
 import { TutorialObjectives, type TutorialObjective } from "./tutorial-objectives.js";
+import { TUTORIAL_SPELLS } from "./tutorial-spells.js";
 import {
   spawnBubbleVolley,
   spawnBubbleShot,
@@ -125,6 +126,7 @@ export class GameSession {
   private supplyCardImpacts: SupplyCardImpact[] = [];
   private frozenGround?: FrozenGround;
   private spellCast = false;
+  private tutorialSpellUnlocked = false;
   private readonly matchStats: MatchStats = {
     damageDealt: 0,
     shellsSpent: 0,
@@ -308,15 +310,45 @@ export class GameSession {
     return this.enemies;
   }
 
+  getTutorialSpell(): SupplyCardId | undefined {
+    return this.tutorial ? TUTORIAL_SPELLS[this.map.id]?.card : undefined;
+  }
+
+  isTutorialSpellUnlocked(): boolean { return this.tutorialSpellUnlocked; }
+
+  /** Unlock only at a teachable moment, never based on inventory or shell balance. */
+  unlockTutorialSpellIfReady(): boolean {
+    const lesson = this.tutorial && TUTORIAL_SPELLS[this.map.id];
+    const wave = this.map.getWaves()[this.waveDirector.getWaveIndex()]?.wave;
+    if (!lesson || this.tutorialSpellUnlocked || this.outcome !== "playing" || !wave || wave < lesson.wave) return false;
+    const enemies = [...this.enemies.values()].filter((enemy) => enemy.isAlive());
+    const due = this.getDueTutorialObjective();
+    const ready = lesson.card === "freeze" ? enemies.length > 0
+      : lesson.card === "armorBreak" ? enemies.some((enemy) => enemy.armorHp > 0)
+      : lesson.card === "defenseBoost" ? due?.action === "upgrade" && !!this.map.getDefenseAt(due.position)
+      : true;
+    if (!ready) return false;
+    this.tutorialSpellUnlocked = true;
+    return true;
+  }
+
+  getSpellCastCost(card: SupplyCardId): number {
+    return this.tutorial && this.getTutorialSpell() === card ? 0 : SUPPLY_CARDS[card].castCost;
+  }
+
+  private spellAllowed(card: SupplyCardId): boolean {
+    return !this.tutorial || (this.tutorialSpellUnlocked && this.getTutorialSpell() === card);
+  }
+
   hasCastSpell(): boolean {
     return this.spellCast;
   }
 
   tryCastSpell(card: SupplyCardId, center?: GridPos): number {
-    if (this.spellCast || this.outcome !== "playing" || this.tutorial) return 0;
+    if (this.spellCast || this.outcome !== "playing" || !this.spellAllowed(card)) return 0;
     const valid = card === "citadelRepair" ? this.canUseRepairSupplyCard() :
       center !== undefined && this.canUseAreaSupplyCard(card, center);
-    const { castCost } = SUPPLY_CARDS[card];
+    const castCost = this.getSpellCastCost(card);
     if (!valid || !this.economy.trySpend(castCost)) return 0;
 
     const affected = card === "citadelRepair" ? this.useRepairSupplyCard() : this.useAreaSupplyCard(card, center!);
@@ -362,10 +394,10 @@ export class GameSession {
   }
 
   getAreaSupplyTargets(card: AreaSupplyCardId, center: GridPos): SupplyTargets | undefined {
-    if (this.outcome !== "playing" || this.tutorial || !this.map.positionInBounds(center)) return;
+    if (this.outcome !== "playing" || !this.spellAllowed(card) || !this.map.positionInBounds(center)) return;
     const inRange = (pos: GridPos) => isInSupplyArea(center, pos);
     if (card === "defenseBoost") {
-      return { defenses: this.map.getDefenses().filter((defense) => defense.level < 3 && inRange(defense.position)) };
+      return { defenses: this.map.getDefenses().filter((defense) => defense.level < 3 && !this.isTutorialUpgradeLocked(defense) && inRange(defense.position)) };
     }
     return {
       enemies: [...this.enemies.values()].filter((enemy) => enemy.isAlive() &&
@@ -378,7 +410,7 @@ export class GameSession {
   }
 
   canUseRepairSupplyCard(): boolean {
-    return this.outcome === "playing" && !this.tutorial && !this.castle.isDestroyed() &&
+    return this.outcome === "playing" && this.spellAllowed("citadelRepair") && !this.castle.isDestroyed() &&
       this.castle.getCurrentHp() < this.castle.maxHp;
   }
 

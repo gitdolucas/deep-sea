@@ -64,6 +64,7 @@ export class EnemyController {
 
   private stunRemaining = 0;
   private stunDuration = 0;
+  private vibrationStunRemaining = 0;
   private readonly vibrationHitCycle = [-1, -1];
   private vibrationArmorChips = 0;
   private freezeRemaining = 0;
@@ -242,6 +243,8 @@ export class EnemyController {
     return this.stunRemaining > 1e-8 ? this.stunDuration - this.stunRemaining : undefined;
   }
 
+  isVibrationStunned(): boolean { return this.vibrationStunRemaining > 1e-8; }
+
   freeze(seconds: number): void {
     this.freezeRemaining = Math.max(this.freezeRemaining, seconds);
   }
@@ -403,7 +406,9 @@ export class EnemyController {
     this.vibrationHitCycle[wave.echo] = wave.cycle;
     // Both contacts share the same end time, keeping daze active through the echo.
     const untilEcho = wave.echo === 0 ? VIBRATION_PULSE.echoDelaySec : 0;
-    this.addStun(wave.startSec + untilEcho + VIBRATION_PULSE.travelSec - time);
+    const duration = wave.startSec + untilEcho + VIBRATION_PULSE.travelSec - time;
+    this.addStun(duration);
+    this.vibrationStunRemaining = Math.max(this.vibrationStunRemaining, duration);
     if (this.armorHp > 0) {
       this.applyDamage(Math.min(this.armorHp, wave.armorDamage));
       // Full armor destruction uses the existing shatter effect.
@@ -438,6 +443,7 @@ export class EnemyController {
 
   private advanceMovementTimers(dt: number): void {
     this.stunRemaining = Math.max(0, this.stunRemaining - dt);
+    this.vibrationStunRemaining = Math.max(0, this.vibrationStunRemaining - dt);
     this.freezeRemaining = Math.max(0, this.freezeRemaining - dt);
     if (this.cannonHoldRemainingSec === 0 && this.cannonLift === 0) return;
     const held = Math.min(dt, this.cannonHoldRemainingSec);

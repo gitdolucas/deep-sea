@@ -13,6 +13,8 @@ export class SupplyCardsUi {
   private readonly buttons = new Map<SupplyCardId, HTMLButtonElement>();
   private aiming: AreaSupplyCardId | null = null;
   private aimPreview?: string;
+  private readonly tutorialHint = document.createElement("p");
+  private tutorialHintSeen = false;
 
   constructor(
     private readonly host: HTMLElement,
@@ -27,6 +29,15 @@ export class SupplyCardsUi {
     this.cancel = host.querySelector<HTMLButtonElement>("#btnCancelSpellAim")!;
     this.availability = host.querySelector<HTMLElement>("#spellAvailability")!;
     this.status = host.querySelector<HTMLElement>("#supplyCardStatus")!;
+    host.querySelector<HTMLElement>(".hud-spells__limit")!.textContent = session.getTutorialSpell()
+      ? "One free practice cast this mission" : "One cast per mission · pay with shells";
+    if (session.getTutorialSpell()) {
+      this.tutorialHint.className = "tutorial-spell-hint";
+      this.tutorialHint.id = "tutorialSpellHint";
+      this.tutorialHint.textContent = "Open Spells to try your free practice cast.";
+      this.tutorialHint.hidden = true;
+      host.append(this.tutorialHint);
+    }
 
     this.status.textContent = "";
     delete this.status.dataset.aim;
@@ -35,7 +46,7 @@ export class SupplyCardsUi {
     this.cancel.hidden = true;
     this.loadout.hidden = true;
 
-    for (const id of SUPPLY_CARD_IDS) {
+    for (const id of this.session.getTutorialSpell() ? [this.session.getTutorialSpell()!] : SUPPLY_CARD_IDS) {
       const card = SUPPLY_CARDS[id];
       const button = document.createElement("button");
       button.type = "button";
@@ -45,7 +56,7 @@ export class SupplyCardsUi {
       const price = document.createElement("span");
       price.className = "hud-spells__price";
       price.id = `spellPrice-${id}`;
-      price.textContent = `${card.castCost} shells`;
+      price.textContent = this.session.getTutorialSpell() ? "Free practice cast" : `${card.castCost} shells`;
       const effect = document.createElement("span");
       effect.className = "hud-spells__choice-effect";
       effect.id = `spellEffect-${id}`;
@@ -59,13 +70,15 @@ export class SupplyCardsUi {
     host.querySelector("#spellOptions")!.replaceChildren(...this.buttons.values());
 
     this.trigger.addEventListener("click", () => {
-      if (this.panel.hidden) this.setPanelOpen(true);
+      if (this.panel.hidden) { this.tutorialHintSeen = true; this.setPanelOpen(true); }
       else this.dismiss();
     }, { signal });
     this.cancel.addEventListener("click", () => this.endAimAndFocus(), { signal });
     signal.addEventListener("abort", () => {
       this.dismiss();
       this.host.hidden = true;
+      this.tutorialHint.remove();
+      this.trigger.removeAttribute("aria-describedby");
     }, { once: true });
     this.sync();
   }
@@ -73,10 +86,14 @@ export class SupplyCardsUi {
   get areaCard(): AreaSupplyCardId | null { return this.aiming; }
 
   sync(): void {
-    const playing = this.playing();
+    const playing = this.playing() && (!this.session.tutorial || this.session.isTutorialSpellUnlocked());
     const spent = this.session.hasCastSpell();
     if (!playing && this.aiming) this.cancelAim();
     if (this.host.hidden === playing) this.host.hidden = !playing;
+    const showHint = !!this.session.getTutorialSpell() && playing && !spent && !this.tutorialHintSeen;
+    this.tutorialHint.hidden = !showHint;
+    if (showHint) this.trigger.setAttribute("aria-describedby", this.tutorialHint.id);
+    else this.trigger.removeAttribute("aria-describedby");
     const label = spent ? "Spell used" : "Spells";
     const triggerText = this.trigger.querySelector("span")!;
     if (triggerText.textContent !== label) triggerText.textContent = label;
@@ -92,7 +109,7 @@ export class SupplyCardsUi {
 
     for (const [id, button] of this.buttons) {
       const card = SUPPLY_CARDS[id];
-      const shortfall = Math.max(0, card.castCost - this.session.economy.getShells());
+      const shortfall = Math.max(0, this.session.getSpellCastCost(id) - this.session.economy.getShells());
       const blocked = id === "citadelRepair" && !this.session.canUseRepairSupplyCard();
       const disabled = !playing || spent || shortfall > 0 || blocked;
       if (button.disabled !== disabled) button.disabled = disabled;
@@ -139,7 +156,7 @@ export class SupplyCardsUi {
   cast(center: GridPos): void {
     const card = this.aiming;
     if (!card || !this.playing()) return;
-    if (!this.session.economy.canAfford(SUPPLY_CARDS[card].castCost)) {
+    if (!this.session.economy.canAfford(this.session.getSpellCastCost(card))) {
       this.cancelAim();
       this.status.textContent = "Not enough shells.";
       this.sync();
@@ -169,7 +186,7 @@ export class SupplyCardsUi {
     const card = SUPPLY_CARDS[id];
     this.aiming = id;
     this.host.querySelector("#spellName")!.textContent = card.name;
-    this.host.querySelector("#spellPrice")!.textContent = `${card.castCost} shells`;
+    this.host.querySelector("#spellPrice")!.textContent = this.session.getTutorialSpell() ? "Free practice cast" : `${card.castCost} shells`;
     this.host.querySelector("#spellEffect")!.textContent = card.description;
     this.showAimPreview(null, false, keyboard);
     this.onAimChange(true, keyboard);
@@ -181,6 +198,7 @@ export class SupplyCardsUi {
   private setPanelOpen(open: boolean): void {
     this.panel.hidden = !open;
     this.trigger.setAttribute("aria-expanded", String(open));
+    if (open) { this.tutorialHint.hidden = true; this.trigger.removeAttribute("aria-describedby"); }
     if (open) this.sync();
   }
 

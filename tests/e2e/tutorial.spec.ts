@@ -9,6 +9,15 @@ import { seedTutorialProgress, tutorialMissionIds } from "./tutorial-progress.js
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 test.describe.configure({ timeout: 90_000 });
 
+// These flows test other tutorial mechanics; acknowledge the new optional lessons when they appear.
+test.beforeEach(async ({ page }) => {
+  for (const name of ["Spell unlocked", "Vibration stun"]) {
+    await page.addLocatorHandler(page.getByRole("dialog", { name }), async (dialog) => {
+      await dialog.getByRole("button", { name: "Continue" }).click();
+    });
+  }
+});
+
 async function returnFromVictory(page: Page): Promise<void> {
   const result = page.getByRole("dialog", { name: "Victory" });
   await expect(result).toBeVisible({ timeout: 30_000 });

@@ -9,6 +9,11 @@ const LESSON_COPY = {
     title: "Armor broken",
     description: "Armored enemies become enraged when their armor breaks. This one now moves faster.",
   },
+  stun: {
+    title: "Vibration stun",
+    description: "Vibration Zone pulses briefly stun enemies, giving your defenses more time to attack.",
+  },
+  spell: { title: "Spell unlocked", description: "" },
   range: {
     title: "Blind spot",
     description: "This enemy is within the laser’s radius. The pillar blocks the beam. Amber marks blind spots in the range preview.",
@@ -35,6 +40,7 @@ export class TutorialCombatLesson {
     private readonly reduceMotion: boolean,
     kind: keyof typeof LESSON_COPY,
     onContinue: () => void,
+    descriptionOverride?: string,
   ) {
     const copy = LESSON_COPY[kind];
     const id = `tutorial-${kind}-lesson`;
@@ -48,7 +54,7 @@ export class TutorialCombatLesson {
     title.textContent = copy.title;
     const description = document.createElement("p");
     description.id = `${id}-description`;
-    description.textContent = copy.description;
+    description.textContent = descriptionOverride ?? copy.description;
     const button = document.createElement("button");
     button.type = "button";
     button.autofocus = true;

@@ -1,0 +1,55 @@
+import { expect, test, type Page } from "@playwright/test";
+import firstSpark from "../../tutorial/01-first-spark.json" with { type: "json" };
+
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.describe.configure({ timeout: 90_000 });
+
+async function startFirstMission(page: Page) {
+  await page.goto("/tutorial/");
+  await page.locator("#btnQuickDive").click();
+  await page.getByRole("button", { name: "Dive", exact: true }).click();
+  await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", firstSpark.id, { timeout: 40_000 });
+}
+
+test("introduces a free Freeze when enemies appear", async ({ page }) => {
+  await startFirstMission(page);
+  const spells = page.getByRole("button", { name: "Spells", exact: true });
+  await expect(spells).toBeHidden();
+  await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
+  await page.getByRole("button", { name: "Build Arc Spine on marked tile" }).press("Enter");
+  await page.locator("#sendWave").click();
+  const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
+  await expect(lesson).toBeVisible({ timeout: 25_000 });
+  await expect(lesson).toContainText("Freeze stops enemies");
+  await lesson.getByRole("button", { name: "Continue" }).click();
+  await expect(spells).toBeVisible();
+  await expect(spells).toHaveAccessibleDescription("Open Spells to try your free practice cast.");
+  await spells.click();
+  await expect(page.locator("#spellChoices")).toContainText("One free practice cast this mission");
+  const choices = page.locator("#spellOptions button");
+  await expect(choices).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Aim Freeze" })).toContainText("Free practice cast");
+});
+
+test("explains the first actual Vibration Zone stun and resumes on Continue", async ({ page }) => {
+  await page.route((url) => url.pathname === "/tutorial/01-first-spark.json", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `export default ${JSON.stringify({ ...firstSpark,
+      availableDefenses: ["vibration_zone"],
+      defenses: [{ id: "gong", type: "vibration_zone", position: [2, 3], level: 1, targetMode: "first" }],
+      tutorialObjectives: [{ wave: 2, action: "upgrade", defense: "vibration_zone", position: [2, 3], level: 2 }],
+    })}`,
+  }));
+  await startFirstMission(page);
+  await page.locator("#sendWave").click();
+  const spell = page.getByRole("dialog", { name: "Spell unlocked" });
+  await expect(spell).toBeVisible({ timeout: 25_000 });
+  await spell.getByRole("button", { name: "Continue" }).click();
+  const stun = page.getByRole("dialog", { name: "Vibration stun" });
+  await expect(stun).toBeVisible({ timeout: 30_000 });
+  await expect(stun).toContainText("briefly stun enemies");
+  await expect(page.locator("#hudSpeed")).toHaveValue("0");
+  await stun.getByRole("button", { name: "Continue" }).click();
+  await expect(stun).toBeHidden();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("deepSeaTutorialVibrationStunSeen"))).toBe("1");
+});
