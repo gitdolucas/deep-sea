@@ -186,7 +186,7 @@ describe("Resonant Bend", () => {
     }
 
     assert(eel, "The Razoreel never entered combat");
-    expect(healthAtShot).toEqual([[50, 50], [20, 50], [0, 40]]);
+    expect(healthAtShot).toEqual([[50, 50], [31, 50], [12, 50], [0, 43], [0, 24]]);
     expect(eel.isAlive()).toBe(false);
     expect(session.castle.getCurrentHp()).toBe(session.castle.maxHp);
   });
