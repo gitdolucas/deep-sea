@@ -82,6 +82,7 @@ import {
 import { fitPlayableBoardFrame, placementCinematicPivotForCellWorld, playableBoardFramePoints } from "./placement-camera-math.js";
 import { TutorialBlockedBeam } from "./tutorial-blocked-beam.js";
 import { TutorialCombatLesson } from "./tutorial-combat-lesson.js";
+import { TutorialSpellTarget } from "./tutorial-spell-target.js";
 import { TUTORIAL_SPELLS } from "../game/tutorial-spells.js";
 import { TUTORIAL_TIDEHEART_MISSION_ID } from "./tutorial-levels.js";
 import { WaveCamera, waveReachableDefenses, type RemainingWavePath, type WaveCameraArea, type WaveCoverageCache } from "./wave-camera.js";
@@ -422,6 +423,12 @@ type TutorialCombatCue =
   | { kind: "spell"; position: GridPos }
   | { kind: "range"; enemyId: string; tower: DefenseSnapshot; enemyPosition: GridPos };
 
+const TUTORIAL_SPELL_TARGET_OFFSETS: GridPos[] = [];
+for (let dz = -AREA_SUPPLY_RADIUS_TILES; dz <= AREA_SUPPLY_RADIUS_TILES; dz++) {
+  for (let dx = -AREA_SUPPLY_RADIUS_TILES; dx <= AREA_SUPPLY_RADIUS_TILES; dx++) TUTORIAL_SPELL_TARGET_OFFSETS.push([dx, dz]);
+}
+TUTORIAL_SPELL_TARGET_OFFSETS.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2);
+
 const RANGE_PREVIEW_Y = 0.14;
 
 function makeRangeRingMesh(
@@ -743,6 +750,7 @@ export class GameApp {
   private readonly matchResult = document.querySelector<HTMLDialogElement>("#overlay");
   private readonly defenseSellDialog = document.querySelector<HTMLDialogElement>("#defenseSellDialog");
   private readonly supplyCardsUi?: SupplyCardsUi;
+  private readonly tutorialSpellTarget?: TutorialSpellTarget;
   private readonly supplyAreaPreview?: THREE.Mesh;
   private supplyCardFx?: SupplyCardFx;
   private supplyAimCell: GridPos | null = null;
@@ -974,7 +982,7 @@ export class GameApp {
     const spellTraining = this.session.tutorial && TUTORIAL_SPELLS[doc.id];
     if (spellTraining && !captureSize) {
       this.tutorialSpellLesson = new TutorialCombatLesson(
-        this.camera, this.mount, this.reduceMotion, "spell", () => {}, spellTraining.description,
+        this.camera, this.mount, this.reduceMotion, "spell", () => this.supplyCardsUi?.startTutorialSpellGuide(), spellTraining.description,
       );
     }
     const firstObjective = doc.tutorialObjectives?.[0];
@@ -1179,9 +1187,13 @@ export class GameApp {
       this.supplyAreaPreview = makeRangeRingMesh(radius - 0.08, radius, SUPPLY_FX_COLORS.empty, 0.92);
       this.supplyAreaPreview.visible = false;
       this.scene.add(this.supplyAreaPreview);
+      if (this.session.getTutorialSpell()) {
+        this.tutorialSpellTarget = new TutorialSpellTarget(document.getElementById("gameHud")!, this.doc);
+      }
       this.supplyCardsUi = new SupplyCardsUi(supplyHost, this.session, ac.signal, (active, keyboard) => {
         document.getElementById("gameHud")?.classList.toggle("hud--aiming-spell", active);
         if (active) {
+          if (this.session.getTutorialSpell()) this.pauseWaveCamera();
           this.clearPlacementMode();
           this.clearSelection();
           if (keyboard) this.focusKeyboardBoard();
@@ -1352,6 +1364,7 @@ export class GameApp {
     this.bubbleFx.dispose();
     this.cannonFx.dispose();
     this.supplyCardFx?.dispose();
+    this.tutorialSpellTarget?.dispose();
     for (const vis of this.enemyObjects.values()) {
       vis.entrance?.finish();
       vis.scriptedEel?.dispose();
@@ -3552,6 +3565,43 @@ export class GameApp {
     ui.showAimPreview(count, this.supplyAimTouch, this.boardKeyboardActive);
   }
 
+  private syncTutorialSpellTarget(): void {
+    const guide = this.tutorialSpellTarget;
+    if (!guide) return;
+    const card = this.supplyCardsUi?.tutorialAreaCard;
+    if (!card || this.activeTutorialLesson || this.session.getOutcome() !== "playing") {
+      guide.update(undefined, undefined, this.camera);
+      return;
+    }
+    const candidates = card === "defenseBoost"
+      ? this.session.map.getDefenses().map(({ position }) => position)
+      : [...this.session.getEnemies().values()].filter((enemy) => enemy.isAlive() &&
+          (card !== "armorBreak" || enemy.armorHp > 0)).map((enemy) => enemy.getGridPosition());
+    const [width, depth] = this.session.map.gridSize;
+    const pointer = this.pointer.clone();
+    const ray = this.raycaster.ray.clone();
+    const checked = new Set<string>();
+    let tile: GridPos | undefined;
+    for (const [x, z] of candidates) {
+      for (const [dx, dz] of TUTORIAL_SPELL_TARGET_OFFSETS) {
+        const position: GridPos = [Math.round(x) + dx, Math.round(z) + dz];
+        if (position[0] < 0 || position[0] >= width || position[1] < 0 || position[1] >= depth) continue;
+        const key = `${position[0]},${position[1]}`;
+        if (checked.has(key)) continue;
+        checked.add(key);
+        const screen = guide.screenPosition(position, this.camera);
+        if (!screen || document.elementFromPoint(...screen) !== this.renderer.domElement ||
+            !this.session.canUseAreaSupplyCard(card, position)) continue;
+        const picked = this.pickGridCellAtClient(...screen);
+        if (picked?.gx === position[0] && picked.gz === position[1]) { tile = position; break; }
+      }
+      if (tile) break;
+    }
+    this.pointer.copy(pointer);
+    this.raycaster.ray.copy(ray);
+    guide.update(tile, card, this.camera, this.boardKeyboardActive);
+  }
+
   /** Preview the same targets the session will affect when the card is cast. */
   previewSupplyTargets(card: AreaSupplyCardId, cell?: GridPos): number {
     const targets = cell && this.session.getAreaSupplyTargets(card, cell);
@@ -4242,6 +4292,7 @@ export class GameApp {
     this.syncKeyboardCursor();
     this.syncArcBlockedHopsPreview();
     this.syncSupplyAim();
+    this.syncTutorialSpellTarget();
     this.supplyCardFx?.update(Math.min(dt, MAX_COMBAT_FRAME_SEC), this.camera);
     this.syncTutorialMarker();
     this.syncSpawnWavePreview();

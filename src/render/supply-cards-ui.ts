@@ -2,6 +2,8 @@ import type { GameSession } from "../game/game-session.js";
 import { AREA_SUPPLY_RADIUS_TILES, SUPPLY_CARDS, SUPPLY_CARD_IDS, type AreaSupplyCardId, type SupplyCardId } from "../game/supply-cards.js";
 import type { GridPos } from "../game/types.js";
 
+const TUTORIAL_SPELL_USED_DELAY_MS = 3000;
+
 export class SupplyCardsUi {
   private readonly trigger: HTMLButtonElement;
   private readonly panel: HTMLElement;
@@ -15,6 +17,10 @@ export class SupplyCardsUi {
   private aimPreview?: string;
   private readonly tutorialHint = document.createElement("p");
   private tutorialHintSeen = false;
+  private tutorialGuidanceActive = false;
+  private readonly tutorialChoiceHint = document.createElement("p");
+  private readonly tutorialUsedHint = document.createElement("div");
+  private tutorialUsedTimer: number | undefined;
 
   constructor(
     private readonly host: HTMLElement,
@@ -37,6 +43,19 @@ export class SupplyCardsUi {
       this.tutorialHint.textContent = "Open Spells to try your free practice cast.";
       this.tutorialHint.hidden = true;
       host.append(this.tutorialHint);
+      this.tutorialChoiceHint.className = "tutorial-spell-choice-hint";
+      this.tutorialChoiceHint.hidden = true;
+      this.tutorialUsedHint.className = "tutorial-spell-used-hint";
+      this.tutorialUsedHint.setAttribute("role", "status");
+      this.tutorialUsedHint.hidden = true;
+      const usedText = document.createElement("p");
+      usedText.textContent = "Spell used. Only one spell can be used per mission.";
+      const close = document.createElement("button");
+      close.type = "button";
+      close.textContent = "Got it";
+      close.addEventListener("click", () => { this.tutorialUsedHint.hidden = true; }, { signal });
+      this.tutorialUsedHint.append(usedText, close);
+      host.append(this.tutorialUsedHint);
     }
 
     this.status.textContent = "";
@@ -67,7 +86,13 @@ export class SupplyCardsUi {
       button.addEventListener("click", (event) => this.chooseSpell(id, event.detail === 0), { signal });
       this.buttons.set(id, button);
     }
-    host.querySelector("#spellOptions")!.replaceChildren(...this.buttons.values());
+    const tutorialCard = session.getTutorialSpell();
+    if (tutorialCard) this.tutorialChoiceHint.textContent = tutorialCard === "citadelRepair"
+      ? "Use Citadel Repair after the Citadel takes damage."
+      : `Select ${SUPPLY_CARDS[tutorialCard].name} to aim.`;
+    host.querySelector("#spellOptions")!.replaceChildren(
+      ...(tutorialCard ? [this.tutorialChoiceHint] : []), ...this.buttons.values(),
+    );
 
     this.trigger.addEventListener("click", () => {
       if (this.panel.hidden) { this.tutorialHintSeen = true; this.setPanelOpen(true); }
@@ -77,13 +102,43 @@ export class SupplyCardsUi {
     signal.addEventListener("abort", () => {
       this.dismiss();
       this.host.hidden = true;
+      window.clearTimeout(this.tutorialUsedTimer);
       this.tutorialHint.remove();
+      this.tutorialUsedHint.remove();
       this.trigger.removeAttribute("aria-describedby");
     }, { once: true });
     this.sync();
   }
 
   get areaCard(): AreaSupplyCardId | null { return this.aiming; }
+  get tutorialAreaCard(): AreaSupplyCardId | null { return this.tutorialGuidanceActive ? this.aiming : null; }
+
+  startTutorialSpellGuide(): void {
+    if (!this.session.getTutorialSpell() || !this.playing() || this.session.hasCastSpell()) return;
+    this.tutorialGuidanceActive = true;
+    this.tutorialHintSeen = true;
+    this.setPanelOpen(true);
+    const focusChoice = () => {
+      if (!this.playing() || this.panel.hidden) return;
+      const choice = this.buttons.get(this.session.getTutorialSpell()!);
+      (choice && !choice.disabled ? choice : this.trigger).focus({ preventScroll: true });
+    };
+    const lesson = document.querySelector<HTMLDialogElement>(".tutorial-spell-lesson[open]");
+    if (lesson) lesson.addEventListener("close", focusChoice, { once: true, signal: this.signal });
+    else focusChoice();
+  }
+
+  private showTutorialSpellUsed(): void {
+    if (!this.session.getTutorialSpell()) return;
+    this.tutorialGuidanceActive = false;
+    this.setPanelOpen(false);
+    window.clearTimeout(this.tutorialUsedTimer);
+    this.tutorialUsedTimer = window.setTimeout(() => {
+      this.tutorialUsedTimer = undefined;
+      if (!this.playing()) return;
+      this.tutorialUsedHint.hidden = false;
+    }, TUTORIAL_SPELL_USED_DELAY_MS);
+  }
 
   sync(): void {
     const playing = this.playing() && (!this.session.tutorial || this.session.isTutorialSpellUnlocked());
@@ -103,6 +158,10 @@ export class SupplyCardsUi {
     this.choices.hidden = spent || aiming;
     this.loadout.hidden = !aiming;
     this.cancel.hidden = !aiming;
+    this.tutorialChoiceHint.hidden = !this.tutorialGuidanceActive || this.panel.hidden || spent || aiming;
+    for (const [id, button] of this.buttons) {
+      button.classList.toggle("tutorial-spell-choice-target", this.tutorialGuidanceActive && !this.panel.hidden && !spent && !aiming && id === this.session.getTutorialSpell());
+    }
     if (spent) this.host.dataset.spellState = "spent";
     else if (aiming) this.host.dataset.spellState = "aiming";
     else delete this.host.dataset.spellState;
@@ -168,6 +227,7 @@ export class SupplyCardsUi {
       return;
     }
     this.cancelAim();
+    this.showTutorialSpellUsed();
     const enemies = affected === 1 ? "enemy" : "enemies";
     const defenses = affected === 1 ? "defense" : "defenses";
     this.status.textContent = card === "armorBreak" ? `Armor removed from ${affected} ${enemies}.` :
@@ -179,6 +239,7 @@ export class SupplyCardsUi {
     if (this.buttons.get(id)?.disabled || !this.playing()) return;
     if (id === "citadelRepair") {
       const restored = this.session.tryCastSpell(id);
+      if (restored) this.showTutorialSpellUsed();
       this.status.textContent = restored ? `Restored ${restored} Citadel HP.` : "Repair unavailable.";
       this.sync();
       return;
@@ -199,7 +260,7 @@ export class SupplyCardsUi {
     this.panel.hidden = !open;
     this.trigger.setAttribute("aria-expanded", String(open));
     if (open) { this.tutorialHint.hidden = true; this.trigger.removeAttribute("aria-describedby"); }
-    if (open) this.sync();
+    this.sync();
   }
 
   private cancelAim(): void {

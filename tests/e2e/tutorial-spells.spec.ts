@@ -11,7 +11,7 @@ async function startFirstMission(page: Page) {
   await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", firstSpark.id, { timeout: 40_000 });
 }
 
-test("introduces a free Freeze when enemies appear", async ({ page }) => {
+test("guides a free Freeze cast and explains the once-per-mission limit", async ({ page }) => {
   await startFirstMission(page);
   const spells = page.getByRole("button", { name: "Spells", exact: true });
   await expect(spells).toBeHidden();
@@ -34,13 +34,36 @@ test("introduces a free Freeze when enemies appear", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(arrowOffset).toBeLessThan(2);
   await lesson.getByRole("button", { name: "Continue" }).click();
-  await expect(spells).toBeVisible();
-  await expect(spells).toHaveAccessibleDescription("Open Spells to try your free practice cast.");
-  await spells.click();
+  await expect(lesson).toBeHidden();
+  await expect(spells).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#spellChoices")).toContainText("One free practice cast this mission");
   const choices = page.locator("#spellOptions button");
   await expect(choices).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Aim Freeze" })).toContainText("Free practice cast");
+  const freeze = page.getByRole("button", { name: "Aim Freeze" });
+  await expect(freeze).toContainText("Free practice cast");
+  await expect(freeze).toHaveClass(/tutorial-spell-choice-target/);
+  await expect(freeze).toBeFocused();
+  await expect(page.locator(".tutorial-spell-choice-hint")).toHaveText("Select Freeze to aim.");
+  await page.locator("#hudPause").click();
+  await freeze.press("Enter");
+  const target = page.locator(".tutorial-spell-target");
+  await expect(target).toBeVisible();
+  await expect(target).toContainText("Target this tile to cast Freeze.");
+  await expect(page.locator("#tutorialSpellTargetStatus")).toContainText("Use arrow keys and Enter to cast.");
+  const tile = (await target.boundingBox())!;
+  const started = Date.now();
+  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
+  await expect(page.locator("#supplyCardStatus")).toHaveAttribute("data-aim", "valid");
+  await page.mouse.click(tile.x + tile.width / 2, tile.y + tile.height / 2);
+  const used = page.locator(".tutorial-spell-used-hint");
+  await expect(page.locator("#btnSpells")).toHaveText("Spell used");
+  await expect(target).toBeHidden();
+  await expect(used).toBeHidden();
+  await expect(used).toBeVisible({ timeout: 5000 });
+  expect(Date.now() - started).toBeGreaterThanOrEqual(2500);
+  await expect(used).toContainText("Only one spell can be used per mission.");
+  await used.getByRole("button", { name: "Got it" }).click();
+  await expect(used).toBeHidden();
 });
 
 test("explains the first actual Vibration Zone stun and resumes on Continue", async ({ page }) => {
