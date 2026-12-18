@@ -43,6 +43,9 @@ export const DIRECT_DAMAGE: Record<DefenseTypeKey, Record<DefenseLevel, number>>
     arc_spine: { 1: 12, 2: 15, 3: 18 },
   };
 
+/** Ten-shot burst: preserve nominal direct damage per attack cycle. */
+export const BUBBLE_BURST_DIRECT_DAMAGE: Readonly<Record<DefenseLevel, number>> = { 1: 7.5, 2: 15, 3: 24.5 };
+
 /** Bubble L3 extra splash damage (docs/combat.md §4). */
 export const BUBBLE_SPLASH_L3 = 15;
 
