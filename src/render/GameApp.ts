@@ -41,6 +41,8 @@ import {
   formatTideheartDamageBonus,
 } from "../game/placed-defense-tooltip.js";
 import { hotbarIndexFromKey } from "../game/hotbar-key.js";
+import { COMBAT_STEP_SEC } from "../game/wave-types.js";
+import { PrepDefenseHint } from "./prep-defense-hint.js";
 import type {
   DefenseLevel,
   DefenseSnapshot,
@@ -273,7 +275,6 @@ const SEND_WAVE_SWEEP_SEC = 0.24;
 /** User-selectable simulation speeds (real-time factor after focus scale). */
 const SIM_TIME_SCALES = [0, 0.15, 0.25, 0.5, 1, 2, 5, 10] as const;
 const TUTORIAL_SLOW_SCALE = SIM_TIME_SCALES[1];
-const COMBAT_STEP_SEC = 1 / 30;
 const MAX_COMBAT_FRAME_SEC = 0.1;
 const STONECLAW_WALL_OFFSET = SPAWN_SHAFT_RADIUS - 0.14;
 const STONECLAW_RIM_EXIT = SPAWN_SHAFT_RADIUS + 0.06;
@@ -462,6 +463,7 @@ export class GameApp {
   private readonly hasTerrain: boolean;
   private placementCoverageKey: string | null = null;
   private readonly armoryDefenses: readonly DefenseTypeKey[];
+  private readonly prepDefenseHint?: PrepDefenseHint;
   private readonly armoryCards: readonly DefenseTypeKey[];
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -775,6 +777,7 @@ export class GameApp {
       width: number;
       height: number;
       gameplayEffects?: boolean;
+      bubbleAttackMode?: import("../game/bubble-burst.js").BubbleAttackMode;
     },
   ) {
     this.doc = doc;
@@ -785,7 +788,9 @@ export class GameApp {
     this.vibrationRipples = new VibrationZoneRipples(this.scene, doc);
     this.hasTerrain = Boolean(doc.terrain?.length);
     // Older promo rails are timed to immediate spawns. Gameplay captures use the authored lead-in.
-    this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined);
+    const bubbleAttackMode = captureSize?.bubbleAttackMode ??
+      (new URLSearchParams(window.location.search).get("bubbleMode") === "sweep" ? "sweep" : "spread");
+    this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined, bubbleAttackMode);
     if (this.session.tutorial && !captureSize) {
       this.tutorialUi = new TutorialObjectivesUi(
         this.session.tutorial,
@@ -795,6 +800,8 @@ export class GameApp {
       this.tutorialRangeGroup.visible = false;
       this.scene.add(this.tutorialRangeGroup);
     }
+    const prepHint = document.getElementById("prepDefenseHint");
+    if (prepHint && !captureSize) this.prepDefenseHint = new PrepDefenseHint(prepHint, this.scene, this.session, doc);
     this.armoryDefenses = [...(this.session.availableDefenses ?? ARMORY_DEFENSE_ORDER)]
       .sort((a, b) => buildCostL1(a) - buildCostL1(b));
     // Surface the sixth defense in the standard armory without adding a build option.
@@ -1300,6 +1307,7 @@ export class GameApp {
     this.renderer.setAnimationLoop(null);
     this.defenseCellUi.dispose();
     this.spawnWavePreview?.dispose();
+    this.prepDefenseHint?.dispose();
     this.placementHud?.hide();
     if (!this.captureSize) this.syncDefenseDetailDrawerDom(null);
     this.armoryThumbnails.dispose(disposeObject3DTree);
@@ -2956,7 +2964,7 @@ export class GameApp {
 
     if (!snap || !statsHost || !mechHost || !title || !sub || !iconHost) return;
 
-    const spec = buildPlacedDefenseTooltipSpec(snap);
+    const spec = buildPlacedDefenseTooltipSpec(snap, this.session.bubbleAttackMode);
     const hasTargetPriority = usesTargetPriority(snap.type);
     title.textContent = spec.title;
     const variant = this.defenseObjects.get(snap.id)?.tower.userData.defenseVariant;
@@ -3077,7 +3085,7 @@ export class GameApp {
           hintEl.classList.remove("defense-detail-drawer__upgrade-hint--short");
         }
 
-        const cmp = buildDefenseUpgradeCompare(snap);
+        const cmp = buildDefenseUpgradeCompare(snap, this.session.bubbleAttackMode);
         compareEl.replaceChildren();
         if (cmp) {
           compareEl.hidden = false;
@@ -4203,6 +4211,7 @@ export class GameApp {
     this.supplyCardFx?.update(Math.min(dt, MAX_COMBAT_FRAME_SEC), this.camera);
     this.syncTutorialMarker();
     this.syncSpawnWavePreview();
+    this.prepDefenseHint?.sync(!this.mapBoardIntroActive && !this.waveLaunch);
     this.syncEnemyVitalVisibility();
     this.combatFeedback?.update(this.camera, this.clock.elapsedTime,
       this.placementType !== null || this.defenseDrawerOpen || Boolean(this.supplyCardsUi?.areaCard));
@@ -5191,7 +5200,7 @@ export class GameApp {
         vis.tower.updateMotion(this.clock.elapsedTime, ready, selected);
       } else if (vis.tower instanceof BubbleShotgunTower) {
         const aim = this.session.getBubbleShotgunAim(d.id);
-        if (aim) vis.tower.aimAt(d.position, aim, dt);
+        if (aim) vis.tower.aimAt(d.position, aim, this.session.isBubbleBurstActive(d.id) ? Infinity : dt, this.session.getBubbleShotgunPitch(d.id));
         vis.tower.updateMotion(this.clock.elapsedTime, ready);
       } else if (vis.tower instanceof CurrentCannonTower) {
         const aim = this.session.getCannonAim(d.id);
@@ -5295,8 +5304,19 @@ export class GameApp {
       if (event.preset === "bubble_shotgun_muzzle") this.playBattleSfx("bubble-shotgun-fire");
       const tower = this.defenseObjects.get(event.defenseId)?.tower;
       if (tower instanceof BubbleShotgunTower) {
-        const muzzle = tower.attack(now, event.from, event.to);
-        (shots ??= new Map()).set(event.seed, { ...muzzle, index: 0 });
+        const muzzle = tower.attack(now, event.from, event.to, event.pitchRad);
+        (shots ??= new Map()).set(event.seed, { ...muzzle, spread: event.singleProjectile ? [] : muzzle.spread, index: 0 });
+      }
+    }
+    // Launch events capture the historical nozzle pose; restore the current simulation pose.
+    if (shots && this.session.bubbleAttackMode === "sweep") {
+      for (const d of this.session.map.getDefenses()) {
+        if (!this.session.isBubbleBurstActive(d.id)) continue;
+        const tower = this.defenseObjects.get(d.id)?.tower;
+        const aim = this.session.getBubbleShotgunAim(d.id);
+        if (tower instanceof BubbleShotgunTower && aim) {
+          tower.aimAt(d.position, aim, Infinity, this.session.getBubbleShotgunPitch(d.id));
+        }
       }
     }
     const projs = this.session.getBubbleProjectiles();

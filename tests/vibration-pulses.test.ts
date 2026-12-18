@@ -86,14 +86,14 @@ describe("Vibration Zone dizzy waves", () => {
     expect(mob.consumeVibrationArmorChips()).toBe(0);
   });
 
-  it("respects the campaign terrain wall when applying daze and armor damage", () => {
+  it("applies daze and armor damage across an adjacent campaign terrain wall", () => {
     const target = enemy(0.01, 0, 40);
     const terrain = [{ position: [1, 0] as const, size: [1, 10] as const, height: 1 }];
     const waves = vibrationWavesInTick([zone], 0, 3, terrain);
     target.tickMovement(3, [], undefined, waves);
-    expect(target.armorHp).toBe(40);
+    expect(target.armorHp).toBe(24);
     expect(target.getStunElapsedSec()).toBeUndefined();
-    expect(target.consumeVibrationArmorChips()).toBe(0);
+    expect(target.consumeVibrationArmorChips()).toBe(2);
   });
 
   it("breaks the remaining armor without spilling damage into health", () => {

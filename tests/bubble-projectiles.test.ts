@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BubbleColumnFxEvent } from "../src/game/bubble-column-fx-events.js";
 import {
   spawnBubbleVolley,
+  spawnBubbleShot,
   tickBubbleProjectiles,
   type BubblePopFx,
 } from "../src/game/bubble-projectiles.js";
@@ -18,6 +19,49 @@ function stationaryStoneclaw(id: string, position: GridPos): EnemyController {
 }
 
 describe("bubble projectiles", () => {
+  it.each([[1, 7.5], [2, 15], [3, 24.5]] as const)("balances sequential L%i damage to %d", (level, damage) => {
+    const shot = spawnBubbleShot([0, 0], [1, 0], level, 0, new WeakSet());
+    expect(shot.directDamage).toBe(damage);
+    expect(shot.directDamagePrecision).toBe("exact");
+    expect(shot.splash).toBe(level === 3 ? 15 : 0);
+    if (level < 3) {
+      const target = stationaryStoneclaw("target", [2, 0]);
+      tickBubbleProjectiles([shot], 1, new Map([[target.id, target]]), new EconomyController({ shells: 0 }));
+      expect(target.hp).toBe(40 - (damage - 2));
+    }
+  });
+
+  it("fires up toward a high target using the explicit pitch rather than the unit aim tile", () => {
+    const terrain: TerrainRegion[] = [{ position: [3, 0], size: [1, 1], height: 1 }];
+    const target = stationaryStoneclaw("high", [3, 0]);
+    const shot = spawnBubbleShot([0, 0], [1, 0], 1, 0, new WeakSet(), terrain, Math.atan2(1, 3));
+    expect(shot.flight?.risePerTile).toBeCloseTo(1 / 3);
+    tickBubbleProjectiles([shot], 1, new Map([[target.id, target]]), new EconomyController({ shells: 0 }));
+    expect(target.hp).toBe(34.5);
+  });
+
+  it("does not allow sequential level-three splash to cross a cliff", () => {
+    const terrain: TerrainRegion[] = [{ position: [1, 0], size: [1, 1], height: 1 }];
+    const exposed = stationaryStoneclaw("before-wall", [0.05, 0.7]);
+    const sheltered = stationaryStoneclaw("behind-wall", [1.502, 0]);
+    const shot = spawnBubbleShot([0, 0], [1, 0], 3, 0, new WeakSet(), terrain, 0);
+    const pops: BubblePopFx[] = [];
+    tickBubbleProjectiles([shot], 1, new Map([[exposed.id, exposed], [sheltered.id, sheltered]]),
+      new EconomyController({ shells: 0 }), pops);
+    expect(pops[0]).toMatchObject({ gx: 0.5, height: 0.6, splash: true });
+    expect(exposed.hp).toBeLessThan(40);
+    expect(sheltered.hp).toBe(40);
+  });
+
+  it("stops a sequential shot at a ramp surface", () => {
+    const terrain: TerrainRegion[] = [{ position: [1, 0], size: [1, 1], height: 0, slope: { axis: "x", endHeight: 1 } }];
+    const shot = spawnBubbleShot([0, 0], [1, 0], 1, 0, new WeakSet(), terrain, 0);
+    const pops: BubblePopFx[] = [];
+    tickBubbleProjectiles([shot], 1, new Map(), new EconomyController({ shells: 0 }), pops);
+    expect(pops[0]?.gx).toBeCloseTo(1.1);
+    expect(pops[0]?.height).toBeCloseTo(0.6);
+  });
+
   it("spawns 3 / 5 / 7 bubbles per docs tier spread", () => {
     expect(spawnBubbleVolley([0, 0], [1, 0], 1).length).toBe(3);
     expect(spawnBubbleVolley([0, 0], [1, 0], 2).length).toBe(5);

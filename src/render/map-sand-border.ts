@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { MapDocument } from "../game/map-types.js";
 import { gridCellKey } from "../game/path-cells.js";
-import { SPAWN_SHAFT_RADIUS } from "./spawn-shaft.js";
 import { MAP_BOARD_BORDER_WIDTH, MAP_SAND_BORDER, MAP_STONE_BORDER_WIDTH, campaignAtmosphereFor } from "./constants.js";
 
 const VERTEX_SHADER = `
@@ -118,18 +117,20 @@ export function createMapSandFoundation(doc: MapDocument, y: number, material: T
   const [width, depth] = doc.gridSize;
   const halfWidth = width / 2;
   const halfDepth = depth / 2;
-  const shape = new THREE.Shape(rectangle(halfWidth, halfDepth));
-  const holes = new Set<string>();
-  for (const { position: [gx, gz] } of doc.spawnPoints) {
-    const key = gridCellKey(gx, gz);
-    if (holes.has(key)) continue;
-    holes.add(key);
-    const x = gx - halfWidth + 0.5;
-    const z = gz - halfDepth + 0.5;
-    shape.holes.push(new THREE.Path().absarc(x, -z, SPAWN_SHAFT_RADIUS, 0, Math.PI * 2, true));
+  const holes = new Set(doc.spawnPoints.map(({ position: [gx, gz] }) => gridCellKey(gx, gz)));
+  const vertices: number[] = [];
+  for (let gx = 0; gx < width; gx++) {
+    for (let gz = 0; gz < depth; gz++) {
+      if (holes.has(gridCellKey(gx, gz))) continue;
+      const x0 = gx - halfWidth, x1 = x0 + 1;
+      const y1 = halfDepth - gz, y0 = y1 - 1;
+      vertices.push(x0, y0, 0, x1, y0, 0, x1, y1, 0,
+        x0, y0, 0, x1, y1, 0, x0, y1, 0);
+    }
   }
-
-  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), material);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.name = "map_sand_foundation";
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = y;

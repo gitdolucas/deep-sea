@@ -1,0 +1,1658 @@
+diff --git a/bubble-burst-lab.html b/bubble-burst-lab.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..e549060573cfc2c2488d142416b23ca71a9e5de2
+--- /dev/null
++++ b/bubble-burst-lab.html
+@@ -0,0 +1,29 @@
++<!doctype html>
++<html lang="pt-BR">
++<head>
++  <meta charset="UTF-8">
++  <meta name="viewport" content="width=device-width,initial-scale=1">
++  <title>Deep Abyss — Bubble Burst Lab</title>
++  <style>
++    * { box-sizing: border-box; }
++    body { margin: 0; background: #071321; color: #d8efff; font: 14px system-ui, sans-serif; }
++    #frame { display: block; max-width: 100vw; height: auto; margin: auto; }
++    #source { position: fixed; left: -10000px; top: 0; }
++    nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 14px; }
++    a, button { color: #d8efff; background: #112a3d; border: 1px solid #315069; border-radius: 5px; padding: 8px 12px; text-decoration: none; font: inherit; cursor: pointer; }
++    [hidden] { display: none; }
++  </style>
++</head>
++<body>
++  <canvas id="frame"></canvas>
++  <div id="source"></div>
++  <nav id="controls">
++    <a href="?scenario=axial&mode=spread">Fila • atual</a>
++    <a href="?scenario=axial&mode=sweep">Fila • rajada</a>
++    <a href="?scenario=transverse&mode=spread">Transversal • atual</a>
++    <a href="?scenario=transverse&mode=sweep">Transversal • rajada</a>
++    <button id="replay">Repetir</button>
++  </nav>
++  <script type="module" src="/src/render/bubble-burst-lab.ts"></script>
++</body>
++</html>
+diff --git a/data/experiments/bubble-burst-axial.json b/data/experiments/bubble-burst-axial.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..d02a43ced9da366d842b9fc7b1a878b9ae0593e6
+--- /dev/null
++++ b/data/experiments/bubble-burst-axial.json
+@@ -0,0 +1,87 @@
++{
++  "id": "bubble-burst-axial",
++  "name": "Bubble Burst — axial",
++  "difficulty": "normal",
++  "gridSize": [
++    16,
++    10
++  ],
++  "castle": {
++    "position": [
++      14,
++      8
++    ],
++    "hp": 100,
++    "size": [
++      1,
++      1
++    ]
++  },
++  "spawnPoints": [
++    {
++      "id": "entrance",
++      "position": [
++        1,
++        4
++      ],
++      "pathIds": [
++        "lane"
++      ]
++    }
++  ],
++  "paths": [
++    {
++      "id": "lane",
++      "waypoints": [
++        [
++          1,
++          4
++        ],
++        [
++          12,
++          4
++        ],
++        [
++          12,
++          8
++        ],
++        [
++          14,
++          8
++        ]
++      ]
++    }
++  ],
++  "defenses": [
++    {
++      "id": "bubble",
++      "type": "bubble_shotgun",
++      "position": [
++        13,
++        4
++      ],
++      "level": 2,
++      "targetMode": "first"
++    }
++  ],
++  "waves": [
++    {
++      "wave": 1,
++      "prepTime": 0,
++      "isBoss": false,
++      "groups": [
++        {
++          "enemyType": "stoneclaw",
++          "count": 9,
++          "spawnId": "entrance",
++          "pathId": "lane",
++          "interval": 0.8,
++          "delay": 0,
++          "hpMultiplier": 2.8,
++          "speedMultiplier": 1
++        }
++      ]
++    }
++  ],
++  "decorations": []
++}
+diff --git a/data/experiments/bubble-burst-transverse.json b/data/experiments/bubble-burst-transverse.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..6a8bb96c99a18b796663176a6a2278492adb1e52
+--- /dev/null
++++ b/data/experiments/bubble-burst-transverse.json
+@@ -0,0 +1,87 @@
++{
++  "id": "bubble-burst-transverse",
++  "name": "Bubble Burst — transverse",
++  "difficulty": "normal",
++  "gridSize": [
++    16,
++    10
++  ],
++  "castle": {
++    "position": [
++      14,
++      8
++    ],
++    "hp": 100,
++    "size": [
++      1,
++      1
++    ]
++  },
++  "spawnPoints": [
++    {
++      "id": "entrance",
++      "position": [
++        1,
++        4
++      ],
++      "pathIds": [
++        "lane"
++      ]
++    }
++  ],
++  "paths": [
++    {
++      "id": "lane",
++      "waypoints": [
++        [
++          1,
++          4
++        ],
++        [
++          12,
++          4
++        ],
++        [
++          12,
++          8
++        ],
++        [
++          14,
++          8
++        ]
++      ]
++    }
++  ],
++  "defenses": [
++    {
++      "id": "bubble",
++      "type": "bubble_shotgun",
++      "position": [
++        9,
++        6
++      ],
++      "level": 2,
++      "targetMode": "first"
++    }
++  ],
++  "waves": [
++    {
++      "wave": 1,
++      "prepTime": 0,
++      "isBoss": false,
++      "groups": [
++        {
++          "enemyType": "stoneclaw",
++          "count": 9,
++          "spawnId": "entrance",
++          "pathId": "lane",
++          "interval": 0.8,
++          "delay": 0,
++          "hpMultiplier": 2.8,
++          "speedMultiplier": 1
++        }
++      ]
++    }
++  ],
++  "decorations": []
++}
+diff --git a/docs/experiments/bubble-burst.md b/docs/experiments/bubble-burst.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..c7e15cf830504ab53e9d423c7278a1ecf86f8d5a
+--- /dev/null
++++ b/docs/experiments/bubble-burst.md
+@@ -0,0 +1,41 @@
++# Experimental Bubble Shotgun — sequential burst
++
++The default Bubble Shotgun remains the existing simultaneous 3/5/7-pellet spread.
++To opt into the sequential version, open `/play/?bubbleMode=sweep`. Open the
++comparison lab at `/bubble-burst-lab.html?scenario=axial&mode=sweep` (or
++`scenario=transverse`, `mode=spread`).
++
++## Mechanics
++
++- Ten straight shots at 90 ms intervals (0.81 seconds from first to last).
++- Normal target priority for the first shot; then lock that enemy's route and
++  track the nearest eligible enemy behind the current target in path order.
++- Yaw and elevation change together at up to 2.4 rad/s. Shots follow the actual
++  turret heading while turning; if no eligible target remains, retain the
++  last heading and finish the burst.
++- Target selection uses the same range and terrain visibility as the default
++  defense. Each shot shares the existing 3D projectile/terrain collision,
++  including ramp and cliff impacts, protected splash, and Razoreel guarding.
++- Relocation, upgrade, downgrade, or sale cancels the unfinished burst.
++- Aiming and muzzle effects use the simulation's direction and elevation.
++
++## Balance
++
++| Level | Spread count × direct damage | Burst count × direct damage | Cooldown (s) | Nominal direct DPS (both) |
++| --- | --- | --- | --- | --- |
++| 1 | 3 × 25 | 10 × 7.5 | 1.875 | 40.0 |
++| 2 | 5 × 30 | 10 × 15 | 1.375 | 109.1 |
++| 3 | 7 × 35 | 10 × 24.5 | 0.9375 | 261.3 |
++
++DPS assumes all projectiles hit and excludes armor and splash. The burst
++preserves fractional direct damage; L3 splash stays at 15 per projectile.
++Effective DPS depends on armor, positioning, cover, and hit distribution.
++
++## Verification and captures
++
++- `npm test` — includes direct projectile, route locking, axial/transverse,
++  elevation, cover, ramp, splash and relocation tests.
++- `npm run build` — includes the game and standalone comparison lab.
++- `npm run capture:bubble-burst` — deterministic tactical comparison GIFs.
++- `npm run capture:bubble-burst:3d` — captures the 3D lab using Playwright,
++  browser and FFmpeg; outputs go to `output/bubble-burst/`.
+diff --git a/package.json b/package.json
+index cb65ae80627db0e0970a07032c4ddfa0549da81a..7ca1efbcd98ecbe24c4829e3d7f9bd65aba7c356 100644
+--- a/package.json
++++ b/package.json
+@@ -10,7 +10,9 @@
+     "test": "vitest run",
+     "test:watch": "vitest",
+     "test:e2e": "playwright test",
+-    "validate-map": "node scripts/validate-map.mjs"
++    "validate-map": "node scripts/validate-map.mjs",
++    "capture:bubble-burst": "node --import tsx scripts/capture-bubble-burst-diagram.mts",
++    "capture:bubble-burst:3d": "node scripts/capture-bubble-burst.mjs"
+   },
+   "devDependencies": {
+     "@playwright/test": "^1.59.1",
+diff --git a/scripts/capture-bubble-burst-diagram.mts b/scripts/capture-bubble-burst-diagram.mts
+new file mode 100644
+index 0000000000000000000000000000000000000000..047057e0cead7a8c47518983f0dad5e31f01cf14
+--- /dev/null
++++ b/scripts/capture-bubble-burst-diagram.mts
+@@ -0,0 +1,257 @@
++/**
++ * Deterministic, dependency-free tactical GIF capture from actual GameSession state.
++ * Run: npm run capture:bubble-burst
++ * For the game's 3D art, use scripts/capture-bubble-burst.mjs instead.
++ */
++import { mkdirSync, writeFileSync } from "node:fs";
++import { join } from "node:path";
++import { GameSession } from "../src/game/game-session.js";
++import { attackRangeTiles } from "../src/game/combat-balance.js";
++import type { BubbleAttackMode } from "../src/game/bubble-burst.js";
++import type { BubbleProjectileState } from "../src/game/bubble-projectiles.js";
++import type { EnemyController } from "../src/game/enemy-controller.js";
++import type { MapDocument } from "../src/game/map-types.js";
++import type { GridPos } from "../src/game/types.js";
++import axial from "../data/experiments/bubble-burst-axial.json" with { type: "json" };
++import transverse from "../data/experiments/bubble-burst-transverse.json" with { type: "json" };
++
++const W = 1040, H = 444, FPS = 25, STEP = 1 / 100;
++const COLORS = [
++  "#06111e", "#0c1c2b", "#101f31", "#152b3b", "#1e3443", "#2f4b59",
++  "#526e7d", "#8fa8ba", "#d6ebf5", "#f0f9ff", "#19534d", "#21625a",
++  "#2b7e70", "#57998a", "#39746b", "#e3a76c", "#9a553d", "#5d302e",
++  "#f4cd91", "#3b5964", "#6b471d", "#ffc178", "#ffe9bc", "#15595c",
++  "#248c8a", "#53ddd1", "#a4fff3", "#efffff", "#4a97ab", "#2b5367",
++  "#f48e75", "#2e839c", "#626c91", "#c6a8f2", "#35485c", "#2f6771",
++] as const;
++
++const FONT: Record<string, string> = {
++  A:"01110/10001/10001/11111/10001/10001/10001", B:"11110/10001/10001/11110/10001/10001/11110",
++  C:"01111/10000/10000/10000/10000/10000/01111", D:"11110/10001/10001/10001/10001/10001/11110",
++  E:"11111/10000/10000/11110/10000/10000/11111", F:"11111/10000/10000/11110/10000/10000/10000",
++  G:"01111/10000/10000/10111/10001/10001/01111", H:"10001/10001/10001/11111/10001/10001/10001",
++  I:"11111/00100/00100/00100/00100/00100/11111", J:"00111/00010/00010/00010/10010/10010/01100",
++  K:"10001/10010/10100/11000/10100/10010/10001", L:"10000/10000/10000/10000/10000/10000/11111",
++  M:"10001/11011/10101/10101/10001/10001/10001", N:"10001/11001/10101/10011/10001/10001/10001",
++  O:"01110/10001/10001/10001/10001/10001/01110", P:"11110/10001/10001/11110/10000/10000/10000",
++  Q:"01110/10001/10001/10001/10101/10010/01101", R:"11110/10001/10001/11110/10100/10010/10001",
++  S:"01111/10000/10000/01110/00001/00001/11110", T:"11111/00100/00100/00100/00100/00100/00100",
++  U:"10001/10001/10001/10001/10001/10001/01110", V:"10001/10001/10001/10001/10001/01010/00100",
++  W:"10001/10001/10001/10101/10101/11011/10001", X:"10001/10001/01010/00100/01010/10001/10001",
++  Y:"10001/10001/01010/00100/00100/00100/00100", Z:"11111/00001/00010/00100/01000/10000/11111",
++  "0":"01110/10001/10011/10101/11001/10001/01110", "1":"00100/01100/00100/00100/00100/00100/01110",
++  "2":"01110/10001/00001/00010/00100/01000/11111", "3":"11110/00001/00001/01110/00001/00001/11110",
++  "4":"00010/00110/01010/10010/11111/00010/00010", "5":"11111/10000/10000/11110/00001/00001/11110",
++  "6":"01110/10000/10000/11110/10001/10001/01110", "7":"11111/00001/00010/00100/01000/01000/01000",
++  "8":"01110/10001/10001/01110/10001/10001/01110", "9":"01110/10001/10001/01111/00001/00001/01110",
++  "-":"00000/00000/00000/11111/00000/00000/00000", "/":"00001/00010/00010/00100/01000/01000/10000",
++  ":":"00000/00100/00100/00000/00100/00100/00000", ".":"00000/00000/00000/00000/00000/00100/00100",
++};
++
++class Raster {
++  readonly p = new Uint8Array(W * H);
++  private clip = [0, 0, W, H];
++  setClip(x = 0, y = 0, w = W, h = H) { this.clip = [x, y, x+w, y+h]; }
++  rect(x: number, y: number, w: number, h: number, color: number) {
++    const x0 = Math.max(this.clip[0]!, Math.round(x)), x1 = Math.min(this.clip[2]!, Math.round(x+w));
++    const y0 = Math.max(this.clip[1]!, Math.round(y)), y1 = Math.min(this.clip[3]!, Math.round(y+h));
++    if (x1 <= x0 || y1 <= y0) return;
++    for(let j=y0;j<y1;j++) this.p.fill(color,j*W+x0,j*W+x1);
++  }
++  dot(x: number, y: number, r: number, c: number) {
++    for (let j=Math.ceil(y-r);j<=Math.floor(y+r);j++) {
++      const dx = Math.sqrt(Math.max(0,r*r-(j-y)**2));
++      this.rect(Math.ceil(x-dx),j,Math.floor(x+dx)-Math.ceil(x-dx)+1,1,c);
++    }
++  }
++  ring(x: number, y: number, r: number, c: number, width = 1, dashed = false) {
++    const n = Math.max(12,Math.ceil(r * 5));
++    for(let i=0;i<n;i++) {
++      if(dashed && Math.floor(i / 12)%2===1) continue;
++      const a=i/n*2*Math.PI;
++      this.dot(x+Math.cos(a)*r,y+Math.sin(a)*r,width/2,c);
++    }
++  }
++  line(x: number, y: number, xx: number, yy: number, color: number, width=1, dash=false) {
++    const n = Math.max(1, Math.ceil(Math.hypot(xx-x,yy-y)*1.4));
++    for(let i=0;i<=n;i++) {
++      if(dash && Math.floor(i/8)%2===1) continue;
++      this.dot(x+(xx-x)*i/n,y+(yy-y)*i/n,width/2,color);
++    }
++  }
++  text(s: string, x: number, y: number, c: number, scale=2) {
++    for(const ch of s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase()) {
++      FONT[ch]?.split("/").forEach((row,j)=>[...row].forEach((bit,i)=> {
++        if(bit==="1") this.rect(x+i*scale,y+j*scale,scale,scale,c);
++      }));
++      x+=scale*6;
++    }
++  }
++}
++
++/** Fixed-width GIF LZW with periodic dictionary clears (avoids code-width edge cases). */
++function lzw(pixels: Uint8Array): Buffer {
++  const bytes: number[] = [];
++  const dict = new Map<number,number>();
++  let bits=0, acc=0, next=258;
++  const emit=(code:number)=>{
++    acc |= code << bits; bits+=9;
++    while(bits>=8) {bytes.push(acc&255);acc>>>=8;bits-=8;}
++  };
++  emit(256);
++  let prefix=pixels[0]!;
++  for(let i=1;i<pixels.length;i++){
++    const value=pixels[i]!, key=prefix*256+value;
++    const code=dict.get(key);
++    if(code!==undefined){prefix=code;continue;}
++    emit(prefix);
++    if(next<510) dict.set(key,next++);
++    else {emit(256);dict.clear();next=258;}
++    prefix=value;
++  }
++  emit(prefix);emit(257);
++  if(bits)bytes.push(acc&255);
++  return Buffer.from(bytes);
++}
++function gif(frames: Uint8Array[]): Buffer {
++  const header=Buffer.alloc(13);
++  header.write("GIF89a");header.writeUInt16LE(W,6);header.writeUInt16LE(H,8);header[10]=0xf7;
++  const palette=Buffer.alloc(768);
++  COLORS.forEach((hex,i)=>Buffer.from(hex.slice(1),"hex").copy(palette,i*3));
++  const parts=[header,palette,Buffer.from([0x21,0xff,0x0b]),Buffer.from("NETSCAPE2.0"),Buffer.from([3,1,0,0,0])];
++  for(const frame of frames){
++    const ctrl=Buffer.from([0x21,0xf9,4,4,100/FPS,0,0,0]);
++    const block=Buffer.alloc(11);block[0]=0x2c;block.writeUInt16LE(W,5);block.writeUInt16LE(H,7);block[10]=8;
++    parts.push(ctrl,block);
++    const data=lzw(frame);
++    for(let i=0;i<data.length;i+=255){const sub=data.subarray(i,i+255);parts.push(Buffer.from([sub.length]),sub);}
++    parts.push(Buffer.from([0]));
++  }
++  parts.push(Buffer.from([0x3b]));
++  return Buffer.concat(parts);
++}
++
++class Trial {
++  readonly session: GameSession;
++  readonly seen = new WeakSet<BubbleProjectileState>();
++  readonly enemies = new Set<EnemyController>();
++  readonly rays: {origin:GridPos;dx:number;dz:number;range:number;at:number}[]=[];
++  readonly pops: {x:number;z:number;at:number}[]=[];
++  t=0;
++  lastAim?: GridPos;
++  constructor(readonly doc:MapDocument,readonly mode:BubbleAttackMode){
++    this.session=new GameSession(doc,undefined,{},mode);
++    this.session.delayDefenseFire("bubble",6.25);
++  }
++  step(){
++    this.session.tick(STEP);this.t+=STEP;
++    for(const e of this.session.getEnemies().values()) this.enemies.add(e);
++    for(const p of this.session.getBubbleProjectiles()){
++      if(this.seen.has(p))continue;
++      this.seen.add(p);
++      this.rays.push({origin:p.origin,dx:p.vgx,dz:p.vgz,range:p.maxTravel,at:this.t});
++    }
++    for(const p of this.session.consumeBubblePopFx())this.pops.push({x:p.gx,z:p.gz,at:this.t});
++    this.session.consumeBubbleColumnFxEvents();
++    this.session.consumeKillShellPops();
++    this.lastAim=this.session.getBubbleShotgunAim("bubble")??this.lastAim;
++    if(this.session.getMatchStats().bubblesFired>0)this.session.delayDefenseFire("bubble",99);
++  }
++  get impacted(){return [...this.enemies].filter(e=>e.hp<e.maxHp).length;}
++}
++
++function panel(r:Raster,trial:Trial,left:number){
++  const tower=trial.doc.defenses[0]!, [tx,tz]=tower.position;
++  const accent=trial.mode==="spread"?21:25, light=trial.mode==="spread"?22:26, faint=trial.mode==="spread"?20:23;
++  const x0=left+12,y0=68,pw=496,ph=342;
++  r.rect(left+1,54,518,366,2); r.rect(left+1,54,518,3,accent);
++  r.text(trial.mode==="spread"?"ATUAL / LEQUE":"NOVA / RAJADA",x0,68,light,2);
++  const shots=trial.session.getMatchStats().bubblesFired;
++  r.text(String(shots).padStart(2,"0")+"/"+(trial.mode==="spread"?"05":"10"),left+425,68,light,2);
++  const sx=(x:number)=>left+24+(x-4.5)*43;
++  const sy=(z:number)=>110+(z-2)*43;
++  r.setClip(left+12,94,496,260);
++  r.rect(left+12,94,496,260,1);
++  // Grid and attack range. The two views share exactly the same scale.
++  for(let x=4;x<=16;x++)r.line(sx(x),94,sx(x),354,3);
++  for(let z=1;z<=8;z++)r.line(left+12,sy(z),left+508,sy(z),3);
++  const path=trial.doc.paths[0]!.waypoints;
++  for(let i=1;i<path.length;i++){
++    const a=path[i-1]!,b=path[i]!;
++    r.line(sx(a[0]),sy(a[1]),sx(b[0]),sy(b[1]),10,35);
++    r.line(sx(a[0]),sy(a[1]),sx(b[0]),sy(b[1]),11,27);
++    r.line(sx(a[0]),sy(a[1]),sx(b[0]),sy(b[1]),12,1,true);
++  }
++  for(let gx=5;gx<=11;gx+=1.2){
++    const x=sx(gx),y=sy(4);
++    r.line(x-4,y-5,x+3,y,13,1.6);r.line(x-4,y+5,x+3,y,13,1.6);
++  }
++  r.ring(sx(tx),sy(tz),attackRangeTiles("bubble_shotgun",tower.level)*43,29,1.3,true);
++  for(const ray of trial.rays){
++    const age=trial.t-ray.at;if(age>1.1)continue;
++    const [x,z]=ray.origin;
++    r.line(sx(x),sy(z),sx(x+ray.dx*ray.range),sy(z+ray.dz*ray.range),age<.22?accent:faint,age<.12?2:1,true);
++  }
++  for(const e of trial.session.getEnemies().values()){
++    const [gx,gz]=e.getGridPosition(), x=sx(gx),y=sy(gz);
++    const heading=e.getPathTangentGrid(), dx=heading.dx,dz=heading.dz;
++    const px=-dz,py=dx;
++    r.dot(x+1,y+2,13,0);
++    // Six crab legs, then armored body and pincers.
++    for(const side of [-1,1])for(const offset of [-6,0,6]){
++      const a=x+dx*offset+px*side*6,b=y+dz*offset+py*side*6;
++      r.line(a,b,a-dx*3+px*side*8,b-dz*3+py*side*8,16,3);
++    }
++    r.dot(x,y,11,17);r.dot(x,y,9,16);r.dot(x-dx*2,y-dz*2,6,15);
++    for(const side of [-1,1]){
++      r.dot(x+dx*9+px*side*8,y+dz*9+py*side*8,4,18);
++      r.dot(x+dx*6+px*side*3,y+dz*6+py*side*3,1.5,9);
++    }
++    r.rect(x-13,y-21,26,4,0);r.rect(x-13,y-21,26*e.hp/e.maxHp,3,e.hp<e.maxHp?30:13);
++  }
++  for(const p of trial.session.getBubbleProjectiles()){
++    const x=sx(p.gx),y=sy(p.gz);
++    r.line(x,y,x-p.vgx*12,y-p.vgz*12,24,2);
++    r.dot(x,y,5.5,23);r.ring(x,y,5.5,25,2);r.dot(x-1.5,y-1.5,2,27);
++  }
++  for(const p of trial.pops){
++    const age=trial.t-p.at;if(age>.26)continue;
++    r.ring(sx(p.x),sy(p.z),7+age*47,age<.12?27:24,2);
++  }
++  const bx=sx(tx),by=sy(tz);
++  r.dot(bx+1,by+3,22,0);r.dot(bx,by,21,5);r.ring(bx,by,21,6,2);r.dot(bx,by,15,2);
++  const aim=trial.lastAim??[tx-1,tz] as GridPos;
++  const a=Math.atan2(aim[1]-tz,aim[0]-tx),dx=Math.cos(a),dy=Math.sin(a);
++  const hot=trial.rays.some(ray=>trial.t-ray.at<.09);
++  r.line(bx,by,bx+dx*29,by+dy*29,0,14);
++  r.line(bx,by,bx+dx*29,by+dy*29,hot?accent:31,10);
++  r.line(bx+dx*17,by+dy*17,bx+dx*29,by+dy*29,hot?light:28,6);
++  r.dot(bx,by,10,5);r.ring(bx,by,9,accent,2);r.dot(bx,by,4,light);
++  if(hot){r.ring(bx+dx*31,by+dy*31,7,light,2);}
++  r.setClip();
++  r.rect(x0,366,pw,1,5);
++  r.text("ALVOS ATINGIDOS: "+trial.impacted,x0,380,8,2);
++  // Ten or five launch indicators, filled only when actually emitted.
++  const total=trial.mode==="spread"?5:10;
++  for(let i=0;i<total;i++)r.rect(left+346+i*15,380,10,12,i<shots?accent:4);
++}
++const dir="output/bubble-burst";mkdirSync(dir,{recursive:true});
++for(const [name,map] of [["fila-indiana",axial],["transversal",transverse]] as const){
++  const doc=map as unknown as MapDocument;
++  const trials=[new Trial(doc,"spread"),new Trial(doc,"sweep")];
++  for(let i=0;i<585;i++)for(const t of trials)t.step();
++  const frames:Uint8Array[]=[];
++  for(let frame=0;frame<66;frame++){
++    for(let j=0;j<4;j++)for(const t of trials)t.step();
++    const r=new Raster();
++    r.text(name==="fila-indiana"?"FILA INDIANA / CANHAO ALINHADO":"TRANSVERSAL / CANHAO LATERAL",14,12,9,3);
++    r.text("L2",980,15,7,2);
++    panel(r,trials[0]!,0);panel(r,trials[1]!,520);
++    r.text("TRACEJADO: DIRECAO DO DISPARO",14,427,7,1);
++    r.text("SIMULACAO REAL / 1 CICLO DE ATAQUE",790,427,7,1);
++    frames.push(r.p);
++  }
++  const file=join(dir,name+".gif");
++  writeFileSync(file,gif(frames));
++  console.log(file, trials.map(t=>({mode:t.mode,shots:t.session.getMatchStats().bubblesFired,hit:t.impacted})));
++}
+diff --git a/scripts/capture-bubble-burst.mjs b/scripts/capture-bubble-burst.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..370c424950dea2f05c1a45628f5fa88e0346c594
+--- /dev/null
++++ b/scripts/capture-bubble-burst.mjs
+@@ -0,0 +1,62 @@
++import { chromium } from "@playwright/test";
++import { createServer } from "vite";
++import { existsSync } from "node:fs";
++import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join, resolve } from "node:path";
++import { execFileSync } from "node:child_process";
++
++const out = resolve("output/bubble-burst");
++const scratch = await mkdtemp(join(tmpdir(), "deep-sea-burst-"));
++const ffmpeg = process.env.FFMPEG_BIN ?? "ffmpeg";
++let server, browser;
++try {
++  await mkdir(out, { recursive: true });
++  server = await createServer({ server: { host: "127.0.0.1", port: 4319, strictPort: false } });
++  await server.listen();
++  browser = await chromium.launch({
++    channel: existsSync(chromium.executablePath()) ? undefined : "chrome",
++    args: ["--enable-unsafe-swiftshader"],
++  });
++  for (const scenario of ["axial", "transverse"]) {
++    const inputs = [];
++    let fps;
++    for (const mode of ["spread", "sweep"]) {
++      const dir = join(scratch, scenario + "-" + mode);
++      await mkdir(dir);
++      const page = await browser.newPage({ viewport: { width: 640, height: 528 }, deviceScaleFactor: 1 });
++      const errors = [];
++      page.on("pageerror", e => errors.push(e.message));
++      await page.addInitScript(() => {
++        let seed = 345;
++        Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
++      });
++      const url = new URL(`bubble-burst-lab.html?scenario=${scenario}&mode=${mode}&capture=1`, server.resolvedUrls.local[0]);
++      await page.goto(url.href);
++      await page.waitForFunction(() => Boolean(window.bubbleBurstLab), null, { timeout: 90000 });
++      const info = await page.evaluate(() => ({ fps: window.bubbleBurstLab.fps, frames: window.bubbleBurstLab.totalFrames }));
++      fps = info.fps;
++      for (let i = 0; i < info.frames; i++) {
++        const data = await page.evaluate(i => window.bubbleBurstLab.frame(i), i);
++        await writeFile(join(dir, `frame-${String(i).padStart(3,"0")}.png`), Buffer.from(data, "base64"));
++        if (i === 19) await writeFile(join(out, scenario + "-" + mode + "-preview.png"), Buffer.from(data, "base64"));
++      }
++      if (errors.length) throw new Error(errors.join("\n"));
++      await page.close();
++      inputs.push(join(dir, "frame-%03d.png"));
++      console.log("Captured", scenario, mode);
++    }
++    const file = join(out, scenario === "axial" ? "fila-indiana-3d.gif" : "transversal-3d.gif");
++    execFileSync(ffmpeg, [
++      "-y", "-v", "error", "-framerate", String(fps), "-i", inputs[0],
++      "-framerate", String(fps), "-i", inputs[1],
++      "-filter_complex_threads", "1", "-filter_complex", "[0:v][1:v]hstack=inputs=2,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3",
++      "-loop", "0", file,
++    ], { stdio: "inherit" });
++    console.log("Saved", file);
++  }
++} finally {
++  await browser?.close();
++  await server?.close();
++  await rm(scratch, { recursive: true, force: true });
++}
+diff --git a/src/game/bubble-burst.ts b/src/game/bubble-burst.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..fcd46171603e9bc83be4af9dfc103c62c0868232
+--- /dev/null
++++ b/src/game/bubble-burst.ts
+@@ -0,0 +1,117 @@
++import type { EnemyController } from "./enemy-controller.js";
++import { defenseCoverageAt, sightHeightAt } from "./defense-coverage.js";
++import type { TerrainRegion } from "./map-types.js";
++import type { GridPos } from "./types.js";
++
++/** Experimental alternative to the default simultaneous spread volley. */
++export type BubbleAttackMode = "spread" | "sweep";
++export type BubbleBurstShot = { aim: GridPos; pitchRad: number };
++
++export const BUBBLE_BURST = {
++  count: 10,
++  intervalSec: 0.09,
++  turnRateRadPerSec: 2.4,
++  alignmentToleranceRad: 0.025,
++} as const;
++
++const EPSILON = 1e-8;
++
++export function bubbleTargetPitch(origin: GridPos, target: GridPos, terrain?: readonly TerrainRegion[]): number {
++  if (!terrain?.length) return 0;
++  const horizontal = Math.hypot(target[0] - origin[0], target[1] - origin[1]);
++  return Math.atan2(sightHeightAt(terrain, target) - sightHeightAt(terrain, origin), Math.max(EPSILON, horizontal));
++}
++
++function heading(origin: GridPos, target: GridPos): number {
++  return Math.atan2(target[1] - origin[1], target[0] - origin[0]);
++}
++
++function angleDifference(from: number, to: number): number {
++  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
++}
++
++/**
++ * One uninterrupted burst. The first shot uses the normal target priority.
++ * Subsequent shots sweep backwards in path order, never switching routes or
++ * jumping ahead to a different enemy. Shots use the actual yaw and pitch,
++ * including while turning. Obstacles and terrain flight use the main combat system.
++ */
++export class BubbleBurst {
++  readonly pathId: string;
++  readonly guardedRazoreels = new WeakSet<EnemyController>();
++  private target: EnemyController;
++  private angle: number;
++  private pitch: number;
++  private untilShot = BUBBLE_BURST.intervalSec;
++  private fired = 1;
++
++  constructor(
++    private readonly origin: GridPos,
++    private readonly range: number,
++    initial: EnemyController,
++    enemies: readonly EnemyController[],
++    private readonly terrain?: readonly TerrainRegion[],
++  ) {
++    this.pathId = initial.pathId;
++    this.target = initial;
++    this.angle = heading(origin, initial.getGridPosition());
++    this.pitch = bubbleTargetPitch(origin, initial.getGridPosition(), terrain);
++    this.advanceTarget(enemies);
++  }
++
++  get aim(): GridPos {
++    return [this.origin[0] + Math.cos(this.angle), this.origin[1] + Math.sin(this.angle)];
++  }
++
++  get pitchRad(): number { return this.pitch; }
++
++  get shot(): BubbleBurstShot { return { aim: this.aim, pitchRad: this.pitch }; }
++
++  get finished(): boolean { return this.fired >= BUBBLE_BURST.count; }
++
++  private canAimAt(enemy: EnemyController): boolean {
++    return enemy.isAlive() && enemy.pathId === this.pathId &&
++      defenseCoverageAt("bubble_shotgun", this.origin, enemy.getGridPosition(), this.range, this.terrain) === "covered";
++  }
++
++  /** Pick the nearest visible enemy behind the current one in route progress. */
++  private advanceTarget(enemies: readonly EnemyController[]): void {
++    const progress = this.target.getPathProgress();
++    let next: EnemyController | undefined;
++    for (const e of enemies) {
++      if (e === this.target || !this.canAimAt(e) || e.getPathProgress() >= progress) continue;
++      if (!next || e.getPathProgress() > next.getPathProgress() ||
++        (e.getPathProgress() === next.getPathProgress() && e.id < next.id)) next = e;
++    }
++    if (next) this.target = next;
++  }
++
++  /** Even if the locked path empties, finish the burst on the last heading. */
++  tick(dt: number, enemies: readonly EnemyController[]): BubbleBurstShot[] {
++    const shots: BubbleBurstShot[] = [];
++    while (!this.finished && dt > EPSILON) {
++      if (!enemies.includes(this.target) || !this.canAimAt(this.target)) this.advanceTarget(enemies);
++      const step = Math.min(dt, this.untilShot);
++      const valid = enemies.includes(this.target) && this.canAimAt(this.target);
++      let difference = 0;
++      if (valid) {
++        const pos = this.target.getGridPosition();
++        const yawDelta = angleDifference(this.angle, heading(this.origin, pos));
++        const pitchDelta = bubbleTargetPitch(this.origin, pos, this.terrain) - this.pitch;
++        const distance = Math.hypot(yawDelta, pitchDelta);
++        const fraction = distance > EPSILON ? Math.min(1, BUBBLE_BURST.turnRateRadPerSec * step / distance) : 1;
++        this.angle += yawDelta * fraction;
++        this.pitch += pitchDelta * fraction;
++        difference = distance * (1 - fraction);
++      }
++      dt -= step;
++      this.untilShot -= step;
++      if (this.untilShot > EPSILON) break;
++      shots.push(this.shot);
++      this.fired++;
++      this.untilShot = BUBBLE_BURST.intervalSec;
++      if (valid && difference <= BUBBLE_BURST.alignmentToleranceRad) this.advanceTarget(enemies);
++    }
++    return shots;
++  }
++}
+diff --git a/src/game/bubble-column-fx-events.ts b/src/game/bubble-column-fx-events.ts
+index 1683fe1050798eea2073a8488e8ac10de6cd6b85..589407b4bfc58d1e66f12a7e828a3651bad3db53 100644
+--- a/src/game/bubble-column-fx-events.ts
++++ b/src/game/bubble-column-fx-events.ts
+@@ -23,6 +23,9 @@ export interface BubbleColumnFxEvent {
+   axis: BubbleColumnFxAxisMode;
+   /** L3 splash styling on impact presets. */
+   splash: boolean;
++  /** Sequential shots emit at the central nozzle and carry their simulated pitch. */
++  singleProjectile?: boolean;
++  pitchRad?: number;
+   durationScale?: number;
+   intensity?: number;
+ }
+diff --git a/src/game/bubble-projectiles.ts b/src/game/bubble-projectiles.ts
+index 4f530f15144e847a15da8bf5ccdc25d142d9db84..e4be0028e4cc712c567a966c03115cf73710983f 100644
+--- a/src/game/bubble-projectiles.ts
++++ b/src/game/bubble-projectiles.ts
+@@ -1,4 +1,5 @@
+ import {
++  BUBBLE_BURST_DIRECT_DAMAGE,
+   BUBBLE_PROJECTILE_SPEED,
+   BUBBLE_SPLASH_L3,
+   DIRECT_DAMAGE,
+@@ -51,6 +52,8 @@ export type BubbleProjectileState = {
+   vgx: number;
+   vgz: number;
+   directDamage: number;
++  /** Preserve half-point damage for the balanced sequential burst. */
++  directDamagePrecision?: "floor" | "exact";
+   splash: number;
+   traveled: number;
+   maxTravel: number;
+@@ -87,41 +90,56 @@ export function spawnBubbleVolley(
+   const ux = dx / len;
+   const uz = dz / len;
+   const spreads = spreadAnglesForLevel(level);
+-  const dmg = DIRECT_DAMAGE.bubble_shotgun[level];
+-  const splash = level === 3 ? BUBBLE_SPLASH_L3 : 0;
+-  const maxTravel = attackRangeTiles("bubble_shotgun", level);
+   const guardedRazoreels = new WeakSet<EnemyController>();
+   const originHeight = terrain?.length ? sightHeightAt(terrain, towerPos) : 0;
+   const risePerTile = terrain?.length ? (sightHeightAt(terrain, aim) - originHeight) / len : 0;
+-  return spreads.map((s) => {
+-    const cos = Math.cos(s);
+-    const sin = Math.sin(s);
+-    const rx = ux * cos - uz * sin;
+-    const rz = ux * sin + uz * cos;
+-    let flight: BubbleTerrainFlight | undefined;
+-    if (terrain?.length) {
+-      // Only the direction in XZ fans out. All pellets share the aim's vertical pitch.
+-      const impact = terrainImpactFraction(
+-        terrain, towerPos, originHeight, [towerPos[0] + rx * maxTravel, towerPos[1] + rz * maxTravel],
+-        originHeight + risePerTile * maxTravel,
+-      );
+-      flight = { terrain, originHeight, risePerTile, impactTravel: impact === undefined ? undefined : impact * maxTravel };
+-    }
+-    return {
+-      volleyId,
+-      guardedRazoreels,
+-      origin: towerPos,
+-      flight,
+-      gx: towerPos[0],
+-      gz: towerPos[1],
+-      vgx: rx,
+-      vgz: rz,
+-      directDamage: dmg,
+-      splash,
+-      traveled: 0,
+-      maxTravel,
+-    };
+-  });
++  return spreads.map(s => createBubble(
++    towerPos, ux * Math.cos(s) - uz * Math.sin(s), ux * Math.sin(s) + uz * Math.cos(s),
++    level, volleyId, guardedRazoreels, terrain, originHeight, risePerTile,
++  ));
++}
++
++/** One sequential bubble at the simulated turret pitch, sharing terrain collision with the spread. */
++export function spawnBubbleShot(
++  towerPos: GridPos,
++  aim: GridPos,
++  level: DefenseLevel,
++  volleyId: number,
++  guardedRazoreels: WeakSet<EnemyController>,
++  terrain?: readonly TerrainRegion[],
++  pitchRad?: number,
++): BubbleProjectileState {
++  const dx = aim[0] - towerPos[0], dz = aim[1] - towerPos[1];
++  const len = Math.hypot(dx, dz) || 1;
++  const originHeight = terrain?.length ? sightHeightAt(terrain, towerPos) : 0;
++  const risePerTile = terrain?.length
++    ? (pitchRad === undefined ? (sightHeightAt(terrain, aim) - originHeight) / len : Math.tan(pitchRad))
++    : 0;
++  const shot = createBubble(towerPos, dx / len, dz / len, level, volleyId, guardedRazoreels, terrain, originHeight, risePerTile);
++  shot.directDamage = BUBBLE_BURST_DIRECT_DAMAGE[level];
++  shot.directDamagePrecision = "exact";
++  return shot;
++}
++
++function createBubble(
++  origin: GridPos, vgx: number, vgz: number, level: DefenseLevel, volleyId: number | undefined,
++  guardedRazoreels: WeakSet<EnemyController>, terrain: readonly TerrainRegion[] | undefined,
++  originHeight: number, risePerTile: number,
++): BubbleProjectileState {
++  const maxTravel = attackRangeTiles("bubble_shotgun", level);
++  let flight: BubbleTerrainFlight | undefined;
++  if (terrain?.length) {
++    const impact = terrainImpactFraction(
++      terrain, origin, originHeight, [origin[0] + vgx * maxTravel, origin[1] + vgz * maxTravel],
++      originHeight + risePerTile * maxTravel,
++    );
++    flight = { terrain, originHeight, risePerTile, impactTravel: impact === undefined ? undefined : impact * maxTravel };
++  }
++  return {
++    volleyId, guardedRazoreels, origin, flight, gx: origin[0], gz: origin[1], vgx, vgz,
++    directDamage: DIRECT_DAMAGE.bubble_shotgun[level], splash: level === 3 ? BUBBLE_SPLASH_L3 : 0,
++    traveled: 0, maxTravel,
++  };
+ }
+ 
+ function collectKills(
+@@ -272,7 +290,7 @@ export function tickBubbleProjectiles(
+       if (target && !p.guardedRazoreels.has(target)) {
+         // A Razoreel's plates absorb the rest of the volley that struck intact armor.
+         if (target.enemyType === "razoreel" && target.armorHp > 0) p.guardedRazoreels.add(target);
+-        target.applyDamage(damageAfterArmorEffective(target, p.directDamage));
++        target.applyDamage(damageAfterArmorEffective(target, p.directDamage, p.directDamagePrecision));
+       }
+       applyBubbleSplash(p, position, target, enemies);
+       collectKills(enemies, economy, onKillShell);
+diff --git a/src/game/combat-balance.ts b/src/game/combat-balance.ts
+index 0affa3537f908f12fa447749de36e640b08fea44..7438e6833184c3fdf25990b630565ee3a8e29d46 100644
+--- a/src/game/combat-balance.ts
++++ b/src/game/combat-balance.ts
+@@ -43,6 +43,9 @@ export const DIRECT_DAMAGE: Record<DefenseTypeKey, Record<DefenseLevel, number>>
+     arc_spine: { 1: 12, 2: 15, 3: 18 },
+   };
+ 
++/** Ten-shot burst: preserve nominal direct damage per attack cycle. */
++export const BUBBLE_BURST_DIRECT_DAMAGE: Readonly<Record<DefenseLevel, number>> = { 1: 7.5, 2: 15, 3: 24.5 };
++
+ /** Bubble L3 extra splash damage (docs/combat.md §4). */
+ export const BUBBLE_SPLASH_L3 = 15;
+ 
+diff --git a/src/game/combat-damage.ts b/src/game/combat-damage.ts
+index 758d1431c3ca3c4c957e74dbfadad9537ea86bb0..c177ce3327af27b4dcfad6584d3d45c3927cc972 100644
+--- a/src/game/combat-damage.ts
++++ b/src/game/combat-damage.ts
+@@ -3,7 +3,8 @@ import type { EnemyController } from "./enemy-controller.js";
+ export function damageAfterArmorEffective(
+   enemy: EnemyController,
+   rawDamage: number,
++  precision: "floor" | "exact" = "floor",
+ ): number {
+   const armor = enemy.effectiveArmorValue();
+-  return Math.max(1, Math.floor(rawDamage) - armor);
++  return Math.max(1, (precision === "exact" ? rawDamage : Math.floor(rawDamage)) - armor);
+ }
+diff --git a/src/game/game-session.ts b/src/game/game-session.ts
+index 19063b38841b507134c02d642b43ec5d0246a537..7f7fbb91a1ce4f7a93c189851bad2028543f436a 100644
+--- a/src/game/game-session.ts
++++ b/src/game/game-session.ts
+@@ -43,12 +43,14 @@ import {
+   cycleTargetMode,
+   type TargetingContext,
+ } from "./targeting-system.js";
++import { BubbleBurst, bubbleTargetPitch, type BubbleAttackMode, type BubbleBurstShot } from "./bubble-burst.js";
+ import type { BubbleColumnFxEvent } from "./bubble-column-fx-events.js";
+ import type { EnemyKill, KillShellPop } from "./kill-shell-pop.js";
+ import type { WaveFeedbackUiState } from "./wave-types.js";
+ import { TutorialObjectives, type TutorialObjective } from "./tutorial-objectives.js";
+ import {
+   spawnBubbleVolley,
++  spawnBubbleShot,
+   tickBubbleProjectiles,
+   type BubblePopFx,
+   type BubbleProjectileState,
+@@ -128,6 +130,8 @@ export class GameSession {
+   private readonly laserBeamAccum = new Map<string, number>();
+   private readonly tideheartHits = new Map<string, WeakMap<EnemyController, number>>();
+   private bubbleProjectiles: BubbleProjectileState[] = [];
++  private readonly bubbleBursts = new Map<string, BubbleBurst>();
++  private readonly bubbleShotgunPitches = new Map<string, number>();
+   private readonly bubbleShotgunAims = new Map<string, GridPos>();
+   private readonly cannonAims = new Map<string, GridPos>();
+   private bubblePopFx: BubblePopFx[] = [];
+@@ -142,6 +146,7 @@ export class GameSession {
+     doc: MapDocument,
+     economy?: Partial<EconomyInitialState>,
+     entranceSeconds?: Readonly<Partial<Record<EnemyTypeKey, number>>>,
++    readonly bubbleAttackMode: BubbleAttackMode = "spread",
+   ) {
+     this.map = new MapController(doc);
+     this.availableDefenses = doc.availableDefenses;
+@@ -393,6 +398,14 @@ export class GameSession {
+     return this.bubbleShotgunAims.get(defenseId);
+   }
+ 
++  isBubbleBurstActive(defenseId: string): boolean {
++    return this.bubbleBursts.has(defenseId);
++  }
++
++  getBubbleShotgunPitch(defenseId: string): number {
++    return this.bubbleShotgunPitches.get(defenseId) ?? 0;
++  }
++
+   getCannonAim(defenseId: string): GridPos | undefined {
+     return this.cannonAims.get(defenseId);
+   }
+@@ -545,6 +558,7 @@ export class GameSession {
+     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
+     this.defenseActions.push({ action: "upgrade", type: after.type, position: [...after.position], level: after.level });
+     this.recordDefenseCredit(after, normalCost - cost);
++    this.bubbleBursts.delete(defenseId);
+     this.defenseCooldowns.set(
+       defenseId,
+       fireIntervalFor(after.type, after.level),
+@@ -568,6 +582,7 @@ export class GameSession {
+     this.economy.refund(refundAmt - (credits?.get(level) ?? 0));
+     credits?.delete(level);
+     const after = this.map.getDefenses().find((d) => d.id === defenseId)!;
++    this.bubbleBursts.delete(defenseId);
+     this.defenseCooldowns.set(
+       defenseId,
+       fireIntervalFor(after.type, after.level),
+@@ -587,6 +602,7 @@ export class GameSession {
+     this.economy.refund(salvage);
+     this.creditsByDefense.delete(defenseId);
+     this.defenseCooldowns.delete(defenseId);
++    this.bubbleBursts.delete(defenseId);
+     this.laserBeamAccum.delete(defenseId);
+     this.tideheartHits.delete(defenseId);
+     for (let i = this.cannonProjectiles.length - 1; i >= 0; i--) {
+@@ -627,6 +643,7 @@ export class GameSession {
+     const position: GridPos = [ngx, ngz];
+     if (!this.map.tryMoveDefenseTo(defenseId, position)) return false;
+     const after = this.map.getDefenses().find((x) => x.id === defenseId)!;
++    this.bubbleBursts.delete(defenseId);
+     this.defenseCooldowns.set(
+       defenseId,
+       fireIntervalFor(after.type, after.level),
+@@ -850,9 +867,50 @@ export class GameSession {
+     }
+   }
+ 
++  private fireBurstBubble(snap: DefenseSnapshot, burst: BubbleBurst, shot: BubbleBurstShot): void {
++    const seed = (this.nextBubbleColumnFxSeed++ * 0x9e3779b9) >>> 0;
++    this.bubbleProjectiles.push(spawnBubbleShot(
++      snap.position, shot.aim, snap.level, seed, burst.guardedRazoreels, this.map.terrain, shot.pitchRad,
++    ));
++    this.matchStats.bubblesFired++;
++    this.bubbleColumnFxEvents.push({
++      preset: "bubble_shotgun_muzzle", seed, defenseId: snap.id, from: snap.position, to: shot.aim,
++      axis: "segment", splash: false, singleProjectile: true, pitchRad: shot.pitchRad,
++      intensity: 0.45, durationScale: 0.5,
++    });
++  }
++
++  private tickBubbleBurst(snap: DefenseSnapshot, dt: number, cooldown: number, ctx: TargetingContext): void {
++    const enemies = [...this.enemies.values()];
++    const burst = this.bubbleBursts.get(snap.id);
++    this.defenseCooldowns.set(snap.id, Math.max(0, cooldown));
++    if (burst) {
++      for (const shot of burst.tick(dt, enemies)) this.fireBurstBubble(snap, burst, shot);
++      this.bubbleShotgunAims.set(snap.id, burst.aim);
++      this.bubbleShotgunPitches.set(snap.id, burst.pitchRad);
++      if (burst.finished) this.bubbleBursts.delete(snap.id);
++      return;
++    }
++    const range = attackRangeTiles(snap.type, snap.level);
++    const target = TargetingSystem.selectTarget(new DefenseController(snap), enemies, snap.targetMode,
++      { maxAttackRangeTiles: range }, ctx);
++    if (!target) return;
++    const pos = target.getGridPosition();
++    this.bubbleShotgunAims.set(snap.id, pos);
++    this.bubbleShotgunPitches.set(snap.id, bubbleTargetPitch(snap.position, pos, this.map.terrain));
++    if (cooldown > 1e-8) return;
++    const nextBurst = new BubbleBurst(snap.position, range, target, enemies, this.map.terrain);
++    this.bubbleBursts.set(snap.id, nextBurst);
++    this.bubbleShotgunAims.set(snap.id, nextBurst.aim);
++    this.bubbleShotgunPitches.set(snap.id, nextBurst.pitchRad);
++    this.fireBurstBubble(snap, nextBurst, nextBurst.shot);
++    this.defenseCooldowns.set(snap.id, fireIntervalFor(snap.type, snap.level));
++  }
++
+   private tickMainDefenses(dt: number): void {
+     const ctx = this.targetingCtx();
+     this.bubbleShotgunAims.clear();
++    this.bubbleShotgunPitches.clear();
+     this.cannonAims.clear();
+     for (const snap of this.map.getDefenses()) {
+       if (
+@@ -865,6 +923,10 @@ export class GameSession {
+ 
+       let cd = this.defenseCooldowns.get(snap.id) ?? 0;
+       cd -= dt;
++      if (snap.type === "bubble_shotgun" && this.bubbleAttackMode === "sweep") {
++        this.tickBubbleBurst(snap, dt, cd, ctx);
++        continue;
++      }
+       if (snap.type === "bubble_shotgun" || snap.type === "current_cannon") {
+         const range = attackRangeTiles(snap.type, snap.level);
+         const defense = new DefenseController(snap);
+diff --git a/src/game/placed-defense-tooltip.ts b/src/game/placed-defense-tooltip.ts
+index 9e4a4f8d687196ac24a2123dd03916c693a5d5d2..977ec7cfdc64d5ef4abd85fa574dbd4c632965c8 100644
+--- a/src/game/placed-defense-tooltip.ts
++++ b/src/game/placed-defense-tooltip.ts
+@@ -15,10 +15,12 @@ import {
+   VIBRATION_PULSE,
+   INK_CITADEL_DAMAGE_MULT,
+   BUBBLE_SPLASH_L3,
++  BUBBLE_BURST_DIRECT_DAMAGE,
+   attackRangeTiles,
+   auraRadiusTiles,
+   FIRE_COOLDOWN_SEC,
+ } from "./combat-balance.js";
++import { BUBBLE_BURST, type BubbleAttackMode } from "./bubble-burst.js";
+ import { CHAIN_DAMAGE_FALLOFF } from "./damage-resolver.js";
+ import {
+   arcSpineChainSearchRadius,
+@@ -104,6 +106,7 @@ function damageCoreValue(spec: PlacedDefenseTooltipSpec): string {
+ function supplementalUpgradeRows(
+   snap: DefenseSnapshot,
+   nextSnap: DefenseSnapshot,
++  bubbleAttackMode: BubbleAttackMode,
+ ): DefenseUpgradeCompareRow[] {
+   const L = snap.level;
+   const Ln = nextSnap.level;
+@@ -136,9 +139,9 @@ function supplementalUpgradeRows(
+     case "bubble_shotgun": {
+       out.push(
+         compareRow(
+-          "Bubbles / volley",
+-          String(BUBBLE_VOLLEY_COUNT[L]),
+-          String(BUBBLE_VOLLEY_COUNT[Ln]),
++          bubbleAttackMode === "sweep" ? "Bubbles / burst" : "Bubbles / volley",
++          String(bubbleAttackMode === "sweep" ? BUBBLE_BURST.count : BUBBLE_VOLLEY_COUNT[L]),
++          String(bubbleAttackMode === "sweep" ? BUBBLE_BURST.count : BUBBLE_VOLLEY_COUNT[Ln]),
+         ),
+       );
+       if (L === 2 && Ln === 3) {
+@@ -199,12 +202,13 @@ function supplementalUpgradeRows(
+  */
+ export function buildDefenseUpgradeCompare(
+   snap: DefenseSnapshot,
++  bubbleAttackMode: BubbleAttackMode = "spread",
+ ): DefenseUpgradeCompareRow[] | null {
+   if (snap.level >= 3) return null;
+   const nextLevel = (snap.level + 1) as DefenseLevel;
+   const nextSnap: DefenseSnapshot = { ...snap, level: nextLevel };
+-  const cur = buildPlacedDefenseTooltipSpec(snap);
+-  const nxt = buildPlacedDefenseTooltipSpec(nextSnap);
++  const cur = buildPlacedDefenseTooltipSpec(snap, bubbleAttackMode);
++  const nxt = buildPlacedDefenseTooltipSpec(nextSnap, bubbleAttackMode);
+ 
+   const pick = (label: string, spec: PlacedDefenseTooltipSpec) =>
+     spec.core.find((r) => r.label === label)?.value ?? "—";
+@@ -214,7 +218,7 @@ export function buildDefenseUpgradeCompare(
+     compareRow("Interval", pick("Interval", cur), pick("Interval", nxt)),
+     compareRow("Damage", damageCoreValue(cur), damageCoreValue(nxt)),
+   ];
+-  rows.push(...supplementalUpgradeRows(snap, nextSnap));
++  rows.push(...supplementalUpgradeRows(snap, nextSnap, bubbleAttackMode));
+   return rows;
+ }
+ 
+@@ -236,11 +240,14 @@ function tooltipRangeTiles(snap: DefenseSnapshot): string {
+  */
+ export function buildPlacedDefenseTooltipSpec(
+   snap: DefenseSnapshot,
++  bubbleAttackMode: BubbleAttackMode = "spread",
+ ): PlacedDefenseTooltipSpec {
+   const title = DEFENSE_DISPLAY[snap.type];
+   const L = snap.level;
+   const cd = FIRE_COOLDOWN_SEC[snap.type][L];
+-  const raw = DIRECT_DAMAGE[snap.type][L];
++  const raw = snap.type === "bubble_shotgun" && bubbleAttackMode === "sweep"
++    ? BUBBLE_BURST_DIRECT_DAMAGE[L]
++    : DIRECT_DAMAGE[snap.type][L];
+ 
+   const core: TowerTooltipRow[] = [
+     { label: "Targeting", value: targetLabel(snap.targetMode) },
+@@ -287,7 +294,9 @@ export function buildPlacedDefenseTooltipSpec(
+       break;
+     }
+     case "bubble_shotgun": {
+-      mechanics.push("Volley — contact projectiles");
++      mechanics.push(bubbleAttackMode === "sweep"
++        ? `Experimental sweep — ${BUBBLE_BURST.count} straight projectiles, ${BUBBLE_BURST.intervalSec}s apart; locked to one path`
++        : "Volley — contact projectiles");
+       if (L === 3) mechanics.push(`L3 splash damage: +${BUBBLE_SPLASH_L3}`);
+       break;
+     }
+diff --git a/src/render/GameApp.ts b/src/render/GameApp.ts
+index afb7084dddd2962d663e3d87579f34442c96b3c9..263d76d6b1ab031bd060cb55314d46c402263e20 100644
+--- a/src/render/GameApp.ts
++++ b/src/render/GameApp.ts
+@@ -775,6 +775,7 @@ export class GameApp {
+       width: number;
+       height: number;
+       gameplayEffects?: boolean;
++      bubbleAttackMode?: import("../game/bubble-burst.js").BubbleAttackMode;
+     },
+   ) {
+     this.doc = doc;
+@@ -785,7 +786,9 @@ export class GameApp {
+     this.vibrationRipples = new VibrationZoneRipples(this.scene, doc);
+     this.hasTerrain = Boolean(doc.terrain?.length);
+     // Older promo rails are timed to immediate spawns. Gameplay captures use the authored lead-in.
+-    this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined);
++    const bubbleAttackMode = captureSize?.bubbleAttackMode ??
++      (new URLSearchParams(window.location.search).get("bubbleMode") === "sweep" ? "sweep" : "spread");
++    this.session = new GameSession(doc, undefined, captureSize && !captureSize.gameplayEffects ? {} : undefined, bubbleAttackMode);
+     if (this.session.tutorial && !captureSize) {
+       this.tutorialUi = new TutorialObjectivesUi(
+         this.session.tutorial,
+@@ -2956,7 +2959,7 @@ export class GameApp {
+ 
+     if (!snap || !statsHost || !mechHost || !title || !sub || !iconHost) return;
+ 
+-    const spec = buildPlacedDefenseTooltipSpec(snap);
++    const spec = buildPlacedDefenseTooltipSpec(snap, this.session.bubbleAttackMode);
+     const hasTargetPriority = usesTargetPriority(snap.type);
+     title.textContent = spec.title;
+     const variant = this.defenseObjects.get(snap.id)?.tower.userData.defenseVariant;
+@@ -3077,7 +3080,7 @@ export class GameApp {
+           hintEl.classList.remove("defense-detail-drawer__upgrade-hint--short");
+         }
+ 
+-        const cmp = buildDefenseUpgradeCompare(snap);
++        const cmp = buildDefenseUpgradeCompare(snap, this.session.bubbleAttackMode);
+         compareEl.replaceChildren();
+         if (cmp) {
+           compareEl.hidden = false;
+@@ -5191,7 +5194,7 @@ export class GameApp {
+         vis.tower.updateMotion(this.clock.elapsedTime, ready, selected);
+       } else if (vis.tower instanceof BubbleShotgunTower) {
+         const aim = this.session.getBubbleShotgunAim(d.id);
+-        if (aim) vis.tower.aimAt(d.position, aim, dt);
++        if (aim) vis.tower.aimAt(d.position, aim, this.session.isBubbleBurstActive(d.id) ? Infinity : dt, this.session.getBubbleShotgunPitch(d.id));
+         vis.tower.updateMotion(this.clock.elapsedTime, ready);
+       } else if (vis.tower instanceof CurrentCannonTower) {
+         const aim = this.session.getCannonAim(d.id);
+@@ -5295,8 +5298,19 @@ export class GameApp {
+       if (event.preset === "bubble_shotgun_muzzle") this.playBattleSfx("bubble-shotgun-fire");
+       const tower = this.defenseObjects.get(event.defenseId)?.tower;
+       if (tower instanceof BubbleShotgunTower) {
+-        const muzzle = tower.attack(now, event.from, event.to);
+-        (shots ??= new Map()).set(event.seed, { ...muzzle, index: 0 });
++        const muzzle = tower.attack(now, event.from, event.to, event.pitchRad);
++        (shots ??= new Map()).set(event.seed, { ...muzzle, spread: event.singleProjectile ? [] : muzzle.spread, index: 0 });
++      }
++    }
++    // Launch events capture the historical nozzle pose; restore the current simulation pose.
++    if (shots && this.session.bubbleAttackMode === "sweep") {
++      for (const d of this.session.map.getDefenses()) {
++        if (!this.session.isBubbleBurstActive(d.id)) continue;
++        const tower = this.defenseObjects.get(d.id)?.tower;
++        const aim = this.session.getBubbleShotgunAim(d.id);
++        if (tower instanceof BubbleShotgunTower && aim) {
++          tower.aimAt(d.position, aim, Infinity, this.session.getBubbleShotgunPitch(d.id));
++        }
+       }
+     }
+     const projs = this.session.getBubbleProjectiles();
+diff --git a/src/render/bubble-burst-lab.ts b/src/render/bubble-burst-lab.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..33deeef8ae6603a0ac93c314afda3a800f995901
+--- /dev/null
++++ b/src/render/bubble-burst-lab.ts
+@@ -0,0 +1,140 @@
++import { OrthographicCamera, Vector3 } from "three";
++import type { BubbleProjectileState } from "../game/bubble-projectiles.js";
++import type { EnemyController } from "../game/enemy-controller.js";
++import type { MapDocument } from "../game/map-types.js";
++import type { GridPos } from "../game/types.js";
++import { GameApp } from "./GameApp.js";
++import { worldFromGrid } from "./board.js";
++import { loadSceneAssets } from "./scene-assets.js";
++import axial from "../../data/experiments/bubble-burst-axial.json" with { type: "json" };
++import transverse from "../../data/experiments/bubble-burst-transverse.json" with { type: "json" };
++
++const params = new URLSearchParams(location.search);
++const isTransverse = params.get("scenario") === "transverse";
++const mode = params.get("mode") === "sweep" ? "sweep" : "spread";
++const doc = (isTransverse ? transverse : axial) as unknown as MapDocument;
++const tower = doc.defenses[0]!;
++const size = { width: 640, height: 420, bubbleAttackMode: mode } as const;
++const header = 64;
++const footer = 44;
++const canvas = document.querySelector<HTMLCanvasElement>("#frame")!;
++canvas.width = size.width;
++canvas.height = size.height + header + footer;
++const ctx = canvas.getContext("2d", { alpha: false })!;
++const controls = document.querySelector<HTMLElement>("#controls")!;
++controls.hidden = params.has("capture");
++document.querySelector("#replay")?.addEventListener("click", () => location.reload());
++
++const assets = await loadSceneAssets(doc.waves, [], doc.decorations);
++const app = new GameApp(doc, document.querySelector<HTMLElement>("#source")!, null, ...assets, size);
++app.session.delayDefenseFire(tower.id, 6.25);
++
++const widthTiles = 9.5;
++const heightTiles = widthTiles * size.height / size.width;
++const camera = new OrthographicCamera(-widthTiles / 2, widthTiles / 2, heightTiles / 2, -heightTiles / 2, .1, 100);
++const focus = worldFromGrid(isTransverse ? 9 : 10, isTransverse ? 4.9 : 4.2, doc, .1);
++camera.position.copy(focus).add(new Vector3(0, 17, 7.2));
++camera.lookAt(focus);
++camera.updateMatrixWorld();
++
++const fps = 24;
++const simulationFps = 120;
++const preRollFrames = Math.round(5.85 * simulationFps);
++const duration = 2.4;
++const totalFrames = Math.round(duration * fps);
++
++let simulationFrame = 0;
++let nextFrame = 0;
++const seen = new WeakSet<BubbleProjectileState>();
++const knownEnemies = new Set<EnemyController>();
++const directions: { origin: GridPos; vgx: number; vgz: number; length: number; at: number }[] = [];
++const color = mode === "sweep" ? "#76fff2" : "#ffd199";
++
++function advance(render = false): HTMLCanvasElement {
++  const frame = app.captureFrame(1 / simulationFps, camera, render ? () => {} : undefined);
++  simulationFrame++;
++  const t = simulationFrame / simulationFps;
++  for (const enemy of app.session.getEnemies().values()) knownEnemies.add(enemy);
++  for (const p of app.session.getBubbleProjectiles()) {
++    if (seen.has(p)) continue;
++    seen.add(p);
++    directions.push({ origin: p.origin, vgx: p.vgx, vgz: p.vgz, length: p.maxTravel, at: t });
++  }
++  // Isolate one attack cycle; never interrupt an already started burst.
++  if (app.session.getMatchStats().bubblesFired > 0) app.session.delayDefenseFire(tower.id, 99);
++  return frame;
++}
++
++function project(gx: number, gz: number, y: number): GridPos {
++  const v = worldFromGrid(gx, gz, doc, y).project(camera);
++  return [(v.x * .5 + .5) * size.width, (1 - (v.y * .5 + .5)) * size.height + header];
++}
++
++function compose(frame: HTMLCanvasElement): void {
++  const t = simulationFrame / simulationFps;
++  const shots = app.session.getMatchStats().bubblesFired;
++  ctx.fillStyle = "#091727";
++  ctx.fillRect(0, 0, canvas.width, canvas.height);
++  ctx.drawImage(frame, 0, header, size.width, size.height);
++  ctx.save();
++  ctx.beginPath();
++  ctx.rect(0, header, size.width, size.height);
++  ctx.clip();
++  // Diagnostic overlay sampled from the actual runtime projectile directions.
++  ctx.strokeStyle = color;
++  ctx.lineWidth = 1.6;
++  ctx.setLineDash([5, 8]);
++  for (const ray of directions) {
++    const age = t - ray.at;
++    if (age > 1.15) continue;
++    ctx.globalAlpha = .38 * (1 - age / 1.15);
++    const [x, z] = ray.origin;
++    const [sx, sy] = project(x, z, .16);
++    const [ex, ey] = project(x + ray.vgx * ray.length, z + ray.vgz * ray.length, .16);
++    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
++  }
++  ctx.restore();
++  ctx.fillStyle = "#102336";
++  ctx.fillRect(0, 0, size.width, header);
++  ctx.fillStyle = color;
++  ctx.font = "bold 20px system-ui";
++  ctx.fillText(mode === "sweep" ? "RAJADA · EXPERIMENTAL" : "LEQUE · ATUAL", 18, 26);
++  ctx.font = "13px system-ui";
++  ctx.fillStyle = "#a8bdd1";
++  ctx.fillText(isTransverse ? "Canhão lateral • passagem transversal" : "Canhão alinhado • fila indiana", 18, 46);
++  ctx.textAlign = "right";
++  ctx.fillStyle = "#e6f7ff";
++  ctx.font = "bold 20px system-ui";
++  ctx.fillText(`${shots} / ${mode === "sweep" ? 10 : 5}`, size.width - 20, 26);
++  ctx.font = "13px system-ui";
++  ctx.fillStyle = "#a8bdd1";
++  ctx.fillText("bolhas disparadas", size.width - 20, 46);
++  ctx.textAlign = "left";
++  ctx.fillStyle = "#c4d7e7";
++  ctx.font = "13px system-ui";
++  ctx.fillText("Linhas tracejadas: direção dos tiros", 18, canvas.height - 17);
++  ctx.textAlign = "right";
++  const hit = [...knownEnemies].filter(e => e.hp < e.maxHp).length;
++  ctx.fillText(`Inimigos atingidos: ${hit}`, size.width - 20, canvas.height - 17);
++  ctx.textAlign = "left";
++}
++
++function frame(index: number): string {
++  if (index !== nextFrame) throw new Error("Capture frames must be sequential.");
++  const end = preRollFrames + (index + 1) * simulationFps / fps;
++  while (simulationFrame < end - 1) advance();
++  compose(advance(true));
++  nextFrame++;
++  return canvas.toDataURL("image/png").split(",")[1]!;
++}
++
++const lab = { fps, totalFrames, frame };
++Object.assign(window, { bubbleBurstLab: lab });
++if (!params.has("capture")) {
++  const animate = () => {
++    if (nextFrame >= totalFrames) return;
++    frame(nextFrame);
++    window.setTimeout(animate, 1000 / fps);
++  };
++  animate();
++}
+diff --git a/src/render/bubble-shotgun-tower.ts b/src/render/bubble-shotgun-tower.ts
+index 0a1fbc839b27ba5fe14e81427a2ade4c1a737728..103456eba4389e366066d0ed3e341a6440236d5c 100644
+--- a/src/render/bubble-shotgun-tower.ts
++++ b/src/render/bubble-shotgun-tower.ts
+@@ -18,6 +18,7 @@ const MOTION = {
+ export class BubbleShotgunTower extends THREE.Group {
+   private readonly aimPivot: THREE.Object3D;
+   private readonly shell = new THREE.Group();
++  private readonly pitchPivot = new THREE.Group();
+   private readonly profile: (typeof MOTION.tiers)[DefenseLevel];
+   private readonly muzzle: THREE.Object3D;
+   private readonly left?: THREE.Object3D;
+@@ -36,7 +37,9 @@ export class BubbleShotgunTower extends THREE.Group {
+     this.profile = MOTION.tiers[level];
+     this.shell.name = "BubbleShellMotion";
+     this.shell.add(...this.aimPivot.children);
+-    this.aimPivot.add(this.shell);
++    this.pitchPivot.name = "BubblePitchPivot";
++    this.pitchPivot.add(this.shell);
++    this.aimPivot.add(this.pitchPivot);
+     const geometry = new THREE.SphereGeometry(1, 12, 8);
+     this.pressure = [this.muzzle, this.left, this.right].flatMap((marker) => {
+       if (!marker) return [];
+@@ -57,7 +60,7 @@ export class BubbleShotgunTower extends THREE.Group {
+     });
+   }
+ 
+-  aimAt(from: GridPos, to: GridPos, dt = Infinity): void {
++  aimAt(from: GridPos, to: GridPos, dt = Infinity, pitchRad = 0): void {
+     const dx = to[0] - from[0];
+     const dz = to[1] - from[1];
+     if (dx === 0 && dz === 0) return;
+@@ -65,16 +68,18 @@ export class BubbleShotgunTower extends THREE.Group {
+     const turn = Math.atan2(Math.sin(difference), Math.cos(difference));
+     const step = MOTION.turnRate * dt;
+     this.aimPivot.rotation.y += THREE.MathUtils.clamp(turn, -step, step);
++    this.pitchPivot.rotation.x += THREE.MathUtils.clamp(-pitchRad - this.pitchPivot.rotation.x, -step, step);
+   }
+ 
+   updatePreviewIdle(now: number, yaw: number): void {
+     this.aimPivot.rotation.y = yaw;
++    this.pitchPivot.rotation.x = 0;
+     this.updateMotion(now, 1);
+   }
+ 
+   /** Capture the world-space mouth positions once per shot so in-flight bubbles never follow the turret. */
+-  attack(now: number, from: GridPos, to: GridPos): { center: THREE.Vector3; spread: THREE.Vector3[] } {
+-    this.aimAt(from, to);
++  attack(now: number, from: GridPos, to: GridPos, pitchRad = 0): { center: THREE.Vector3; spread: THREE.Vector3[] } {
++    this.aimAt(from, to, Infinity, pitchRad);
+     this.attackedAt = now;
+     this.updateMotion(now, 0);
+     const center = this.muzzle.getWorldPosition(new THREE.Vector3());
+diff --git a/tests/bubble-burst.test.ts b/tests/bubble-burst.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..af2c907f669fd7725e8dbd9d8dafc3f6c7cdc1e2
+--- /dev/null
++++ b/tests/bubble-burst.test.ts
+@@ -0,0 +1,176 @@
++import { describe, expect, it } from "vitest";
++import { BUBBLE_BURST, BubbleBurst } from "../src/game/bubble-burst.js";
++import { EnemyController } from "../src/game/enemy-controller.js";
++import { buildDefenseUpgradeCompare, buildPlacedDefenseTooltipSpec } from "../src/game/placed-defense-tooltip.js";
++import { GameSession } from "../src/game/game-session.js";
++import { defenseCoverageAt } from "../src/game/defense-coverage.js";
++import type { MapDocument, TerrainRegion } from "../src/game/map-types.js";
++import type { GridPos } from "../src/game/types.js";
++import axial from "../data/experiments/bubble-burst-axial.json" with { type: "json" };
++import transverse from "../data/experiments/bubble-burst-transverse.json" with { type: "json" };
++
++function enemy(id: string, x: number, z = 0, pathId = "lane"): EnemyController {
++  return new EnemyController({
++    id, pathId, enemyType: "stoneclaw", waypoints: [[0, z], [10, z]],
++    pathProgress: x / 10, hp: 100, maxHp: 100, speedMultiplier: 1,
++  });
++}
++
++const angle = (origin: GridPos, aim: GridPos) => Math.atan2(aim[1] - origin[1], aim[0] - origin[0]);
++const angleDelta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
++
++describe("experimental bubble burst", () => {
++  it("fires exactly ten straight shots at 90 ms intervals down a line", () => {
++    const enemies = [enemy("first", 8), enemy("second", 6), enemy("third", 4)];
++    const burst = new BubbleBurst([9, 0], 5, enemies[0]!, enemies);
++    const shots = [burst.aim];
++    expect(burst.tick(0.089, enemies)).toEqual([]);
++    shots.push(...burst.tick(0.001, enemies).map(shot => shot.aim));
++    expect(shots).toHaveLength(2);
++    shots.push(...burst.tick(1, enemies).map(shot => shot.aim));
++    expect(shots).toHaveLength(BUBBLE_BURST.count);
++    expect(burst.finished).toBe(true);
++    for (const aim of shots) expect(aim).toEqual([8, expect.closeTo(0, 6)]);
++    expect(burst.tick(1, enemies)).toEqual([]);
++  });
++
++  it("sweeps backwards across a transverse lane without exceeding turn speed", () => {
++    const enemies = [enemy("first", 7), enemy("second", 5), enemy("third", 3)];
++    const origin: GridPos = [5, 2];
++    const burst = new BubbleBurst(origin, 5, enemies[0]!, enemies);
++    const angles = [angle(origin, burst.aim)];
++    for (let i = 1; i < 10; i++) {
++      const shots = burst.tick(BUBBLE_BURST.intervalSec, enemies);
++      expect(shots).toHaveLength(1);
++      angles.push(angle(origin, shots[0]!.aim));
++    }
++    for (let i = 1; i < angles.length; i++) {
++      const delta = angleDelta(angles[i - 1]!, angles[i]!);
++      expect(delta).toBeLessThanOrEqual(1e-6);
++      expect(Math.abs(delta)).toBeLessThanOrEqual(BUBBLE_BURST.turnRateRadPerSec * BUBBLE_BURST.intervalSec + 1e-6);
++    }
++    expect(angles.at(-1)).toBeCloseTo(-3 * Math.PI / 4, 2);
++  });
++
++  it("does not change routes when the locked route is empty", () => {
++    const initial = enemy("first", 4);
++    const other = enemy("decoy", 4, 5, "other");
++    const origin: GridPos = [4, 2];
++    const burst = new BubbleBurst(origin, 6, initial, [initial, other]);
++    const aim = burst.aim;
++    const shots = burst.tick(1, [other]);
++    expect(shots).toHaveLength(9);
++    expect(shots.every(shot => shot.aim[0] === aim[0] && shot.aim[1] === aim[1])).toBe(true);
++    expect(burst.pathId).toBe("lane");
++  });
++
++  it("does not retarget enemies ahead of the selected one", () => {
++    const current = enemy("current", 4);
++    const ahead = enemy("ahead", 7);
++    const behind = enemy("behind", 2);
++    const burst = new BubbleBurst([4, 2], 5, current, [current, ahead, behind]);
++    const shots = burst.tick(1, [current, ahead, behind]);
++    expect(shots.every(shot => shot.aim[0] <= 4)).toBe(true);
++  });
++
++  it("keeps the locked heading instead of tracking a trailing enemy behind a rock", () => {
++    const terrain: TerrainRegion[] = [{ position: [5, 1], size: [1, 1], height: 2, rock: true }];
++    const origin: GridPos = [5, 2];
++    const first = enemy("first", 7);
++    const hidden = enemy("hidden", 5);
++    expect(defenseCoverageAt("bubble_shotgun", origin, first.getGridPosition(), 5, terrain)).toBe("covered");
++    expect(defenseCoverageAt("bubble_shotgun", origin, hidden.getGridPosition(), 5, terrain)).toBe("blocked");
++    const burst = new BubbleBurst(origin, 5, first, [first, hidden], terrain);
++    const aim = burst.aim;
++    for (const shot of burst.tick(1, [first, hidden])) {
++      expect(shot.aim).toEqual(aim);
++      expect(shot.pitchRad).toBe(0);
++    }
++  });
++
++  it("tracks vertically across elevations within the turn-rate budget", () => {
++    const terrain: TerrainRegion[] = [{ position: [7, 0], size: [1, 1], height: 1 }];
++    const origin: GridPos = [5, 2];
++    const enemies = [enemy("upper", 7), enemy("lower", 3)];
++    const burst = new BubbleBurst(origin, 5, enemies[0]!, enemies, terrain);
++    expect(burst.pitchRad).toBeCloseTo(Math.atan2(1, Math.sqrt(8)));
++    let prior = burst.shot;
++    for (let i = 1; i < 10; i++) {
++      const [next] = burst.tick(BUBBLE_BURST.intervalSec, enemies);
++      expect(next).toBeDefined();
++      expect(Math.hypot(angleDelta(angle(origin, prior.aim), angle(origin, next!.aim)), next!.pitchRad - prior.pitchRad))
++        .toBeLessThanOrEqual(BUBBLE_BURST.turnRateRadPerSec * BUBBLE_BURST.intervalSec + 1e-6);
++      prior = next!;
++    }
++    expect(prior.pitchRad).toBeCloseTo(0);
++  });
++
++  it("fires a downward 3D burst from an elevated tower in the real session", () => {
++    const terrain: TerrainRegion[] = [{ position: [13, 4], size: [1, 1], height: 1 }];
++    const session = new GameSession({ ...(axial as unknown as MapDocument), terrain }, undefined, {}, "sweep");
++    session.delayDefenseFire("bubble", 6.25);
++    for (let i = 0; i < 751; i++) session.tick(1 / 120);
++    expect(session.getMatchStats().bubblesFired).toBe(1);
++    expect(session.getBubbleShotgunPitch("bubble")).toBeLessThan(0);
++    const shot = session.getBubbleProjectiles()[0]!;
++    expect(shot.flight?.originHeight).toBeCloseTo(1.6);
++    expect(shot.flight?.risePerTile).toBeLessThan(0);
++    for (let i = 0; i < 120; i++) session.tick(1 / 120);
++    expect(session.getMatchStats().bubblesFired).toBe(10);
++    expect(session.getMatchStats().damageDealt).toBeGreaterThan(0);
++  });
++
++  it("cancels an active burst on relocation", () => {
++    const session = new GameSession(axial as unknown as MapDocument, undefined, {}, "sweep");
++    session.delayDefenseFire("bubble", 6.25);
++    for (let i = 0; i < 751; i++) session.tick(1 / 120);
++    expect(session.getMatchStats().bubblesFired).toBe(1);
++    expect(session.isBubbleBurstActive("bubble")).toBe(true);
++    expect(session.tryMoveDefenseStep("bubble", "right")).toBe(true);
++    expect(session.isBubbleBurstActive("bubble")).toBe(false);
++    session.tick(0.5);
++    expect(session.getMatchStats().bubblesFired).toBe(1);
++  });
++
++  it("shows the experimental count and keeps the default tooltip unchanged", () => {
++    const snap = (axial as unknown as MapDocument).defenses[0]!;
++    expect(buildPlacedDefenseTooltipSpec(snap).mechanics[0]).toContain("Volley");
++    expect(buildPlacedDefenseTooltipSpec(snap, "sweep").mechanics[0]).toContain("10 straight projectiles");
++    expect(buildPlacedDefenseTooltipSpec(snap, "sweep").core.find(row => row.label === "Base damage")?.value).toBe("15 (pre-armor)");
++    expect(buildPlacedDefenseTooltipSpec(snap).core.find(row => row.label === "Base damage")?.value).toBe("30 (pre-armor)");
++    const comparison = buildDefenseUpgradeCompare(snap, "sweep")!;
++    expect(comparison.find(row => row.label === "Damage")).toEqual({
++      label: "Damage", before: "15 (pre-armor)", after: "24.5 (pre-armor)", changed: true,
++    });
++    expect(comparison.find(row => row.label === "Bubbles / burst")).toEqual({
++      label: "Bubbles / burst", before: "10", after: "10", changed: false,
++    });
++  });
++
++  it.each([axial, transverse])("uses the real session and projectile pipeline on $id", (map) => {
++    const doc = map as unknown as MapDocument;
++    const spread = new GameSession(doc, undefined, {});
++    const sweep = new GameSession(doc, undefined, {}, "sweep");
++    for (const session of [spread, sweep]) session.delayDefenseFire("bubble", 6.25);
++    const shotAngles: number[] = [];
++    for (let i = 0; i < 900; i++) {
++      for (const session of [spread, sweep]) {
++        session.tick(1 / 120);
++        // Keep this comparison to one attack cycle.
++        if (session.getMatchStats().bubblesFired > 0) session.delayDefenseFire("bubble", 99);
++        const events = session.consumeBubbleColumnFxEvents();
++        if (session === sweep) {
++          for (const event of events) if (event.singleProjectile && event.to) shotAngles.push(angle(event.from, event.to));
++        }
++      }
++    }
++    expect(spread.getMatchStats().bubblesFired).toBe(5);
++    expect(sweep.getMatchStats().bubblesFired).toBe(10);
++    expect(shotAngles).toHaveLength(10);
++    expect(sweep.getMatchStats().damageDealt).toBeGreaterThan(0);
++    expect(sweep.isBubbleBurstActive("bubble")).toBe(false);
++    const totalTurn = Math.abs(angleDelta(shotAngles[0]!, shotAngles[9]!));
++    if (map.id.endsWith("axial")) expect(totalTurn).toBeCloseTo(0, 6);
++    else expect(totalTurn).toBeGreaterThan(0.5);
++  });
++});
+diff --git a/tests/bubble-projectiles.test.ts b/tests/bubble-projectiles.test.ts
+index 1b2548e74a98a7e14fe72c92f233472b9d729f5d..1b739a73cb1d5f71f2a50007bcb78dd0b7d8397c 100644
+--- a/tests/bubble-projectiles.test.ts
++++ b/tests/bubble-projectiles.test.ts
+@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
+ import type { BubbleColumnFxEvent } from "../src/game/bubble-column-fx-events.js";
+ import {
+   spawnBubbleVolley,
++  spawnBubbleShot,
+   tickBubbleProjectiles,
+   type BubblePopFx,
+ } from "../src/game/bubble-projectiles.js";
+@@ -18,6 +19,49 @@ function stationaryStoneclaw(id: string, position: GridPos): EnemyController {
+ }
+ 
+ describe("bubble projectiles", () => {
++  it.each([[1, 7.5], [2, 15], [3, 24.5]] as const)("balances sequential L%i damage to %d", (level, damage) => {
++    const shot = spawnBubbleShot([0, 0], [1, 0], level, 0, new WeakSet());
++    expect(shot.directDamage).toBe(damage);
++    expect(shot.directDamagePrecision).toBe("exact");
++    expect(shot.splash).toBe(level === 3 ? 15 : 0);
++    if (level < 3) {
++      const target = stationaryStoneclaw("target", [2, 0]);
++      tickBubbleProjectiles([shot], 1, new Map([[target.id, target]]), new EconomyController({ shells: 0 }));
++      expect(target.hp).toBe(40 - (damage - 2));
++    }
++  });
++
++  it("fires up toward a high target using the explicit pitch rather than the unit aim tile", () => {
++    const terrain: TerrainRegion[] = [{ position: [3, 0], size: [1, 1], height: 1 }];
++    const target = stationaryStoneclaw("high", [3, 0]);
++    const shot = spawnBubbleShot([0, 0], [1, 0], 1, 0, new WeakSet(), terrain, Math.atan2(1, 3));
++    expect(shot.flight?.risePerTile).toBeCloseTo(1 / 3);
++    tickBubbleProjectiles([shot], 1, new Map([[target.id, target]]), new EconomyController({ shells: 0 }));
++    expect(target.hp).toBe(34.5);
++  });
++
++  it("does not allow sequential level-three splash to cross a cliff", () => {
++    const terrain: TerrainRegion[] = [{ position: [1, 0], size: [1, 1], height: 1 }];
++    const exposed = stationaryStoneclaw("before-wall", [0.05, 0.7]);
++    const sheltered = stationaryStoneclaw("behind-wall", [1.502, 0]);
++    const shot = spawnBubbleShot([0, 0], [1, 0], 3, 0, new WeakSet(), terrain, 0);
++    const pops: BubblePopFx[] = [];
++    tickBubbleProjectiles([shot], 1, new Map([[exposed.id, exposed], [sheltered.id, sheltered]]),
++      new EconomyController({ shells: 0 }), pops);
++    expect(pops[0]).toMatchObject({ gx: 0.5, height: 0.6, splash: true });
++    expect(exposed.hp).toBeLessThan(40);
++    expect(sheltered.hp).toBe(40);
++  });
++
++  it("stops a sequential shot at a ramp surface", () => {
++    const terrain: TerrainRegion[] = [{ position: [1, 0], size: [1, 1], height: 0, slope: { axis: "x", endHeight: 1 } }];
++    const shot = spawnBubbleShot([0, 0], [1, 0], 1, 0, new WeakSet(), terrain, 0);
++    const pops: BubblePopFx[] = [];
++    tickBubbleProjectiles([shot], 1, new Map(), new EconomyController({ shells: 0 }), pops);
++    expect(pops[0]?.gx).toBeCloseTo(1.1);
++    expect(pops[0]?.height).toBeCloseTo(0.6);
++  });
++
+   it("spawns 3 / 5 / 7 bubbles per docs tier spread", () => {
+     expect(spawnBubbleVolley([0, 0], [1, 0], 1).length).toBe(3);
+     expect(spawnBubbleVolley([0, 0], [1, 0], 2).length).toBe(5);
+diff --git a/vite.config.ts b/vite.config.ts
+index cff8780c68e88499da19025fbf90419b45bfd6aa..93d1d905122493e4d4f9af894db42758dbd4009f 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -56,6 +56,7 @@ export default defineConfig({
+         mapBuilder: path.join(rootDir, "map-builder.html"),
+         colossusMotionLab: path.join(rootDir, "colossus-motion-lab.html"),
+         visualShowcase: path.join(rootDir, "visual-showcase.html"),
++        bubbleBurstLab: path.join(rootDir, "bubble-burst-lab.html"),
+       },
+     },
+   },

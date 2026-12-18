@@ -18,6 +18,7 @@ const MOTION = {
 export class BubbleShotgunTower extends THREE.Group {
   private readonly aimPivot: THREE.Object3D;
   private readonly shell = new THREE.Group();
+  private readonly pitchPivot = new THREE.Group();
   private readonly profile: (typeof MOTION.tiers)[DefenseLevel];
   private readonly muzzle: THREE.Object3D;
   private readonly left?: THREE.Object3D;
@@ -36,7 +37,9 @@ export class BubbleShotgunTower extends THREE.Group {
     this.profile = MOTION.tiers[level];
     this.shell.name = "BubbleShellMotion";
     this.shell.add(...this.aimPivot.children);
-    this.aimPivot.add(this.shell);
+    this.pitchPivot.name = "BubblePitchPivot";
+    this.pitchPivot.add(this.shell);
+    this.aimPivot.add(this.pitchPivot);
     const geometry = new THREE.SphereGeometry(1, 12, 8);
     this.pressure = [this.muzzle, this.left, this.right].flatMap((marker) => {
       if (!marker) return [];
@@ -57,7 +60,7 @@ export class BubbleShotgunTower extends THREE.Group {
     });
   }
 
-  aimAt(from: GridPos, to: GridPos, dt = Infinity): void {
+  aimAt(from: GridPos, to: GridPos, dt = Infinity, pitchRad = 0): void {
     const dx = to[0] - from[0];
     const dz = to[1] - from[1];
     if (dx === 0 && dz === 0) return;
@@ -65,16 +68,18 @@ export class BubbleShotgunTower extends THREE.Group {
     const turn = Math.atan2(Math.sin(difference), Math.cos(difference));
     const step = MOTION.turnRate * dt;
     this.aimPivot.rotation.y += THREE.MathUtils.clamp(turn, -step, step);
+    this.pitchPivot.rotation.x += THREE.MathUtils.clamp(-pitchRad - this.pitchPivot.rotation.x, -step, step);
   }
 
   updatePreviewIdle(now: number, yaw: number): void {
     this.aimPivot.rotation.y = yaw;
+    this.pitchPivot.rotation.x = 0;
     this.updateMotion(now, 1);
   }
 
   /** Capture the world-space mouth positions once per shot so in-flight bubbles never follow the turret. */
-  attack(now: number, from: GridPos, to: GridPos): { center: THREE.Vector3; spread: THREE.Vector3[] } {
-    this.aimAt(from, to);
+  attack(now: number, from: GridPos, to: GridPos, pitchRad = 0): { center: THREE.Vector3; spread: THREE.Vector3[] } {
+    this.aimAt(from, to, Infinity, pitchRad);
     this.attackedAt = now;
     this.updateMotion(now, 0);
     const center = this.muzzle.getWorldPosition(new THREE.Vector3());
