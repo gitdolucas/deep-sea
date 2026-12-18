@@ -26,12 +26,10 @@ Combos demonstráveis: Vibration + Laser = mais tempo sob feixe; Vibration + Arc
 | Stoneclaw | Caranguejo de grupos; armadura base reduz dano. Grave enxame e corrente do Arc. |
 | Razoreel | Mais rápido que Stoneclaw; ameaça atravessar brechas. Grave corrida na rota e contenção por lentidão. |
 | Abyssal Colossus | Muito resistente e lento; grave aproximação, barra de vida e fogo concentrado. |
-| Skeleton Corsair | Pirata resistente; mostre em uma onda que realmente o contenha. |
-| Abyssal Captain | Pirata resistente e mais lento; grave separado do Corsair para identificação. |
 
-Nesta revisão, não há grupos de Skeleton Corsair ou Abyssal Captain nos JSONs de campanha, tutorial ou `data/maps`; não há tomada de campanha confirmada para eles. Use apenas cena identificada como demonstração, se disponível.
+Skeleton Corsair e Abyssal Captain ficam fora deste showcase por enquanto.
 
-Cada espécie tem variantes `standard`, `swift`, `guard`, `heavy`, com modificadores próprios de vida, escudo e velocidade. Exemplos: Skitterclaw, Bastion Claw, Crag Crusher; Needlefin, Gilded Warden, Riptide Eel; Rift Strider, Obsidian Bulwark, Murk Leviathan. Grupos podem sobrescrever presença de armadura. Armadura quebrável tem barra própria; ao quebrar há pequeno bônus de velocidade. Inimigos gerados com armadura causam mais dano à Cidadela. Não apresentar mutações de `docs/enemy-mutations.md` como prontas: documento é conceito.
+As três espécies incluídas têm variantes `standard`, `swift`, `guard`, `heavy`, com modificadores próprios de vida, escudo e velocidade. Exemplos: Skitterclaw, Bastion Claw, Crag Crusher; Needlefin, Gilded Warden, Riptide Eel; Rift Strider, Obsidian Bulwark, Murk Leviathan. Grupos podem sobrescrever presença de armadura. Armadura quebrável tem barra própria; ao quebrar há pequeno bônus de velocidade. Inimigos gerados com armadura causam mais dano à Cidadela. Não apresentar mutações de `docs/enemy-mutations.md` como prontas: documento é conceito.
 
 ### Terreno
 
@@ -83,7 +81,7 @@ Gravar 8–15 s úteis por item, mais 2–3 s de margem em cada ponta. Mesmo con
 
 - **Tutorial:** posicionar → iniciar onda → primeira corrente → upgrade. PT “Aprenda a defender” / EN “Learn to defend”.
 - **Seis defesas:** um clipe por defesa, mostrando antes → ação → consequência; incluir níveis 1 e 3 quando efeito mudar. Usar nomes da tabela.
-- **Cinco inimigos:** um clipe por espécie, mostrando entrada, movimento e reação sob fogo. Uma montagem extra de variantes compara standard/swift/guard/heavy com identificação na tela.
+- **Três inimigos:** um clipe por espécie, mostrando entrada, movimento e reação sob fogo. Uma montagem extra de variantes compara standard/swift/guard/heavy com identificação na tela.
 - **Quatro magias:** um clipe por carta, com estado anterior, lançamento e efeito; Repair inclui HUD.
 - **Terreno:** duas tomadas lado a lado ou consecutivas: disparo bloqueado por desnível e linha livre; depois uma rampa.
 - **Progressão:** Normal 01 → Normal 15 → Hard 15 → Nightmare 17; mostrar nome/dificuldade de cada mapa.
