@@ -4148,7 +4148,11 @@ export class GameApp {
           if (waypoints) remainingPaths.push({ waypoints, progress });
         }
       }
-      for (const defense of waveReachableDefenses(this.session.map.getDefenses(), remainingPaths, this.doc.terrain, this.waveCoverageCache)) {
+      const defenses = this.session.map.getDefenses();
+      // Preparation is also a management phase: keep existing defenses accessible for upgrades.
+      const framedDefenses = director.getPhase() === "prep" ? defenses :
+        waveReachableDefenses(defenses, remainingPaths, this.doc.terrain, this.waveCoverageCache);
+      for (const defense of framedDefenses) {
         const visual = this.defenseObjects.get(defense.id);
         if (visual) {
           points.push(visual.root.position.clone());
