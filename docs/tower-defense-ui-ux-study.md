@@ -244,7 +244,7 @@ O cartão é uma promessa: "se eu escolher isto, consigo produzir este efeito po
 |---|---|---|
 | Arc Spine | Dano em cadeia | Número/alcance de saltos, alvos alcançáveis |
 | Tideheart Laser | Dano sustentado concentrado | Feixes e mecânica de acumulação |
-| Bubble Shotgun | Dano de surto, curto alcance | Direção/dispersão, quantidade de projéteis |
+| Bubble Machine Gun | Dano de surto, curto alcance | Direção/dispersão, quantidade de projéteis |
 | Vibration Zone | Redução de velocidade | Raio e intensidade do slow |
 | Pressure Nautilus | Controle de área | Alcance do disparo, raio do impacto e duração |
 | Ink Veil | Proteção contra vazamentos | Raio e redução de dano à cidadela |

@@ -227,15 +227,15 @@ test("the first armor break slows Bubble Narrows before pausing for Continue", a
   const send = page.locator("#sendWave");
   const speed = page.locator("#hudSpeed");
   const lesson = page.getByRole("dialog", { name: "Armor broken" });
-  await build("bubble_shotgun", "Bubble Shotgun");
+  await build("bubble_shotgun", "Bubble Machine Gun");
   await build("arc_spine", "Arc Spine");
   await expect(lesson).toBeHidden();
   await speed.selectOption("5");
   await send.click();
   await build("arc_spine", "Arc Spine");
-  await page.getByRole("button", { name: "Select marked Bubble Shotgun" }).click({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Select marked Bubble Machine Gun" }).click({ timeout: 30_000 });
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
-  await build("bubble_shotgun", "Bubble Shotgun");
+  await build("bubble_shotgun", "Bubble Machine Gun");
 
   const lessonCard = page.locator(".tutorial-armor-lesson");
   await expect(lessonCard).toBeAttached({ timeout: 30_000 });
@@ -256,7 +256,7 @@ test("the first armor break slows Bubble Narrows before pausing for Continue", a
   await expect(page.locator("#descentProgress")).toHaveText("2 / 4 cleared");
 });
 
-test("clearing First Spark unlocks Bubble Narrows and Bubble Shotgun after reload", async ({ page }) => {
+test("clearing First Spark unlocks Bubble Narrows and Bubble Machine Gun after reload", async ({ page }) => {
   await shortenPhase(page, "01-first-spark.json", firstSpark, 20);
   await page.goto("/play");
   const nav = page.getByRole("navigation", { name: "Campaign navigation" });
@@ -428,7 +428,7 @@ test("Tideheart Reach requires a quarter turn before placing the wave four Arc S
   await send.click();
   await page.getByRole("button", { name: "Select marked Tideheart Laser" }).click({ timeout: 30_000 });
   await page.locator(".tutorial-upgrade-target").filter({ visible: true }).click();
-  await build("bubble_shotgun", "Bubble Shotgun");
+  await build("bubble_shotgun", "Bubble Machine Gun");
   await expect(hint).toBeHidden();
   await send.click();
 

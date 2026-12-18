@@ -1,8 +1,10 @@
 import { DefenseController } from "./defense-controller.js";
 import { EnemyController } from "./enemy-controller.js";
 import { TargetingSystem, type TargetingContext } from "./targeting-system.js";
+import type { BubbleAttackMode } from "./bubble-burst.js";
 import type { EconomyController } from "./economy-controller.js";
 import {
+  BUBBLE_BURST_DIRECT_DAMAGE,
   CANNON_FIELD,
   DIRECT_DAMAGE,
   FIRE_COOLDOWN_SEC,
@@ -31,8 +33,11 @@ export { attackRangeTiles, auraRadiusTiles } from "./combat-balance.js";
 export function primaryDamageFor(
   type: DefenseTypeKey,
   level: DefenseLevel,
+  bubbleAttackMode: BubbleAttackMode = "sweep",
 ): number {
-  return DIRECT_DAMAGE[type][level];
+  return type === "bubble_shotgun" && bubbleAttackMode === "sweep"
+    ? BUBBLE_BURST_DIRECT_DAMAGE[level]
+    : DIRECT_DAMAGE[type][level];
 }
 
 export function fireIntervalFor(

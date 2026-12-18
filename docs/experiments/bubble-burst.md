@@ -1,6 +1,6 @@
-# Bubble Shotgun — sequential burst
+# Bubble Machine Gun — sequential burst
 
-The default Bubble Shotgun fires a sequential burst. To use the previous
+The default Bubble Machine Gun fires a sequential burst. To use the previous
 simultaneous 3/5/7-pellet spread, open `/play/?bubbleMode=spread`. Open the
 comparison lab at `/bubble-burst-lab.html?scenario=axial&mode=sweep` (or
 `scenario=transverse`, `mode=spread`).
@@ -24,12 +24,12 @@ comparison lab at `/bubble-burst-lab.html?scenario=axial&mode=sweep` (or
 
 | Level | Spread count × direct damage | Burst count × direct damage | Cooldown (s) | Burst nominal direct DPS |
 | --- | --- | --- | --- | --- |
-| 1 | 3 × 25 | 10 × 15 | 1.875 | 80.0 |
-| 2 | 5 × 30 | 10 × 30 | 1.375 | 218.2 |
-| 3 | 7 × 35 | 10 × 49 | 0.9375 | 522.7 |
+| 1 | 3 × 16 | 10 × 9 | 1.875 | 48.0 |
+| 2 | 5 × 19 | 10 × 19 | 1.375 | 138.2 |
+| 3 | 7 × 22 | 10 × 31 | 0.9375 | 330.7 |
 
 DPS assumes all projectiles hit and excludes armor and splash. The burst
-uses individual hits; L3 splash stays at 15 per projectile.
+uses individual hits; L3 splash is 9 per projectile.
 Effective DPS depends on armor, positioning, cover, and hit distribution.
 
 ## Verification and captures

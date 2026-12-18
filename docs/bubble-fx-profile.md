@@ -1,4 +1,4 @@
-# Bubble Shotgun · antes e depois
+# Bubble Machine Gun · antes e depois
 
 **Pico das bolhas em Siege Meridian — 42 → 3 draw calls (−93%).** A mesma rajada agora desenha uma bolha translúcida por projétil, com reflexo e satélites curtos. Acerto vira pop e gotas ascendentes. Splash L3 ganha uma segunda frente no chão. Spawn usa pluma mais baixa e discreta.
 
