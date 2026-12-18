@@ -21,6 +21,18 @@ test("introduces a free Freeze when enemies appear", async ({ page }) => {
   const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
   await expect(lesson).toBeVisible({ timeout: 25_000 });
   await expect(lesson).toContainText("Freeze stops enemies");
+  await expect(page.locator("#gameHud")).toBeVisible();
+  await expect(spells).toBeVisible();
+  const arrowOffset = async () => {
+    const box = (await lesson.boundingBox())!;
+    const button = (await spells.boundingBox())!;
+    const arrowX = await lesson.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--spell-lesson-arrow-x")));
+    return Math.abs(box.x + arrowX - (button.x + button.width / 2));
+  };
+  await expect.poll(arrowOffset).toBeLessThan(2);
+  expect((await lesson.boundingBox())!.y).toBeLessThan((await spells.boundingBox())!.y);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(arrowOffset).toBeLessThan(2);
   await lesson.getByRole("button", { name: "Continue" }).click();
   await expect(spells).toBeVisible();
   await expect(spells).toHaveAccessibleDescription("Open Spells to try your free practice cast.");
