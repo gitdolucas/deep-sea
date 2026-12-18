@@ -9,6 +9,7 @@ import type { MapDocument } from "../game/map-types.js";
 import type { DefenseLevel, DefenseSnapshot, DefenseTypeKey, GridPos } from "../game/types.js";
 import { MAP_TILE_SURFACE_Y, worldFromGrid } from "./board.js";
 import { COLORS } from "./constants.js";
+import { buildVibrationWaveSurface } from "./vibration-zone-terrain.js";
 
 const SAMPLE_STEP = 0.2;
 const STRIP_HALF_WIDTH = 0.16;
@@ -109,7 +110,20 @@ export function addRouteCoverage(
   const origin = worldFromGrid(...from, doc, previewY);
   const radius = defenseEngagementRadius(type, level);
   if (showOutlines) {
-    group.add(makeTerrainRangeOutline(doc, from, radius, COLORS.rangePreviewPrimary));
+    if (type === "vibration_zone" && doc.terrain?.length) {
+      const { geometry } = buildVibrationWaveSurface(doc.terrain, from, radius, false);
+      geometry.translate(0, -origin.y, 0);
+      const material = new THREE.MeshBasicMaterial({
+        color: COLORS.rangePreviewPrimary, opacity: emphasized ? 0.22 : 0.14,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      });
+      const surface = new THREE.Mesh(geometry, material);
+      surface.name = "vibration-terrain-coverage";
+      surface.renderOrder = 7;
+      group.add(surface);
+    } else {
+      group.add(makeTerrainRangeOutline(doc, from, radius, COLORS.rangePreviewPrimary));
+    }
     if (type === "arc_spine") {
       group.add(makeTerrainRangeOutline(doc, from, arcSpineChainSearchRadius(level), COLORS.rangePreviewChain));
     }

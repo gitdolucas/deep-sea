@@ -1,4 +1,5 @@
 import { auraRadiusTiles, VIBRATION_ARMOR_DAMAGE, VIBRATION_PULSE } from "./combat-balance.js";
+import { terrainGroundBarrier, terrainHeightAt, terrainRegionAt } from "./map-terrain.js";
 import type { TerrainRegion } from "./map-types.js";
 import type { DefenseSnapshot, GridPos } from "./types.js";
 
@@ -17,7 +18,52 @@ export type VibrationWave = {
 const EPSILON = 1e-8;
 
 export function vibrationElevationInRange(source = 0, target = 0): boolean {
-  return Math.abs(source - target) <= VIBRATION_PULSE.verticalReach;
+  return Math.abs(source - target) <= VIBRATION_PULSE.verticalReach + EPSILON;
+}
+
+const terrainFloors = new WeakMap<readonly TerrainRegion[], readonly number[]>();
+
+function floorHeights(terrain: readonly TerrainRegion[]): readonly number[] {
+  let floors = terrainFloors.get(terrain);
+  if (!floors) {
+    floors = [...new Set([0, ...terrain.flatMap(region => [region.height, region.slope?.endHeight ?? region.height])])].sort((a, b) => a - b);
+    terrainFloors.set(terrain, floors);
+  }
+  return floors;
+}
+
+/** Floor coordinates interpolate along ramps and count distinct terrain levels. */
+function floorCoordinate(floors: readonly number[], height: number): number {
+  const upper = floors.findIndex(floor => floor >= height);
+  if (upper <= 0) return upper === 0 ? 0 : floors.length - 1;
+  const lower = floors[upper - 1]!;
+  return upper - 1 + (height - lower) / (floors[upper]! - lower);
+}
+
+/** Physical heights reachable from the source's floor and its adjacent floors. */
+export function vibrationTerrainHeightRange(terrain: readonly TerrainRegion[], from: GridPos): readonly [number, number] {
+  const floors = floorHeights(terrain);
+  const source = floorCoordinate(floors, terrainHeightAt(terrain, from));
+  const heightAt = (coordinate: number) => {
+    const lower = Math.max(0, Math.min(floors.length - 1, Math.floor(coordinate)));
+    const upper = Math.min(floors.length - 1, lower + 1);
+    const fraction = Math.max(0, Math.min(1, coordinate - lower));
+    return floors[lower]! + fraction * (floors[upper]! - floors[lower]!);
+  };
+  return [heightAt(source - VIBRATION_PULSE.verticalReach), heightAt(source + VIBRATION_PULSE.verticalReach)];
+}
+
+/** A direct tall ledge connects two floors even if intermediate heights exist elsewhere. */
+export function vibrationTerrainInRange(terrain: readonly TerrainRegion[] | undefined, from: GridPos, to: GridPos): boolean {
+  if (!terrain?.length) return true;
+  const targetHeight = terrainHeightAt(terrain, to);
+  const [min, max] = vibrationTerrainHeightRange(terrain, from);
+  if (targetHeight >= min - EPSILON && targetHeight <= max + EPSILON) return true;
+  if (terrainRegionAt(terrain, from)?.slope || terrainRegionAt(terrain, to)?.slope) return false;
+  const sourceHeight = terrainHeightAt(terrain, from);
+  const wall = terrainGroundBarrier(terrain, from, to);
+  return !!wall && Math.abs(wall.lowHeight - Math.min(sourceHeight, targetHeight)) <= EPSILON &&
+    Math.abs(wall.highHeight - Math.max(sourceHeight, targetHeight)) <= EPSILON;
 }
 
 export function vibrationPulseAge(elapsedSec: number): number {
@@ -57,7 +103,7 @@ export function vibrationWavesInTick(
 export function vibrationWaveContact(
   wave: VibrationWave, from: GridPos, to: GridPos, fromSec: number, toSec: number, enemyElevation = 0,
 ): number | undefined {
-  if (!vibrationElevationInRange(wave.elevation, enemyElevation)) return;
+  if (!wave.terrain?.length && !vibrationElevationInRange(wave.elevation, enemyElevation)) return;
   const { startRadius, contactMargin, travelSec } = VIBRATION_PULSE;
   const initialRadius = Math.min(wave.radius, startRadius + contactMargin);
   const speed = (wave.radius - startRadius) / travelSec;
@@ -68,12 +114,15 @@ export function vibrationWaveContact(
   const duration = toSec - fromSec;
   const vx = (to[0] - from[0]) / duration;
   const vz = (to[1] - from[1]) / duration;
+  const reaches = (time: number) => vibrationTerrainInRange(wave.terrain, wave.center, [
+    from[0] + vx * (time - fromSec), from[1] + vz * (time - fromSec),
+  ]);
   const x = from[0] - wave.center[0] + vx * (start - fromSec);
   const z = from[1] - wave.center[1] + vz * (start - fromSec);
   const radius = initialRadius + speed * (start - wave.startSec);
   const c = x * x + z * z - radius * radius;
   // The initial disk hits immediately; afterward only contact with the moving front counts.
-  if ((start === wave.startSec && c <= 0) || Math.abs(c) <= EPSILON) return start;
+  if (((start === wave.startSec && c <= 0) || Math.abs(c) <= EPSILON) && reaches(start)) return start;
 
   const a = vx * vx + vz * vz - speed * speed;
   const b = 2 * (x * vx + z * vz - radius * speed);
@@ -81,7 +130,7 @@ export function vibrationWaveContact(
   if (Math.abs(a) <= EPSILON) {
     if (Math.abs(b) <= EPSILON) return;
     const t = -c / b;
-    return t >= 0 && t <= remaining ? start + t : undefined;
+    return t >= 0 && t <= remaining && reaches(start + t) ? start + t : undefined;
   }
   const discriminant = b * b - 4 * a * c;
   if (discriminant < 0) return;
@@ -90,6 +139,6 @@ export function vibrationWaveContact(
   const t2 = (-b + root) / (2 * a);
   const first = Math.min(t1, t2);
   const last = Math.max(t1, t2);
-  if (first >= 0 && first <= remaining) return start + first;
-  if (last >= 0 && last <= remaining) return start + last;
+  if (first >= 0 && first <= remaining && reaches(start + first)) return start + first;
+  if (last >= 0 && last <= remaining && reaches(start + last)) return start + last;
 }
