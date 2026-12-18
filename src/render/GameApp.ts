@@ -86,6 +86,7 @@ import { TutorialSpellTarget } from "./tutorial-spell-target.js";
 import { TUTORIAL_SPELLS } from "../game/tutorial-spells.js";
 import { TUTORIAL_TIDEHEART_MISSION_ID } from "./tutorial-levels.js";
 import { WaveCamera, waveReachableDefenses, type RemainingWavePath, type WaveCameraArea, type WaveCoverageCache } from "./wave-camera.js";
+import { claimTutorialHint } from "./tutorial-seen-hints.js";
 import { TutorialObjectivesUi } from "./tutorial-objectives-ui.js";
 import { buildDecorationsGroup } from "./decorations.js";
 import { CartoonOutline } from "./cartoon-outline.js";
@@ -1332,7 +1333,7 @@ export class GameApp {
     if (this.tutorialUi) {
       this.tutorialUi.dispose();
       document.getElementById("defenseDetailUpgrade")?.classList.remove("tutorial-upgrade-target", "tutorial-upgrade-locked");
-      document.getElementById("sendWave")?.classList.remove("tutorial-send-wave-target");
+      document.getElementById("sendWave")?.classList.remove("tutorial-send-wave-target", "tutorial-send-wave-seen");
     }
     this.defenseInventoryScrollRo?.disconnect();
     this.defenseInventoryScrollRo = null;
@@ -4265,6 +4266,7 @@ export class GameApp {
     const dt = this.clock.getDelta();
     this.stepCitadelOpening(dt);
     this.stepScene(dt, this.camera);
+    this.tutorialUi?.setUpgradeCalloutSuppressed(!!this.tutorialSpellLesson?.active || !!this.supplyCardsUi?.isSpellInteractionActive);
     if (!this.activeTutorialLesson) this.syncTutorialGuide();
     this.updateHud();
     this.syncWaveProgress();
@@ -5770,11 +5772,12 @@ export class GameApp {
       const waveActive =
         out === "playing" && phase !== "prep" && phase !== "completed";
       send.classList.toggle("wave-active", waveActive);
-      send.classList.toggle(
-        "tutorial-send-wave-target",
-        this.tutorialUi !== undefined && !this.mapBoardIntroActive && !send.disabled &&
-          this.session.getDueTutorialObjective() === undefined,
-      );
+      const wasGuided = send.classList.contains("tutorial-send-wave-target");
+      const guided = this.tutorialUi !== undefined && !this.mapBoardIntroActive && !this.citadelOpening &&
+        send.getClientRects().length > 0 && !send.disabled &&
+        this.session.getDueTutorialObjective() === undefined;
+      if (guided && !wasGuided) send.classList.toggle("tutorial-send-wave-seen", !claimTutorialHint("send-wave"));
+      send.classList.toggle("tutorial-send-wave-target", guided);
     }
     if (out !== "playing") this.simTimeScale = 1;
     this.syncHudSpeedControl();
