@@ -1,8 +1,13 @@
 import React from 'react';
-import { Composition, registerRoot } from 'remotion';
-import { Showcase } from './Showcase';
+import {Composition, registerRoot} from 'remotion';
+import {Showcase} from './Showcase';
+import {duration, fps} from './edit.js';
+
 const Root = () => <>
-  <Composition id="ShowcasePT" component={Showcase} durationInFrames={2700} fps={30} width={1280} height={720} defaultProps={{language:'pt' as const}} />
-  <Composition id="ShowcaseEN" component={Showcase} durationInFrames={2700} fps={30} width={1280} height={720} defaultProps={{language:'en' as const}} />
+  {(['pt', 'en'] as const).map(language => (
+    <Composition key={language} id={'Showcase' + language.toUpperCase()} component={Showcase}
+      durationInFrames={duration * fps} fps={fps} width={1920} height={1080}
+      defaultProps={{language}} />
+  ))}
 </>;
 registerRoot(Root);

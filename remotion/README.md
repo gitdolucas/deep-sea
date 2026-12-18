@@ -1,14 +1,20 @@
-# Captura real e montagem Remotion
+# Deep Abyss TD — produção do showcase
 
-A primeira montagem usa partidas reais capturadas em 1280×720, com interações automatizadas de armário, posicionamento e início da onda. Os mapas avançados foram abertos com progresso de teste no armazenamento local; as ondas e recursos são os do jogo. Metadados por arquivo registram tentativas, horários e erros. A gravação contém inícios de missão, não a partida inteira nem o desfecho das fases. A captura do navegador não inclui áudio do jogo: a edição usa a música já presente no projeto.
+Dois filmes de 90 segundos em 1920 × 1080, a 30 fps, com títulos em português brasileiro ou inglês. São 28 tomadas, distribuídas em 22 cenas. Veja a [lista de cenas e mecânicas](../docs/showcase-roteiro.md).
 
-Os MP4 renderizados ficam locais e não são versionados; as gravações e a composição são versionadas. As duas composições duram 90 s, a 30 fps, com legendas em português ou inglês. A interface das gravações está em inglês. Não há locução. Esta primeira montagem ainda não cobre demonstrações individuais de cada defesa, magia ou inimigo; capture tomadas específicas antes de apresentar o vídeo como um catálogo completo.
+## Gerar localmente
 
-## Reproduzir
+1. Execute `npm ci`. Use o Chrome instalado ou instale Chromium com `npx playwright install chromium`. Para a tipografia do corte original, use Impact e Arial. Os scripts usam FFmpeg e FFprobe do Remotion ou os programas do sistema. Para indicar outros binários, defina `FFMPEG_BIN` e `FFPROBE_BIN`.
+2. Execute `npm run showcase:capture`. A captura inicia um Vite temporário. Cada cena gera um MP4 limpo e um JSON em `remotion/media/`. Para refazer apenas duas cenas, use `npm run showcase:capture -- quake stun`. Para conferir ângulos em baixa resolução, use `npm run showcase:capture -- --samples quake stun` e abra `output/contact/`.
+3. Execute `npm run showcase:check -- --sources` para conferir os arquivos e relatórios. Gere a trilha com `npm run showcase:score`.
+4. Execute `npm run showcase:pt` e `npm run showcase:en`. Em um Mac com Chrome local, pode-se adicionar `-- --browser-executable="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --gl=angle --concurrency=3` a cada comando.
+5. Execute `npm run showcase:check` para validar duração, quadros, formato e áudio dos dois filmes. Execute `npm run showcase:clips` para exportar e validar também 22 clipes por idioma em `output/showcase-clips/{pt,en}/`. A exportação recodifica cada cena para começar no quadro exato.
+6. Abra `/remotion/preview.html` no servidor de `npm run dev`. Troque o idioma sem perder a posição, escolha uma cena ou baixe o filme completo. Os arquivos finais são `output/showcase-pt.mp4` e `output/showcase-en.mp4`. Os arquivos de mídia gerados ficam na worktree, fora do build público e do Git.
 
-1. `npm ci` e instale Chrome e o FFmpeg do Playwright (`npx playwright install ffmpeg`).
-2. Inicie `npm run dev -- --host 127.0.0.1 --port 3018`.
-3. `npm run showcase:capture` grava as cinco missões. Para uma só: `node scripts/capture-showcase-real.mjs tutorial` (ou `normal-01`, `normal-15`, `hard-15`, `nightmare-17`). Os arquivos são substituídos.
-4. `npm run showcase:pt` e `npm run showcase:en` renderizam os MP4 em `output/`. Se necessário, acrescente `--browser-executable` com o caminho do Chrome.
+## Como funciona
 
-As capturas de 25 fps são exibidas na composição de 30 fps; não representam 30 quadros independentes por segundo. Os segmentos são selecionados pelos tempos salvos nos JSONs de captura. Verifique orçamento, ações e enquadramento antes de usar novas gravações.
+- `remotion/edit.js` define mapas, ondas, posicionamento, órbitas, alvos, feitiços, cortes e impactos. Cada feitiço aparece em uma partida separada. A abertura intercala três mapas. A sequência final termina antes da tela de resultado.
+- `remotion/direct.js` avança sessões reais do jogo a passos fixos. As decisões usam os planos de campanha de `tests/fixtures/` ou compras específicas da tomada. As ondas anteriores rodam sem renderização. Não há inimigos injetados. Os planos da Zona de Vibração rodam a 0,8× e 0,9× para destacar os dois pulsos.
+- `GameApp.captureFrame` desenha a partida sem HUD. A câmera de captura desativa as silhuetas quadriculadas de oclusão. As regras de combate e a câmera normal permanecem iguais.
+- `remotion/Showcase.tsx` compõe texto central, desfoque, cor, zoom e tremor. `scripts/score-showcase.mjs` cria uma trilha instrumental estéreo de 120 BPM e sincroniza amostras de `assets/audios/combat/` com a mesma lista de impactos. Sem locução. O áudio é mixado na edição.
+- O JSON por cena registra mapa, onda, contagem de quadros, pico de inimigos vivos, máximo de atordoados amostrado a cada três quadros, efeito do feitiço, alvo seguido, saldo e estado da partida. O efeito é a quantidade de alvos ou, no reparo, a vida restaurada.

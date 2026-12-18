@@ -1,83 +1,100 @@
-import { chromium } from '@playwright/test';
-import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
-import path from 'node:path';
+import {chromium} from '@playwright/test';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
+import {mkdir, rename, writeFile} from 'node:fs/promises';
+import {join, resolve} from 'node:path';
+import {createServer} from 'vite';
+import {beats, fps} from '../remotion/edit.js';
 
-const output = path.resolve('public/showcase-footage');
-await mkdir(output, { recursive: true });
-const read = async p => JSON.parse(await readFile(p, 'utf8'));
-const normal = await read('tests/fixtures/normal-builds.json');
-const hard = await read('tests/fixtures/hard-builds.json');
-const nightmare = await read('tests/fixtures/campaign-builds.json');
-const tutorialIds = ['tutorial_01_first_spark','tutorial_02_split_current','tutorial_03_bubble_narrows','tutorial_04_resonant_bend','tutorial_05_tideheart_reach','tutorial_06_citadel_crossroads'];
-const allProgress = [...tutorialIds, ...Object.keys(normal), ...Object.keys(hard)];
-const jobs = [
-  {name:'tutorial', url:'/tutorial/', index:0, builds:[['arc_spine',6,3,1]]},
-  {name:'normal-01',url:'/play', index:0, builds:normal.normal_01_lantern_bend[0]},
-  {name:'normal-15',url:'/play', index:14, builds:normal.normal_15_trench_threshold[0]},
-  {name:'hard-15',url:'/play?difficulty=hard', index:14, builds:hard.hard_15_abyssal_lock[0]},
-  {name:'nightmare-17',url:'/play?difficulty=nightmare', index:16, builds:nightmare.map_17_last_tide[0]},
-];
-const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
-for(const job of jobs.filter(job => !process.argv[2] || process.argv[2] === job.name)){
-  console.log('Capturing',job.name);
-  const context = await browser.newContext({viewport:{width:1280,height:720},recordVideo:{dir:output,size:{width:1280,height:720}}});
-  await context.addInitScript(progress => localStorage.setItem('deepSeaClearedMissions',JSON.stringify(progress)),job.name==='tutorial'?[]:allProgress);
-  const page=await context.newPage();
-  await page.emulateMedia({reducedMotion:'reduce'});
-  const errors=[]; page.on('pageerror',e=>errors.push(e.message));
-  const t0=Date.now();
-  await page.goto('http://127.0.0.1:3018'+job.url);
-  await page.locator(`.descent-node[data-index="${job.index}"]`).click({timeout:30000});
-  await page.locator('#btnPlay').click();
-  await page.locator('#gameHud').waitFor({state:'visible',timeout:75000});
-  await page.getByRole("application", {name:"Tactical board"}).waitFor({state:"visible",timeout:30000});
-  await page.waitForTimeout(2000);
-  let startSec=(Date.now()-t0)/1000;
-  const result=[];
-  const cards=page.locator('#defenseInventoryGrid .pick:not([disabled])');
-  const count=await cards.count();
-  for(let i=0;i<Math.min(2,count);i++){
-    const card=cards.nth(i);
-    const type=await card.getAttribute('data-defense');
-    try {
-      await card.click({timeout:4000});
-      const board=page.getByRole('application',{name:'Tactical board'});
-      const before=await page.locator('#statShells').innerText();
-      if(job.name==='tutorial' && type==='arc_spine') await page.getByRole('button',{name:'Build Arc Spine on marked tile'}).press('Enter');
-      else {
-        if(i>0) await board.press('ArrowRight');
-        for(let row=0;row<8;row++) {
-          let found=false;
-          for(let col=0;col<28;col++) {
-            if((await page.locator('#placementStatus').innerText()).includes('Valid placement')) {found=true; break;}
-            await board.press(row%2===0?'ArrowRight':'ArrowLeft');
-          }
-          if(found) break;
-          await board.press('ArrowDown');
-        }
-        await board.press('Enter');
-      }
-      const after=await page.locator('#statShells').innerText();
-      result.push({type,before,after,action:'placement via UI'});
-      await page.waitForTimeout(500);
-      await page.keyboard.press('Escape');
-    } catch(e) {result.push({type,error:String(e)});}
-  }
-  console.log('Actions',JSON.stringify(result));
-  if(job.name!=='tutorial') startSec=(Date.now()-t0)/1000;
-  await page.locator('#sendWave').click({timeout:5000});
-  if(job.name==='tutorial') {
-    const lesson=page.getByRole('dialog',{name:'Spell unlocked'});
-    try { await lesson.waitFor({state:'visible',timeout:6000}); await lesson.getByRole('button',{name:'Continue'}).click(); if(await page.locator('#btnSpells').getAttribute('aria-expanded')==='true') await page.locator('#btnSpells').click(); } catch {}
-  }
-  await page.waitForTimeout(24000);
-  const endSec=(Date.now()-t0)/1000;
-  const video=page.video();
-  await context.close();
-  const file=await video.path();
-  const target=path.join(output,job.name+'.webm');
-  await rename(file,target);
-  await writeFile(path.join(output,job.name+'.json'),JSON.stringify({name:job.name,source:'Real game session; recorded with automated armory and wave-start UI interaction.',access:'Advanced maps unlocked via test progress.',startSec,endSec,actions:result,errors},null,2));
-  console.log('Saved',target,startSec,endSec,errors);
+const args = process.argv.slice(2);
+const samples = args.includes('--samples');
+const ids = args.filter(arg => !arg.startsWith('--'));
+const selected = beats.filter(b => !ids.length || ids.includes(b.id));
+if (!selected.length || ids.some(id => !beats.some(b => b.id === id))) throw Error('Unknown beat');
+const width = samples ? 640 : 1920;
+const output = resolve(samples ? 'output/contact' : 'remotion/media');
+await mkdir(output, {recursive:true});
+const maps = {
+  t: ['tutorial'], n: ['data/campaign/normal','normal'], h: ['data/campaign/hard','hard'],
+  x: ['data/campaign','campaign'],
+};
+const json = file => JSON.parse(readFileSync(file,'utf8'));
+function scenario(take) {
+  const [dir,reference] = maps[take.map[0]];
+  const file = readdirSync(dir).find(name => name.startsWith((reference ? 'map-' : '')+take.map.slice(1)+'-'));
+  const doc = json(join(dir,file));
+  const plan = reference ? json('tests/fixtures/'+reference+'-builds.json')[doc.id] : [];
+  return {doc,plan};
 }
-await browser.close();
+function encode(id) {
+  const bin = resolve('node_modules/@remotion/compositor-'+process.platform+'-'+process.arch);
+  const local = join(bin,'ffmpeg');
+  const proc = spawn(process.env.FFMPEG_BIN ?? (existsSync(local) ? local : 'ffmpeg'), [
+    '-loglevel','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0',
+    '-vf','scale=in_range=full:out_range=tv,format=yuv420p','-c:v','libx264','-preset','veryfast',
+    '-crf','17','-g','30','-movflags','+faststart',join(output,id+'.part.mp4'),
+  ], {stdio:['pipe','ignore','inherit'],env:{...process.env,...(process.platform === 'darwin' ? {DYLD_LIBRARY_PATH:bin} : {})}});
+  const finished = once(proc,'close');
+  proc.stdin.on('error', () => {});
+  return {
+    async push(data) {
+      if (proc.stdin.destroyed) throw Error('FFmpeg stopped');
+      if (!proc.stdin.write(data)) await Promise.race([once(proc.stdin,'drain'),finished]);
+    },
+    async finish() {
+      proc.stdin.end();
+      const [code] = await finished;
+      if (code !== 0) throw Error('FFmpeg exited '+code);
+      await rename(join(output,id+'.part.mp4'),join(output,id+'.mp4'));
+    },
+    stop() { if (proc.exitCode === null) proc.kill(); },
+  };
+}
+
+const server = await createServer({server:{host:'127.0.0.1',port:4328,strictPort:false,watch:null}});
+let browser;
+try {
+  await server.listen();
+  await server.watcher.close();
+  browser = await chromium.launch({channel:existsSync(chromium.executablePath()) ? undefined : 'chrome',
+    args:['--enable-unsafe-swiftshader']});
+  for (const beat of selected) {
+    const encoder = samples ? null : encode(beat.id);
+    const report = [];
+    let offset = 0;
+    try {
+      for (const take of beat.takes) {
+        const frames = take.length ? Math.round(take.length*fps) : beat.seconds*fps - offset;
+        const page = await browser.newPage({viewport:{width,height:width*9/16}});
+        const errors = [];
+        page.on('pageerror',e=>errors.push(e.message));
+        page.on('console',m=>{if(m.type()==='error')console.error(m.text())});
+        await page.goto(server.resolvedUrls.local[0]+'remotion/capture.html');
+        await page.evaluate(async config => {
+          const {direct} = await import('/remotion/direct.js');
+          window.capture = await direct(config);
+        },{...scenario(take),take,frames,width});
+        const marks = [.08,.44,.8].map(p=>Math.floor(p*frames));
+        for(let frame=0;frame<frames;frame++) {
+          const jpg = await page.evaluate(render => window.capture.next(render),!samples || marks.includes(frame));
+          if (!jpg) continue;
+          const data = Buffer.from(jpg,'base64');
+          if(samples) await writeFile(join(output,beat.id+'-'+String(offset+frame).padStart(3,'0')+'.jpg'),data);
+          else await encoder.push(data);
+        }
+        report.push(await page.evaluate(()=>window.capture.report()));
+        await page.close();
+        if(errors.length) throw Error(errors.join('\n'));
+        offset += frames;
+      }
+      if(offset !== beat.seconds*fps) throw Error('Incorrect duration');
+      await encoder?.finish();
+      console.log(beat.id,JSON.stringify(report));
+      await writeFile(join(output,beat.id+'.json'),JSON.stringify(report,null,2)+'\n');
+    } finally {encoder?.stop()}
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}

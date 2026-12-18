@@ -40,3 +40,7 @@ Thumbs.db
 # Local showcase renders (reproducible from remotion/)
 /output/showcase-pt.mp4
 /output/showcase-en.mp4
+/remotion/media/
+/output/contact/
+/output/showcase-clips/
+/output/first-cut/

@@ -805,6 +805,8 @@ export class GameApp {
       width: number;
       height: number;
       gameplayEffects?: boolean;
+      /** Close-ups can omit the tactical view's dithered silhouettes behind other actors. */
+      showOccludedActors?: boolean;
       bubbleAttackMode?: import("../game/bubble-burst.js").BubbleAttackMode;
     },
   ) {
@@ -4832,7 +4834,7 @@ export class GameApp {
 
   private *seeThroughTargets(): Iterable<SeeThroughTarget> {
     if (this.mapBoardIntroActive || this.citadelOpening || this.session.getOutcome() !== "playing" ||
-      (this.captureSize && !this.captureSize.gameplayEffects)) return;
+      (this.captureSize && (!this.captureSize.gameplayEffects || this.captureSize.showOccludedActors === false))) return;
     const { citadel } = this.board;
     if (citadel.root.visible && citadel.model) yield { root: citadel.model };
     for (const visual of this.defenseObjects.values()) {

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Deep Abyss TD • Showcase</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing:border-box }
+    body { display:grid; place-items:center; min-height:100svh; margin:0; color:#ebf8fc;
+      background:radial-gradient(ellipse at 50% 30%,#123344,#030e17 72%); font:15px system-ui,sans-serif }
+    main { width:min(94vw, 1360px, (100svh - 165px) * 16 / 9); min-width:min(94vw,480px); padding:14px 0 }
+    header,footer,nav { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+    header { margin-bottom:17px; justify-content:space-between }
+    footer { margin-top:16px }
+    h1 { margin:0; font:italic 30px Impact, sans-serif; letter-spacing:.6px }
+    b, a { color:#58f2dc }
+    button,select,a { font:600 14px system-ui,sans-serif; background:#082032; border:1px solid #355163;
+      padding:9px 14px; border-radius:7px; color:#e2eff5; cursor:pointer; text-decoration:none }
+    button[aria-pressed=true],a:hover { background:#53edd7; color:#001623; border-color:transparent }
+    button:hover,select:hover { border-color:#53edd7 }
+    select { flex:1; min-width:min(96%,265px); text-overflow:ellipsis }
+    video { display:block; background:#000; width:100%; aspect-ratio:16/9; box-shadow:0 20px 50px #0006 }
+    #clip { color:#65f4df; background:transparent }
+    #clip:hover { border-color:#53edd7 }
+    @media(max-width:500px) { h1 { font-size:24px } button,select,a { padding:8px 10px } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>DEEP ABYSS <b>TD</b></h1>
+      <nav><button lang="pt-BR" data-lang="pt">PT-BR</button><button lang="en" data-lang="en">EN</button></nav>
+    </header>
+    <video controls playsinline preload="auto"></video>
+    <footer>
+      <select></select>
+      <a download id="clip"></a>
+      <a download id="movie"></a>
+    </footer>
+  </main>
+  <script type="module">
+    import {beats} from './edit.js';
+    const video=document.querySelector('video');
+    const select=document.querySelector('select');
+    const movie=document.querySelector('#movie');
+    const clip=document.querySelector('#clip');
+    const buttons=document.querySelectorAll('button');
+    let offset=0;
+    let language;
+    const times=beats.map(beat=>{ const start=offset; offset+=beat.seconds; return start });
+    const pad=n=>String(n).padStart(2,'0');
+    function update() {
+      const i=Math.max(0,times.findLastIndex(start=>video.currentTime>=start));
+      select.selectedIndex=i;
+      clip.href='/output/showcase-clips/'+language+'/'+pad(i+1)+'-'+beats[i].id+'-'+language+'.mp4';
+    }
+    function switchLanguage(lang) {
+      if (lang===language) return;
+      language=lang;
+      document.documentElement.lang=lang==='pt'?'pt-BR':'en';
+      const at=video.currentTime;
+      const playing=!video.paused;
+      for (const button of buttons) button.setAttribute('aria-pressed',String(button.dataset.lang===lang));
+      movie.textContent=lang==='pt'?'Baixar vídeo':'Download video';
+      clip.textContent=lang==='pt'?'Baixar cena':'Download clip';
+      select.setAttribute('aria-label',lang==='pt'?'Escolher cena':'Choose scene');
+      select.replaceChildren(...beats.map((b,i)=>new Option(
+        pad(Math.floor(times[i]/60))+':'+pad(times[i]%60)+'   '+b[lang],b.id)));
+      movie.href='/output/showcase-'+lang+'.mp4';
+      video.onloadedmetadata=()=>{ video.currentTime=at; update() };
+      video.src=movie.href;
+      if(playing) video.play();
+    }
+    for (const button of buttons) button.onclick=()=>switchLanguage(button.dataset.lang);
+    select.onchange=()=>{ video.currentTime=times[select.selectedIndex]; update(); video.play() };
+    video.ontimeupdate=update;
+    switchLanguage(location.hash==='#en'?'en':'pt');
+  </script>
+</body>
+</html>

@@ -14,8 +14,11 @@
     "capture:bubble-burst": "node --import tsx scripts/capture-bubble-burst-diagram.mts",
     "capture:bubble-burst:3d": "node scripts/capture-bubble-burst.mjs",
     "showcase:capture": "node scripts/capture-showcase-real.mjs",
-    "showcase:pt": "remotion render remotion/index.tsx ShowcasePT output/showcase-pt.mp4",
-    "showcase:en": "remotion render remotion/index.tsx ShowcaseEN output/showcase-en.mp4"
+    "showcase:score": "node scripts/score-showcase.mjs",
+    "showcase:check": "node scripts/export-showcase.mjs",
+    "showcase:clips": "node scripts/export-showcase.mjs --clips",
+    "showcase:pt": "remotion render remotion/index.tsx ShowcasePT output/showcase-pt.mp4 --public-dir=remotion/media --crf=18 --jpeg-quality=93",
+    "showcase:en": "remotion render remotion/index.tsx ShowcaseEN output/showcase-en.mp4 --public-dir=remotion/media --crf=18 --jpeg-quality=93"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
