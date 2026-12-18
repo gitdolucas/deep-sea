@@ -150,6 +150,7 @@ export class DescentMenu {
   private readonly lens: HTMLElement;
   private readonly lensSlot: HTMLElement;
   private readonly mapLens: ReturnType<typeof createMapLens>;
+  private flyingMap?: ReturnType<typeof buildMapSvg>;
   private readonly brief: HTMLDialogElement;
   private readonly briefScroll: HTMLElement;
   private readonly status: HTMLElement;
@@ -766,8 +767,9 @@ export class DescentMenu {
   private setLensMap(index: number): void {
     const geo = this.geos[index]!;
     const relief = previewRelief(geo.terrain);
-    this.lens.querySelector(".descent-map--mini")?.remove();
-    this.lens.append(buildMapSvg(geo, "mini").svg);
+    this.flyingMap?.svg.remove();
+    this.flyingMap = buildMapSvg(geo, "lens", relief);
+    this.lens.append(this.flyingMap.svg);
     this.mapLens.show(geo, relief);
     const scale = this.brief.querySelector("#descentElevation")!;
     scale.replaceChildren(...(relief.cells.length ? relief.levels : []).map((height) => {
@@ -940,6 +942,7 @@ export class DescentMenu {
 
     // Hand the map back from the briefing to the flying lens and gather the cloud.
     if (!reduce) {
+      this.flyingMap?.project(this.mapLens.projection());
       const anchor = this.lensSlot.classList.contains("is-pending") ? this.lens : this.lensSlot;
       const s = this.lensRect(anchor);
       this.lens.classList.add("is-still");

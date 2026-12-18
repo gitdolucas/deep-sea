@@ -2,6 +2,34 @@ import { expect, test, type Locator } from "@playwright/test";
 import { hardMissionIds, normalMissionIds, seedTutorialProgress, tutorialMissionIds } from "./tutorial-progress.js";
 import trench from "../../data/campaign/normal/map-15-trench-threshold.json" with { type: "json" };
 
+test("flying map matches the interactive preview for relief and flat missions", async ({ page }) => {
+  await seedTutorialProgress(page, [...tutorialMissionIds, ...normalMissionIds.slice(0, -1)]);
+  await page.goto("/play");
+  const flying = page.locator("#descentFlyingLens .descent-map--lens");
+  const interactive = page.locator("#descentLensSlot .descent-map--lens");
+  for (const [mission, relief] of [["Trench Threshold", true], ["Lantern Bend", false]] as const) {
+    await page.getByRole("button", { name: new RegExp(`Mission .*: ${mission}`) }).click();
+    await expect(flying).toHaveCount(1);
+    await expect(interactive).toHaveCount(1);
+    await expect(flying.locator(".descent-map__flow")).toHaveCount(1);
+    await expect(flying.locator("[data-elevation]")).toHaveCount(relief ? trench.terrain.reduce((count, region) => count + region.size[0]! * region.size[1]!, 0) : 0);
+    expect(await flying.getAttribute("viewBox")).toBe(await interactive.getAttribute("viewBox"));
+    expect(await flying.locator(".descent-map__flow").getAttribute("d")).toBe(await interactive.locator(".descent-map__flow").getAttribute("d"));
+    await expect(page.locator("#descentBrief")).toBeVisible();
+    if (relief) {
+      await page.keyboard.press("Escape");
+    } else {
+      await expect(page.locator("#descentLensSlot")).not.toHaveClass(/is-pending/);
+      const initial = await interactive.getAttribute("viewBox");
+      await page.locator("#descentLensSlot").press("ArrowRight");
+      await expect(interactive).not.toHaveAttribute("viewBox", initial!);
+      const rotated = await interactive.getAttribute("viewBox");
+      await page.locator("#btnPlay").click();
+      await expect(flying).toHaveAttribute("viewBox", rotated!);
+    }
+  }
+});
+
 test("shows the selected map's relief, then clears the elevation key on flat missions", async ({ page }) => {
   await page.setViewportSize({ width: 1540, height: 1000 });
   await page.emulateMedia({ reducedMotion: "reduce" });
