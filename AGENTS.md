@@ -1,10 +1,23 @@
 # Deep Abyss agent instructions
 
-## Live development preview
+## Required workflow for every agent task
 
-For every task that changes gameplay, mechanics, VFX, visuals, or UI, keep a visible live preview open in the Codex in-app browser so the user can watch the changes while the agent works.
+1. **Start from the latest main.** Create a fresh branch and worktree for each task. Replace `example-task` with a unique name. Work only in the new worktree.
 
-- Before editing, reuse the project's running Vite dev server or start it with `npm run dev` (default URL: `http://127.0.0.1:3000`). Avoid starting duplicate servers.
+   ```sh
+   task=example-task
+   git fetch origin main &&
+     git worktree add --no-track -b "codex/$task" "$HOME/.codex/worktrees/$task/deep-sea" origin/main
+   ```
+
+2. **Show changes live in Codex.** Attach the worktree to the chat. Before the first edit, open the right-hand Codex panel and keep it visible throughout the task. For game changes, follow the preview instructions below. For all other changes, including documentation and configuration, show the worktree's live diff or the file being edited. Leave the final result open.
+3. **Finish with a pull request.** Run the relevant checks, commit only the task's changes, and push the branch to `origin`. Open a pull request against `main`, attach it to the Codex chat, and share its link and the check results in the final reply.
+
+## Live game preview
+
+For every task that changes gameplay, mechanics, VFX, visuals, or UI, use the Codex in-app browser for the live view.
+
+- Before editing, reuse a running Vite server only if it serves the task's worktree. Otherwise, run `npm run dev` in that worktree. Use the URL Vite reports (default `http://127.0.0.1:3000`).
 - Open or reuse a visible in-app browser tab in the right-hand Codex panel. Show the relevant playable scene (`/play`), visual showcase (`/visual-showcase.html`), or focused mechanic demo when one exists.
 - Keep the preview visible throughout implementation. Let Vite's hot reload apply changes automatically, and reload the page when necessary to verify the latest code.
 - After implementation, verify the result in the browser and leave the relevant preview open for the user. Keep the dev server running. Mark the tab as a deliverable when browser tools support it.
