@@ -33,6 +33,12 @@ export type MapBoardIntroPiece = {
   introLandedEmitted?: boolean;
 };
 
+const introMaterialState = new WeakMap<THREE.Material, {
+  opacity: number;
+  transparent: boolean;
+  depthWrite: boolean;
+}>();
+
 function cloneMeshMaterialForIntro(mesh: THREE.Mesh): void {
   const mat = mesh.material;
   if (Array.isArray(mat)) {
@@ -49,17 +55,19 @@ function cloneMeshMaterialForIntro(mesh: THREE.Mesh): void {
 }
 
 function applyIntroMaterialDefaults(mat: THREE.Material): void {
+  introMaterialState.set(mat, {
+    opacity: mat.opacity,
+    transparent: mat.transparent,
+    depthWrite: mat.depthWrite,
+  });
   mat.transparent = true;
   mat.opacity = 0;
   mat.depthWrite = false;
 }
 
 function cloneSpriteMaterialForIntro(sprite: THREE.Sprite): void {
-  const sm = sprite.material as THREE.SpriteMaterial;
-  const c = sm.clone();
-  c.transparent = true;
-  c.opacity = 0;
-  c.depthWrite = false;
+  const c = sprite.material.clone();
+  applyIntroMaterialDefaults(c);
   sprite.material = c;
 }
 
@@ -108,9 +116,14 @@ export function prepareIntroObjectTree(root: THREE.Object3D): void {
 
 export function applyOpacityToIntroTree(root: THREE.Object3D, k: number): void {
   const applyOpacity = (mat: THREE.Material): void => {
-    mat.opacity = k;
-    if (k >= 1 - 1e-5) {
-      mat.depthWrite = true;
+    const original = introMaterialState.get(mat);
+    mat.opacity = k * (original?.opacity ?? 1);
+    if (original && k === 1) {
+      // A settled solid prop must write depth before the transparent gameplay passes.
+      mat.transparent = original.transparent;
+      mat.depthWrite = original.depthWrite;
+      mat.needsUpdate = true;
+      introMaterialState.delete(mat);
     }
   };
   root.traverse((obj) => {

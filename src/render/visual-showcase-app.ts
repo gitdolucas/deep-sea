@@ -24,6 +24,8 @@ import {
   worldFromGrid,
 } from "./board.js";
 import { buildDecorationsGroup } from "./decorations.js";
+import { ActorSeeThroughPreview } from "./actor-see-through-preview.js";
+import type { SeeThroughTarget } from "./actor-see-through.js";
 import { CartoonOutline } from "./cartoon-outline.js";
 import type { CitadelModels } from "./citadel-models.js";
 import { createDecorationMotion, type DecorationMotion } from "./decoration-motion.js";
@@ -229,6 +231,7 @@ export class VisualShowcaseApp {
   private readonly board: MapBoard;
   private readonly vibrationLedge?: ReturnType<typeof createVibrationLedgePreview>;
   private readonly vibrationDaze?: VibrationDazePreview;
+  private readonly seeThroughPreview?: ActorSeeThroughPreview;
 
   constructor(
     doc: MapDocument,
@@ -247,6 +250,7 @@ export class VisualShowcaseApp {
     private readonly focusVibrationZone = false,
     ledgeWall?: THREE.Group,
     ledgeOptions: VibrationLedgeOptions = {},
+    private readonly seeThroughWall?: THREE.Group,
   ) {
     const issues = validateMapDocument(doc);
     if (issues.length > 0) {
@@ -258,7 +262,7 @@ export class VisualShowcaseApp {
     this.razoreelTextures = razoreelTextures ?? null;
     this.abyssalColossusTextures = abyssalColossusTextures ?? null;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: !!seeThroughWall });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -298,7 +302,10 @@ export class VisualShowcaseApp {
     this.camera.position.set(10, 16, 14);
     const cameraTarget = new THREE.Vector3(8, 0, 6);
     let vibrationCenter: THREE.Vector3 | undefined;
-    if (focusVibrationZone) {
+    if (seeThroughWall) {
+      cameraTarget.set(0, 0.45, -0.45);
+      this.camera.position.copy(cameraTarget).add(new THREE.Vector3(1.5, 6.8, 13.8));
+    } else if (focusVibrationZone) {
       const middle = doc.defenses.find((d) => d.type === "vibration_zone" && d.level === 2);
       if (middle) {
         cameraTarget.copy(worldFromGrid(middle.position[0], middle.position[1], doc, 0));
@@ -314,7 +321,7 @@ export class VisualShowcaseApp {
       }
     }
     this.camera.lookAt(cameraTarget);
-    if (focusVibrationZone) this.onResize();
+    if (focusVibrationZone || seeThroughWall) this.onResize();
 
     this.orbitControls = new OrbitControls(
       this.camera,
@@ -323,16 +330,29 @@ export class VisualShowcaseApp {
     this.orbitControls.target.copy(cameraTarget);
     this.orbitControls.enableDamping = true;
     this.orbitControls.dampingFactor = 0.08;
-    this.orbitControls.enableRotate = false;
-    this.orbitControls.mouseButtons.LEFT = THREE.MOUSE.PAN;
-    this.orbitControls.touches.ONE = THREE.TOUCH.PAN;
+    this.orbitControls.enableRotate = !!seeThroughWall;
+    this.orbitControls.mouseButtons.LEFT = seeThroughWall ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
+    this.orbitControls.touches.ONE = seeThroughWall ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
     this.orbitControls.screenSpacePanning = true;
     this.orbitControls.maxPolarAngle = Math.PI / 2 - 0.06;
     this.orbitControls.minDistance = 4;
     this.orbitControls.maxDistance = 72;
     this.orbitControls.update();
+    if (seeThroughWall) this.orbitControls.saveState();
 
-    if (focusVibrationZone) {
+    if (seeThroughWall) {
+      this.placeDefensesFromMap();
+      const friendlies: SeeThroughTarget[] = [];
+      if (this.board.citadel.model) friendlies.push({ root: this.board.citadel.model });
+      for (const { tower, bar } of this.defenseRoots.values()) {
+        bar.group.visible = false;
+        friendlies.push({ root: tower });
+      }
+      this.seeThroughPreview = new ActorSeeThroughPreview(this.scene, seeThroughWall, mapTileModels, this.cartoonOutline,
+        friendlies, (type, armored) => createEnemyVisual(type, this.entitySpriteAtlas, this.razoreelTextures,
+          this.abyssalColossusTextures, this.enemyModels, armored));
+      this.wireSeeThroughControls(this.seeThroughPreview);
+    } else if (focusVibrationZone) {
       this.placeDefensesFromMap(vibrationCenter ?? cameraTarget);
       const ledge = this.vibrationLedge;
       const zones = doc.defenses.filter((defense) => defense.type === "vibration_zone" && this.defenseRoots.has(defense.id)).map((defense) => {
@@ -394,6 +414,7 @@ export class VisualShowcaseApp {
     this.vibrationDaze?.dispose();
     this.enemyDaze.dispose();
     this.vibrationLedge?.dispose();
+    this.seeThroughPreview?.dispose();
     this.board.disposeTileVisuals();
     this.cartoonOutline.dispose();
     this.renderer.dispose();
@@ -438,9 +459,28 @@ export class VisualShowcaseApp {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.camera.aspect = w / h;
-    if (this.focusVibrationZone) this.camera.zoom = Math.min(1, this.camera.aspect);
+    if (this.focusVibrationZone || this.seeThroughWall) this.camera.zoom = Math.min(1, this.camera.aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+  }
+
+  private wireSeeThroughControls(preview: ActorSeeThroughPreview): void {
+    const ac = { signal: this.abortController.signal };
+    const effect = document.querySelector<HTMLButtonElement>("#showcaseSeeThroughToggle");
+    const pause = document.querySelector<HTMLButtonElement>("#showcaseSeeThroughPause");
+    const reset = document.querySelector<HTMLButtonElement>("#showcaseSeeThroughReset");
+    effect?.addEventListener("click", () => {
+      preview.enabled = !preview.enabled;
+      effect.setAttribute("aria-pressed", String(preview.enabled));
+      effect.textContent = preview.enabled ? "See-through on" : "See-through off";
+    }, ac);
+    pause?.addEventListener("click", () => {
+      preview.paused = !preview.paused;
+      pause.setAttribute("aria-pressed", String(preview.paused));
+      pause.textContent = preview.paused ? "Resume" : "Pause";
+    }, ac);
+    reset?.addEventListener("click", () => this.orbitControls.reset(), ac);
+    for (const button of [effect, pause, reset]) if (button) button.disabled = false;
   }
 
   private placePathCellGallery(): void {
@@ -660,6 +700,19 @@ export class VisualShowcaseApp {
   }
 
   private frame(animationTime: number): void {
+    if (this.seeThroughPreview) {
+      this.orbitControls.update();
+      const time = this.seeThroughPreview.update(animationTime, this.camera);
+      this.seabedMat.uniforms.uTime.value = time;
+      this.decorationMotion.update(time);
+      for (const { tower } of this.defenseRoots.values()) {
+        if (tower instanceof ArcSpineTower) tower.updateMotion(time, 1, false);
+        else if (tower instanceof BubbleShotgunTower) tower.updateMotion(time, 1);
+        else if (tower instanceof TideheartLaserTower) tower.updateMotion(time, 0, 1, false);
+      }
+      this.cartoonOutline.render(this.renderer, this.scene, this.camera);
+      return;
+    }
     const vibrationTime = this.vibrationDaze?.update(animationTime) ?? animationTime;
     this.vibrationRipples.update(vibrationTime, true, this.reduceMotion ? undefined : this.board);
     this.vibrationLedge?.update(vibrationTime, !this.reduceMotion);

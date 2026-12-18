@@ -1,11 +1,35 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import {
+  applyOpacityToIntroTree,
+  prepareIntroObjectTree,
   stepMapBoardIntro,
   type MapBoardIntroPiece,
 } from "../src/render/map-board-intro.js";
 
 describe("stepMapBoardIntro onPieceLanded", () => {
+  it("restores the original depth and transparency of settled scenery", () => {
+    const group = new THREE.Group();
+    const solid = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({
+      transparent: true, opacity: 0.4, depthWrite: false,
+    }));
+    group.add(solid, glow);
+    prepareIntroObjectTree(group);
+
+    applyOpacityToIntroTree(group, 0.5);
+    expect(solid.material.transparent).toBe(true);
+    expect(solid.material.depthWrite).toBe(false);
+    expect(glow.material.opacity).toBe(0.2);
+
+    applyOpacityToIntroTree(group, 1);
+    expect(solid.material.transparent).toBe(false);
+    expect(solid.material.depthWrite).toBe(true);
+    expect(glow.material.transparent).toBe(true);
+    expect(glow.material.depthWrite).toBe(false);
+    expect(glow.material.opacity).toBe(0.4);
+  });
+
   it("fires once per piece when ease first completes", () => {
     const pieces: MapBoardIntroPiece[] = [
       { root: new THREE.Object3D(), baseY: 0, startTime: 0 },
