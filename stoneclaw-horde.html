@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Bubble Machine Gun • Deep Abyss</title>
+    <link rel="stylesheet" href="/src/render/terrain-lab/shoal.css" />
+  </head>
+  <body>
+    <canvas
+      aria-label="Stoneclaws e Razor Eels nas três rotas do Drowned Terrace"
+    ></canvas>
+    <header>
+      <div>
+        <small>DEEP ABYSS &nbsp; / &nbsp; V2</small>
+        <h1>Bubble Machine Gun</h1>
+        <div id="strike" hidden></div>
+        <div id="gunLevels">
+          <nav aria-label="Nível da Bubble Machine Gun">
+            <button
+              aria-label="Bubble Machine Gun nível 1"
+              aria-pressed="false"
+            >
+              I
+            </button>
+            <button
+              aria-label="Bubble Machine Gun nível 2"
+              aria-pressed="false"
+            >
+              II
+            </button>
+            <button aria-label="Bubble Machine Gun nível 3" aria-pressed="true">
+              III
+            </button>
+          </nav>
+          <div id="gunState"></div>
+        </div>
+        <div id="wave"></div>
+        <div id="swimmers"></div>
+        <div id="info">Carregando…</div>
+        <nav aria-label="Movimento" class="simulation">
+          <button id="arc" aria-pressed="true">Combate</button>
+          <button id="sim" aria-pressed="false">Desvio</button>
+          <button id="load" aria-pressed="false">Só carga</button>
+          <button id="fx" aria-pressed="true">Efeitos</button>
+        </nav>
+        <div id="routes"></div>
+        <div id="selected"></div>
+      </div>
+      <aside>
+        <strong id="fps">—</strong> FPS <span id="p95"></span>
+        <div id="draw"></div>
+        <div id="cost"></div>
+        <div id="movement"></div>
+        <div id="levels">
+          <b>Arc Spine</b>
+          <nav aria-label="Nível da Arc Spine">
+            <button aria-label="Nível 1" aria-pressed="true">I</button>
+            <button aria-label="Nível 2" aria-pressed="false">II</button>
+            <button aria-label="Nível 3" aria-pressed="false">III</button>
+          </nav>
+          <div id="levelState"></div>
+          <div id="salvo">1 descarga × 6 alvos</div>
+          <div id="combat"></div>
+        </div>
+      </aside>
+    </header>
+    <footer>
+      <output id="result"></output>
+      <div class="help">
+        Clique para selecionar · Roda para aproximar · Arraste para girar
+      </div>
+      <nav aria-label="Câmera e terreno">
+        <button id="tower">Torres</button>
+        <button id="impact" title="Vibration Zone">Impacto</button>
+        <button id="bubbles">Bolhas</button>
+        <button id="intake">Sucção</button>
+        <button id="surface">Superfície</button>
+        <button id="eel">Razor Eel</button>
+        <button id="map" aria-pressed="true">Mapa</button>
+        <button id="channel">Canal</button>
+        <button id="ramp">Patas</button>
+        <button id="grid" aria-pressed="false">Grade</button>
+        <button id="swell" aria-pressed="true">Ondulação</button>
+        <button id="pause">Pausar</button>
+        <button id="reset">Reiniciar</button>
+      </nav>
+      <nav aria-label="População e animação">
+        <div class="group" id="counts">
+          <button>50</button><button>200</button><button>500</button
+          ><button>1.000</button><button aria-pressed="true">2.000</button>
+        </div>
+        <select id="mode" aria-label="Animação">
+          <option value="ik">Instâncias + IK</option>
+          <option value="baked">Ciclo gravado</option>
+          <option value="skeleton">Esqueleto + IK</option>
+        </select>
+        <label
+          >Tamanho
+          <input
+            aria-label="Tamanho"
+            id="size"
+            type="range"
+            min="9"
+            max="20"
+            value="10"
+          /><span id="span">10%</span></label
+        >
+        <button id="measure" disabled>Medir 10 s</button>
+      </nav>
+    </footer>
+    <script type="module" src="/src/render/terrain-lab/shoal.ts"></script>
+  </body>
+</html>
