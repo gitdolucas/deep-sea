@@ -1,3 +1,5 @@
+import { industrialCitadel } from "./industrial-citadel.js";
+import { siegeTerrace, siege } from "./citadel-siege.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -26,7 +28,7 @@ import { maxSpanPercent } from "./shoal-simulation.js";
 import { shoalSource, type Mode } from "./shoal-render.js";
 
 const el = (id: string) => document.getElementById(id)!;
-const doc = source as unknown as MapDocument;
+const doc = siegeTerrace(source as unknown as MapDocument);
 const canvas = document.querySelector("canvas")!;
 const mode = el("mode") as HTMLSelectElement,
   size = el("size") as HTMLInputElement;
@@ -72,13 +74,26 @@ async function start() {
   const ground = walkingSurface(
     floor.geometry,
     w / h,
-    doc.paths[1].waypoints[0][0],
+    doc.spawnPoints[1].position[0],
   );
+  const fort = industrialCitadel(doc, ground.restingHeight, maps.detail);
+  scene.add(fort.group);
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++)
+      maps.shade(doc.castle.position[0] + i, doc.castle.position[1] + j, 0.63);
   const bed = seismicBed(floor.geometry, doc);
   const stars = new EnemyDazeFx(scene);
   const pressTower = vibrationZone(doc, ground.restingHeight);
   scene.add(pressTower.scene);
   const paths = channels(doc, ground.height);
+  // Load-only mode skips the collision solver. End those loops at the wall too.
+  const { cells } = siege(doc)!;
+  const loadPaths = paths.map((routes, i) =>
+    routes.map((route) => ({
+      ...route,
+      length: route.length - cells[i].stop - 0.15,
+    })),
+  );
   const gltf = await new GLTFLoader().loadAsync(
     new URL(
       "../../../assets/enemies/versions/v2/stoneclaw/stoneclaw.glb",
@@ -98,6 +113,7 @@ async function start() {
   const combatViews = [
     "tower",
     "impact",
+    "citadel",
     "bubbles",
     "intake",
     "surface",
@@ -107,6 +123,7 @@ async function start() {
   const framing: Record<string, number> = {
     tower: 1.65,
     impact: 1.78,
+    citadel: 2.94,
     bubbles: 1.14,
     intake: 1.22,
     eel: 0.44,
@@ -309,7 +326,7 @@ async function start() {
     span = Number(size.value) / 100;
     el("span").textContent = size.value + "%";
     crowd = source.create(
-      paths,
+      simulate ? paths : loadPaths,
       count,
       span,
       mode.value as Mode,
@@ -326,14 +343,18 @@ async function start() {
     delta = new T.Vector3();
   let followedEel: (typeof eels)[number] | undefined;
   function showDefense() {
+    const fortress = armed && view === "citadel";
+    el("siege").hidden = !fortress;
     const impact = armed && view === "impact";
-    document.querySelector("h1")!.textContent = impact
-      ? "Vibration Zone"
-      : armed
-        ? "Bubble Machine Gun"
-        : "Stoneclaws";
-    el("wave").hidden = el("swimmers").hidden = !armed || impact;
-    el("gunLevels").hidden = el("levels").hidden = !armed || impact;
+    document.querySelector("h1")!.textContent = fortress
+      ? "Cidadela"
+      : impact
+        ? "Vibration Zone"
+        : armed
+          ? "Bubble Machine Gun"
+          : "Stoneclaws";
+    el("wave").hidden = el("swimmers").hidden = !armed || impact || fortress;
+    el("gunLevels").hidden = el("levels").hidden = !armed || impact || fortress;
     el("pressLevels").hidden =
       el("strike").hidden =
       el("shockStats").hidden =
@@ -369,6 +390,9 @@ async function start() {
     } else if (name === "bubbles") {
       orbit.target.copy(gun.pivot).add(new T.Vector3(0.26, 0.025, 0.17));
       camera.position.copy(orbit.target).add(new T.Vector3(-7, 8, 22));
+    } else if (name === "citadel") {
+      orbit.target.copy(fort.group.position).add(new T.Vector3(0, 0.74, 0));
+      camera.position.copy(orbit.target).add(new T.Vector3(11, 16, 24));
     } else if (name === "impact") {
       orbit.target.copy(pressTower.position).add(new T.Vector3(0, 0.62, 0));
       camera.position.copy(orbit.target).add(new T.Vector3(-6, 12, 23));
@@ -489,7 +513,15 @@ async function start() {
   };
   resize();
   rebuild();
-  focus(armed ? (params.has("impact") ? "impact" : "tower") : "map");
+  focus(
+    armed
+      ? params.has("citadel")
+        ? "citadel"
+        : params.has("impact")
+          ? "impact"
+          : "tower"
+      : "map",
+  );
   measure.disabled = false;
   let shownPose: typeof water.pose | undefined;
   let shownSelection: typeof water.selected | undefined;
@@ -510,6 +542,25 @@ async function start() {
       if (followedEel || eels.some((e) => e.hp)) focus(view, false);
     }
     updateLevel();
+    fort.update(time, sim?.citadel, effects);
+    if (view === "citadel" && sim?.citadel) {
+      const { hp, maxHp, stats, cells } = sim.citadel;
+      const label = hp + " / " + maxHp + " PV";
+      if (el("integrity").textContent !== label) {
+        el("integrity").textContent = label;
+        el("hull").style.width = (100 * hp) / maxHp + "%";
+      }
+      const report =
+        cells.filter((c) => c.hits > 0).length +
+        " / 8 setores atingidos" +
+        "\n" +
+        stats.stoneclaw +
+        " Stoneclaws · " +
+        stats.razoreel +
+        " enguias";
+      if (el("attacks").textContent !== report)
+        el("attacks").textContent = report;
+    }
     ground.move(time * 0.47, swell);
     const drive = sim?.zone?.drive;
     const wave = drive?.wave(time) ?? selectedPress;
@@ -638,6 +689,8 @@ async function start() {
           mode: mode.value,
           simulation: !!sim,
           combat: sim?.combat?.stats,
+          siege: sim?.citadel?.stats,
+          sectors: sim?.citadel?.cells.map((c) => c.hits),
           vibration: sim?.zone?.stats,
           pressLevel: drive?.active(time).level,
           bubble: armed ? water.stats : undefined,

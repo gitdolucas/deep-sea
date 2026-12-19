@@ -434,3 +434,54 @@ header:has(#gunLevels:not([hidden]), #strike:not([hidden])) #routes {
     gap: 9px;
   }
 }
+
+header:has(#siege:not([hidden])) #routes {
+  display: none;
+}
+#siege {
+  font:
+    bold 12px/1.6 ui-monospace,
+    monospace;
+  color: #abfff4;
+  margin: 6px 0;
+}
+#attacks {
+  white-space: pre-line;
+}
+.integrity-bar {
+  width: min(205px, 44vw);
+  height: 6px;
+  margin: 4px 0 7px;
+  background: #001322;
+  border-radius: 5px;
+  overflow: hidden;
+}
+#hull {
+  height: 100%;
+  background: linear-gradient(90deg, #40c4d8, #83ffdb);
+}
+@media (max-width: 650px) {
+  #siege {
+    font-size: 10px;
+  }
+}
+@media (max-width: 760px) {
+  footer nav {
+    max-width: 98vw;
+  }
+}
+@media (max-width: 810px) {
+  header:has(#siege:not([hidden])) .simulation {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 166px;
+  }
+}
+
+@media (min-width: 651px) and (max-width: 780px) {
+  footer nav:first-of-type button {
+    padding: 0 2px;
+    min-width: 30px;
+    font-size: 10px;
+  }
+}

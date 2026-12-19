@@ -503,29 +503,31 @@ export function habitat(
   }
   species("outcrops", new T.IcosahedronGeometry(1, 1), "rock");
 
-  // A bright pearl in a crown of spires at the end of the three channels.
-  const [cx, cz] = doc.castle.position,
-    cy = height(cx, cz);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * tau) / 12;
-    place(
-      cx + 0.32 * Math.cos(a),
-      cy + 0.38,
-      cz - 0.32 * Math.sin(a),
-      0.09,
-      0.7 + rand() * 0.58,
-      0.1,
-      0xf2b45b,
-      -0.25,
-      a,
+  if (doc.castle.size[0] === 1) {
+    // A bright pearl in a crown of spires at the end of the three channels.
+    const [cx, cz] = doc.castle.position,
+      cy = height(cx, cz);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * tau) / 12;
+      place(
+        cx + 0.32 * Math.cos(a),
+        cy + 0.38,
+        cz - 0.32 * Math.sin(a),
+        0.09,
+        0.7 + rand() * 0.58,
+        0.1,
+        0xf2b45b,
+        -0.25,
+        a,
+      );
+    }
+    batch(
+      new T.ConeGeometry(1, 1, 5),
+      new T.MeshLambertMaterial({ flatShading: true }),
     );
+    place(cx, cy + 1, cz, 0.32, 0.35, 0.32, 0xffefad);
+    glow(cx, cy + 1, cz, 0xffb050, 3.8);
   }
-  batch(
-    new T.ConeGeometry(1, 1, 5),
-    new T.MeshLambertMaterial({ flatShading: true }),
-  );
-  place(cx, cy + 1, cz, 0.32, 0.35, 0.32, 0xffefad);
-  glow(cx, cy + 1, cz, 0xffb050, 3.8);
   for (const {
     position: [x, z],
   } of doc.spawnPoints) {

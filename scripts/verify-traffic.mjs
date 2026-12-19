@@ -1,3 +1,4 @@
+import { siegeTerrace } from "../src/render/terrain-lab/citadel-siege.ts";
 // node --import tsx scripts/verify-traffic.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -23,9 +24,10 @@ import {
   maxSpanPercent,
 } from "../src/render/terrain-lab/shoal-simulation.ts";
 
-const doc = JSON.parse(
+const source = JSON.parse(
   readFileSync("data/campaign/normal/map-10-drowned-terrace.json", "utf8"),
 );
+const doc = process.env.SIEGE === "1" ? siegeTerrace(source) : source;
 const field = createField(doc, 42);
 const scaleZ = field.w / field.h,
   metres = MAP_METRES / field.w;

@@ -4,6 +4,23 @@ A demo agora inicia com a [Arc Spine do dia 10](arc-spine.md). O modo [Desvio](s
 
 **Recomendação para o próximo passo** — manter instâncias com IK. Com 500 criaturas, o tempo mediano de CPU foi de 1,8 ms contra 6,9 ms com esqueletos individuais. Com 2.000, as instâncias sustentaram 60 FPS nas três rodadas e o modo de esqueleto caiu para 26,1 FPS na mediana. O maior patamar estável testado, com P95 até 18 ms em todas as rodadas, foi de 2.000 com instâncias e 500 com esqueletos. O limite das instâncias ainda pode ser maior.
 
+## Cidadela industrial 3×3
+
+Abra `/stoneclaw-horde.html?citadel` ou escolha **Cidadela** no modo **Combate**. **Reiniciar** zera PV perdidos e contadores. **Grade** mostra a posição no mapa.
+
+A demo deriva oito rotas das três entradas originais. O núcleo continua em (10, 14). Os oito setores ao redor compartilham a mesma barra. Stoneclaws acertam a parede ao alcance das garras e Razor Eels atingem a muralha com a cabeça no fim da curva. Cada contato causa dano uma vez e o próximo inimigo entra pelo spawn. Os impactos brilham no setor atingido.
+
+Para sustentar o teste contínuo, a demo usa 4.200 PV (100 vezes os 42 da campanha). Cada Stoneclaw tira 3 PV e cada Razor Eel tira 6 PV. Depois de uma queda, o próximo ataque começa com a cidadela restaurada. Os contadores acumulam até reiniciar. O arquivo da campanha segue intacto.
+
+### Medição do cerco
+
+No Chrome 159 com Apple M4 Pro, a vista geral a 1280×720 manteve 60 FPS na rodada de 10 segundos com IK, combate e efeitos. O tempo de quadro no percentil 95 foi 16,7 ms. Ao final dos 12 segundos de simulação, 1.826 dos 2.000 Stoneclaws estavam ativos e 174 aguardavam no spawn. Houve 96 ataques terrestres e 130 de enguias, com os oito setores atingidos. Desligar efeitos preservou a distribuição e o dano.
+
+```sh
+SIEGE=1 SECONDS_TO_TEST=12 COUNT=2000 ARC=1 node --import tsx scripts/verify-traffic.mjs
+ROUNDS=1 ARC=1 REPORT=citadel node scripts/profile-shoal.mjs
+```
+
 ## Como ver a marcha
 
 Rode `npm run dev` e abra `/stoneclaw-horde.html?load`. A página usa o Drowned Terrace de 1 km², 500 indivíduos e **Instâncias + IK**. O [piloto individual](stoneclaw-v2.md) também tem um atalho.

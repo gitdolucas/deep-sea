@@ -1,3 +1,4 @@
+import { siege } from "./citadel-siege.js";
 import type { MapDocument } from "../../game/map-types.js";
 import {
   ENEMY_BASE_MAX_HP,
@@ -38,15 +39,23 @@ function corridors(doc: MapDocument) {
 }
 
 export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
+  const citadel = siege(doc);
   const count = agents.length;
   const boxes = corridors(doc);
+  // The last tile of each branch is shared at the junctions.
+  const junctions = boxes.map((row) => [
+    ...row,
+    ...boxes.map((path) => path[path.length - 1]),
+  ]);
   const scaleZ = doc.gridSize[0] / doc.gridSize[1];
   const alive = new Uint32Array(boxes.length),
     exits = new Uint32Array(boxes.length);
   const targets = agents.map((a, i) => {
     // Retire at the approach to the citadel. The next individual gets a
     // new ID in the same slot and may wait for space at the entrance.
-    const length = a.route.length - 0.5;
+    const length =
+      a.route.length -
+      (citadel ? citadel.cells[a.path].stop + a.scale * REACH : 0.5);
     const start = (a.start * length) / a.route.length;
     const p = a.route.at(start, point());
     return {
@@ -95,7 +104,9 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       x = t.x,
       z = t.z;
     let best = Infinity;
-    for (const rect of boxes[t.path]) {
+    const corridorsHere =
+      citadel && t.distance > t.length - 4 ? junctions[t.path] : boxes[t.path];
+    for (const rect of corridorsHere) {
       let u = Math.max(rect.left, Math.min(rect.right, x));
       let v = Math.max(rect.top, Math.min(rect.bottom, z));
       // Match the rounded tips of the terrain mask when a replacement
@@ -117,6 +128,11 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
         t.z = v;
         if (d === 0) break;
       }
+    }
+    if (citadel && t.distance > t.length - 4) {
+      // The rest of the horde can push the leader sideways into a different
+      // sector. Keep the entire 3x3 hull solid, including the corners.
+      citadel.constrain(t);
     }
   }
 
@@ -274,10 +290,13 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       const dx = t.x - t.guide.x,
         dz = t.z - t.guide.z;
       t.distance += a.speed / HZ;
-      const enter = t.distance >= t.length;
+      const sector =
+        citadel && t.distance > t.length - 4 ? citadel.contact(t) : -1;
+      const enter = citadel ? sector !== -1 : t.distance >= t.length;
       if (enter) {
+        if (armed) citadel?.strike(sector, "stoneclaw", time, t.x, t.z);
         exits[t.path]++;
-        t.distance -= t.length;
+        t.distance = citadel ? 0 : t.distance - t.length;
         t.hp = 0;
         alive[t.path]--;
         t.id = ++serial;
@@ -288,6 +307,8 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       if (enter) {
         requestSpawn(i);
         if (!t.hp) continue;
+      } else if (citadel && t.distance >= t.length) {
+        citadel.closeGap(t, a.speed / HZ);
       } else {
         const relax =
           1 -
@@ -346,6 +367,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     exits.fill(0);
     combat?.reset();
     zone?.reset();
+    citadel?.reset();
     for (let i = 0; i < count; i++) {
       const a = agents[i],
         t = targets[i];
@@ -456,6 +478,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     return { kills, damage: group.length };
   }
   return {
+    citadel,
     nearestWorld,
     bubbleHit,
     targets,
