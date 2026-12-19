@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 const server = await createServer({
   server: { port: 3196, strictPort: true, hmr: false, watch: null },
 });
-const url = "http://127.0.0.1:3196/stoneclaw-horde.html";
+const traffic = process.env.TRAFFIC === "1";
+const url =
+  "http://127.0.0.1:3196/stoneclaw-horde.html" + (traffic ? "" : "?load");
 const dir = "test-results/shoal";
 await mkdir(dir, { recursive: true });
 let browser;
@@ -43,8 +45,12 @@ try {
       .getByRole("button", { name: count.toLocaleString("pt-BR"), exact: true })
       .click();
   console.log(report.browser, gpu);
-  const modes = process.env.MODES?.split(",") ?? ["ik", "baked", "skeleton"];
-  const counts = (process.env.COUNTS ?? "500,50,200,1000,2000")
+  const modes = traffic
+    ? ["ik"]
+    : (process.env.MODES?.split(",") ?? ["ik", "baked", "skeleton"]);
+  const counts = (
+    process.env.COUNTS ?? (traffic ? "2000" : "500,50,200,1000,2000")
+  )
     .split(",")
     .map(Number);
   const rounds = Number(process.env.ROUNDS ?? 3);
@@ -56,33 +62,50 @@ try {
       await page.selectOption("#mode", mode);
       for (const count of counts) {
         await pickCount(count);
-        await page.click("#measure");
-        await page.waitForSelector("#measure:enabled", { timeout: 60000 });
-        assert.deepEqual(errors, []);
-        const sample = await page
-          .locator("#result")
-          .evaluate((e) => JSON.parse(e.dataset.sample));
-        assert.equal(sample.width, 1280);
-        assert.equal(sample.height, 720);
-        assert.equal(sample.mode, mode);
-        assert.equal(sample.visible, count);
-        assert.equal(sample.count, count);
-        assert.equal(sample.swell, true);
-        assert.equal(sample.grid, false);
-        assert.equal(sample.span, 0.17);
-        assert.ok(sample.calls > 0 && sample.triangles > 0);
-        report.samples.push({ round, ...sample });
-        console.log(
-          round,
-          mode,
-          count,
-          sample.fps.toFixed(1),
-          sample.p95.toFixed(1),
-          sample.cpuP50.toFixed(2),
-          sample.calls,
-          sample.slow,
-        );
-        await save();
+        for (const sim of traffic ? [true, false] : [false]) {
+          if (traffic) {
+            await page.click(sim ? "#sim" : "#load");
+            await page.locator("#size").press("Home");
+            await page.locator("#size").press("ArrowRight");
+          }
+          await page.click("#measure");
+          await page.waitForSelector("#measure:enabled", { timeout: 60000 });
+          assert.deepEqual(errors, []);
+          const sample = await page
+            .locator("#result")
+            .evaluate((e) => JSON.parse(e.dataset.sample));
+          assert.equal(sample.width, 1280);
+          assert.equal(sample.height, 720);
+          assert.equal(sample.mode, mode);
+          assert.equal(sample.visible, count);
+          assert.equal(sample.count, count);
+          assert.equal(sample.swell, true);
+          assert.equal(sample.grid, false);
+          assert.equal(sample.span, traffic ? 0.1 : 0.17);
+          assert.equal(sample.simulation, sim);
+          if (sim) {
+            assert.equal(
+              sample.alive.reduce((a, b) => a + b),
+              count,
+            );
+            assert.ok(sample.tick >= 359);
+            if (count === 2000) assert.ok(sample.exits.every((n) => n > 0));
+          }
+          assert.ok(sample.calls > 0 && sample.triangles > 0);
+          report.samples.push({ round, ...sample });
+          console.log(
+            round,
+            mode,
+            count,
+            sim ? "simulation" : "load",
+            sample.fps.toFixed(1),
+            sample.p95.toFixed(1),
+            sample.cpuP50.toFixed(2),
+            sample.calls,
+            sample.slow,
+          );
+          await save();
+        }
       }
     }
   }
@@ -117,7 +140,25 @@ try {
   await cdp.detach();
   await save();
   await page.selectOption("#mode", "ik");
-  await pickCount(500);
+  if (traffic) {
+    await page.click("#sim");
+    await page.click("#reset");
+    await page.click("#ramp");
+    await page.waitForFunction(() => {
+      const info = document
+        .querySelector("#info")
+        .textContent.match(/(\d+) ativos · (\d+) em cena/);
+      return info && Number(info[1]) > Number(info[2]);
+    });
+    await page.mouse.click(640, 360);
+    await page.waitForFunction(() =>
+      document.querySelector("#selected").textContent.includes("Alvo #"),
+    );
+    await page.click("#reset");
+    await page.waitForFunction(
+      () => !document.querySelector("#selected").textContent,
+    );
+  } else await pickCount(500);
   for (const key of ["map", "channel", "ramp"]) {
     await page.click("#" + key);
     await page.screenshot({ path: dir + "/" + key + ".png" });
@@ -127,7 +168,7 @@ try {
   await page.click("#pause");
   assert.equal(await page.innerText("#pause"), "Retomar");
   await page.locator("#size").press("ArrowLeft");
-  assert.equal(await page.innerText("#span"), "16%");
+  assert.equal(await page.innerText("#span"), traffic ? "9%" : "16%");
   await page.click("#swell");
   await page.click("#pause");
   await page.click("#channel");

@@ -1,4 +1,6 @@
 import * as T from "three";
+import type { MapDocument } from "../../game/map-types.js";
+import { simulate } from "./shoal-simulation.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { createWalker } from "./stoneclaw-ik.js";
@@ -60,12 +62,21 @@ export function shoalSource(gltf: GLTF) {
     count: number,
     span: number,
     mode: Mode,
+    doc?: MapDocument,
   ) {
     const group = new T.Group();
-    const agents = distribute(paths, count, span).map((a) => ({
-      ...a,
-      place: footholds(a, rig.stride),
-    }));
+    const seeds = distribute(paths, count, span);
+    const simulation = doc ? simulate(doc, seeds) : undefined;
+    const agents = seeds.map((a) => {
+      const shift = simulation ? { x: 0, z: 0 } : undefined;
+      return { ...a, shift, place: footholds(a, rig.stride, shift) };
+    });
+    function distanceAt(i: number, time: number) {
+      const a = agents[i];
+      return simulation
+        ? simulation.pose(i, a.shift!)
+        : (a.start + time * a.speed) % a.route.length;
+    }
     const skeleton = mode === "skeleton",
       baked = mode === "baked";
     const data = baked
@@ -154,8 +165,8 @@ export function shoalSource(gltf: GLTF) {
       let visible = 0;
       for (let i = 0; i < count; i++) {
         const a = agents[i];
-        const distance = (a.start + time * a.speed) % a.route.length;
-        frame(a.route, distance, a.scale, height, root);
+        const distance = distanceAt(i, time);
+        frame(a.route, distance, a.scale, height, root, a.shift);
         bounds.center.setFromMatrixPosition(root);
         bounds.radius = a.scale * 28;
         const show = frustum.intersectsSphere(bounds);
@@ -195,28 +206,32 @@ export function shoalSource(gltf: GLTF) {
       shadow.geometry.dispose();
       shadow.material.dispose();
     }
-    let tracked = agents[0];
+    let tracked = 0;
     const center = point();
+    function location(i: number, time: number) {
+      const a = agents[i];
+      a.route.at(distanceAt(i, time), center);
+      center.x += a.shift?.x ?? 0;
+      center.z += a.shift?.z ?? 0;
+    }
     function follow(time: number, out: T.Vector3, pick: boolean) {
       if (pick) {
         let best = Infinity;
-        for (const a of agents) {
-          a.route.at((a.start + time * a.speed) % a.route.length, center);
+        for (let i = 0; i < count; i++) {
+          location(i, time);
           const d = (center.x - 10) ** 2 + (center.z - 1.62) ** 2;
           if (d < best) {
             best = d;
-            tracked = a;
+            tracked = i;
           }
         }
       }
-      tracked.route.at(
-        (tracked.start + time * tracked.speed) % tracked.route.length,
-        center,
-      );
+      location(tracked, time);
       out.set(center.x, 0, center.z);
     }
     return {
       group,
+      simulation,
       update,
       dispose,
       follow,

@@ -8,6 +8,7 @@ import { makeMaps, seabed } from "./seabed.js";
 import { habitat } from "./habitat.js";
 import { walkingSurface } from "./stoneclaw-ground.js";
 import { channels } from "./shoal-paths.js";
+import { maxSpanPercent } from "./shoal-simulation.js";
 import { shoalSource, type Mode } from "./shoal-render.js";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -65,7 +66,9 @@ async function start() {
     ).href,
   );
   const source = shoalSource(gltf);
-  let count = 500,
+  let simulate = !new URLSearchParams(location.search).has("load"),
+    count = simulate ? 2000 : 500,
+    requestedSize = 17,
     span = 0.17,
     paused = false,
     swell = true,
@@ -86,12 +89,109 @@ async function start() {
     next = 0;
     live.length = work.length = 0;
   }
+  const ring = new T.Mesh(
+    new T.RingGeometry(0.88, 1, 40),
+    new T.MeshBasicMaterial({
+      color: 0xffbc73,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+    }),
+  );
+  ring.renderOrder = 10;
+  scene.add(ring);
+  let selected:
+    | {
+        id: number;
+        x: number;
+        z: number;
+        hp: number;
+        path: number;
+        radius: number;
+      }
+    | undefined;
+  let selectedId = 0;
+  const ray = new T.Raycaster(),
+    press = new T.Vector2();
+  canvas.addEventListener("pointerdown", (e) =>
+    press.set(e.clientX, e.clientY),
+  );
+  canvas.addEventListener("pointerup", (e) => {
+    if (
+      startAt ||
+      !crowd?.simulation ||
+      e.button !== 0 ||
+      Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5
+    )
+      return;
+    // The user can pick immediately after a camera preset, before render.
+    camera.updateMatrixWorld();
+    ray.setFromCamera(
+      new T.Vector2(
+        (2 * e.clientX) / innerWidth - 1,
+        1 - (2 * e.clientY) / innerHeight,
+      ),
+      camera,
+    );
+    const hit = ray.intersectObject(floor, false)[0]?.point;
+    selected =
+      hit &&
+      crowd.simulation.nearest(
+        hit.x,
+        (hit.z * h) / w,
+        Math.max(span, (18 * camera.top) / (innerHeight * camera.zoom)),
+      );
+    selectedId = selected?.id ?? 0;
+  });
+  function updateSelection() {
+    if (selected?.id !== selectedId) selected = undefined;
+    ring.visible = !!selected;
+    if (selected) {
+      const { x, z, radius } = selected;
+      ring.position.set(x, ground.height(x, z) + radius * 0.26, z);
+      ring.scale.setScalar(
+        Math.max(radius, (16 * camera.top) / (camera.zoom * innerHeight)),
+      );
+      ring.quaternion.copy(camera.quaternion);
+    }
+    const text = selected
+      ? "Alvo #" +
+        selected.id +
+        " · Rota " +
+        (selected.path + 1) +
+        " · " +
+        selected.hp +
+        " PV"
+      : "";
+    if (el("selected").textContent !== text) el("selected").textContent = text;
+  }
   function rebuild() {
+    time = 0;
+    selected = undefined;
+    size.max = String(simulate ? maxSpanPercent(count) : 20);
+    size.value = String(Math.min(requestedSize, Number(size.max)));
+    el("sim").setAttribute("aria-pressed", String(simulate));
+    el("load").setAttribute("aria-pressed", String(!simulate));
+    buttons.forEach((b) =>
+      b.setAttribute(
+        "aria-pressed",
+        String(count === Number(b.textContent!.replace(".", ""))),
+      ),
+    );
+    el("routes").textContent = "";
+    el("movement").textContent = "";
+
     restartStats();
     crowd?.dispose();
     span = Number(size.value) / 100;
     el("span").textContent = size.value + "%";
-    crowd = source.create(paths, count, span, mode.value as Mode);
+    crowd = source.create(
+      paths,
+      count,
+      span,
+      mode.value as Mode,
+      simulate ? doc : undefined,
+    );
     scene.add(crowd.group);
     if (view === "ramp") focus(view);
   }
@@ -156,18 +256,29 @@ async function start() {
     el(key).onclick = () => focus(key);
   const buttons =
     document.querySelectorAll<HTMLButtonElement>("#counts button");
+  el("sim").onclick = () => {
+    simulate = true;
+    rebuild();
+  };
+  el("load").onclick = () => {
+    requestedSize = Number(size.value);
+    simulate = false;
+    rebuild();
+  };
+  el("reset").onclick = rebuild;
   buttons.forEach(
     (button) =>
       (button.onclick = () => {
         count = Number(button.textContent!.replace(".", ""));
-        buttons.forEach((b) =>
-          b.setAttribute("aria-pressed", String(b === button)),
-        );
         rebuild();
       }),
   );
   size.oninput = () => (el("span").textContent = size.value + "%");
-  size.onchange = mode.onchange = rebuild;
+  size.onchange = () => {
+    requestedSize = Number(size.value);
+    rebuild();
+  };
+  mode.onchange = rebuild;
   el("pause").onclick = () => {
     paused = !paused;
     el("pause").textContent = paused ? "Retomar" : "Pausar";
@@ -187,7 +298,7 @@ async function start() {
   measure.onclick = () => {
     paused = false;
     el("pause").textContent = "Pausar";
-    time = 0;
+    rebuild();
     focus("map");
     orbit.enabled = false;
     controls.forEach((c) => (c.disabled = true));
@@ -203,6 +314,8 @@ async function start() {
   renderer.setAnimationLoop((now) => {
     const begin = performance.now();
     if (last && !paused) time += Math.min(0.25, (now - last) * 0.001);
+    const sim = crowd.simulation;
+    sim?.advance(time);
     ground.move(time * 0.47, swell);
     floor.material.uniforms.clock!.value = time;
     if (view === "ramp") {
@@ -218,6 +331,7 @@ async function start() {
       camera,
       (innerHeight * camera.zoom) / (2 * camera.top),
     );
+    updateSelection();
     renderer.render(scene, camera);
     const load = performance.now() - begin;
     const { calls, triangles } = renderer.info.render;
@@ -240,6 +354,10 @@ async function start() {
           count,
           visible,
           mode: mode.value,
+          simulation: !!sim,
+          tick: sim?.tick,
+          exits: sim && Array.from(sim.exits),
+          alive: sim && Array.from(sim.alive),
           span,
           swell,
           grid: grid.value,
@@ -258,7 +376,8 @@ async function start() {
         };
         result.dataset.sample = JSON.stringify(sample);
         finish(
-          count +
+          (sim ? "Desvio · " : "Carga · ") +
+            count +
             " · " +
             mode.selectedOptions[0].text +
             " · " +
@@ -291,6 +410,16 @@ async function start() {
         visible +
         " em cena · " +
         (mode.value === "baked" ? "ciclo gravado" : "8 patas com IK");
+      if (sim) {
+        el("movement").textContent =
+          sim.avoiding + " desviando · " + size.max + "% máx.";
+        el("routes").textContent =
+          "Rota · vivos / saídas\n" +
+          Array.from(
+            sim.alive,
+            (n, i) => "0" + (i + 1) + "   · " + n + " / " + sim.exits[i],
+          ).join("\n");
+      }
       next = now + 700;
       live.length = work.length = 0;
     }

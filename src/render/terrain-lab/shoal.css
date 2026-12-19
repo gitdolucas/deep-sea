@@ -149,3 +149,55 @@ output:not(:empty) {
     min-height: 30px;
   }
 }
+
+.simulation {
+  margin-top: 10px;
+}
+.simulation button {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+#routes,
+#selected {
+  margin-top: 7px;
+  font:
+    12px/1.45 ui-monospace,
+    monospace;
+  white-space: pre-line;
+  color: #caf1ee;
+}
+#movement,
+#selected {
+  color: #ffc38a;
+}
+@media (max-width: 650px) {
+  .simulation {
+    margin-top: 7px;
+    padding: 2px;
+    gap: 0;
+  }
+  .simulation button {
+    font-size: 10px;
+    padding: 0 5px;
+    min-width: 0;
+  }
+  #routes,
+  #selected {
+    font-size: 10px;
+  }
+}
+@media (max-height: 510px) {
+  .simulation {
+    margin-top: 2px;
+    padding: 1px;
+  }
+  .simulation button {
+    min-height: 25px;
+  }
+  #routes,
+  #selected {
+    margin-top: 2px;
+    font-size: 10px;
+  }
+}

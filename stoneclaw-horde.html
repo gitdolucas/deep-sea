@@ -13,20 +13,28 @@
     ></canvas>
     <header>
       <div>
-        <small>DEEP ABYSS &nbsp; / &nbsp; FAUNA 02</small>
+        <small>DEEP ABYSS &nbsp; / &nbsp; FAUNA 03</small>
         <h1>Horda de Stoneclaws</h1>
         <div id="info">Carregando…</div>
+        <nav aria-label="Movimento" class="simulation">
+          <button id="sim" aria-pressed="true">Desvio</button>
+          <button id="load" aria-pressed="false">Só carga</button>
+          <button id="reset">Reiniciar</button>
+        </nav>
+        <div id="routes"></div>
+        <div id="selected"></div>
       </div>
       <aside>
         <strong id="fps">—</strong> FPS <span id="p95"></span>
         <div id="draw"></div>
         <div id="cost"></div>
+        <div id="movement"></div>
       </aside>
     </header>
     <footer>
       <output id="result"></output>
       <div class="help">
-        Roda para aproximar · Arraste para girar · Botão direito para deslocar
+        Clique para selecionar · Roda para aproximar · Arraste para girar
       </div>
       <nav aria-label="Câmera e terreno">
         <button id="map" aria-pressed="true">Mapa</button>

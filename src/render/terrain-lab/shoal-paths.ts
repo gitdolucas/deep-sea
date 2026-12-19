@@ -151,6 +151,7 @@ export function distribute(paths: Route[][], count: number, span: number) {
           rows) *
         route.length;
       return {
+        path: r,
         route,
         scale,
         start,
@@ -175,8 +176,11 @@ export function frame(
   scale: number,
   height: Height,
   out: T.Matrix4,
+  shift?: Shift,
 ) {
-  const { x, z, dx, dz } = route.at(distance, sample);
+  const { dx, dz } = route.at(distance, sample);
+  const x = sample.x + (shift?.x ?? 0);
+  const z = sample.z + (shift?.z ?? 0);
   const r = scale * 14;
   const sx = (height(x + r, z) - height(x - r, z)) / (2 * r);
   const sz = (height(x, z + r) - height(x, z - r)) / (2 * r);
@@ -193,10 +197,17 @@ const sampleScale = new T.Vector3();
 export type Agent = ReturnType<typeof distribute>[number];
 // A planted foot belongs to the world, even as the body rotates around a bend.
 // Cache the centre-of-stance XZ. Only its height changes with the live terrain.
-export function footholds(agent: Agent, stride: number) {
+export type Shift = { x: number; z: number };
+export function footholds(
+  agent: Omit<Agent, "path">,
+  stride: number,
+  shift?: Shift,
+) {
   const matrix = new T.Matrix4();
   const cache = Array.from({ length: 8 }, () => ({
     key: NaN,
+    shiftX: 0,
+    shiftZ: 0,
     from: new T.Vector3(),
     to: new T.Vector3(),
   }));
@@ -222,16 +233,27 @@ export function footholds(agent: Agent, stride: number) {
         anchor.from
           .copy(toe)
           .multiplyScalar(spread)
-          .applyMatrix4(frame(agent.route, d, agent.scale, height, matrix));
+          .applyMatrix4(
+            frame(agent.route, d, agent.scale, height, matrix, shift),
+          );
       anchor.to
         .copy(toe)
         .multiplyScalar(spread)
         .applyMatrix4(
-          frame(agent.route, d + step, agent.scale, height, matrix),
+          frame(agent.route, d + step, agent.scale, height, matrix, shift),
         );
+      anchor.shiftX = shift?.x ?? 0;
+      anchor.shiftZ = shift?.z ?? 0;
       anchor.key = k;
     }
     const swing = Math.max(0, (phase - 0.6) / 0.4);
+    // Redirect a swinging toe with its shell, then freeze XZ on landing.
+    if (swing > 0 && shift) {
+      anchor.to.x += shift.x - anchor.shiftX;
+      anchor.to.z += shift.z - anchor.shiftZ;
+      anchor.shiftX = shift.x;
+      anchor.shiftZ = shift.z;
+    }
     target.lerpVectors(anchor.from, anchor.to, swing * swing * (3 - 2 * swing));
     target.y =
       height(target.x, target.z) +
