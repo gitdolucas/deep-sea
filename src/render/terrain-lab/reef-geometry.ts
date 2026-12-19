@@ -140,16 +140,16 @@ export const grassFragment = `
 export function grassMaterial(relief: ReliefUniforms) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { ...relief, time: { value: 0 } },
+    uniforms: { ...relief, time: { value: 0 }, growth: { value: 1 } },
     vertexShader: `
       varying vec3 tint,metric;
       varying vec2 leaf;
-      uniform float time;
+      uniform float time,growth;
       void main(){
-        vec4 p=instanceMatrix*vec4(position,1.);
+        vec4 p=instanceMatrix*vec4(position*growth,1.);
         float h=max(0.,position.y);
         float phase=1.55*time+dot(p.xz,vec2(3.,1.7));
-        p.xz+=h*h*vec2(.042*sin(phase),.019*cos(phase*1.3));
+        p.xz+=growth*h*h*vec2(.042*sin(phase),.019*cos(phase*1.3));
         tint=instanceColor*(.14+1.2*h)+vec3(.035,.086,.036)*h*h;
         metric=(modelMatrix*p).xyz;
         leaf=uv;

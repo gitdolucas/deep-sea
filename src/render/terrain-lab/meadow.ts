@@ -16,6 +16,74 @@ export function meadowMask(noise: Field["noise"], x: number, z: number) {
   );
 }
 
+// Common palette in map coordinates, independent of zoom and draw order.
+// Several stands share the same hue, with smaller variations within a stand.
+const grassPalette = `
+  vec3 tipColor(vec2 q,float variation){
+    float warmth=.5+.29*sin(q.x*1.73+q.y*.68+1.3*sin(q.y*1.2))
+                     +.22*cos(q.y*2.13-q.x*.81)+.105*variation;
+    vec3 jade=mix(vec3(.024,.26,.19),vec3(.096,.46,.16),smoothstep(.06,.58,warmth));
+    return mix(jade,vec3(.47,.58,.098),smoothstep(.53,.98,warmth));
+  }
+`;
+
+// At map scale a single depth-tested point covers several blades. Its
+// projected center moves with the current, its dark base stays at the root.
+function distantGrass(positions: number[], sizes: number[]) {
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("size", new T.Float32BufferAttribute(sizes, 1));
+  const material = new T.ShaderMaterial({
+    alphaToCoverage: true,
+    uniforms: { scale: { value: 1 }, time: { value: 0 }, fade: { value: 1 } },
+    vertexShader: `
+      ${grassPalette}
+      attribute float size;
+      uniform float scale,time,fade;
+      varying vec3 tint;
+      varying float drift,phase,opacity;
+      void main(){
+        vec2 q=position.xz;
+        phase=dot(q,vec2(471.,-286.));
+        float wave=sin(time*1.46+dot(q,vec2(4.7,3.1)));
+        drift=.10+.08*wave+.10*cos(phase);
+        vec3 p=position;
+        float height=size*fade;
+        p.y+=.42*height;
+        p.x+=.06*height*wave;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        float pixels=height*scale*1.34;
+        gl_PointSize=max(1.,pixels);
+        opacity=smoothstep(.35,1.65,pixels);
+        tint=tipColor(q,cos(phase))*(.82+.22*sin(phase));
+      }`,
+    fragmentShader: `
+      varying vec3 tint;
+      varying float drift,phase,opacity;
+      void main(){
+        float h=1.-gl_PointCoord.y;
+        float x=gl_PointCoord.x-.5-drift*h*h;
+        float radius=.16+.32*h;
+        float blade=x/radius*2.5;
+        float lengthRatio=h/max(.01,.94-.24*abs(x/radius)+.11*sin(phase+floor(blade+.5)*4.));
+        float gap=abs(fract(blade+.5)-.5);
+        float edge=max(abs(x)/radius,max(lengthRatio,gap*(1.+1.98*h)));
+        float alpha=opacity*(1.-smoothstep(.76,1.04,edge))*smoothstep(.0,.16,h);
+        if(alpha<.1)discard;
+        gl_FragColor=vec4(mix(vec3(.003,.035,.037),tint,pow(h,1.48)),alpha);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const points = new T.Points(geometry, material);
+  points.name = "meadow-canopy";
+  points.onBeforeRender = (renderer, _scene, camera) => {
+    material.uniforms.scale.value =
+      renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5;
+    material.uniforms.time.value = performance.now() * 0.001;
+  };
+  return points;
+}
+
 function blades() {
   const geometry = new T.InstancedBufferGeometry();
   const vertices: number[] = [],
@@ -50,6 +118,7 @@ export function shortGrass(
   seed: number,
   relief: ReliefUniforms,
   { height, pos }: ReturnType<typeof surfaceSampler>,
+  tall: T.InstancedMesh<T.BufferGeometry, T.ShaderMaterial>[],
 ) {
   const geometry = blades();
   const roots = new T.InstancedBufferAttribute(
@@ -61,6 +130,7 @@ export function shortGrass(
     side: T.DoubleSide,
     uniforms: { ...relief, time: { value: 0 }, growth: { value: 1 } },
     vertexShader: `
+      ${grassPalette}
       attribute vec4 root;
       uniform float time,growth;
       varying vec3 tint,metric;
@@ -75,9 +145,9 @@ export function shortGrass(
         blade.xz=mat2(c,s,-s,c)*blade.xz;
         float wave=sin(time*1.46+phase)+.46*sin(time*2.1+q.y*13.);
         blade.xz+=h*h*vec2(.36+.14*wave,.16*sin(phase)+.05*wave);
+        blade.xz*=mix(1.,.60,smoothstep(.08,.21,root.w));
         vec3 p=root.xyz+blade*root.w*growth;
-        float warmth=.5+.24*sin(phase)+.26*c;
-        vec3 tip=mix(vec3(.054,.298,.162),vec3(.31,.49,.12),warmth);
+        vec3 tip=tipColor(q,c);
         tint=mix(vec3(.005,.039,.04),tip,smoothstep(0.,1.26,h));
         tint*=.83+.19*s-.21*blade.z;
         leaf=uv;
@@ -91,22 +161,27 @@ export function shortGrass(
   mesh.frustumCulled = false;
   mesh.visible = false;
 
-  // Cache seeded roots only in cells visited up close. A random ordering
-  // keeps a uniform sample in every visible cell if the view gets very wide.
-  function plant(cx: number, cz: number, box: T.Box3) {
-    let low = Infinity,
-      high = -Infinity;
+  // The distant tufts are a deterministic prefix of the close-up samples.
+  // Only expand the full set for cells that enter the close camera.
+  function plant(
+    cx: number,
+    cz: number,
+    samples: number,
+    emit: (x: number, y: number, z: number, size: number) => void,
+  ) {
     const random = randomSequence(seed + 7919 * (1 + cx + cz * field.w));
-    const data: number[] = [];
-    for (let i = 0; i < 940; i++) {
+    for (let i = 0; i < samples; i++) {
       const x = cx + random() - 0.5,
         z = cz + random() - 0.5;
-      const density = T.MathUtils.smoothstep(
-        meadowMask(field.noise, x, z),
-        0.4,
-        0.7,
-      );
-      if (random() >= density || field.distance(x, z) < 0.55) continue;
+      const bed = meadowMask(field.noise, x, z);
+      const density = T.MathUtils.smoothstep(bed, 0.4, 0.7);
+      const thick = T.MathUtils.smoothstep(bed, 0.58, 0.87);
+      if (random() >= density * (0.56 + 0.44 * thick)) continue;
+      const size =
+        (0.032 + 0.057 * random()) *
+        (0.48 + 0.52 * density) *
+        (1 + 1.4 * thick);
+      if (field.distance(x, z) < 0.55 + 0.77 * size) continue;
       const y = height(x, z, true);
       const slope =
         Math.hypot(
@@ -114,15 +189,42 @@ export function shortGrass(
           height(x, z + 0.04, true) - y,
         ) / 0.04;
       if (slope > 0.62) continue;
+      emit(x, y, z, size);
+    }
+  }
+  const positions: number[] = [],
+    sizes: number[] = [];
+  function addTuft(x: number, y: number, z: number, size: number) {
+    positions.push(x, y, z);
+    sizes.push(size);
+  }
+  for (const { x, z } of field.cells) plant(x, z, 136, addTuft);
+  // Fold the two taller grasses into the same overview draw.
+  const matrix = new T.Matrix4();
+  for (const plants of tall) {
+    plants.visible = false;
+    for (let i = 0; i < plants.count; i++) {
+      plants.getMatrixAt(i, matrix);
+      const e = matrix.elements;
+      addTuft(e[12], e[13], e[14], e[5]);
+    }
+  }
+  const distant = distantGrass(positions, sizes);
+  const bases = distant.geometry.getAttribute("position");
+  let distantVersion = pos.version;
+
+  function populate(cx: number, cz: number, box: T.Box3) {
+    let low = Infinity,
+      high = -Infinity;
+    const data: number[] = [];
+    plant(cx, cz, 1680, (x, y, z, size) => {
       low = Math.min(low, y);
       high = Math.max(high, y);
-      data.push(x, y, z, (0.032 + 0.057 * random()) * (0.48 + 0.52 * density));
-    }
-    // Once populated, cull using real root heights plus room for the
-    // seismic crest and blade tips, even at a grazing camera angle.
+      data.push(x, y, z, size);
+    });
     if (data.length) {
       box.min.y = low - 0.18;
-      box.max.y = high + 0.31;
+      box.max.y = high + 0.47;
     }
     return new Float32Array(data);
   }
@@ -130,8 +232,8 @@ export function shortGrass(
     x,
     z,
     box: new T.Box3(
-      new T.Vector3(x - 0.65, -0.35, z - 0.65),
-      new T.Vector3(x + 0.65, 2.55, z + 0.65),
+      new T.Vector3(x - 0.74, -0.35, z - 0.74),
+      new T.Vector3(x + 0.74, 2.55, z + 0.74),
     ),
     active: false,
     data: undefined as Float32Array | undefined,
@@ -141,10 +243,29 @@ export function shortGrass(
   let version = pos.version;
   function updateMeadow(camera: T.OrthographicCamera) {
     const zoom = camera.zoom / camera.top;
-    mesh.visible = zoom > 0.23;
+    const growth = T.MathUtils.smoothstep(zoom, 0.115, 0.33);
+    distant.visible = growth < 1;
+    // Preserve silhouette area through the overlap. Linear scaling of
+    // both width and height would thin every patch halfway through.
+    distant.material.uniforms.fade.value = Math.sqrt(1 - growth);
+    if (distant.visible && distantVersion !== pos.version) {
+      for (let i = 0; i < bases.count; i++)
+        bases.setY(i, height(bases.getX(i), bases.getZ(i)));
+      bases.needsUpdate = true;
+      distantVersion = pos.version;
+    }
+    for (const plants of tall) {
+      plants.visible = growth > 0;
+      plants.material.uniforms.growth.value = T.MathUtils.smoothstep(
+        zoom,
+        0.115,
+        0.2,
+      );
+    }
+    mesh.visible = growth > 0;
     if (!mesh.visible) return;
     material.uniforms.time.value = performance.now() * 0.001;
-    material.uniforms.growth.value = T.MathUtils.smoothstep(zoom, 0.23, 0.47);
+    material.uniforms.growth.value = Math.sqrt(growth);
     camera.updateMatrixWorld();
     mesh.updateWorldMatrix(true, false);
     projection
@@ -155,7 +276,7 @@ export function shortGrass(
       total = 0;
     for (const cell of cells) {
       if (!cell.data && frustum.intersectsBox(cell.box))
-        cell.data = plant(cell.x, cell.z, cell.box);
+        cell.data = populate(cell.x, cell.z, cell.box);
       const visible = !!cell.data?.length && frustum.intersectsBox(cell.box);
       if (visible !== cell.active) changed = true;
       cell.active = visible;
@@ -181,5 +302,5 @@ export function shortGrass(
     if (count) roots.addUpdateRange(0, 4 * count);
     roots.needsUpdate = true;
   }
-  return { mesh, updateMeadow };
+  return { mesh, distant, updateMeadow };
 }

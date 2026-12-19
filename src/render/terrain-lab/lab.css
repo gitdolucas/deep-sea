@@ -181,9 +181,6 @@ output:not(:empty) {
   box-shadow: inset 0 0 0 1px #689194;
 }
 
-#rocks {
-  grid-column: span 2;
-}
 #bump {
   grid-column: span 2;
 }

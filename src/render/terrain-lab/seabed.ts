@@ -330,6 +330,8 @@ export function seabed(
         vec3 grass=mix(vec3(.024,.074,.062),vec3(.114,.205,.115),
                       smoothstep(.12,.87,mat.g*.7+mat.a*.3));
         grass*=.57+.51*grain.r+.29*grain.a;
+        // Dense stands leave a soft contact shadow on the sediment.
+        if(habitatOn)grass*=1.-.46*smoothstep(.55,.88,m.b);
         float band=sin(46.*p.y+2.4*q.x+5.*mass.r+bed.r*3.);
 
         vec3 basalt=mix(vec3(.008,.018,.042),vec3(.165,.25,.25),

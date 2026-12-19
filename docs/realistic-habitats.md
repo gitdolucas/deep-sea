@@ -1,6 +1,6 @@
 # Drowned Terrace • Terreno vivo
 
-Abra `/terrain-lab.html` em 4×, semente 42. Use as oito câmeras abaixo para comparar as zonas do mapa. **Habitat** oculta malhas, partículas e sombras de contato. A textura continua visível. **Câmera inicial** volta ao mapa inteiro. As vistas usam coordenadas fixas para comparar sementes.
+Abra `/terrain-lab.html` em 4×, semente 42. Use as nove câmeras abaixo para comparar as zonas do mapa. **Habitat** oculta malhas, partículas e sombras de contato. A textura continua visível. **Câmera inicial** volta ao mapa inteiro. As vistas usam coordenadas fixas para comparar sementes.
 
 ## Referências fotográficas e decisões
 
@@ -44,4 +44,12 @@ Abra `/terrain-lab.html#grama` ou escolha **Grama** para ver de perto a base dos
 
 Em **Rochas**, compare os afloramentos avermelhados e cinzentos. **Normal** controla a iluminação de poros, fraturas finas e fibras. **Bump** controla o relevo aparente das dobras e nervuras. Cada material usa uma textura periódica de 512 × 512 com normais em RGB e altura em alfa. Os dois controles também funcionam nas folhas curtas e altas. Desligue **Habitat** para isolar a superfície do terreno.
 
-Na vista geral, a cobertura rasteira usa só a textura. No painel Codex a 1014 × 1281, com semente 42, 4×, habitat ligado e grade desligada, a coleta de 10 s marcou 119,1 FPS, P50 de 8,3 ms, P95 de 9,2 ms, 20 chamadas e 99.838 triângulos. A aproximação acrescenta uma chamada com até 24 mil tufos visíveis por vez. A vista **Grama** registrou 193.378 triângulos no contador ao vivo. As vistas próximas podem ultrapassar 100 mil triângulos mesmo em 4×. Falta medir em celular real.
+Na versão do PR #64, a vista geral usava só a textura para a cobertura rasteira. No painel Codex a 1014 × 1281, com semente 42, 4×, habitat ligado e grade desligada, a coleta de 10 s marcou 119,1 FPS, P50 de 8,3 ms, P95 de 9,2 ms, 20 chamadas e 99.838 triângulos. A aproximação acrescenta uma chamada com até 24 mil tufos visíveis por vez. A vista **Grama** registrou 193.378 triângulos no contador ao vivo. As vistas próximas podem ultrapassar 100 mil triângulos mesmo em 4×. Falta medir em celular real.
+
+## Pradarias vistas de longe
+
+Em **Panorama** (`/terrain-lab.html#panorama`), observe os bancos de grama dos dois lados do canal leste. A cor varia do verde-azulado ao verde-amarelado por região. As áreas mais densas recebem folhas até 2,4 vezes mais altas, com bases escuras e sombra suave no sedimento. Nas bordas, a vegetação fica curta e espaçada. **Câmera inicial** mostra a distribuição no mapa inteiro. **Grama** mostra as folhas junto aos vermes tubulares.
+
+Na vista geral, cada ponto desenha um tufo com várias pontas. A posição das raízes acompanha o piso mesmo nos pulsos sísmicos. Ao aproximar, os tufos distantes diminuem enquanto as folhas em 3D crescem nas mesmas manchas. A vista **Panorama** permite observar essa sobreposição. As demos Stoneclaw usam os mesmos níveis de detalhe.
+
+Com a câmera inicial em 4×, semente 42, habitat ligado e grade desligada, a coleta de 10 s no painel Codex a 1014 × 1281 registrou 120 FPS, P50 de 8,3 ms, P95 de 9,2 ms, 19 chamadas e 93.518 triângulos. O contador ao vivo em **Panorama** marcou 22 chamadas e 387.022 triângulos durante a sobreposição. O teto de 24 mil tufos em 3D continua valendo. A medição cobre a vista geral em desktop. Falta medir em celular físico.

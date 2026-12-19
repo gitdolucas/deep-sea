@@ -82,10 +82,7 @@ export function habitat(
     matrices.push(dummy.matrix.clone());
     colors.push(new T.Color(color).multiplyScalar(brightness));
   }
-  function batch(
-    shape: T.BufferGeometry,
-    material: T.Material = new T.MeshLambertMaterial({ flatShading: true }),
-  ) {
+  function batch<M extends T.Material>(shape: T.BufferGeometry, material: M) {
     const mesh = new T.InstancedMesh(shape, material, matrices.length);
     matrices.forEach((matrix, i) => {
       mesh.setMatrixAt(i, matrix);
@@ -406,6 +403,7 @@ export function habitat(
     grass.onBeforeRender = () => {
       current.uniforms.time.value = performance.now() * 0.001;
     };
+    return grass;
   }
   for (const [x, z] of [
     [14, 9],
@@ -421,7 +419,7 @@ export function habitat(
       root(px, pz, 0.11, 0.14 + 0.12 * rand(), 0x39955e);
     }
   }
-  meadow("seagrass", false);
+  const turtle = meadow("seagrass", false);
   for (const [x, z] of [
     [14, 9],
     [16, 16],
@@ -438,7 +436,7 @@ export function habitat(
       root(px, grassZ(px, pz), 0.1, 0.19 + 0.15 * rand(), 0x95ba48);
     }
   }
-  meadow("needle-grass", true);
+  const needle = meadow("needle-grass", true);
 
   const mouths: T.Vector3[] = [];
   for (const { x, z, kind } of field.cells) {
@@ -522,7 +520,10 @@ export function habitat(
       a,
     );
   }
-  batch(new T.ConeGeometry(1, 1, 5));
+  batch(
+    new T.ConeGeometry(1, 1, 5),
+    new T.MeshLambertMaterial({ flatShading: true }),
+  );
   place(cx, cy + 1, cz, 0.32, 0.35, 0.32, 0xffefad);
   glow(cx, cy + 1, cz, 0xffb050, 3.8);
   for (const {
@@ -588,7 +589,13 @@ export function habitat(
       renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5;
     material.uniforms.time!.value = performance.now() * 0.001;
   };
-  const { mesh, updateMeadow } = shortGrass(field, seed, relief, sampler);
-  group.add(points, mesh);
+  const { mesh, distant, updateMeadow } = shortGrass(
+    field,
+    seed,
+    relief,
+    sampler,
+    [turtle, needle],
+  );
+  group.add(points, mesh, distant);
   return Object.assign(group, { updateMeadow });
 }

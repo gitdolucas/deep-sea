@@ -411,16 +411,100 @@ describe("Drowned Terrace habitat", () => {
     expect(grass.visible).toBe(false);
   });
 
+  it("keeps tall and short stands legible at map scale and out of the lanes", () => {
+    const { reef, geometry, roots } = build(4);
+    const canopy = reef.getObjectByName("meadow-canopy") as T.Points;
+    const positions = canopy.geometry.getAttribute("position");
+    const sizes = canopy.geometry.getAttribute("size");
+    const { height } = surfaceSampler(geometry, 1);
+    const shortCount =
+      positions.count - roots("seagrass").length - roots("needle-grass").length;
+    let high = 0,
+      low = 0,
+      invalid = 0;
+    const perCell = new Uint16Array(field.cells.length);
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i),
+        z = positions.getZ(i),
+        size = sizes.getX(i);
+      if (
+        field.distance(x, z) < 0.5499 ||
+        Math.abs(positions.getY(i) - height(x, z)) > 1e-5
+      )
+        invalid++;
+      if (i >= shortCount) continue;
+      const mask = meadowMask(field.noise, x, z);
+      if (mask < 0.3999 || (size > 0.1 && mask < 0.58)) invalid++;
+      if (size > 0.15) high++;
+      if (size < 0.05) low++;
+      perCell[Math.round(x) + Math.round(z) * field.w]++;
+    }
+    expect(invalid).toBe(0);
+    expect(high).toBeGreaterThan(200);
+    expect(low).toBeGreaterThan(200);
+    expect(perCell.filter((n) => n > 80).length).toBeGreaterThan(4);
+    expect(perCell.filter((n) => n > 0 && n < 20).length).toBeGreaterThan(4);
+  });
+
+  it("overlaps zoom levels and keeps the same roots as the ground moves", () => {
+    const { reef, geometry } = build(4);
+    const canopy = reef.getObjectByName("meadow-canopy") as T.Points<
+      T.BufferGeometry,
+      T.ShaderMaterial
+    >;
+    const grass = reef.getObjectByName("short-seagrass") as T.Mesh<
+      T.InstancedBufferGeometry,
+      T.ShaderMaterial
+    >;
+    const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
+    camera.position.set(15, 9, 9.5);
+    camera.lookAt(15, 0, 9);
+    const zoom = (scale: number) => {
+      camera.zoom = scale;
+      camera.updateProjectionMatrix();
+      reef.updateMeadow(camera);
+    };
+    zoom(0.06);
+    expect(canopy.visible).toBe(true);
+    expect(grass.visible).toBe(false);
+    const bases = canopy.geometry.getAttribute("position");
+    const before = bases.getY(0);
+    zoom(0.205);
+    expect(canopy.visible && grass.visible).toBe(true);
+    expect(canopy.material.uniforms.fade.value).toBeGreaterThan(0.5);
+    expect(grass.material.uniforms.growth.value).toBeGreaterThan(0.5);
+    zoom(1);
+    expect(canopy.visible).toBe(false);
+    expect(grass.visible).toBe(true);
+    const near = grass.geometry.getAttribute("root");
+    const sameRoot = Array.from({ length: bases.count }, (_, i) => i).some(
+      (i) => bases.getX(i) === near.getX(0) && bases.getZ(i) === near.getZ(0),
+    );
+    expect(sameRoot).toBe(true);
+    const { pos } = surfaceSampler(geometry, 1);
+    for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + 0.08);
+    pos.needsUpdate = true;
+    zoom(0.06);
+    expect(bases.getY(0)).toBeCloseTo(before + 0.08, 5);
+  });
+
   it("stays inside the 4x overview draw and triangle budgets for seed 42", () => {
     const { geometry, reef } = build(4);
+    reef.updateMeadow(new T.OrthographicCamera(-14, 14, 14, -14));
     let triangles = geometry.index!.count / 3;
     for (const mesh of reef.children) {
-      if (mesh instanceof T.InstancedMesh)
-        triangles +=
-          (mesh.count *
-            (mesh.geometry.index?.count ??
-              mesh.geometry.getAttribute("position").count)) /
-          3;
+      if (!mesh.visible || !(mesh instanceof T.Mesh)) continue;
+      const count =
+        mesh instanceof T.InstancedMesh
+          ? mesh.count
+          : mesh.geometry instanceof T.InstancedBufferGeometry
+            ? mesh.geometry.instanceCount
+            : 1;
+      triangles +=
+        (count *
+          (mesh.geometry.index?.count ??
+            mesh.geometry.getAttribute("position").count)) /
+        3;
     }
     expect(
       reef.children.filter((mesh) => mesh.visible).length + 1,

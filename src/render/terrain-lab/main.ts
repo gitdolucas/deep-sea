@@ -121,7 +121,10 @@ function focus(
 }
 element("grass").onclick = () =>
   focus(15.12, 0.05, 9.34, 24, new T.Vector3(12, 20, 29));
+element("panorama").onclick = () =>
+  focus(15, 0.36, 10.3, camera.top * 0.205, new T.Vector3(7, 20, 27));
 function showLinkedView() {
+  if (location.hash === "#panorama") element("panorama").click();
   if (location.hash === "#grama") element("grass").click();
 }
 window.addEventListener("hashchange", showLinkedView);
