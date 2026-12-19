@@ -81,8 +81,6 @@ export function school(doc: MapDocument, height: Height) {
         route,
         length,
         start: (length * (i + 0.38)) / count,
-        initial: (length * (i + 0.38)) / count,
-        spawnOffset: (i * length) / count,
         phase: i * 2.39 + lane,
         hp: EEL_HP,
         grounded: false as const,
@@ -92,23 +90,26 @@ export function school(doc: MapDocument, height: Height) {
     });
 }
 export type Eel = ReturnType<typeof school>[number];
-export function startSchool(eels: Eel[], time: number) {
+export function resetSchool(eels: Eel[]) {
   for (const e of eels) {
-    // Only the initial stress-test population is distributed along the lanes.
-    e.start = time === 0 ? e.initial : -time * speed - e.spawnOffset;
-    e.lap = lap(e, time);
-    e.hp = e.lap < 0 ? 0 : EEL_HP;
+    e.lap = 0;
+    e.hp = EEL_HP;
     e.hit = -Infinity;
   }
 }
 export function lap(e: Eel, time: number) {
   return Math.floor((e.start + time * speed) / e.length);
 }
+// Rendering may run between simulation ticks. Hold the end of the route
+// until the simulation decides whether the next pass is allowed to spawn.
+function distance(e: Eel, time: number) {
+  return Math.min(e.length, e.start + time * speed - e.lap * e.length);
+}
 const behind = point(),
   ahead = point();
 // Signed change of course around the body, independent of tail oscillation.
 export function bank(e: Eel, time: number) {
-  const d = ((e.start + time * speed) % e.length) + EEL_LENGTH * 0.55;
+  const d = distance(e, time) + EEL_LENGTH * 0.55;
   const a = e.route.at(d - 0.55, behind),
     b = e.route.at(d + 0.55, ahead);
   const turn = Math.atan2(a.dz * b.dx - a.dx * b.dz, a.dx * b.dx + a.dz * b.dz);
@@ -117,7 +118,7 @@ export function bank(e: Eel, time: number) {
 const sample = point();
 // u runs from snout to tail. The tail traces the previous path through bends.
 export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
-  const d = ((e.start + time * speed) % e.length) + EEL_LENGTH * (1 - u);
+  const d = distance(e, time) + EEL_LENGTH * (1 - u);
   const p = e.route.at(d, sample);
   const phase = e.phase + time * 3.8;
   const lateral =

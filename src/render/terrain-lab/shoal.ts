@@ -77,7 +77,7 @@ async function start() {
   const eels = school(doc, ground.height);
   const swimmers = eelModel(eels);
   const gun = machineGun(w / h, ground.height);
-  const water = bubbles(eels, gun.pivot, ground.height);
+  const water = bubbles(eels, gun.pivot, doc, ground.height);
   const spray = bubbleFx(water, gun.head),
     surface = waterline();
   scene.add(tower.group, swimmers.mesh, gun.group, spray.mesh, surface);
@@ -290,11 +290,15 @@ async function start() {
   }
   const target = new T.Vector3(),
     delta = new T.Vector3();
+  let followedEel: (typeof eels)[number] | undefined;
   function focus(name: string, resetStats = true) {
     view = name;
     for (const key of views)
       el(key).setAttribute("aria-pressed", String(name === key));
-    if (name === "eel" && !water.swimming) name = "bubbles";
+    if (name === "eel") {
+      followedEel = eels.find((e) => e.hp > 0);
+      if (!followedEel) name = "bubbles";
+    }
     const half = camera.top * Math.min(1, innerWidth / innerHeight);
     camera.zoom = Math.min(90, half / (framing[name] ?? span * 2.2));
     if (name === "surface") {
@@ -306,7 +310,7 @@ async function start() {
       orbit.target.set((w - 1) / 2, 0.35, (8.05 * w) / h);
       camera.position.copy(orbit.target).add(new T.Vector3(0, 35, 16));
     } else if (name === "eel") {
-      swim(eels[0], time, 0.48, orbit.target);
+      swim(followedEel!, time, 0.48, orbit.target);
       camera.position.copy(orbit.target).add(new T.Vector3(11, 6, 16));
     } else if (name === "intake") {
       orbit.target.copy(gun.pivot).add(new T.Vector3(-0.12, 0.06, -0.1));
@@ -442,13 +446,12 @@ async function start() {
     if (armed && startAt)
       time = Math.min(12, Math.max(0, 2 + (now - startAt) / 1000));
     const sim = crowd.simulation;
-    const previousWave = water.swimming;
+    const previousSecond = water.remaining;
     if (armed) water.advance(time, sim);
     else sim?.advance(time);
-    const waveChanged = previousWave !== water.swimming;
-    if (waveChanged) {
-      if (view === "eel") focus(view, false);
-      next = 0;
+    if (previousSecond !== water.remaining) next = 0;
+    if (view === "eel" && !followedEel?.hp) {
+      if (followedEel || eels.some((e) => e.hp)) focus(view, false);
     }
     updateLevel();
     ground.move(time * 0.47, swell);
@@ -456,22 +459,19 @@ async function start() {
     spray.mesh.visible = armed && effects;
     surface.visible = spray.mesh.visible && view === "surface";
     if (armed) {
-      const waveLabel =
-        (water.swimming ? "Razor Eel" : "Stoneclaw · até 3 alvos") +
-        " · " +
-        water.remaining +
-        " s";
+      const waveLabel = water.targetKind
+        ? "Mira · " + water.targetKind
+        : "Sem alvo";
       if (el("wave").textContent !== waveLabel)
         el("wave").textContent = waveLabel;
-      swimmers.mesh.visible = water.swimming;
       const { yaw, pitch, spin } = water.aim;
       gun.aim(yaw, pitch, spin);
-      if (water.swimming) swimmers.update(time, effects, camera);
+      swimmers.update(time, effects, camera);
       if (effects) spray.update(time);
       surface.material.uniforms.time.value = time;
     }
-    if (view === "ramp" || (view === "eel" && water.swimming)) {
-      if (view === "eel") swim(eels[0], time, 0.48, target);
+    if (view === "ramp" || (view === "eel" && followedEel)) {
+      if (view === "eel" && followedEel) swim(followedEel, time, 0.48, target);
       else {
         crowd.follow(time, target, false);
         target.y = ground.height(target.x, target.z) + span * 0.13;
@@ -592,20 +592,24 @@ async function start() {
       if (armed) {
         const { shots, hits, kills, surfaced, damage } = water.stats;
         el("swimmers").textContent =
-          (water.swimming
-            ? swimmers.mesh.count + " enguias"
-            : water.stats.splashHits + " em área") +
+          swimmers.mesh.count +
+          " enguias · " +
+          (water.spawning ? "spawn ativo" : "spawn pausado") +
           " · " +
+          water.remaining +
+          " s\n" +
           hits +
           "/" +
           shots +
-          " acertos\n" +
-          surfaced +
-          " bolhas na superfície\n" +
+          " acertos · " +
+          water.stats.splashHits +
+          " em área\n" +
           damage +
           " dano · " +
           kills +
-          " abates";
+          " abates\n" +
+          surfaced +
+          " bolhas na superfície";
       }
       el("fps").textContent = fmt(s.fps);
       el("p95").textContent = " P95 " + fmt(s.p95) + " ms";
