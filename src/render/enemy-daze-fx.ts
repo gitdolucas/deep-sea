@@ -158,6 +158,11 @@ export class EnemyDazeFx {
     if (visual.headAnchor) visual.headAnchor.getWorldPosition(this.anchor);
     else visual.body.localToWorld(this.anchor.set(0, visual.hpBarY * ENEMY_DAZE_FX.fallbackHeadY, 0));
 
+    this.recordAt(this.anchor, type, time, visual.root.scale.x, visual.root.id, alpha);
+  }
+
+  /** Instanced enemies supply a world anchor without an Object3D per unit. */
+  recordAt(anchor: THREE.Vector3, type: EnemyTypeKey, time: number, scale: number, id: number, alpha = 1): void {
     if (this.count === this.buffer.count) {
       const next = makeBuffer(this.count * 2);
       next.array.set(this.buffer.array);
@@ -166,13 +171,12 @@ export class EnemyDazeFx {
       this.buffer = next;
     }
     const { radius, starSize, height } = ENEMY_DAZE_FX.enemy[type];
-    const scale = visual.root.scale.x;
-    const phase = (time * orbitRate + visual.root.id * ENEMY_FLOAT.phaseStep) % TURN;
+    const phase = (time * orbitRate + id * ENEMY_FLOAT.phaseStep) % TURN;
     const i = this.count++ * INSTANCE_STRIDE;
     const data = this.buffer.array;
-    data[i] = this.anchor.x;
-    data[i + 1] = this.anchor.y;
-    data[i + 2] = this.anchor.z;
+    data[i] = anchor.x;
+    data[i + 1] = anchor.y;
+    data[i + 2] = anchor.z;
     data[i + 3] = radius * scale;
     data[i + 4] = phase;
     data[i + 5] = starSize * scale;
