@@ -81,6 +81,8 @@ export function school(doc: MapDocument, height: Height) {
         route,
         length,
         start: (length * (i + 0.38)) / count,
+        initial: (length * (i + 0.38)) / count,
+        spawnOffset: (i * length) / count,
         phase: i * 2.39 + lane,
         hp: EEL_HP,
         grounded: false as const,
@@ -90,6 +92,15 @@ export function school(doc: MapDocument, height: Height) {
     });
 }
 export type Eel = ReturnType<typeof school>[number];
+export function startSchool(eels: Eel[], time: number) {
+  for (const e of eels) {
+    // Only the initial stress-test population is distributed along the lanes.
+    e.start = time === 0 ? e.initial : -time * speed - e.spawnOffset;
+    e.lap = lap(e, time);
+    e.hp = e.lap < 0 ? 0 : EEL_HP;
+    e.hit = -Infinity;
+  }
+}
 export function lap(e: Eel, time: number) {
   return Math.floor((e.start + time * speed) / e.length);
 }

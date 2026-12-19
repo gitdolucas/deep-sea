@@ -40,6 +40,45 @@ const pivot = new Vector3(
   GUN.z * scale,
 );
 describe("Bubble Machine Gun on Drowned Terrace", () => {
+  it("damages the primary and at most two nearest neighbours, never a respawn", () => {
+    const paths = channels(doc, ground.height);
+    const first = distribute(paths, 3, 0.1)[0];
+    const crowd = simulate(
+      doc,
+      [0, 0.14, -0.15, 0.19, 0.85].map((offset) => ({
+        ...first,
+        start: 1 + offset,
+      })),
+      true,
+    );
+    const [a, b, c, d, isolated] = crowd.targets;
+    const hp = a.hp;
+    const radius = a.radius * 4.6;
+    expect(crowd.bubbleHit(a, radius)).toEqual({ damage: 3, kills: 0 });
+    expect(crowd.targets.map((t) => t.hp)).toEqual([
+      hp - 1,
+      hp - 1,
+      hp - 1,
+      hp,
+      hp,
+    ]);
+    expect(crowd.bubbleHit(isolated, radius)).toEqual({ damage: 1, kills: 0 });
+    expect(crowd.bubbleHit(c, 0.18)).toEqual({ damage: 2, kills: 0 });
+    const ids = [a.id, b.id, c.id];
+    a.hp = b.hp = c.hp = 1;
+    expect(crowd.bubbleHit(a, radius)).toEqual({ damage: 3, kills: 3 });
+    for (const t of [a, b, c]) {
+      expect(t.hp).toBe(hp);
+      expect(ids).not.toContain(t.id);
+      const [x, z] = doc.paths[t.path].waypoints[0];
+      expect(t.distance).toBe(0);
+      expect(Math.abs(t.x - x)).toBeLessThan(0.5);
+      expect(Math.abs(t.z / scale - z)).toBeLessThan(0.5);
+      expect([t.prevX, t.prevZ]).toEqual([t.x, t.z]);
+    }
+    expect(d.hp).toBe(hp);
+    expect(isolated.hp).toBe(hp - 1);
+  });
   it("switches every five seconds, sharing grounded victims with Arc Spine across frame schedules", () => {
     const paths = channels(doc, ground.height);
     const crowd = simulate(doc, distribute(paths, 2000, 0.1), true);
@@ -49,6 +88,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(water.swimming).toBe(true);
     expect(water.remaining).toBe(1);
     expect(water.stats.groundShots).toBe(0);
+    expect(water.stats.splashHits).toBe(0);
     const oldHealth = eels.map((e) => e.hp);
     water.advance(5, crowd);
     expect(water.swimming).toBe(false);
@@ -59,12 +99,24 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(eels.map((e) => e.hp)).toEqual(oldHealth);
     expect(water.stats.groundShots).toBeGreaterThan(0);
     expect(water.stats.groundKills).toBeGreaterThan(0);
+    expect(water.stats.splashHits).toBeGreaterThan(0);
+    expect(water.stats.splashHits).toBeLessThanOrEqual(
+      2 * water.stats.groundHits,
+    );
+    expect(water.stats.damage).toBe(water.stats.hits + water.stats.splashHits);
     expect(crowd.targets.some((t) => t.id > 2000)).toBe(true);
     const groundShots = water.stats.groundShots;
     water.advance(10, crowd);
     expect(water.swimming).toBe(true);
     expect(water.remaining).toBe(5);
-    expect(eels.every((e) => e.hp === EEL_HP)).toBe(true);
+    expect(eels.filter((e) => e.hp)).toHaveLength(3);
+    const position = new Vector3();
+    for (const e of eels.filter((e) => e.hp)) {
+      const [x, z] = doc.paths[e.lane].waypoints[0];
+      swim(e, 10, 0.5, position);
+      expect(Math.abs(position.x - x)).toBeLessThan(0.5);
+      expect(Math.abs(position.z / scale - z)).toBeLessThan(0.5);
+    }
     water.advance(12, crowd);
     expect(water.stats.groundShots).toBe(groundShots);
     expect(water.stats.shots).toBe(
@@ -75,7 +127,9 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     const stats = { ...water.stats };
     const arc = { ...crowd.combat!.stats };
     const victims = crowd.targets.map((t) => [t.id, t.hp]);
-    expect(victims.every(([, hp]) => hp > 0)).toBe(true);
+    expect(crowd.waiting).toBeGreaterThan(0);
+    expect(crowd.waiting).toBe(victims.filter(([, hp]) => !hp).length);
+    expect(crowd.alive.reduce((a, b) => a + b) + crowd.waiting).toBe(2000);
     water.reset();
     crowd.reset();
     for (let i = 0; i < 12000; i += 73) water.advance(i / 1000, crowd);

@@ -86,7 +86,7 @@ try {
           assert.equal(sample.width, 1280);
           assert.equal(sample.height, 720);
           assert.equal(sample.mode, mode);
-          assert.equal(sample.visible, count);
+          assert.equal(sample.visible + (sample.waiting ?? 0), count);
           assert.equal(sample.count, count);
           assert.equal(sample.swell, true);
           assert.equal(sample.grid, false);
@@ -101,10 +101,16 @@ try {
               sample.bubble.shots > 2000 &&
                 sample.bubble.shots > sample.bubble.hits,
             );
-            assert.equal(sample.bubble.damage, sample.bubble.hits);
+            assert.equal(
+              sample.bubble.damage,
+              sample.bubble.hits + sample.bubble.splashHits,
+            );
+            assert.ok(sample.bubble.splashHits <= 2 * sample.bubble.groundHits);
             if (count === 2000) {
               assert.ok(
-                sample.bubble.groundShots > 0 && sample.bubble.groundHits > 0,
+                sample.bubble.groundShots > 0 &&
+                  sample.bubble.groundHits > 0 &&
+                  sample.bubble.splashHits > 0,
               );
               assert.ok(
                 sample.bubble.groundKills > 0 &&
@@ -124,12 +130,13 @@ try {
               assert.deepEqual(sample.combat, other.combat);
               assert.deepEqual(sample.bubble, other.bubble);
               assert.deepEqual(sample.exits, other.exits);
+              assert.equal(sample.waiting, other.waiting);
               assert.ok(other.peakCalls > sample.peakCalls);
             }
           }
           if (sim) {
             assert.equal(
-              sample.alive.reduce((a, b) => a + b),
+              sample.alive.reduce((a, b) => a + b) + sample.waiting,
               count,
             );
             assert.ok(sample.tick >= 359);
@@ -162,11 +169,14 @@ try {
     await page.selectOption("#mode", mode);
     for (const count of counts) {
       await pickCount(count);
-      await page.waitForFunction(
-        (n) =>
-          document.querySelector("#info").textContent.startsWith(n + " ativos"),
-        count,
-      );
+      await page.waitForFunction((n) => {
+        const label = document.querySelector("#info").textContent;
+        return (
+          Number(label.match(/^(\d+) ativos/)?.[1]) +
+            Number(label.match(/(\d+) no spawn/)?.[1] ?? 0) ===
+          n
+        );
+      }, count);
       await page.evaluate(
         () =>
           new Promise((resolve) =>

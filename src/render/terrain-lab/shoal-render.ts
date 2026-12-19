@@ -166,6 +166,10 @@ export function shoalSource(gltf: GLTF) {
       let visible = 0;
       for (let i = 0; i < count; i++) {
         const a = agents[i];
+        if (simulation && !simulation.targets[i].hp) {
+          if (skeleton) individuals[i].model.visible = false;
+          continue;
+        }
         const distance = distanceAt(i, time);
         frame(a.route, distance, a.scale, height, root, a.shift);
         bounds.center.setFromMatrixPosition(root);
@@ -216,9 +220,10 @@ export function shoalSource(gltf: GLTF) {
       center.z += a.shift?.z ?? 0;
     }
     function follow(time: number, out: T.Vector3, pick: boolean) {
-      if (pick) {
+      if (pick || (simulation && !simulation.targets[tracked].hp)) {
         let best = Infinity;
         for (let i = 0; i < count; i++) {
+          if (simulation && !simulation.targets[i].hp) continue;
           location(i, time);
           const d = (center.x - 10) ** 2 + (center.z - 1.62) ** 2;
           if (d < best) {

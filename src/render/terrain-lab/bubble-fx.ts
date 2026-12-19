@@ -9,7 +9,7 @@ export function bubbleFx(water: BubbleFire, head: T.Object3D) {
   const geo = new T.InstancedBufferGeometry();
   geo.setIndex(plane.index);
   geo.setAttribute("position", plane.attributes.position);
-  const capacity = water.pool.length * 5 + 512;
+  const capacity = water.pool.length * 6 + 512;
   const centres = new T.InstancedBufferAttribute(
     new Float32Array(4 * capacity),
     4,
@@ -149,6 +149,15 @@ export function bubbleFx(water: BubbleFire, head: T.Object3D) {
       } else {
         const t = (time - b.ended) / (b.surface ? 0.48 : 0.26);
         if (t >= 1) continue;
+        if (b.splash && t < 0.7) {
+          const u = t / 0.7;
+          sprite(
+            b.position,
+            (b.splash * (0.25 + 0.75 * u)) / 0.78,
+            2,
+            0.34 * (1 - u),
+          );
+        }
         if (b.surface) sprite(b.position, 0.06 + t * 0.25, 2, 1 - t);
         else sprite(b.position, 0.092 + t * 0.05, 1, 0.19 * (1 - t) ** 2);
         for (let j = 0; j < 4; j++) {

@@ -306,7 +306,7 @@ async function start() {
       orbit.target.set((w - 1) / 2, 0.35, (8.05 * w) / h);
       camera.position.copy(orbit.target).add(new T.Vector3(0, 35, 16));
     } else if (name === "eel") {
-      swim(eels[1], time, 0.48, orbit.target);
+      swim(eels[0], time, 0.48, orbit.target);
       camera.position.copy(orbit.target).add(new T.Vector3(11, 6, 16));
     } else if (name === "intake") {
       orbit.target.copy(gun.pivot).add(new T.Vector3(-0.12, 0.06, -0.1));
@@ -457,7 +457,7 @@ async function start() {
     surface.visible = spray.mesh.visible && view === "surface";
     if (armed) {
       const waveLabel =
-        (water.swimming ? "Razor Eel" : "Stoneclaw") +
+        (water.swimming ? "Razor Eel" : "Stoneclaw · até 3 alvos") +
         " · " +
         water.remaining +
         " s";
@@ -471,7 +471,7 @@ async function start() {
       surface.material.uniforms.time.value = time;
     }
     if (view === "ramp" || (view === "eel" && water.swimming)) {
-      if (view === "eel") swim(eels[1], time, 0.48, target);
+      if (view === "eel") swim(eels[0], time, 0.48, target);
       else {
         crowd.follow(time, target, false);
         target.y = ground.height(target.x, target.z) + span * 0.13;
@@ -528,6 +528,7 @@ async function start() {
           tick: sim?.tick,
           exits: sim && Array.from(sim.exits),
           alive: sim && Array.from(sim.alive),
+          waiting: sim?.waiting,
           span,
           swell,
           grid: grid.value,
@@ -593,7 +594,7 @@ async function start() {
         el("swimmers").textContent =
           (water.swimming
             ? swimmers.mesh.count + " enguias"
-            : water.stats.groundHits + " no solo") +
+            : water.stats.splashHits + " em área") +
           " · " +
           hits +
           "/" +
@@ -616,12 +617,18 @@ async function start() {
         " ms · poses " +
         Math.round(crowd.poseBytes / 1024) +
         " KiB";
+      const waiting = sim?.waiting ?? 0;
       el("info").textContent =
-        count +
+        count -
+        waiting +
         " ativos · " +
         visible +
         " em cena · " +
-        (mode.value === "baked" ? "ciclo gravado" : "8 patas com IK");
+        (waiting
+          ? waiting + " no spawn"
+          : mode.value === "baked"
+            ? "ciclo gravado"
+            : "8 patas com IK");
       if (sim) {
         el("movement").textContent =
           sim.avoiding + " desviando · " + size.max + "% máx.";

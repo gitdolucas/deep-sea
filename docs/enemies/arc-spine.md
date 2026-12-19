@@ -24,11 +24,11 @@ A torre inicia uma salva a cada 0,85 s em média. As descargas saem do topo com 
 
 Cada salto retém 85% do dano bruto anterior. A armadura reduz o dano em 2. O painel soma os PV efetivamente removidos, limitados à vida restante. Contra Stoneclaws com 36 PV, a sequência do nível III causa 36, 36, 32, 27, 23 e 19 pontos. O primeiro sobrevivente de cada cadeia do nível III recebe queimadura de 2 pontos a cada 0,5 s por até 3 s. Clique em um indivíduo para ver a vida.
 
-Após um abate, o simulador busca espaço na mesma rota e repõe a criatura com ID novo. Os apoios antigos e a queimadura expiram com o ID. O contador de saídas registra só chegadas à base. O raio preserva a posição do impacto se o alvo morre.
+Após um abate ou uma chegada à base, a criatura só retorna na célula inicial da própria rota, com ID novo. Se faltar espaço, aguarda na fila da rota. Os apoios antigos e a queimadura expiram com o ID. O contador de saídas registra só chegadas à base. O raio preserva a posição do impacto se o alvo morre.
 
 Cada nível aumenta a espessura, a ramificação, a duração e o número de faíscas. Um lote de 384 instâncias desenha os raios, ondas de impacto e até 108 faíscas em uma chamada. **Efeitos** liga e desliga essa apresentação sem reiniciar nem interromper o cálculo de dano. **Desvio** abre a [simulação sem torre](stoneclaw-traffic.md). **Só carga** reproduz o [teste visual](stoneclaw-horde.md).
 
-## Medições
+## Medições anteriores à mudança de respawn
 
 **Medir 10 s** usa o nível III no mapa inteiro, com 2 s de aquecimento. A simulação encerra a coleta no passo 360. O dano registrado inclui o aquecimento. Os contadores ao vivo continuam avançando.
 

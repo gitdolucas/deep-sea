@@ -76,6 +76,7 @@ function audit(count, percent, seconds) {
     count,
     percent,
     ticks: seconds * HZ,
+    respawns: 0,
     collisions: 0,
     closest: 10,
     outside: 0,
@@ -97,6 +98,17 @@ function audit(count, percent, seconds) {
     for (let i = 0; i < count; i++) {
       const a = agents[i],
         t = sim.targets[i];
+      if (!t.hp) continue;
+      const replaced = identities[i] !== t.id;
+      if (k && replaced) {
+        const [x, z] = doc.paths[t.path].waypoints[0];
+        assert.ok(
+          Math.abs(t.x - x) <= 0.5 && Math.abs(t.z / scaleZ - z) <= 0.5,
+          `Stoneclaw ${t.id} reappeared outside spawn on path ${t.path}`,
+        );
+        stats.respawns++;
+      }
+      identities[i] = t.id;
       const cell = Math.floor((t.x + 1) * 3) + 96 * Math.floor((t.z + 1) * 3);
       for (let h = cell - 96; h <= cell + 96; h += 96)
         for (let l = h - 1; l <= h + 1; l++)
@@ -119,8 +131,7 @@ function audit(count, percent, seconds) {
       if (i % 17 !== 0) continue;
       const d = sim.pose(i, shifts[i]);
       const cycle = d / (a.scale * rig.stride) + a.phase;
-      if (d === 0 || identities[i] !== t.id) down[i] = 0;
-      identities[i] = t.id;
+      if (d === 0 || replaced) down[i] = 0;
       frame(a.route, d, a.scale, ground.height, root, shifts[i]);
       rig.solve(data, 0, root, cycle, ground.height, place[i]);
       for (const leg of rig.legs) {

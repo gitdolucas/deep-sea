@@ -2,7 +2,7 @@ import * as T from "three";
 import type { simulate } from "./shoal-simulation.js";
 import type { Height } from "./shoal-paths.js";
 import { GUN, gunTiers, type GunTier } from "./bubble-gun.js";
-import { EEL_HP, lap, swim, type Eel } from "./razor-school.js";
+import { EEL_HP, startSchool, lap, swim, type Eel } from "./razor-school.js";
 
 type Crowd = ReturnType<typeof simulate>;
 const waveSeconds = 5;
@@ -59,6 +59,7 @@ export function bubbles(
     surfaced: 0,
     groundShots: 0,
     groundHits: 0,
+    splashHits: 0,
     groundKills: 0,
   };
   // Six seconds at full cadence, including surface ripples.
@@ -73,6 +74,7 @@ export function bubbles(
       born: -Infinity,
       ended: -Infinity,
       ground: false,
+      splash: 0,
       lift: Infinity,
       active: false,
       surface: false,
@@ -98,15 +100,15 @@ export function bubbles(
     lock = undefined;
     walker = undefined;
     swimming = true;
-    stats.groundShots = stats.groundHits = stats.groundKills = 0;
+    stats.splashHits =
+      stats.groundShots =
+      stats.groundHits =
+      stats.groundKills =
+        0;
 
     Object.assign(aim, { yaw: 0.92, pitch: 0.42, spin: 0 });
     stats.shots = stats.hits = stats.kills = stats.damage = stats.surfaced = 0;
-    for (const e of eels) {
-      e.hp = EEL_HP;
-      e.lap = 0;
-      e.hit = -Infinity;
-    }
+    startSchool(eels, 0);
     for (const b of pool) {
       b.active = false;
       b.born = b.ended = -Infinity;
@@ -114,13 +116,7 @@ export function bubbles(
   }
   function track(time: number, crowd?: Crowd) {
     swimming = tick % (waveTicks * 2) < waveTicks;
-    if (tick % (waveTicks * 2) === 0) {
-      for (const e of eels) {
-        e.hp = EEL_HP;
-        e.hit = -Infinity;
-        e.lap = lap(e, time);
-      }
-    }
+    if (tick % (waveTicks * 2) === 0) startSchool(eels, time);
     if (!swimming) {
       lock = undefined;
       if (!crowd) return;
@@ -131,7 +127,10 @@ export function bubbles(
         walker.x < pivot.x + 0.28 ||
         walker.z > pivot.z + 1.53
       ) {
-        walker = crowd.nearestWorld(pivot.x + 1.06, pivot.z + 1.13, 0.57);
+        walker =
+          crowd.nearestWorld(pivot.x + 1.06, pivot.z + 1.13, 0.57) ??
+          crowd.nearestWorld(pivot.x + 0.1, pivot.z + 1.31, 0.61) ??
+          crowd.nearestWorld(pivot.x + 1.94, pivot.z + 0.98, 0.52);
         walkerId = walker?.id ?? 0;
       }
       if (!walker) return;
@@ -152,6 +151,7 @@ export function bubbles(
     for (let i = 0; i < eels.length; i++) {
       const e = eels[i];
       const pass = lap(e, time);
+      if (pass < 0) continue;
       if (e.lap !== pass) {
         e.lap = pass;
         e.hp = EEL_HP;
@@ -234,6 +234,7 @@ export function bubbles(
         .multiplyScalar(speed);
       b.born = time;
       b.active = true;
+      b.splash = 0;
       b.ground = !swimming;
       b.lift = Infinity;
       if (b.ground) stats.groundShots++;
@@ -274,13 +275,21 @@ export function bubbles(
               (height(victim.x, victim.z) + victim.radius * 0.62 - p.y) ** 2 <=
               (victim.radius + bubbleRadius) ** 2
           ) {
+            // Just over two body widths also covers a row of three
+            // when the first contact is at one end of the row.
+            b.splash = victim.radius * 4.6;
+            p.set(
+              victim.x,
+              height(victim.x, victim.z) + victim.radius * 0.62,
+              victim.z,
+            );
+            const { damage, kills } = crowd.bubbleHit(victim, b.splash);
             stats.hits++;
-            stats.damage++;
             stats.groundHits++;
-            if (crowd.bubbleHit(victim)) {
-              stats.kills++;
-              stats.groundKills++;
-            }
+            stats.splashHits += damage - 1;
+            stats.damage += damage;
+            stats.kills += kills;
+            stats.groundKills += kills;
             b.active = false;
             b.ended = time;
             continue;

@@ -187,7 +187,7 @@ describe("Arc Spine on Drowned Terrace", () => {
     expect(sim.combat!.stats.kills).toBeGreaterThan(0);
     expect(sim.combat!.stats.hits).toBe(132);
     expect(new Set(sim.targets.map((t) => t.id)).size).toBe(2000);
-    expect(sim.targets.every((t) => t.hp > 0)).toBe(true);
+    expect(sim.targets.filter((t) => !t.hp)).toHaveLength(sim.waiting);
     sim.advance(0);
     expect(sim.targets.every((t) => t.hp === 36)).toBe(true);
     expect(sim.combat!.stats.damage).toBe(0);

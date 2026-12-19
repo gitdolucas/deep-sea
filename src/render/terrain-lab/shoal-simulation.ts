@@ -43,9 +43,8 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   const alive = new Uint32Array(boxes.length),
     exits = new Uint32Array(boxes.length);
   const targets = agents.map((a, i) => {
-    alive[a.path]++;
     // Retire at the approach to the citadel. The next individual gets a
-    // new ID in the same slot so the load stays constant.
+    // new ID in the same slot and may wait for space at the entrance.
     const length = a.route.length - 0.5;
     const start = (a.start * length) / a.route.length;
     const p = a.route.at(start, point());
@@ -125,6 +124,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     let unresolved = 0;
     for (let i = 0; i < count; i++) {
       const a = targets[i];
+      if (!a.hp) continue;
       const cell = key(a.x, a.z);
       for (let k = cell - stride; k <= cell + stride; k += stride) {
         for (let h = k - 1; h <= k + 1; h++) {
@@ -173,8 +173,11 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   }
   // Search backwards into the entrance cell. Never insert a replacement
   // through its neighbour and let the solver kick the neighbour away.
+  const arrivals: number[] = [];
+  const queues = boxes.map(() => [] as number[]);
   function enterAt(i: number) {
     const t = targets[i];
+
     const { x, z, dx, dz } = t.guide;
     let best = -Infinity;
     for (let n = 0; n < (armed ? 110 : 13); n++) {
@@ -195,6 +198,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
           for (let j = heads[h]; j !== -1; j = links[j]) {
             if (j === i) continue;
             const b = targets[j];
+            if (!b.hp) continue;
             const d =
               ((u - b.x) ** 2 + (v - b.z) ** 2) / (t.radius + b.radius) ** 2;
             gap = Math.min(gap, d);
@@ -213,55 +217,28 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       }
       if (best >= 1.09 ** 2) break;
     }
-    if (armed && best < 1.06 ** 2) replace(i);
+    if (armed && best < 1.06 ** 2) return false;
     if (armed) arrivals.push(i);
-  }
-  // Keep the population constant without pushing a cluster through a crowded
-  // spawn. Probe the same route with a low-discrepancy sequence of distances and offsets.
-  const arrivals: number[] = [];
-  const replacements: number[] = [];
-  function replace(i: number) {
-    const t = targets[i],
-      route = agents[i].route;
-    let gap = -Infinity,
-      distance = 0,
-      x = 0,
-      z = 0;
-    const maxRadius = side / 2.5;
-    // Extend the search only when the first batch would displace a neighbour.
-    for (let n = 0; n < 1536; n++) {
-      if (n >= 512 && gap > t.radius * 1.08) break;
-      const d =
-        0.6 + (t.length - 1.2) * ((n * 0.754877666 + (serial % 19) / 19) % 1);
-      const p = route.at(d, t.guide);
-      const offset = (((n * 0.56984029) % 1) - 0.5) * 0.8;
-      p.x += offset * p.dz;
-      p.z -= offset * p.dx;
-      if (!fits(t, p.x, p.z)) continue;
-      const near = nearest(p.x, p.z / scaleZ, side * 1.5);
-      let free = near
-        ? Math.hypot(near.x - p.x, near.z - p.z) - maxRadius
-        : side * 1.5 - maxRadius;
-      for (const slot of replacements) {
-        const b = targets[slot];
-        free = Math.min(free, Math.hypot(b.x - p.x, b.z - p.z) - b.radius);
-      }
-      if (free > gap) {
-        gap = free;
-        distance = d;
-        x = p.x;
-        z = p.z;
-      }
-      if (gap > 1.7 * t.radius) break;
-    }
-    t.distance = distance;
-    route.at(distance, t.guide);
-    t.x = x;
-    t.z = z;
-    constrain(i);
-    if (t.hp === 0) t.id = ++serial;
     t.hp = maxHp;
-    replacements.push(i);
+    alive[t.path]++;
+    t.prevX = t.x;
+    t.prevZ = t.z;
+    return true;
+  }
+  function requestSpawn(i: number) {
+    const queue = queues[targets[i].path];
+    if (queue.length || !enterAt(i)) queue.push(i);
+  }
+  // Both combat and the end of a lap retire the old lifetime. A blocked
+  // slot remains inactive until the entrance has room for its full radius.
+  function replace(i: number) {
+    const t = targets[i];
+    t.hp = 0;
+    t.id = ++serial;
+    alive[t.path]--;
+    t.distance = 0;
+    agents[i].route.at(0, t.guide);
+    requestSpawn(i);
   }
   const combat = armed ? arcCombat(doc, targets, HZ, replace) : undefined;
   function step() {
@@ -270,6 +247,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     for (let i = 0; i < count; i++) {
       const a = agents[i],
         t = targets[i];
+      if (!t.hp) continue;
       t.prevX = t.x;
       t.prevZ = t.z;
       const dx = t.x - t.guide.x,
@@ -279,14 +257,17 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       if (enter) {
         exits[t.path]++;
         t.distance -= t.length;
-        t.hp = maxHp;
+        t.hp = 0;
+        alive[t.path]--;
         t.id = ++serial;
       }
       a.route.at(t.distance, t.guide);
       // Preserve the previous sidestep and ease back towards the desired
       // curve as space opens up. Never carry it across a respawn.
-      if (enter) enterAt(i);
-      else {
+      if (enter) {
+        requestSpawn(i);
+        if (!t.hp) continue;
+      } else {
         const relax =
           1 -
           Math.min(
@@ -298,16 +279,13 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       }
       constrain(i);
     }
-    settle(false);
-    if (combat?.update(tick)) settle(false);
-    if (replacements.length) {
-      for (const slot of replacements) {
-        const t = targets[slot];
-        t.prevX = t.x;
-        t.prevZ = t.z;
-      }
-      replacements.length = 0;
+    for (const queue of queues) {
+      while (queue.length && enterAt(queue[0])) queue.shift();
     }
+    settle(false);
+    arrivals.length = 0;
+    if (combat?.update(tick)) settle(false);
+    arrivals.length = 0;
     for (let i = 0; i < count; i++) {
       const t = targets[i];
       if (t.distance < agents[i].speed / HZ) {
@@ -319,11 +297,15 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   function reset() {
     tick = 0;
     serial = count;
+    alive.fill(0);
+    for (const q of queues) q.length = 0;
+    arrivals.length = 0;
     exits.fill(0);
     combat?.reset();
     for (let i = 0; i < count; i++) {
       const a = agents[i],
         t = targets[i];
+      alive[t.path]++;
       t.distance = t.start;
       t.id = i + 1;
       t.hp = maxHp;
@@ -361,8 +343,17 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   }
   // The same spatial index serves selection, with grid Z converted to
   // world units once. Ties resolve by lifetime ID, independent of rendering.
+  type Walker = (typeof targets)[number];
   function nearest(x: number, gridZ: number, range: number) {
-    const z = gridZ * scaleZ;
+    return nearestWorld(x, gridZ * scaleZ, range);
+  }
+  function nearestWorld(
+    x: number,
+    z: number,
+    range: number,
+    exclude?: Walker,
+    second?: Walker,
+  ) {
     let best = range * range;
     let found: (typeof targets)[number] | undefined;
     const start = key(x, z);
@@ -372,8 +363,9 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
         const k = start + row * stride + col;
         if (k < 0 || k >= heads.length) continue;
         for (let i = heads[k]; i !== -1; i = links[i]) {
-          const t = targets[i],
-            d = (t.x - x) ** 2 + (t.z - z) ** 2;
+          const t = targets[i];
+          if (!t.hp || t === exclude || t === second) continue;
+          const d = (t.x - x) ** 2 + (t.z - z) ** 2;
           if (d < best || (d === best && (!found || t.id < found.id))) {
             found = t;
             best = d;
@@ -382,19 +374,36 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       }
     return found;
   }
-  // Both weapons damage the same slot. Retire a lethal bubble impact
-  // before the next shot queries the spatial index, just like an arc kill.
-  function bubbleHit(t: (typeof targets)[number]) {
-    if (--t.hp > 0) return false;
-    replace(t.slot);
-    settle(false);
-    t.prevX = t.x;
-    t.prevZ = t.z;
-    replacements.length = 0;
-    return true;
-  }
-  function nearestWorld(x: number, z: number, radius: number) {
-    return nearest(x, z / scaleZ, radius);
+  // Resolve all three recipients before replacing anyone. A replacement
+  // cannot be hit by the bubble that killed its previous occupant.
+  const group: Walker[] = [];
+  function bubbleHit(primary: Walker, radius: number) {
+    const { x, z } = primary;
+    group.length = 0;
+    group.push(primary);
+    const second = nearestWorld(x, z, radius, primary);
+    if (second) {
+      group.push(second);
+      const third = nearestWorld(x, z, radius, primary, second);
+      if (third) group.push(third);
+    }
+    for (const t of group) t.hp--;
+    let kills = 0;
+    for (const t of group)
+      if (!t.hp) {
+        kills++;
+        replace(t.slot);
+      }
+    if (kills) {
+      settle(false);
+      for (const i of arrivals) {
+        const t = targets[i];
+        t.prevX = t.x;
+        t.prevZ = t.z;
+      }
+      arrivals.length = 0;
+    }
+    return { kills, damage: group.length };
   }
   return {
     nearestWorld,
@@ -410,6 +419,9 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     exits,
     get tick() {
       return tick;
+    },
+    get waiting() {
+      return queues.reduce((n, q) => n + q.length, 0);
     },
     get checks() {
       return checks;
