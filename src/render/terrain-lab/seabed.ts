@@ -151,6 +151,32 @@ export function makeMaps(field: Field, seed: number) {
   const materials = texture(strata, n);
   materials.wrapS = materials.wrapT = T.RepeatWrapping;
   detail.wrapS = detail.wrapT = T.RepeatWrapping;
+  // Keep encrusting algae separate from route coverage and lighting so the
+  // lab can turn off the habitat without changing the underlying materials.
+  const growth = new Uint8Array(n * n);
+  const algae = new T.DataTexture(growth, n, n, T.RedFormat);
+  algae.magFilter = T.LinearFilter;
+  algae.minFilter = T.LinearMipmapLinearFilter;
+  algae.generateMipmaps = algae.needsUpdate = true;
+  function encrust(x: number, z: number, r: number) {
+    const u = ((x - (w - 1) / 2) / size + 0.5) * n - 0.5;
+    const v = ((z - (h - 1) / 2) / size + 0.5) * n - 0.5;
+    const radius = (r * n) / size;
+    for (
+      let j = Math.max(0, Math.floor(v - radius));
+      j < Math.min(n, v + radius);
+      j++
+    )
+      for (
+        let i = Math.max(0, Math.floor(u - radius));
+        i < Math.min(n, u + radius);
+        i++
+      ) {
+        const falloff = 1 - ((i - u) ** 2 + (j - v) ** 2) / (radius * radius);
+        const k = i + j * n;
+        growth[k] = Math.max(growth[k], 255 * falloff);
+      }
+  }
   // Multiply the light mask at the footprint of each stone.
   function shade(x: number, z: number, r: number) {
     const a = ((x - (w - 1) / 2 + r * 0.26) / size + 0.5) * n,
@@ -172,12 +198,20 @@ export function makeMaps(field: Field, seed: number) {
           0.8 *
             Math.max(
               0,
-              1 - ((i - a) ** 2 + (j - b) ** 2) / (radius * radius),
+              1 - ((i + 0.5 - a) ** 2 + (j + 0.5 - b) ** 2) / (radius * radius),
             ) **
               2;
       }
   }
-  return { bare, coverage: texture(mask, n), detail, materials, shade };
+  return {
+    bare,
+    coverage: texture(mask, n),
+    detail,
+    materials,
+    shade,
+    algae,
+    encrust,
+  };
 }
 
 export function seabed(
@@ -192,6 +226,8 @@ export function seabed(
       coverage: { value: maps.coverage },
       detail: { value: maps.detail },
       materials: { value: maps.materials },
+      algae: { value: maps.algae },
+      habitatOn: { value: true },
       center: { value: new T.Vector2((field.w - 1) / 2, (field.h - 1) / 2) },
       halfSize: { value: new T.Vector2(field.w / 2, field.h / 2) },
       clock: { value: 0 },
@@ -211,7 +247,8 @@ export function seabed(
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
-      uniform sampler2D coverage,detail,materials;
+      uniform sampler2D coverage,detail,materials,algae;
+      uniform bool habitatOn;
       uniform vec2 center,halfSize;
       uniform float clock;
       uniform bool grid;
@@ -229,10 +266,20 @@ export function seabed(
         weights*=weights;
         weights/=dot(weights,vec3(1.));
         vec4 mass=texture2D(detail,q*.037);
-        vec3 uv=p*.16+.011*mass.r;
-        vec4 rock=texture2D(detail,uv.xz)*weights.y
-                 +texture2D(detail,uv.zy)*weights.x
-                 +texture2D(detail,uv.xy)*weights.z;
+        vec3 uv=p*vec3(.107,.17,.107)+.026*mass.r;
+        vec4 top=texture2D(detail,uv.xz);
+        vec4 west=texture2D(detail,uv.zy);
+        vec4 south=texture2D(detail,uv.xy);
+        vec4 rock=top*weights.y+west*weights.x+south*weights.z;
+        // Express the slope of each projected height map in world axes.
+        vec3 facets=vec3(top.g-.5,0.,top.b-.5)*weights.y
+                  +vec3(0.,west.b-.5,west.g-.5)*weights.x
+                  +vec3(south.g-.5,south.b-.5,0.)*weights.z;
+        vec3 chipUV=uv*4.83+.054*rock.r;
+        vec4 chips=texture2D(detail,chipUV.xz)*weights.y
+                  +texture2D(detail,chipUV.zy)*weights.x
+                  +texture2D(detail,chipUV.xy)*weights.z;
+        float cracks=smoothstep(.26,.54,rock.r+.28*(chips.r-.5));
         vec4 grain=texture2D(detail,q*.52);
         vec4 bed=texture2D(detail,vec2(.10*(q.x-q.y),.42*p.y+.023*q.y)+.006*mass.r);
         vec4 mat=texture2D(materials,q*.33+.025*mass.r);
@@ -259,26 +306,43 @@ export function seabed(
         vec3 grass=mix(vec3(.006,.047,.056),vec3(.14,.30,.116),
                       smoothstep(.12,.87,mat.g*.7+mat.a*.3));
         grass*=.45+.76*grain.r+.33*mat.g;
-        float band=sin(64.*p.y+2.4*q.x+3.*mass.r+bed.r*2.);
+        float band=sin(46.*p.y+2.4*q.x+5.*mass.r+bed.r*3.);
+        float scaleBand=1.-smoothstep(.025,.09,length(fwidth(p)));
         vec3 basalt=mix(vec3(.008,.018,.042),vec3(.165,.25,.25),
                       smoothstep(.3,.85,mass.r*.42+rock.r*.58));
-        basalt*=.29+.48*bed.r+.52*rock.r+(.17*band+.48*(bed.r-.5))*slope;
+        basalt*=.29+.48*bed.r+.52*rock.r+(.08*band+.48*(bed.r-.5))*slope;
+        basalt*=.43+.87*chips.r+.34*chips.a;
+        basalt*=.36+.87*cracks;
+        // Patches of pink crustose coralline algae hug exposed rock.
+        float lime=smoothstep(.49,.78,rock.r*.38+mass.r*.38+chips.r*.24+.02*band)
+                   *smoothstep(.22,.72,slope);
+        basalt=mix(basalt,vec3(.33,.066,.122)*(.48+.76*cups+.34*chips.a),lime*.83);
         vec3 crust=mix(vec3(.066,.025,.061),vec3(.49,.168,.104),cups);
-        crust*=.43+.82*rock.r+.29*grain.a;
+        crust*=(.22+.94*rock.r+.47*chips.a)*(.56+.58*cracks);
         vec3 albedo=mix(mix(sand,grass,meadow),basalt,stone);
         albedo=mix(mix(albedo,crust,reef*.88),sand,route);
-        vec2 bump=mix(.13*(grain.gb-.5),.49*(rock.gb-.5)+.29*(mass.gb-.5),
-                      max(stone,meadow*.55)*(1.-route));
-        vec3 normal=normalize(N-vec3(bump.x,0.,bump.y));
+        float bedMask=texture2D(algae,(q-center)/36.+.5).r;
+        float colony=habitatOn?smoothstep(.04,.58,bedMask+.81*(chips.r-.63)+.27*(grain.a-.55))*(1.-route):0.;
+        colony*=smoothstep(.0,.12,bedMask);
+        vec3 limestone=mix(vec3(.023,.042,.061),vec3(.29,.098,.128),
+                      smoothstep(.38,.77,grain.r*.71+.29*chips.r));
+        albedo=mix(albedo,limestone*(.34+.87*cups+.49*chips.a),colony);
+        vec3 sediment=vec3(grain.g-.5,0.,grain.b-.5)*(.13+.27*meadow);
+        vec3 rockSlope=facets*1.35+vec3(chips.g-.5, chips.b-.5, chips.g-.5)*.56;
+        rockSlope.y+=.12*band*scaleBand;
+        rockSlope-=N*dot(N,rockSlope);
+        vec3 normal=normalize(N-mix(sediment,rockSlope,max(stone,colony)*(1.-route)));
         vec3 sun=normalize(vec3(-.72,.74,-.56));
         float diffuse=max(0.,dot(normal,sun));
+        // A cool fill reveals broken edges on the shaded side of the terrace.
+        diffuse+=stone*(1.-route)*.54*max(0.,dot(normal,normalize(vec3(.42,.81,.76))));
         float focus=1.-smoothstep(6.,18.,length(q-center));
         float t=clock*.14;
         vec2 a=q+.19*sin(q.yx*2.2+t)+.13*mass.r;
         float caustic=pow(max(0.,1.-abs(sin(a.x*3.+t)+cos(a.y*3.4-t)+.48*sin(a.y+a.x*4.))),5.);
         float ray=sin(q.x*.8-q.y*.4+m.b+t*.6);
         vec3 col=albedo*(.27+1.12*diffuse)*(.38+.53*focus+.17*ray+.19*caustic)
-                  *vec3(.59,1.,1.14)*(.19+.81*mix(m.g,1.,.36*route));
+                  *vec3(.59,1.,1.14)*(.19+.81*mix(m.g,1.,.36*route+.19*stone));
         float shaft=exp(-pow(abs(q.x-.32*q.y-5.+m.b)*.31,2.));
         col+=vec3(.011,.062,.071)*shaft*(.4+.6*mass.r);
         col+=vec3(.001,.011,.024)*(1.-route);

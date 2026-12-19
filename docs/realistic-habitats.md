@@ -1,6 +1,6 @@
 # Drowned Terrace • Terreno vivo
 
-Abra `/terrain-lab.html` em 4×, semente 42. Use **Recife**, **Prado** e **Gêiser** para comparar três áreas da encosta leste. **Habitat** oculta malhas, partículas e sombras de contato. A textura continua visível. **Câmera inicial** volta ao mapa inteiro. As três vistas usam coordenadas fixas para comparar sementes.
+Abra `/terrain-lab.html` em 4×, semente 42. Use as seis câmeras abaixo para comparar as zonas do mapa. **Habitat** oculta malhas, partículas e sombras de contato. A textura continua visível. **Câmera inicial** volta ao mapa inteiro. As vistas usam coordenadas fixas para comparar sementes.
 
 ## Referências fotográficas e decisões
 
@@ -20,8 +20,20 @@ A inclinação vem da normal interpolada, corrigida pela escala em Z. A superfí
 
 Uma textura periódica RGBA de 512 × 512 guarda ondas, fibras, cavidades e variação do sedimento. A grama usa o mesmo campo de manchas do terreno. A distribuição vem da semente e as raízes usam a altura dos triângulos em repouso. Os pulsos sísmicos continuam deformando o solo, sem recalcular a vegetação. Fontes seguem as nove marcações `vent_bubble` do mapa. Sem mudanças de rota, construção, dano ou campanha.
 
-## Leitura e custo
+## Primeira versão • PR #62
 
 Na câmera inicial do painel Codex, 1014 × 1281, semente 42, 4×, habitat ligado e grade desligada, uma coleta de 10 s após 2 s de aquecimento marcou 120 FPS, P50 de 8,3 ms, P95 de 9,1 ms, 10 chamadas e 97.190 triângulos. A mesma vista antes da mudança tinha 6 chamadas e 85.580 triângulos. A meta de 100 mil vale para 4×. A opção 8× ultrapassa esse teto. Falta medir em celular real.
 
-Para a próxima rodada de arte, comparar uma segunda espécie de coral em leque nas paredes com placas isoladas. Verificar se os três canais continuam fáceis de seguir com a horda ativa antes de aumentar a densidade. Evitar novas colunas luminosas perto da torre sísmica, onde o disparo e o jato já dividem o quadro.
+## Diversidade do habitat
+
+| Vista | Onde olhar | Referências de imagem |
+|---|---|---|
+| Corais | No alto do terraço, os sulcos contínuos do coral-cérebro, os ramos claros do chifre-de-veado e as lâminas amarelas do coral-de-fogo. Entre eles, esponjas ocas, anêmonas e rodolitos rosados. | [Coral-cérebro](https://reefguide.org/carib/pixhtml/groovedbrain2.html), [chifre-de-veado](https://scitechdaily.com/reef-building-corals-and-the-microscopic-algae-within-their-cells-genetically-evolve-in-tandem/), [Millepora](https://www.inaturalist.org/taxa/105880-Millepora-complanata) e [rodolitos](https://communities.springernature.com/posts/pink-stones-so-much-more-than-meets-the-eye) |
+| Recife | Paredão leste com fraturas, lascas, crostas de algas calcárias e corais em placa. A iluminação usa as inclinações da textura nos três eixos. | [Recifes de Misool](https://www.misool.info/dive/) |
+| Kelps | Floresta ao sul, com hastes longas, flutuadores e lâminas que acompanham a corrente. | [Santa Barbara Coastal LTER](https://sbclter.msi.ucsb.edu/index.html) |
+| Prado | Folhas largas da erva-tartaruga entre tufos finos de capim-agulha. | [Erva-tartaruga](https://www.darnellseagrassecologylab.com/turtlegrass) e [ervas da lagoa Indian River](https://www.sjrwmd.com/waterways/indian-river-lagoon/seagrass/) |
+| Gêiser e Fonte clara | Quinas minerais, plumas negras ou brancas, bolhas e vermes tubulares gigantes com pontas vermelhas. | [Fontes hidrotermais da NOAA](https://oceanservice.noaa.gov/facts/vents.html) e [colônia de vermes](https://www.sail-world.com/-83147/) |
+
+A distribuição combina posições do mapa com agrupamentos desenhados para Drowned Terrace. O relevo do basalto usa o shader. As colônias têm volume próprio. A câmera permite zoom até 24×. As formas continuam estilizadas em aproximações extremas.
+
+Na mesma vista inicial em 4×, a nova versão registrou 19 chamadas e 99.118 triângulos, a 120 FPS, P50 de 8,3 ms e P95 de 9,1 ms na coleta de 10 s. Esse resultado vale para a semente 42 no painel Codex, 1014 × 1281. O teste de combate foi visual, com 2.000 unidades ativas na vista Impacto. Falta medir em celular real.

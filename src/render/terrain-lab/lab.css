@@ -151,7 +151,8 @@ output:not(:empty) {
 }
 
 .locations {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
   pointer-events: auto;
   width: fit-content;
   border-radius: 11px;
@@ -160,4 +161,12 @@ output:not(:empty) {
 }
 .locations button {
   color: #90f1de;
+}
+
+@media (max-width: 480px) {
+  .locations {
+    position: absolute;
+    top: 122px;
+    left: 14px;
+  }
 }

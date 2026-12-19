@@ -62,3 +62,73 @@ export function ventBubbles(mouths: T.Vector3[], seed: number) {
   };
   return points;
 }
+
+// Mineral-rich fluid disperses into soft turbulent plumes. Use the local
+// density field in the fragment shader to break up each overlapping puff.
+export function ventPlumes(
+  mouths: T.Vector3[],
+  detail: T.Texture,
+  seed: number,
+) {
+  const rand = randomSequence(seed + 497);
+  const positions: number[] = [],
+    puffs: number[] = [];
+  for (const [i, mouth] of mouths.entries()) {
+    for (let j = 0; j < 38; j++) {
+      positions.push(mouth.x, mouth.y, mouth.z);
+      puffs.push(j / 38, rand(), rand(), i % 2);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute("puff", new T.Float32BufferAttribute(puffs, 4));
+  g.computeBoundingSphere();
+  g.boundingSphere!.radius += 3;
+  const material = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      detail: { value: detail },
+      time: { value: 0 },
+      scale: { value: 1 },
+    },
+    vertexShader: `
+      uniform float time,scale;
+      attribute vec4 puff;
+      varying vec4 cloud;
+      void main(){
+        float t=fract(puff.x+time*.205+position.x*.34);
+        vec3 p=position;
+        p.y+=2.18*t;
+        float turn=5.*t-time*1.3+p.x;
+        p.xz+=vec2(.44,.17)*t*t+vec2(sin(turn),cos(turn*1.2))*.13*t;
+        p.xz+=(puff.yz-.5)*(.035+.47*t);
+        cloud=vec4(t,puff.yzw);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_PointSize=clamp((.13+t*(.78+.46*puff.z))*scale,1.,360.);
+      }`,
+    fragmentShader: `
+      uniform sampler2D detail;
+      uniform float time;
+      varying vec4 cloud;
+      void main(){
+        vec2 q=gl_PointCoord-.5;
+        vec2 uv=q*.085+cloud.yz+vec2(0.,time*.018);
+        float noise=texture2D(detail,uv).r*.68+texture2D(detail,uv*3.2).r*.32;
+        float density=1.-smoothstep(.04,.5,length(q)+.44*(.54-noise));
+        float opacity=(1.-smoothstep(.14,1.,cloud.x))*density*.34;
+        vec3 pigment=mix(vec3(.003,.006,.012),vec3(.58,.74,.78),cloud.w);
+        gl_FragColor=vec4(pigment*(.52+.81*noise),opacity);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const cloud = new T.Points(g, material);
+  cloud.name = "mineral-plumes";
+  cloud.renderOrder = -1;
+  cloud.onBeforeRender = (renderer, _scene, camera) => {
+    material.uniforms.time.value = performance.now() * 0.001;
+    material.uniforms.scale.value =
+      renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5;
+  };
+  return cloud;
+}

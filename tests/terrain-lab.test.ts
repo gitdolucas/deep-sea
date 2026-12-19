@@ -87,7 +87,7 @@ describe("Drowned Terrace visual surface", () => {
   });
 
   it("keeps the baked channel inside route cells", () => {
-    const { bare, coverage, detail, materials } = makeMaps(field, 42);
+    const { bare, coverage, detail, materials, algae } = makeMaps(field, 42);
     const { data, width } = bare.image;
     let painted = 0,
       overflow = 0;
@@ -105,6 +105,7 @@ describe("Drowned Terrace visual surface", () => {
     coverage.dispose();
     detail.dispose();
     materials.dispose();
+    algae.dispose();
   });
 
   it.each([2, 4, 8])(
@@ -151,7 +152,7 @@ describe("Drowned Terrace habitat", () => {
       doc,
       field,
       42,
-      { shade: () => {}, detail: new T.DataTexture() },
+      { shade: () => {}, encrust: () => {}, detail: new T.DataTexture() },
       geometry,
     );
     const roots = (name: string) => {
@@ -169,7 +170,20 @@ describe("Drowned Terrace habitat", () => {
     const reference = build(4);
     for (const { roots, geometry } of [reference, build(2), build(8)]) {
       const { height } = surfaceSampler(geometry, 1);
-      for (const kind of ["seagrass", "plate-corals", "vent-chimneys"]) {
+      for (const kind of [
+        "seagrass",
+        "needle-grass",
+        "giant-kelp",
+        "rhodoliths",
+        "brain-coral",
+        "staghorn",
+        "fire-coral",
+        "plate-corals",
+        "tube-sponges",
+        "anemones",
+        "tube-worms",
+        "vent-chimneys",
+      ]) {
         const plants = roots(kind);
         expect(plants.length).toBeGreaterThan(0);
         expect(plants.map((p) => [p.x, p.z])).toEqual(
@@ -203,7 +217,13 @@ describe("Drowned Terrace habitat", () => {
         expect(delta(n - 1)).toBeLessThan(interior * 1.75);
       }
     }
-    for (const map of [maps.bare, maps.coverage, maps.detail, maps.materials])
+    for (const map of [
+      maps.bare,
+      maps.coverage,
+      maps.detail,
+      maps.materials,
+      maps.algae,
+    ])
       map.dispose();
   });
 
@@ -225,6 +245,26 @@ describe("Drowned Terrace habitat", () => {
       expect(sources.getZ(i)).toBe(p.z);
       expect(sources.getY(i)).toBeCloseTo(p.y + 0.39);
     }
+  });
+
+  it("emits both mineral plume colors at the mouths and anchors tube worms around each vent", () => {
+    const { reef, roots } = build(4);
+    const plumes = reef.getObjectByName("mineral-plumes") as T.Points;
+    const source = plumes.geometry.getAttribute("position");
+    const puffs = plumes.geometry.getAttribute("puff");
+    const worms = roots("tube-worms");
+    const mouths = roots("vent-chimneys").filter((_, i) => i % 4 === 0);
+    const colors = new Set<number>();
+    for (const [i, mouth] of mouths.entries()) {
+      expect(source.getX(i * 38)).toBe(mouth.x);
+      expect(source.getZ(i * 38)).toBe(mouth.z);
+      expect(source.getY(i * 38)).toBeCloseTo(mouth.y + 0.39);
+      colors.add(puffs.getW(i * 38));
+      expect(
+        worms.filter((p) => Math.hypot(p.x - mouth.x, p.z - mouth.z) < 0.33),
+      ).toHaveLength(8);
+    }
+    expect(colors).toEqual(new Set([0, 1]));
   });
 
   it("stays inside the 4x terrain draw and triangle budgets for seed 42", () => {

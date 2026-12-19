@@ -19,7 +19,7 @@ scene.add(landscape);
 const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
 const controls = new OrbitControls(camera, canvas);
 controls.minZoom = 0.7;
-controls.maxZoom = 12;
+controls.maxZoom = 24;
 controls.maxPolarAngle = Math.PI * 0.44;
 controls.screenSpacePanning = false;
 controls.zoomToCursor = true;
@@ -55,6 +55,7 @@ function generate() {
   const reef = habitat(doc, field, seed, maps, floor.geometry);
   floor.material.uniforms.grid!.value = grid;
   reef.visible = life;
+  floor.material.uniforms.habitatOn.value = life;
   floor.material.uniforms.coverage!.value = life ? maps.coverage : maps.bare;
   landscape.add(floor, reef);
   element("build").textContent =
@@ -71,6 +72,7 @@ function generate() {
       maps.coverage.dispose();
       maps.detail.dispose();
       maps.materials.dispose();
+      maps.algae.dispose();
       reef.traverse((obj) => {
         if (obj instanceof T.InstancedMesh) obj.dispose();
         if (obj instanceof T.Mesh || obj instanceof T.Points) {
@@ -96,7 +98,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-n]")) {
     rebuild();
   };
 }
-// Repeatable close views of the eastern terrace for material comparisons.
+// Repeatable close views of the habitat for material comparisons.
 function focus(
   x: number,
   y: number,
@@ -110,10 +112,16 @@ function focus(
   camera.updateProjectionMatrix();
   controls.update();
 }
+element("garden").onclick = () =>
+  focus(15, 2.15, 4, 11.7, new T.Vector3(-15, 21, 30));
+element("forest").onclick = () =>
+  focus(12, 1.12, 17.52, 7.3, new T.Vector3(-16, 9, 28));
+element("white").onclick = () =>
+  focus(0, 1.08, 11, 10, new T.Vector3(12, 13, 26));
 element("reef").onclick = () =>
   focus(15.05, 1.1, 5.57, 7.8, new T.Vector3(13, 13, 29));
 element("meadow").onclick = () =>
-  focus(14.1, 0.25, 9.36, 10, new T.Vector3(-12, 13, 29));
+  focus(17.1, 0.25, 15.98, 11.6, new T.Vector3(6, 12, 29));
 element("vent").onclick = () =>
   focus(15, 0.84, 9, 11.5, new T.Vector3(15, 10, 29));
 element("reset").onclick = reset;
@@ -126,6 +134,7 @@ element("life").onclick = () => {
   life = !life;
   element("life").setAttribute("aria-pressed", String(life));
   world.reef.visible = life;
+  world.floor.material.uniforms.habitatOn.value = life;
   world.floor.material.uniforms.coverage!.value = life
     ? world.maps.coverage
     : world.maps.bare;

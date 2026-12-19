@@ -5,7 +5,7 @@ const tau = Math.PI * 2;
 // Cross-sections go from the foot to the lip, then into the shadowed throat.
 // Share a scalloped silhouette but rotate and stretch each instance separately.
 export function reefShape(vent: boolean) {
-  const segments = vent ? 9 : 16;
+  const segments = vent ? 7 : 13;
   const profile = vent
     ? [
         [1, -0.22, 0.26],
@@ -63,7 +63,7 @@ export function reefShape(vent: boolean) {
 }
 
 // Five folded ribbon blades per tuft. Only the tips follow the current.
-export function seagrass() {
+export function seagrass(needle = false) {
   const xyz: number[] = [],
     indices: number[] = [];
   for (let i = 0; i < 5; i++) {
@@ -71,15 +71,33 @@ export function seagrass() {
       x = Math.cos(a),
       z = Math.sin(a);
     const k = xyz.length / 3;
-    const h = 0.7 + 0.27 * Math.sin(4 * a);
+    const h = 0.81 + 0.21 * Math.sin(4 * a);
+    const thickness = needle ? 0.046 : 0.105;
     for (const [r, y, w] of [
-      [0.08, -0.13, 0.06],
-      [0.21, h * 0.63, 0.073],
+      [0.08, -0.13, thickness],
+      [0.18, h * 0.64, thickness],
+      ...(needle ? [] : [[0.42, h * 0.97, thickness * 0.79]]),
     ]) {
       for (const side of [-1, 1])
         xyz.push(x * r - z * w * side, y, z * r + x * w * side);
     }
-    xyz.push(x * 0.54 + 0.29, h, z * 0.54);
+    const r = needle ? 0.39 : 0.49;
+    xyz.push(x * r, h, z * r);
+    if (!needle) {
+      indices.push(
+        k + 2,
+        k + 3,
+        k + 4,
+        k + 4,
+        k + 3,
+        k + 5,
+        k + 4,
+        k + 5,
+        k + 6,
+      );
+      indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+      continue;
+    }
     indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4);
   }
   const geometry = new T.BufferGeometry();
@@ -114,11 +132,11 @@ export function grassMaterial() {
 
 // Radial septa and pinpricks along the scalloped growth edge. Fade the
 // sub-pixel pattern before it aliases at tactical camera distances.
-export function coralMaterial() {
+export function coralMaterial(rock: T.Texture) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
     vertexColors: true,
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, rock: { value: rock } },
     vertexShader: `
     varying vec3 local,tint;
     varying float pulse;
@@ -133,8 +151,10 @@ export function coralMaterial() {
     fragmentShader: `
     varying vec3 local,tint;
     varying float pulse;
+    uniform sampler2D rock;
     void main(){
-      float r=length(local.xz);
+      vec4 grit=texture2D(rock,local.xz*.42);
+      float r=length(local.xz)+.023*grit.r;
       float a=atan(local.z,local.x+.00001);
       float detail=1.-smoothstep(.036,.15,length(fwidth(local)));
       float ridge=sin(36.*a+2.2*sin(4.*a)+3.*r);
@@ -142,6 +162,9 @@ export function coralMaterial() {
       float lip=smoothstep(.86,1.04,local.y);
       float polyp=pow(.5+.5*cos(21.*a+1.2*sin(4.*a)),6.)*lip;
       vec3 tissue=tint*vec3(.46,.57,.67)*(.8+.2*sin(a+1.)+detail*(.23*ridge+.11*rings));
+      float pore=smoothstep(.22,.56,grit.r);
+      float rib=cos(36.*a+2.2*sin(4.*a)+3.*r);
+      tissue*=mix(1.,(.44+.57*pore+.27*grit.a)*(.88+.41*rib+.35*(grit.b-grit.g)),detail);
       tissue+=lip*(vec3(.114,.056,.033)+tint*.22);
       tissue+=vec3(.65,.91,1.)*polyp*detail*pulse;
       gl_FragColor=vec4(tissue,1.);
