@@ -1,0 +1,371 @@
+import * as T from "three";
+import type { simulate } from "./shoal-simulation.js";
+import type { Height } from "./shoal-paths.js";
+import { GUN, gunTiers, type GunTier } from "./bubble-gun.js";
+import { EEL_HP, startSchool, lap, swim, type Eel } from "./razor-school.js";
+
+type Crowd = ReturnType<typeof simulate>;
+const waveSeconds = 5;
+// Habitat motes reach y=6 + .22 of drift. Leave a clear column above.
+export const SURFACE_Y = 9;
+const maxBurst = gunTiers[2].burst;
+const firingTicks = 48,
+  pauseTicks = 4;
+export const WATER_HZ = 60;
+const drag = 3.1,
+  rise = 2.2,
+  lead = 0.55;
+const advanceFactor = (t: number) => -Math.expm1(-drag * t) / drag;
+export const bubbleRadius = 0.032;
+type Flight = { origin: T.Vector3; velocity: T.Vector3 };
+// Closed form for dv/dt = drag * (terminal velocity - v).
+export function trajectory(b: Flight, age: number, out: T.Vector3) {
+  const f = advanceFactor(age);
+  out.copy(b.origin).addScaledVector(b.velocity, f);
+  out.y += rise * (age - f);
+  return out;
+}
+function firingSolution(
+  pivot: T.Vector3,
+  target: T.Vector3,
+  scale: number,
+  flight: number,
+) {
+  const f = advanceFactor(flight);
+  const x = target.x - pivot.x,
+    z = target.z - pivot.z;
+  const up = target.y - pivot.y - rise * (flight - f);
+  const d = Math.hypot(x, z, up);
+  // Aim down the centre of the six bores.
+  return {
+    yaw: Math.atan2(x, z),
+    pitch: -Math.atan2(up, Math.hypot(x, z)),
+    speed: (d - GUN.muzzle * scale) / f,
+  };
+}
+
+export function bubbles(
+  eels: Eel[],
+  pivot: T.Vector3,
+  height: Height = () => pivot.y - GUN.pivot,
+) {
+  let tier: GunTier = gunTiers[2];
+  const aim = { yaw: 0.92, pitch: 0.42, spin: 0 };
+  const stats = {
+    shots: 0,
+    hits: 0,
+    kills: 0,
+    damage: 0,
+    surfaced: 0,
+    groundShots: 0,
+    groundHits: 0,
+    splashHits: 0,
+    groundKills: 0,
+  };
+  // Six seconds at full cadence, including surface ripples.
+  const pool = Array.from(
+    {
+      length: Math.ceil((6 * WATER_HZ) / (firingTicks + pauseTicks)) * maxBurst,
+    },
+    () => ({
+      origin: new T.Vector3(),
+      velocity: new T.Vector3(),
+      position: new T.Vector3(),
+      born: -Infinity,
+      ended: -Infinity,
+      ground: false,
+      splash: 0,
+      lift: Infinity,
+      active: false,
+      surface: false,
+    }),
+  );
+  const mark = new T.Vector3(),
+    goal = new T.Vector3(),
+    point = new T.Vector3();
+  const centres = eels.map(() => new T.Vector3());
+  let ceiling = 0;
+  const forward = new T.Vector3(),
+    up = new T.Vector3();
+  const waveTicks = WATER_HZ * waveSeconds;
+  let swimming = true,
+    walker: Crowd["targets"][number] | undefined,
+    walkerId = 0;
+  let tick = 0,
+    lock: Eel | undefined,
+    phase = 0;
+  function reset() {
+    tick = 0;
+    phase = 0;
+    lock = undefined;
+    walker = undefined;
+    swimming = true;
+    stats.splashHits =
+      stats.groundShots =
+      stats.groundHits =
+      stats.groundKills =
+        0;
+
+    Object.assign(aim, { yaw: 0.92, pitch: 0.42, spin: 0 });
+    stats.shots = stats.hits = stats.kills = stats.damage = stats.surfaced = 0;
+    startSchool(eels, 0);
+    for (const b of pool) {
+      b.active = false;
+      b.born = b.ended = -Infinity;
+    }
+  }
+  function track(time: number, crowd?: Crowd) {
+    swimming = tick % (waveTicks * 2) < waveTicks;
+    if (tick % (waveTicks * 2) === 0) startSchool(eels, time);
+    if (!swimming) {
+      lock = undefined;
+      if (!crowd) return;
+      // Keep the current lifetime until it exits the level section of the bend.
+      if (
+        !walker ||
+        walker.id !== walkerId ||
+        walker.x < pivot.x + 0.28 ||
+        walker.z > pivot.z + 1.53
+      ) {
+        walker =
+          crowd.nearestWorld(pivot.x + 1.06, pivot.z + 1.13, 0.57) ??
+          crowd.nearestWorld(pivot.x + 0.1, pivot.z + 1.31, 0.61) ??
+          crowd.nearestWorld(pivot.x + 1.94, pivot.z + 0.98, 0.52);
+        walkerId = walker?.id ?? 0;
+      }
+      if (!walker) return;
+      const flight = 0.3;
+      const x = walker.x + walker.guide.dx * walker.speed * flight;
+      const z = walker.z + walker.guide.dz * walker.speed * flight;
+      goal.set(x, height(x, z) + walker.radius * 0.62, z);
+      fire(time, flight);
+      return;
+    }
+    walker = undefined;
+    ceiling = 0;
+    // Lower tiers follow the same eel farther around the bend to finish a kill.
+    const sustained = tier.level < 3;
+    const focusBonus = sustained ? 5 : 2;
+    let best = Infinity,
+      choice: Eel | undefined;
+    for (let i = 0; i < eels.length; i++) {
+      const e = eels[i];
+      const pass = lap(e, time);
+      if (pass < 0) continue;
+      if (e.lap !== pass) {
+        e.lap = pass;
+        e.hp = EEL_HP;
+        e.hit = -Infinity;
+      }
+      if (!e.hp) continue;
+      swim(e, time, 0.5, centres[i]);
+      ceiling = Math.max(ceiling, centres[i].y + 0.46);
+      if (lap(e, time + lead) !== pass) continue;
+      swim(e, time + lead, 0.32, mark);
+      // Select the clear firing sector facing the bend, away from the coil.
+      const x = mark.x - pivot.x,
+        z = mark.z - pivot.z;
+      if (
+        z < 0.79 ||
+        z > (sustained ? 2.2 : 1.65) ||
+        x < -0.22 ||
+        x > 2.28 ||
+        mark.y < pivot.y - 0.38
+      )
+        continue;
+      const score =
+        (x - 1.52) ** 2 + (z - 1.13) ** 2 - (e === lock ? focusBonus : 0);
+      if (score < best) {
+        best = score;
+        choice = e;
+        goal.copy(mark);
+      }
+    }
+    lock = choice;
+    if (choice) fire(time, lead);
+  }
+  function fire(time: number, flight: number) {
+    const { barrels, burst, scale } = tier;
+    const s = firingSolution(pivot, goal, scale, flight);
+    aim.yaw += T.MathUtils.clamp(s.yaw - aim.yaw, -0.094, 0.094);
+    aim.pitch += T.MathUtils.clamp(s.pitch - aim.pitch, -0.046, 0.046);
+    // Hold the trigger during large pitch corrections so the next
+    // round's higher pressure cannot drive it into the seabed.
+    if (Math.abs(s.pitch - aim.pitch) > 0.035) return;
+    const index = phase;
+    phase = (phase + 1) % (firingTicks + pauseTicks);
+    aim.spin = (phase * 2 * Math.PI) / (firingTicks + pauseTicks);
+    if (index >= firingTicks) return;
+    const count =
+      Math.floor(((index + 1) * burst) / firingTicks) -
+      Math.floor((index * burst) / firingTicks);
+    const sin = Math.sin(aim.yaw),
+      cos = Math.cos(aim.yaw);
+    const cp = Math.cos(aim.pitch),
+      sp = Math.sin(aim.pitch);
+    forward.set(sin * cp, -sp, cos * cp);
+    up.set(sin * sp, cp, cos * sp);
+    for (let j = 0; j < count; j++) {
+      const b = pool[stats.shots % pool.length];
+      const angle =
+        aim.spin +
+        (((index + Math.floor((j * barrels) / count)) % barrels) *
+          2 *
+          Math.PI) /
+          barrels;
+      const side = -GUN.bore * scale * Math.sin(angle);
+      b.origin
+        .copy(pivot)
+        .addScaledVector(forward, GUN.muzzle * scale)
+        .addScaledVector(up, GUN.bore * scale * Math.cos(angle));
+      b.origin.x += cos * side;
+      b.origin.z -= sin * side;
+      // Independent pressure and dispersion per bore, no homing.
+      const yaw = aim.yaw + 0.06 * scale * Math.sin(stats.shots * 4.61);
+      const pitch = aim.pitch + 0.039 * scale * Math.cos(stats.shots * 2.33);
+      const speed =
+        s.speed * (1 + 0.045 * scale * Math.sin(stats.shots * 1.73));
+      b.velocity
+        .set(
+          Math.sin(yaw) * Math.cos(pitch),
+          -Math.sin(pitch),
+          Math.cos(yaw) * Math.cos(pitch),
+        )
+        .multiplyScalar(speed);
+      b.born = time;
+      b.active = true;
+      b.splash = 0;
+      b.ground = !swimming;
+      b.lift = Infinity;
+      if (b.ground) stats.groundShots++;
+      b.surface = false;
+      b.ended = -Infinity;
+      stats.shots++;
+    }
+  }
+  function step(crowd?: Crowd) {
+    const time = ++tick / WATER_HZ;
+    crowd?.advance(time);
+    track(time, crowd);
+    for (const b of pool) {
+      if (!b.active) continue;
+      const age = time - b.born;
+      trajectory(b, age, b.position);
+      // A low shot sheds its downward speed at the seabed and floats
+      // back up from contact. Horizontal drag continues uninterrupted.
+      if (b.ground && crowd) {
+        const p = b.position;
+        if (b.lift === Infinity && p.y <= height(p.x, p.z) + bubbleRadius)
+          b.lift = age;
+        if (b.lift < Infinity) {
+          const u = age - b.lift;
+          p.y = height(p.x, p.z) + bubbleRadius + rise * (u - advanceFactor(u));
+        }
+        if (
+          p.y < pivot.y - 0.48 &&
+          (b.lift < Infinity
+            ? age > b.lift
+            : rise + (b.velocity.y - rise) * Math.exp(-drag * age) > 0)
+        ) {
+          const victim = crowd.nearestWorld(p.x, p.z, 0.16);
+          if (
+            victim &&
+            (victim.x - p.x) ** 2 +
+              (victim.z - p.z) ** 2 +
+              (height(victim.x, victim.z) + victim.radius * 0.62 - p.y) ** 2 <=
+              (victim.radius + bubbleRadius) ** 2
+          ) {
+            // Just over two body widths also covers a row of three
+            // when the first contact is at one end of the row.
+            b.splash = victim.radius * 4.6;
+            p.set(
+              victim.x,
+              height(victim.x, victim.z) + victim.radius * 0.62,
+              victim.z,
+            );
+            const { damage, kills } = crowd.bubbleHit(victim, b.splash);
+            stats.hits++;
+            stats.groundHits++;
+            stats.splashHits += damage - 1;
+            stats.damage += damage;
+            stats.kills += kills;
+            stats.groundKills += kills;
+            b.active = false;
+            b.ended = time;
+            continue;
+          }
+        }
+      }
+      if (b.position.y >= SURFACE_Y) {
+        b.position.y = SURFACE_Y;
+        b.surface = true;
+        b.active = false;
+        b.ended = time;
+        stats.surfaced++;
+        continue;
+      }
+      // Only rising bubbles can land a hit. Test the articulated length
+      // rather than an oversized sphere around the eel's centre.
+      if (
+        b.ground ||
+        !swimming ||
+        b.position.y > ceiling ||
+        rise + (b.velocity.y - rise) * Math.exp(-drag * age) <= 0
+      )
+        continue;
+      for (let i = 0; i < eels.length; i++) {
+        const e = eels[i];
+        if (!e.hp || centres[i].distanceToSquared(b.position) > 0.46 ** 2)
+          continue;
+        for (let j = 0; j < 7; j++) {
+          const u = (j + 0.5) / 7;
+          swim(e, time, u, point);
+          if (
+            point.distanceToSquared(b.position) >
+            (bubbleRadius + 0.05 * (1 - 0.75 * u)) ** 2
+          )
+            continue;
+          e.hp--;
+          e.hit = time;
+          stats.hits++;
+          stats.damage++;
+          if (!e.hp) stats.kills++;
+          b.active = false;
+          b.ended = time;
+          break;
+        }
+        if (!b.active) break;
+      }
+    }
+  }
+  function advance(time: number, crowd?: Crowd) {
+    const end = Math.floor(time * WATER_HZ + 1e-8);
+    if (end < tick) reset();
+    while (tick < end) step(crowd);
+    crowd?.advance(time);
+  }
+  return {
+    reset,
+    get swimming() {
+      return swimming;
+    },
+    get remaining() {
+      return Math.ceil((waveTicks - (tick % waveTicks)) / WATER_HZ);
+    },
+    get target() {
+      if (!swimming) return walker?.id === walkerId ? goal : undefined;
+      return lock && lock.hp > 0 ? goal : undefined;
+    },
+    get tier() {
+      return tier;
+    },
+    select(next: GunTier) {
+      tier = next;
+    },
+    advance,
+    pool,
+    stats,
+    aim,
+  };
+}
+export type BubbleFire = ReturnType<typeof bubbles>;
