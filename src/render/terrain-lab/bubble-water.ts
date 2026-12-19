@@ -2,7 +2,7 @@ import * as T from "three";
 import { attackRangeTiles } from "../../game/combat-balance.js";
 import { terrainBlocksSight } from "../../game/defense-coverage.js";
 import type { MapDocument } from "../../game/map-types.js";
-import type { simulate } from "./shoal-simulation.js";
+import { applyBubbleDamage, type simulate } from "./shoal-simulation.js";
 import type { Height } from "./shoal-paths.js";
 import {
   GUN,
@@ -444,10 +444,13 @@ export function bubbles(
               height(victim.x, victim.z) + victim.radius * 0.62,
               victim.z,
             );
-            const { damage, kills } = crowd.bubbleHit(victim, b.splash);
+            const { damage, kills, splashHits } = crowd.bubbleHit(
+              victim,
+              b.splash,
+            );
             stats.hits++;
             stats.groundHits++;
-            stats.splashHits += damage - 1;
+            stats.splashHits += splashHits;
             stats.damage += damage;
             stats.kills += kills;
             stats.groundKills += kills;
@@ -486,10 +489,9 @@ export function bubbles(
           )
             continue;
           if (time < e.daze.until) stats.stunnedHits++;
-          e.hp--;
+          stats.damage += applyBubbleDamage(e);
           e.hit = time;
           stats.hits++;
-          stats.damage++;
           if (!e.hp) stats.kills++;
           b.active = false;
           b.ended = time;

@@ -65,19 +65,35 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     const [a, b, c, d, isolated] = crowd.targets;
     const hp = a.hp;
     const radius = a.radius * 4.6;
-    expect(crowd.bubbleHit(a, radius)).toEqual({ damage: 3, kills: 0 });
+    expect(crowd.bubbleHit(a, radius)).toEqual({
+      damage: 6,
+      kills: 0,
+      splashHits: 2,
+    });
     expect(crowd.targets.map((t) => t.hp)).toEqual([
-      hp - 1,
-      hp - 1,
-      hp - 1,
+      hp - 2,
+      hp - 2,
+      hp - 2,
       hp,
       hp,
     ]);
-    expect(crowd.bubbleHit(isolated, radius)).toEqual({ damage: 1, kills: 0 });
-    expect(crowd.bubbleHit(c, 0.18)).toEqual({ damage: 2, kills: 0 });
+    expect(crowd.bubbleHit(isolated, radius)).toEqual({
+      damage: 2,
+      kills: 0,
+      splashHits: 0,
+    });
+    expect(crowd.bubbleHit(c, 0.18)).toEqual({
+      damage: 4,
+      kills: 0,
+      splashHits: 1,
+    });
     const ids = [a.id, b.id, c.id];
     a.hp = b.hp = c.hp = 1;
-    expect(crowd.bubbleHit(a, radius)).toEqual({ damage: 3, kills: 3 });
+    expect(crowd.bubbleHit(a, radius)).toEqual({
+      damage: 3,
+      kills: 3,
+      splashHits: 2,
+    });
     for (const t of [a, b, c]) {
       expect(t.hp).toBe(hp);
       expect(ids).not.toContain(t.id);
@@ -88,7 +104,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
       expect([t.prevX, t.prevZ]).toEqual([t.x, t.z]);
     }
     expect(d.hp).toBe(hp);
-    expect(isolated.hp).toBe(hp - 1);
+    expect(isolated.hp).toBe(hp - 2);
   });
   it("doubles every lane with smaller bodies and the same total starting health", () => {
     const eels = school(doc, ground.height);
@@ -199,7 +215,12 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(water.stats.splashHits).toBeLessThanOrEqual(
       2 * water.stats.groundHits,
     );
-    expect(water.stats.damage).toBe(water.stats.hits + water.stats.splashHits);
+    const potential = 2 * (water.stats.hits + water.stats.splashHits);
+    // Only a lethal hit on a target with 1 HP can lose one damage point.
+    expect(water.stats.damage).toBeLessThanOrEqual(potential);
+    expect(water.stats.damage).toBeGreaterThanOrEqual(
+      potential - water.stats.kills,
+    );
     expect(crowd.targets.some((t) => t.id > 2000)).toBe(true);
     const groundShots = water.stats.groundShots;
     fireUntil(20 * WATER_HZ);
@@ -500,7 +521,10 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
       });
       for (const b of water.pool.filter((b) => b.active))
         expect(bores.some((p) => p.distanceTo(b.origin) < 1e-6)).toBe(true);
-      water.advance(16);
+      // Compare the opening engagement while each tier has a live target.
+      // The first school can be wiped out before the 16-second mark.
+      water.advance(2);
+      expect(water.stats.damage).toBe(2 * water.stats.hits);
       expect(water.stats.shots).toBeGreaterThan(previousShots);
       expect(water.stats.kills).toBeGreaterThan(previousKills);
       previousShots = water.stats.shots;
@@ -567,7 +591,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(Math.max(...angles)).toBeGreaterThan(0.5);
     expect(angles.every((a) => Math.abs(a) <= Math.PI / 2)).toBe(true);
   });
-  it("keeps the six-shot budget with independent one-point bubbles from several bores", () => {
+  it("keeps the burst count and deals two damage per bubble from each bore", () => {
     const water = bubbles(
       school(doc, ground.height),
       pivot,
@@ -589,7 +613,8 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     )
       water.advance(t / WATER_HZ);
     expect(water.stats.shots).toBe(6 * BUBBLE_BURST_DIRECT_DAMAGE[3]);
-    expect(water.stats.damage).toBe(water.stats.hits);
+    expect(water.stats.hits).toBeGreaterThan(0);
+    expect(water.stats.damage).toBe(2 * water.stats.hits);
     expect(SURFACE_Y).toBeGreaterThan(6.22);
   });
   it("keeps a continuous school above each lane, clear of the seabed", () => {
@@ -602,6 +627,21 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
         expect(p.y - ground.height(p.x, p.z)).toBeGreaterThan(0.4);
       }
     }
+  });
+  it("keeps the original hit rate against a school with the same time to kill", () => {
+    const eels = school(doc, ground.height);
+    const water = bubbles(eels, pivot, doc, ground.height);
+    // Double HP only in this accuracy fixture, including each respawn.
+    const laps = eels.map((e) => e.lap);
+    for (const e of eels) e.hp *= 2;
+    for (let tick = 1; tick <= 12 * WATER_HZ; tick++) {
+      water.advance(tick / WATER_HZ);
+      for (const [i, e] of eels.entries()) {
+        if (e.lap !== laps[i] && e.hp) e.hp += EEL_HP;
+        laps[i] = e.lap;
+      }
+    }
+    expect(water.stats.hits).toBeGreaterThan(water.stats.shots / 2);
   });
   it("fires down, hits on the ascent and bursts misses at the surface exactly once", () => {
     const eels = school(doc, ground.height);
@@ -650,7 +690,9 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(water.stats.damage).toBeGreaterThanOrEqual(
       water.stats.kills * EEL_HP,
     );
-    expect(hits).toBeGreaterThan(shots / 2);
+    expect(water.stats.damage).toBe(2 * hits);
+    // A quicker kill leaves more bubbles in flight without a target.
+    expect(water.stats.damage).toBeGreaterThan(shots / 2);
     expect(misses).toBeGreaterThan(0);
     expect(shots).toBe(
       hits + misses + water.pool.filter((b) => b.active).length,

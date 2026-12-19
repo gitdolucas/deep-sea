@@ -113,10 +113,10 @@ try {
               sample.bubble.shots > 2000 &&
                 sample.bubble.shots > sample.bubble.hits,
             );
-            assert.equal(
-              sample.bubble.damage,
-              sample.bubble.hits + sample.bubble.splashHits,
-            );
+            const potential =
+              2 * (sample.bubble.hits + sample.bubble.splashHits);
+            assert.ok(sample.bubble.damage <= potential);
+            assert.ok(sample.bubble.damage >= potential - sample.bubble.kills);
             assert.ok(sample.bubble.splashHits <= 2 * sample.bubble.groundHits);
             // At 12s the first school is still crossing. The full 20s cycle,
             // including splash kills and retargeting, runs in stoneclaw-bubbles.

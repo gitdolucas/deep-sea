@@ -18,7 +18,7 @@ Ao iniciar ou reiniciar o teste de carga, a demo distribui os Stoneclaws e 108 R
 
 O spawn de Razor Eels alterna 10 s ativo e 10 s pausado. As enguias em cena continuam nadando até morrer ou chegar à base. Cada uma tem 42 PV e nada a 2,2 células por segundo quando a rota está livre. Quando o spawn volta, novas enguias entram aos poucos. As sobreviventes mantêm posição e PV. O painel mostra o número de enguias vivas e o tempo até a próxima troca.
 
-O corpo, a ondulação e os volumes de colisão ficaram 25% menores. A enguia mede 0,42 célula de comprimento. Cada rota recebe o dobro de enguias no mesmo tempo de percurso. O cardume inicial mantém 4.536 PV no total. O canhão concentra o jato contra as enguias com 35% menos dispersão. O dano por bolha, a cadência e a dispersão contra Stoneclaws continuam iguais.
+O corpo, a ondulação e os volumes de colisão ficaram 25% menores. A enguia mede 0,42 célula de comprimento. Cada rota recebe o dobro de enguias no mesmo tempo de percurso. O cardume inicial mantém 4.536 PV no total. O canhão concentra o jato contra as enguias com 35% menos dispersão. A cadência e a dispersão contra Stoneclaws continuam iguais.
 
 A cada passo de 1/60 s, a Bubble Machine Gun procura uma Razor Eel ao alcance e com linha de visão, inclusive durante a pausa de spawn. Se nenhuma puder ser interceptada, a torre mira no Stoneclaw visível mais próximo e o acompanha até que apareça uma enguia ou o alvo deixe de ser válido. O alcance nos níveis I, II e III é de 4, 5 e 6 células. A câmera **Razor Eel** acompanha uma enguia viva e só volta à torre se o cardume estiver vazio.
 
@@ -28,7 +28,7 @@ A curva cúbica começa até 1,1 célula antes da esquina e ocupa no máximo 49%
 
 ## Rajadas
 
-A torre antecipa a posição da enguia em 0,55 s. O tambor distribui as bolhas por 52 passos a 60 Hz. A torre segue atirando enquanto gira e só para quando fica sem alvo. Cada bolha causa 1 de dano por inimigo. Uma colisão com enguia afeta apenas essa enguia. No chão, o impacto atinge o Stoneclaw e até dois vizinhos mais próximos dentro de 4,6 raios do alvo. Os três recebem dano antes de qualquer reposição. No nível III a rajada mantém o dano bruto de seis tiros de 31.
+A torre antecipa a posição da enguia em 0,55 s. O tambor distribui as bolhas por 52 passos a 60 Hz. A torre segue atirando enquanto gira e só para quando fica sem alvo. Nos três níveis, cada bolha causa 2 de dano por inimigo. O contador soma apenas os PV retirados. Uma colisão com enguia afeta apenas essa enguia. No chão, o impacto atinge o Stoneclaw e até dois vizinhos mais próximos dentro de 4,6 raios do alvo. Os três recebem dano antes de qualquer reposição. Uma rajada de nível III dispara 186 bolhas, com até 372 de dano direto.
 
 A cada troca de alvo, a torre interpola o giro pelo caminho mais curto, a inclinação, a velocidade de saída das bolhas e a força de sucção. A curva `smoothstep` acelera no início e freia no fim. O movimento dura no mínimo 0,16 s e se estende conforme a diferença de ângulo e de pressão. Se o alvo mudar durante o giro, a nova transição começa na posição e pressão atuais. A torre continua calculando o ponto de interceptação a cada passo e pode errar disparos durante a virada.
 
@@ -36,7 +36,7 @@ O seletor à esquerda comanda uma transição reversível de 1 s por nível. Do 
 
 Os tubos se estendem em pares. Ao subir de nível, o novo par só dispara depois de totalmente estendido. Ao descer, o par que começa a recolher deixa de disparar. O segundo par gira de 90° para 60° para abrir espaço ao terceiro. A simulação usa a mesma escala e orientação do tambor para lançar cada bolha. O neon da base, do tambor e das peças móveis muda gradualmente com a abertura dos cilindros e da blindagem. Ao inverter a montagem, a cor volta pelo mesmo percurso. O vórtice traseiro conserva o azul original nos três níveis.
 
-Resultados anteriores ao dano da [Vibration Zone](vibration-zone.md), nos primeiros 20 s no mesmo mapa com 108 vagas de enguias e 2.000 vagas de Stoneclaws.
+Resultados históricos com 1 de dano por bolha, anteriores ao dano da [Vibration Zone](vibration-zone.md), nos primeiros 20 s no mesmo mapa com 108 vagas de enguias e 2.000 vagas de Stoneclaws.
 
 | Nível | Montagem | Neon | Tubos | Bolhas por rajada | Disparos | Acertos diretos | Acertos em área adicionais | Dano | Abates |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|

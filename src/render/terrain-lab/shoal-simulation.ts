@@ -11,6 +11,13 @@ import { arcCombat } from "./shoal-combat.js";
 
 const maxHp = ENEMY_BASE_MAX_HP.stoneclaw * ENEMY_GLOBAL_STRENGTH_MULT;
 export const HZ = 30;
+
+export function applyBubbleDamage(target: { hp: number }) {
+  const dealt = Math.min(2, target.hp);
+  target.hp -= dealt;
+  return dealt;
+}
+
 // Conservative horizontal envelope in GLB metres, including open pincers.
 export const REACH = 25;
 export function maxSpanPercent(count: number) {
@@ -459,7 +466,8 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       const third = nearestWorld(x, z, radius, primary, second);
       if (third) group.push(third);
     }
-    for (const t of group) t.hp--;
+    let damage = 0;
+    for (const t of group) damage += applyBubbleDamage(t);
     let kills = 0;
     for (const t of group)
       if (!t.hp) {
@@ -475,7 +483,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       }
       arrivals.length = 0;
     }
-    return { kills, damage: group.length };
+    return { kills, damage, splashHits: group.length - 1 };
   }
   return {
     citadel,
