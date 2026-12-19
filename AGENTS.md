@@ -21,4 +21,10 @@ For every task that changes gameplay, mechanics, VFX, visuals, or UI, use the Co
 - Before editing, reuse a running Vite server only if it serves the task's worktree. Otherwise, run `npm run dev` in that worktree. Use the URL Vite reports (default `http://127.0.0.1:3000`).
 - Open or reuse a visible in-app browser tab in the right-hand Codex panel. Show the relevant playable scene (`/play`), visual showcase (`/visual-showcase.html`), or focused mechanic demo when one exists.
 - Keep the preview visible throughout implementation. Let Vite's hot reload apply changes automatically, and reload the page when necessary to verify the latest code.
-- After implementation, verify the result in the browser and leave the relevant preview open for the user. Keep the dev server running. Mark the tab as a deliverable when browser tools support it.
+- After implementation, verify the result in the browser and leave the relevant preview open for the user. Mark the tab as a deliverable when browser tools support it.
+
+## Local server lifetime
+
+- Stop each Deep Sea dev or preview server after five minutes without use, even when its preview tab remains open. Restart it on demand.
+- Count HTTP requests and interactive dev preview input as use. An open tab or Vite's automatic WebSocket pings alone do not count. Never send keepalive requests to bypass this limit.
+- Apply this rule only to this project's local servers. Leave other projects and system services alone.
