@@ -66,7 +66,8 @@ async function start() {
   const floor = new T.Mesh(makeSurface(field, 4), seabed(field, maps, true));
   const terrain = new T.Group();
   terrain.scale.z = w / h;
-  terrain.add(floor, habitat(doc, field, 42, maps, floor.geometry));
+  const reef = habitat(doc, field, 42, maps, floor.geometry);
+  terrain.add(floor, reef);
   scene.add(terrain);
   const ground = walkingSurface(
     floor.geometry,
@@ -610,6 +611,7 @@ async function start() {
       effects,
       (2 * camera.top) / (camera.zoom * innerHeight),
     );
+    reef.updateMeadow(camera);
     renderer.render(scene, camera);
     const load = performance.now() - begin;
     const { calls, triangles } = renderer.info.render;

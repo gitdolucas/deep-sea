@@ -1,6 +1,6 @@
 # Drowned Terrace • Terreno vivo
 
-Abra `/terrain-lab.html` em 4×, semente 42. Use as seis câmeras abaixo para comparar as zonas do mapa. **Habitat** oculta malhas, partículas e sombras de contato. A textura continua visível. **Câmera inicial** volta ao mapa inteiro. As vistas usam coordenadas fixas para comparar sementes.
+Abra `/terrain-lab.html` em 4×, semente 42. Use as oito câmeras abaixo para comparar as zonas do mapa. **Habitat** oculta malhas, partículas e sombras de contato. A textura continua visível. **Câmera inicial** volta ao mapa inteiro. As vistas usam coordenadas fixas para comparar sementes.
 
 ## Referências fotográficas e decisões
 
@@ -18,7 +18,7 @@ As fotos orientam composição e materiais. Todas as texturas e formas novas sã
 
 A inclinação vem da normal interpolada, corrigida pela escala em Z. A superfície plana favorece areia e vegetação. Faixas intermediárias recebem crosta coralina. O basalto domina os paredões. Ruído de várias escalas desloca os limites e a interpolação suave evita degraus. Projeção triplanar preserva a escala de fraturas e poros nas faces íngremes.
 
-Uma textura periódica RGBA de 512 × 512 guarda ondas, fibras, cavidades e variação do sedimento. A grama usa o mesmo campo de manchas do terreno. A distribuição vem da semente e as raízes usam a altura dos triângulos em repouso. Os pulsos sísmicos continuam deformando o solo, sem recalcular a vegetação. Fontes seguem as nove marcações `vent_bubble` do mapa. Sem mudanças de rota, construção, dano ou campanha.
+Uma textura periódica RGBA de 512 × 512 guarda ondas, variação de cobertura, cavidades e variação do sedimento. A grama usa o mesmo campo de manchas do terreno. A distribuição vem da semente e as raízes usam a altura dos triângulos em repouso. A grama rasteira acompanha o deslocamento dos triângulos durante os pulsos sísmicos. As colônias maiores permanecem nas posições de repouso. Fontes seguem as nove marcações `vent_bubble` do mapa. Sem mudanças de rota, construção, dano ou campanha.
 
 ## Primeira versão • PR #62
 
@@ -37,3 +37,11 @@ Na câmera inicial do painel Codex, 1014 × 1281, semente 42, 4×, habitat ligad
 A distribuição combina posições do mapa com agrupamentos desenhados para Drowned Terrace. O relevo do basalto usa o shader. As colônias têm volume próprio. A câmera permite zoom até 24×. As formas continuam estilizadas em aproximações extremas.
 
 Na mesma vista inicial em 4×, a nova versão registrou 19 chamadas e 99.118 triângulos, a 120 FPS, P50 de 8,3 ms e P95 de 9,1 ms na coleta de 10 s. Esse resultado vale para a semente 42 no painel Codex, 1014 × 1281. O teste de combate foi visual, com 2.000 unidades ativas na vista Impacto. Falta medir em celular real.
+
+## Grama rasteira e rochas
+
+Abra `/terrain-lab.html#grama` ou escolha **Grama** para ver de perto a base dos vermes tubulares. A textura de fundo usa manchas de sedimento. Ao aproximar a câmera, quatro folhas curvas por tufo acompanham a corrente. A mesma máscara controla a cor do fundo e a densidade das folhas. A inclinação limita o crescimento e o centro das rotas fica livre.
+
+Em **Rochas**, compare os afloramentos avermelhados e cinzentos. **Normal** controla a iluminação de poros, fraturas finas e fibras. **Bump** controla o relevo aparente das dobras e nervuras. Cada material usa uma textura periódica de 512 × 512 com normais em RGB e altura em alfa. Os dois controles também funcionam nas folhas curtas e altas. Desligue **Habitat** para isolar a superfície do terreno.
+
+Na vista geral, a cobertura rasteira usa só a textura. No painel Codex a 1014 × 1281, com semente 42, 4×, habitat ligado e grade desligada, a coleta de 10 s marcou 119,1 FPS, P50 de 8,3 ms, P95 de 9,2 ms, 20 chamadas e 99.838 triângulos. A aproximação acrescenta uma chamada com até 24 mil tufos visíveis por vez. A vista **Grama** registrou 193.378 triângulos no contador ao vivo. As vistas próximas podem ultrapassar 100 mil triângulos mesmo em 4×. Falta medir em celular real.

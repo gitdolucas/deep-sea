@@ -51,6 +51,11 @@ function generate() {
   const start = performance.now();
   const field = createField(doc, seed);
   const maps = makeMaps(field, seed);
+  for (const id of ["bump", "normal"] as const) {
+    maps.relief[`${id}Strength`].value = Number(
+      element(id).getAttribute("aria-pressed") === "true",
+    );
+  }
   const floor = new T.Mesh(makeSurface(field, steps), seabed(field, maps));
   const reef = habitat(doc, field, seed, maps, floor.geometry);
   floor.material.uniforms.grid!.value = grid;
@@ -73,6 +78,8 @@ function generate() {
       maps.detail.dispose();
       maps.materials.dispose();
       maps.algae.dispose();
+      maps.relief.rockRelief.value.dispose();
+      maps.relief.grassRelief.value.dispose();
       reef.traverse((obj) => {
         if (obj instanceof T.InstancedMesh) obj.dispose();
         if (obj instanceof T.Mesh || obj instanceof T.Points) {
@@ -111,6 +118,21 @@ function focus(
   camera.zoom = zoom;
   camera.updateProjectionMatrix();
   controls.update();
+}
+element("grass").onclick = () =>
+  focus(15.12, 0.05, 9.34, 24, new T.Vector3(12, 20, 29));
+function showLinkedView() {
+  if (location.hash === "#grama") element("grass").click();
+}
+window.addEventListener("hashchange", showLinkedView);
+element("rocks").onclick = () =>
+  focus(15, 0.165, 8, 21, new T.Vector3(10, 21, 25));
+for (const id of ["bump", "normal"] as const) {
+  element(id).onclick = () => {
+    const strength = world.maps.relief[`${id}Strength`];
+    strength.value = 1 - strength.value;
+    element(id).setAttribute("aria-pressed", String(Boolean(strength.value)));
+  };
 }
 element("garden").onclick = () =>
   focus(15, 2.15, 4, 11.7, new T.Vector3(-15, 21, 30));
@@ -198,6 +220,7 @@ function scaleBar() {
 }
 controls.addEventListener("change", scaleBar);
 resize();
+showLinkedView();
 window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => {
   if (start && document.hidden) finish("Medição cancelada · aba oculta");
@@ -205,6 +228,7 @@ document.addEventListener("visibilitychange", () => {
 });
 renderer.setAnimationLoop((now) => {
   world.floor.material.uniforms.clock!.value = now * 0.001;
+  if (life) world.reef.updateMeadow(camera);
   renderer.render(scene, camera);
   const { calls, triangles } = renderer.info.render;
   if (last) frames.push(now - last);

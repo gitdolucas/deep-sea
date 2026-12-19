@@ -1,4 +1,5 @@
 import * as T from "three";
+import { reliefGLSL, rockGLSL, type ReliefUniforms } from "./surface-relief.js";
 import { randomSequence } from "./surface.js";
 
 const tau = Math.PI * 2;
@@ -229,20 +230,25 @@ export function giantKelp() {
 export function speciesMaterial(
   detail: T.Texture,
   kind: "sponge" | "rock" | "brain" | "tissue" | "kelp" | "soft",
+  relief: ReliefUniforms,
 ) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
     vertexColors: kind !== "rock" && kind !== "brain",
-    uniforms: { detail: { value: detail }, time: { value: 0 } },
+    uniforms: { ...relief, detail: { value: detail }, time: { value: 0 } },
     defines: { [kind.toUpperCase()]: 1 },
     vertexShader: `
       uniform float time;
-      varying vec3 local,tint,N;
+      varying vec3 local,tint,N,metric;
       void main(){
         vec3 pos=position;
         #if defined(BRAIN) || defined(ROCK)
           float fold=sin(pos.x*6.+pos.z*2.)*cos(pos.z*7.+pos.y*3.);
           pos*=1.+.11*fold+.042*cos(pos.y*11.+pos.z*6.);
+          #ifdef ROCK
+            pos.y=min(pos.y,.77+.21*pos.x+.074*fold);
+            pos.x+=.17*pos.y;
+          #endif
         #endif
         vec4 p=instanceMatrix*vec4(pos,1.);
         local=position;
@@ -260,14 +266,19 @@ export function speciesMaterial(
             p.xz+=smoothstep(.32,1.,position.y)*vec2(.032*sin(phase+p.z*8.),.019*cos(phase+p.x*9.));
           #endif
         #endif
-        mat3 basis=mat3(instanceMatrix);
+        metric=(modelMatrix*p).xyz;
+        mat3 basis=mat3(modelMatrix*instanceMatrix);
         vec3 scale2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
         N=normalize(basis*(normal/scale2));
         gl_Position=projectionMatrix*modelViewMatrix*p;
       }`,
     fragmentShader: `
-      varying vec3 local,tint,N;
+      varying vec3 local,tint,N,metric;
       uniform sampler2D detail;
+      #ifdef ROCK
+        ${reliefGLSL}
+        ${rockGLSL}
+      #endif
       // Quarter circles join continuously across tile edges. Warp the grid
       // before choosing turns to form connected, wandering brain coral valleys.
       float maze(vec2 p){
@@ -300,10 +311,20 @@ export function speciesMaterial(
           paint*=(.27+.94*smoothstep(.27,.61,pits.r))*(.74+.26*pits.g+.21*pits.a);
           paint*=.44+.68*local.y+.085*sin(a*19.+3.*tex.r);
         #elif defined(ROCK)
-          vec4 cracks=texture2D(detail,uv*.16);
+          vec3 weights=n*n;
+          weights*=weights;
+          weights/=dot(weights,vec3(1.));
+          vec3 coord=metric*vec3(.31,.49,.31);
+          vec4 cracks=texture2D(detail,coord.xz)*weights.y
+                     +texture2D(detail,coord.zy)*weights.x
+                     +texture2D(detail,coord.xy)*weights.z;
           paint*=.32+.87*smoothstep(.25,.66,cracks.r)+.32*tex.a;
           paint*=.39+.5*max(local.y,0.)+.49*cracks.r;
-          n=normalize(n+.91*vec3(cracks.g-.5,tex.g-.5,cracks.b-.5));
+          vec3 fine=coord*3.66+.029*cracks.r;
+          vec3 offset=rockNormalOffset(metric,n,coord,weights,.029);
+          offset+=.61*rockNormalOffset(metric,n,fine,weights,.005);
+          n=normalize(n+offset);
+          paint*=.35+.84*cracks.r+.38*cracks.a;
         #elif defined(KELP)
           float veins=.5+.5*cos(121.*local.y+13.*sin(5.*local.x+3.*local.z));
           paint*=(.38+.51*max(local.y,0.))*(.82+.31*veins);

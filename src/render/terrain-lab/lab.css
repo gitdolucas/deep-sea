@@ -170,3 +170,20 @@ output:not(:empty) {
     left: 14px;
   }
 }
+
+.locations button[aria-pressed="true"] {
+  color: #08262e;
+  background: #8decd8;
+  box-shadow: inset 0 0 0 2px #12404b;
+}
+.locations button[aria-pressed="false"] {
+  color: #bcccd4;
+  box-shadow: inset 0 0 0 1px #689194;
+}
+
+#rocks {
+  grid-column: span 2;
+}
+#bump {
+  grid-column: span 2;
+}

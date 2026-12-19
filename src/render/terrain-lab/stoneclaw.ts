@@ -85,7 +85,8 @@ async function start() {
   let moving = true;
   const landscape = new T.Group();
   landscape.scale.z = track.scaleZ;
-  landscape.add(floor, habitat(doc, field, 42, maps, floor.geometry));
+  const reef = habitat(doc, field, 42, maps, floor.geometry);
+  landscape.add(floor, reef);
   scene.add(landscape);
 
   const studio = new T.Mesh(
@@ -286,6 +287,7 @@ async function start() {
       }
       pose();
     }
+    reef.updateMeadow(camera);
     renderer.render(scene, camera);
   });
 }

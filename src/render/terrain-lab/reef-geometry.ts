@@ -1,4 +1,5 @@
 import * as T from "three";
+import { reliefGLSL, type ReliefUniforms } from "./surface-relief.js";
 
 const tau = Math.PI * 2;
 
@@ -65,6 +66,7 @@ export function reefShape(vent: boolean) {
 // Five folded ribbon blades per tuft. Only the tips follow the current.
 export function seagrass(needle = false) {
   const xyz: number[] = [],
+    uv: number[] = [],
     indices: number[] = [];
   for (let i = 0; i < 5; i++) {
     const a = i * 2.4,
@@ -78,11 +80,14 @@ export function seagrass(needle = false) {
       [0.18, h * 0.64, thickness],
       ...(needle ? [] : [[0.42, h * 0.97, thickness * 0.79]]),
     ]) {
-      for (const side of [-1, 1])
+      for (const side of [-1, 1]) {
         xyz.push(x * r - z * w * side, y, z * r + x * w * side);
+        uv.push(0.5 + 0.5 * side, y / h);
+      }
     }
     const r = needle ? 0.39 : 0.49;
     xyz.push(x * r, h, z * r);
+    uv.push(0.5, 1);
     if (!needle) {
       indices.push(
         k + 2,
@@ -102,16 +107,43 @@ export function seagrass(needle = false) {
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+  geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   return geometry;
 }
 
-export function grassMaterial() {
+export const grassFragment = `
+      varying vec3 tint,metric;
+      varying vec2 leaf;
+      ${reliefGLSL}
+      uniform sampler2D grassRelief;
+      void main(){
+        // Derive the tangent frame from the deformed ribbon, so the vein
+        // and finer ridges turn with the current on both faces.
+        vec3 dx=dFdx(metric),dy=dFdy(metric);
+        vec3 n=normalize(cross(dx,dy));
+        vec2 u=dFdx(leaf),v=dFdy(leaf);
+        float side=sign(u.x*v.y-u.y*v.x);
+        vec3 tangent=normalize(dx*v.y-dy*u.y)*side;
+        vec3 along=cross(n,tangent)*side;
+        vec4 fibres=texture2D(grassRelief,leaf*vec2(.032,.106));
+        float vein=exp(-abs(leaf.x-.5)*12.);
+        vec2 slope=normalSlope(fibres);
+        vec3 offset=.44*(slope.x*tangent+slope.y*along);
+        n=normalize(n+offset-bumpGradient(metric,n,.004*vein+.008*fibres.a));
+        float diffuse=abs(dot(n,normalize(vec3(-.72,.74,-.56))));
+        vec3 col=tint*(.51+.86*diffuse+.24*vein);
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`;
+
+export function grassMaterial(relief: ReliefUniforms) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { time: { value: 0 } },
+    uniforms: { ...relief, time: { value: 0 } },
     vertexShader: `
-      varying vec3 tint;
+      varying vec3 tint,metric;
+      varying vec2 leaf;
       uniform float time;
       void main(){
         vec4 p=instanceMatrix*vec4(position,1.);
@@ -119,14 +151,11 @@ export function grassMaterial() {
         float phase=1.55*time+dot(p.xz,vec2(3.,1.7));
         p.xz+=h*h*vec2(.042*sin(phase),.019*cos(phase*1.3));
         tint=instanceColor*(.14+1.2*h)+vec3(.035,.086,.036)*h*h;
+        metric=(modelMatrix*p).xyz;
+        leaf=uv;
         gl_Position=projectionMatrix*modelViewMatrix*p;
       }`,
-    fragmentShader: `
-      varying vec3 tint;
-      void main(){
-        gl_FragColor=vec4(tint,1.);
-        #include <colorspace_fragment>
-      }`,
+    fragmentShader: grassFragment,
   });
 }
 

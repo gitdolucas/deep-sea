@@ -2,6 +2,7 @@ import * as T from "three";
 import type { MapDocument } from "../../game/map-types.js";
 import { randomSequence, type Field } from "./surface.js";
 
+import { shortGrass } from "./meadow.js";
 import { surfaceSampler } from "./stoneclaw-ground.js";
 import {
   chimneyMaterial,
@@ -33,13 +34,18 @@ export function habitat(
     shade,
     detail,
     encrust,
-  }: Pick<ReturnType<typeof makeMaps>, "shade" | "detail" | "encrust">,
+    relief,
+  }: Pick<
+    ReturnType<typeof makeMaps>,
+    "shade" | "detail" | "encrust" | "relief"
+  >,
   surface: T.BufferGeometry,
 ) {
   const group = new T.Group(),
     rand = randomSequence(seed);
   const { w, h, distance, edge } = field;
-  const { height } = surfaceSampler(surface, 1);
+  const sampler = surfaceSampler(surface, 1);
+  const { height } = sampler;
   const anchors = new Map(
     doc.decorations.map(({ type, position: [x, , z] }) => [
       Math.floor(x) + Math.floor(z) * w,
@@ -67,13 +73,14 @@ export function habitat(
     color: number,
     tilt = 0,
     yaw = rand() * tau,
+    brightness = 0.65 + rand() * 0.6,
   ) {
     dummy.position.set(x, y, z);
     dummy.scale.set(sx, sy, sz);
     dummy.rotation.set(0, yaw, tilt, "YXZ");
     dummy.updateMatrix();
     matrices.push(dummy.matrix.clone());
-    colors.push(new T.Color(color).multiplyScalar(0.65 + rand() * 0.6));
+    colors.push(new T.Color(color).multiplyScalar(brightness));
   }
   function batch(
     shape: T.BufferGeometry,
@@ -88,8 +95,18 @@ export function habitat(
     matrices.length = colors.length = 0;
     return mesh;
   }
-  function stone(x: number, y: number, z: number, r: number, ry: number) {
-    const color = rand() < 0.55 ? 0x244657 : rand() < 0.7 ? 0x376064 : 0x213445;
+  const iron = 0xad533a,
+    slate = 0x969da3;
+  const ironRich = (x: number, z: number) => (x + Math.floor(z / 3)) % 2 === 1;
+  function stone(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    ry: number,
+    tint?: number,
+  ) {
+    const color = rand() < 0.55 ? 0x79838a : rand() < 0.7 ? 0xae533b : 0x354855;
     place(
       x,
       y,
@@ -97,7 +114,7 @@ export function habitat(
       r,
       ry,
       r * (0.58 + rand() * 0.5),
-      color,
+      tint ?? color,
       rand() * 0.47 - 0.23,
     );
     shade(x, z, r);
@@ -105,10 +122,12 @@ export function habitat(
 
   for (const { x, z, kind } of field.cells) {
     if (kind !== "decoration") continue;
-    const px = x + (rand() - 0.5) * 0.57,
-      pz = z + (rand() - 0.5) * 0.57;
-    const r = 0.035 + 0.063 * rand();
-    stone(px, height(px, pz), pz, r, r * (0.62 + rand()));
+    const pair = anchors.get(x + z * w) === "rock_large";
+    const px = x + (pair ? 0.234 : 0) + (rand() - 0.5) * (pair ? 0.061 : 0.57),
+      pz = z + (rand() - 0.5) * (pair ? 0.23 : 0.57);
+    const r = (pair ? 0.164 : 0.035) + 0.063 * rand();
+    const tint = pair ? (ironRich(x, z) ? slate : iron) : undefined;
+    stone(px, height(px, pz), pz, r, r * (0.62 + rand()), tint);
   }
   for (let i = 0; i < 62; i++) {
     const x = rand() * (w + 7) - 4,
@@ -136,7 +155,7 @@ export function habitat(
     geometry: T.BufferGeometry,
     kind: Parameters<typeof speciesMaterial>[1],
   ) {
-    const material = speciesMaterial(detail, kind);
+    const material = speciesMaterial(detail, kind, relief);
     const mesh = batch(geometry, material);
     mesh.name = name;
     mesh.onBeforeRender = () => {
@@ -348,6 +367,12 @@ export function habitat(
 
   // Same low-frequency field as the shader's meadow mask. Leave the middle
   // of build pads and the full channel free, including the blades' sway.
+  // Preserve each random sample, but put the roots outside the rock pair.
+  function grassZ(x: number, z: number) {
+    const row = Math.round(z);
+    if (anchors.get(Math.round(x) + row * w) !== "rock_large") return z;
+    return row + (z < row ? -1 : 1) * (0.405 + 0.17 * Math.abs(z - row));
+  }
   let tufts = 0;
   for (let i = 0; i < 1200 && tufts < 116; i++) {
     const x = rand() * w - 0.5,
@@ -368,13 +393,14 @@ export function habitat(
       )
         continue;
       const r = 0.07 + 0.103 * rand();
-      place(px, height(px, pz), pz, r, r * 1.32, r, tint);
-      shade(px, pz, r * 0.42);
+      const baseZ = grassZ(px, pz);
+      place(px, height(px, baseZ), baseZ, r, r * 1.32, r, tint);
+      shade(px, baseZ, r * 0.42);
       tufts++;
     }
   }
   function meadow(name: string, needle: boolean) {
-    const current = grassMaterial();
+    const current = grassMaterial(relief);
     const grass = batch(seagrass(needle), current);
     grass.name = name;
     grass.onBeforeRender = () => {
@@ -409,7 +435,7 @@ export function habitat(
     for (let i = 0; i < 16; i++) {
       const px = x - 0.12 + rand() * 0.54,
         pz = z + (rand() - 0.5) * 0.69;
-      root(px, pz, 0.1, 0.19 + 0.15 * rand(), 0x95ba48);
+      root(px, grassZ(px, pz), 0.1, 0.19 + 0.15 * rand(), 0x95ba48);
     }
   }
   meadow("needle-grass", true);
@@ -456,6 +482,28 @@ export function habitat(
     }
   }
   species("tube-worms", tubeWorm(), "soft");
+
+  // Use the authored large rock plots for raised outcrops. Keep the
+  // original scatter stream independent of this layer.
+  const mineral = randomSequence(seed + 402);
+  for (const [x, z] of plots("rock_large")) {
+    const r = 0.24 + 0.085 * mineral();
+    const tint = ironRich(x, z) ? iron : slate;
+    place(
+      x - 0.116,
+      height(x - 0.116, z) - 0.025,
+      z,
+      r,
+      r * (0.84 + 0.42 * mineral()),
+      r * 0.81,
+      tint,
+      -0.15,
+      tau * mineral(),
+      1,
+    );
+    shade(x - 0.116, z, r * 1.14);
+  }
+  species("outcrops", new T.IcosahedronGeometry(1, 1), "rock");
 
   // A bright pearl in a crown of spires at the end of the three channels.
   const [cx, cz] = doc.castle.position,
@@ -540,6 +588,7 @@ export function habitat(
       renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5;
     material.uniforms.time!.value = performance.now() * 0.001;
   };
-  group.add(points);
-  return group;
+  const { mesh, updateMeadow } = shortGrass(field, seed, relief, sampler);
+  group.add(points, mesh);
+  return Object.assign(group, { updateMeadow });
 }

@@ -1,10 +1,15 @@
 import * as T from "three";
+import { meadowMask } from "../src/render/terrain-lab/meadow.js";
 import { habitat } from "../src/render/terrain-lab/habitat.js";
 import { surfaceSampler } from "../src/render/terrain-lab/stoneclaw-ground.js";
 import { describe, expect, it } from "vitest";
 import source from "../data/campaign/normal/map-10-drowned-terrace.json" with { type: "json" };
 import type { MapDocument } from "../src/game/map-types.js";
 import { terrainHeightAt } from "../src/game/map-terrain.js";
+import {
+  reliefUniforms,
+  reliefTile,
+} from "../src/render/terrain-lab/surface-relief.js";
 import { makeMaps } from "../src/render/terrain-lab/seabed.js";
 import { createField, makeSurface } from "../src/render/terrain-lab/surface.js";
 
@@ -87,7 +92,10 @@ describe("Drowned Terrace visual surface", () => {
   });
 
   it("keeps the baked channel inside route cells", () => {
-    const { bare, coverage, detail, materials, algae } = makeMaps(field, 42);
+    const { bare, coverage, detail, materials, algae, relief } = makeMaps(
+      field,
+      42,
+    );
     const { data, width } = bare.image;
     let painted = 0,
       overflow = 0;
@@ -106,6 +114,8 @@ describe("Drowned Terrace visual surface", () => {
     detail.dispose();
     materials.dispose();
     algae.dispose();
+    relief.rockRelief.value.dispose();
+    relief.grassRelief.value.dispose();
   });
 
   it.each([2, 4, 8])(
@@ -145,6 +155,25 @@ describe("Drowned Terrace visual surface", () => {
   });
 });
 
+describe("surface relief", () => {
+  it("wraps normal derivatives across edges and preserves the independent bump channel", () => {
+    const values = new Float32Array(16);
+    values[3] = 0.5;
+    values[12] = 0.25;
+    const tile = reliefTile(4, new Float32Array(16).fill(0.75), values, 2);
+    const { data } = tile.image;
+    const normal = new T.Vector3(1, 0.5, 1).normalize();
+    for (const [i, v] of normal.toArray().entries()) {
+      expect(data![i] / 127.5 - 1).toBeCloseTo(v, 2);
+    }
+    expect(data![3]).toBe(191);
+    expect(tile.wrapS).toBe(T.RepeatWrapping);
+    expect(tile.wrapT).toBe(T.RepeatWrapping);
+    expect(tile.colorSpace).toBe(T.NoColorSpace);
+    tile.dispose();
+  });
+});
+
 describe("Drowned Terrace habitat", () => {
   function build(steps: number) {
     const geometry = makeSurface(field, steps);
@@ -152,7 +181,12 @@ describe("Drowned Terrace habitat", () => {
       doc,
       field,
       42,
-      { shade: () => {}, encrust: () => {}, detail: new T.DataTexture() },
+      {
+        shade: () => {},
+        encrust: () => {},
+        detail: new T.DataTexture(),
+        relief: reliefUniforms(new T.DataTexture(), new T.DataTexture()),
+      },
       geometry,
     );
     const roots = (name: string) => {
@@ -199,6 +233,31 @@ describe("Drowned Terrace habitat", () => {
 
   it("tiles each material without a jump at the texture boundary", () => {
     const maps = makeMaps(field, 42);
+    for (const tile of [
+      maps.relief.rockRelief.value,
+      maps.relief.grassRelief.value,
+    ]) {
+      const pixels = tile.image.data!;
+      let min = 255,
+        max = 0,
+        maxLengthError = 0,
+        slopes = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const x = pixels[i] / 127.5 - 1,
+          y = pixels[i + 1] / 127.5 - 1,
+          z = pixels[i + 2] / 127.5 - 1;
+        maxLengthError = Math.max(
+          maxLengthError,
+          Math.abs(Math.sqrt(x * x + y * y + z * z) - 1),
+        );
+        if (x * x + y * y > 0.04) slopes++;
+        min = Math.min(min, pixels[i + 3]);
+        max = Math.max(max, pixels[i + 3]);
+      }
+      expect(maxLengthError).toBeLessThan(0.007);
+      expect(slopes).toBeGreaterThan(pixels.length / 32);
+      expect(max - min).toBeGreaterThan(130);
+    }
     const { width: n, data } = maps.materials.image;
     for (let c = 0; c < 4; c++) {
       for (const stride of [1, n]) {
@@ -223,6 +282,8 @@ describe("Drowned Terrace habitat", () => {
       maps.detail,
       maps.materials,
       maps.algae,
+      maps.relief.rockRelief.value,
+      maps.relief.grassRelief.value,
     ])
       map.dispose();
   });
@@ -267,7 +328,90 @@ describe("Drowned Terrace habitat", () => {
     expect(colors).toEqual(new Set([0, 1]));
   });
 
-  it("stays inside the 4x terrain draw and triangle budgets for seed 42", () => {
+  it("shares relief controls across both grasses and the red and grey outcrops", () => {
+    const { reef, roots } = build(4);
+    const rocks = reef.getObjectByName("outcrops") as T.InstancedMesh<
+      T.BufferGeometry,
+      T.ShaderMaterial
+    >;
+    const tints = new Set<number>();
+    const color = new T.Color();
+    for (let i = 0; i < rocks.count; i++) {
+      rocks.getColorAt(i, color);
+      tints.add(color.getHex());
+    }
+    expect(tints.size).toBe(2);
+    const short = reef.getObjectByName("short-seagrass") as T.Mesh<
+      T.InstancedBufferGeometry,
+      T.ShaderMaterial
+    >;
+    expect(short.material.uniforms.grassRelief).toBe(
+      rocks.material.uniforms.grassRelief,
+    );
+    for (const name of ["needle-grass", "seagrass"]) {
+      const grass = reef.getObjectByName(name) as T.InstancedMesh<
+        T.BufferGeometry,
+        T.ShaderMaterial
+      >;
+      for (const control of ["bumpStrength", "normalStrength"]) {
+        expect(short.material.uniforms[control]).toBe(
+          rocks.material.uniforms[control],
+        );
+        expect(grass.material.uniforms[control]).toBe(
+          rocks.material.uniforms[control],
+        );
+      }
+      for (const rock of roots("outcrops")) {
+        const overlap = roots(name).some(
+          (p) => Math.hypot(p.x - rock.x, p.z - rock.z) < 0.395,
+        );
+        expect(overlap).toBe(false);
+      }
+    }
+  });
+
+  it("roots close-up grass in green patches beside the vent and follows moving triangles", () => {
+    const { geometry, reef } = build(4);
+    const grass = reef.getObjectByName(
+      "short-seagrass",
+    ) as T.Mesh<T.InstancedBufferGeometry>;
+    const camera = new T.OrthographicCamera(-0.8, 0.8, 1, -1, 0.1, 120);
+    camera.position.set(15, 9, 9.5);
+    camera.lookAt(15, 0, 9);
+    reef.updateMeadow(camera);
+    const { instanceCount } = grass.geometry;
+    const roots = grass.geometry.getAttribute("root");
+    expect(grass.visible).toBe(true);
+    expect(instanceCount).toBeGreaterThan(100);
+    expect(instanceCount).toBeLessThanOrEqual(roots.count);
+    const { height, pos } = surfaceSampler(geometry, 1);
+    let nearby = 0,
+      invalid = 0;
+    for (let i = 0; i < instanceCount; i++) {
+      const x = roots.getX(i),
+        z = roots.getZ(i);
+      if (Math.hypot(x - 15, z - 9) < 0.65) nearby++;
+      if (
+        field.distance(x, z) < 0.5499 ||
+        meadowMask(field.noise, x, z) < 0.3999 ||
+        Math.abs(roots.getY(i) - height(x, z)) > 1e-5
+      )
+        invalid++;
+    }
+    expect(nearby).toBeGreaterThan(60);
+    expect(invalid).toBe(0);
+    const y = roots.getY(0);
+    for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + 0.1);
+    pos.needsUpdate = true;
+    reef.updateMeadow(camera);
+    expect(roots.getY(0)).toBeCloseTo(y + 0.1, 5);
+    camera.zoom = 0.1;
+    camera.updateProjectionMatrix();
+    reef.updateMeadow(camera);
+    expect(grass.visible).toBe(false);
+  });
+
+  it("stays inside the 4x overview draw and triangle budgets for seed 42", () => {
     const { geometry, reef } = build(4);
     let triangles = geometry.index!.count / 3;
     for (const mesh of reef.children) {
@@ -278,7 +422,9 @@ describe("Drowned Terrace habitat", () => {
               mesh.geometry.getAttribute("position").count)) /
           3;
     }
-    expect(reef.children.length + 1).toBeLessThanOrEqual(20);
+    expect(
+      reef.children.filter((mesh) => mesh.visible).length + 1,
+    ).toBeLessThanOrEqual(20);
     expect(triangles).toBeLessThanOrEqual(100000);
   });
 });

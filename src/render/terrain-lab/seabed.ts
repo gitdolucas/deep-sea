@@ -1,4 +1,11 @@
 import * as T from "three";
+import {
+  reliefGLSL,
+  reliefTile,
+  reliefUniforms,
+  rockGLSL,
+} from "./surface-relief.js";
+import { meadowMask } from "./meadow.js";
 import { noiseField, type Field } from "./surface.js";
 
 function texture(data: Uint8Array, n: number) {
@@ -46,7 +53,7 @@ export function makeMaps(field: Field, seed: number) {
       const margin = meander + 0.08 * (noise(x * 4.8, z * 4.8) - 0.5);
       const banks = 1 - T.MathUtils.smoothstep(d, 0.34, 0.5);
       mask[k] = 255 * banks * (1 - T.MathUtils.smoothstep(margin, 0.045, 0.51));
-      mask[k + 2] = 255 * noise(x * 0.44, z * 0.44);
+      mask[k + 2] = 255 * meadowMask(noise, x, z);
       mask[k + 3] =
         255 *
         (1 -
@@ -79,6 +86,9 @@ export function makeMaps(field: Field, seed: number) {
   // A periodic fracture field with warped Voronoi borders, porous aggregate
   // and a pair of finite differences for lighting cracks without extra passes.
   const relief = new Float32Array(n * n);
+  const slab = new Float32Array(n * n);
+  const turf = new Float32Array(n * n);
+  const fibres = new Float32Array(n * n);
   const sites = Float32Array.from({ length: period * period }, (_, i) =>
     fine((i % period) * 7, Math.floor(i / period) * 7),
   );
@@ -118,11 +128,19 @@ export function makeMaps(field: Field, seed: number) {
       // repeats on the same 32-site period, including the oblique wave fronts.
       const phase =
         Math.PI * (v + u / 4 + 1.5 * waves(u / 4, v / 4) + 0.22 * coarse);
-      const blade = fine(8 * u + 3 * v + 1.6 * coarse, v * 2);
+      const blade = fine(5 * u + 1.6 * coarse, v * 5);
+      // Broad folds follow the same seams as the color. The finer grass
+      // ridges follow the local current and cross a second layer of blades.
+      slab[t] = 0.56 * seam + 0.31 * coarse + 0.13 * fine(u * 2, v * 2);
+      const tuft = fine(u * 2 + coarse, v * 2 + coarse);
+      turf[t] = 0.46 * tuft + 0.32 * coarse + 0.22 * blade;
+      const strand = fine(5 * u + 2 * v + 1.6 * coarse, v + tuft);
+      const cross = fine(4 * u - v + 1.3 * tuft, 2 * v);
+      fibres[t] =
+        0.56 * (1 - Math.abs(2 * strand - 1)) + 0.26 * cross + 0.18 * blade;
       const cup = Math.sqrt(first);
       strata[4 * t] = 127 + 90 * Math.sin(phase) + 28 * Math.sin(phase * 2);
-      strata[4 * t + 1] =
-        255 * (0.66 * blade + 0.34 * fine(5 * u - 2 * v, v + coarse));
+      strata[4 * t + 1] = 255 * (0.56 * tuft + 0.44 * blade);
       strata[4 * t + 2] =
         255 * (0.55 * Math.exp(-110 * (cup - 0.27) ** 2) + 0.45 * seam);
       strata[4 * t + 3] =
@@ -204,6 +222,10 @@ export function makeMaps(field: Field, seed: number) {
       }
   }
   return {
+    relief: reliefUniforms(
+      reliefTile(n, slab, relief, 2.45),
+      reliefTile(n, turf, fibres, 2.15),
+    ),
     bare,
     coverage: texture(mask, n),
     detail,
@@ -223,6 +245,7 @@ export function seabed(
     side: T.DoubleSide,
     defines: seismic ? { SEISMIC: 1 } : {},
     uniforms: {
+      ...maps.relief,
       coverage: { value: maps.coverage },
       detail: { value: maps.detail },
       materials: { value: maps.materials },
@@ -234,7 +257,7 @@ export function seabed(
       grid: { value: false },
     },
     vertexShader: `
-      varying vec3 p, norm;
+      varying vec3 p, norm, metric;
       #ifdef SEISMIC
       attribute float wake;
       varying float tremor;
@@ -243,16 +266,20 @@ export function seabed(
         #ifdef SEISMIC
         tremor=wake;
         #endif
+        metric=(modelMatrix*vec4(position,1.)).xyz;
         p=position; norm=normal / vec3(1.,1.,modelMatrix[2][2]);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
+      ${reliefGLSL}
+      ${rockGLSL}
+      uniform sampler2D grassRelief;
       uniform sampler2D coverage,detail,materials,algae;
       uniform bool habitatOn;
       uniform vec2 center,halfSize;
       uniform float clock;
       uniform bool grid;
-      varying vec3 p,norm;
+      varying vec3 p,norm,metric;
       #ifdef SEISMIC
       varying float tremor;
       #endif
@@ -271,10 +298,6 @@ export function seabed(
         vec4 west=texture2D(detail,uv.zy);
         vec4 south=texture2D(detail,uv.xy);
         vec4 rock=top*weights.y+west*weights.x+south*weights.z;
-        // Express the slope of each projected height map in world axes.
-        vec3 facets=vec3(top.g-.5,0.,top.b-.5)*weights.y
-                  +vec3(0.,west.b-.5,west.g-.5)*weights.x
-                  +vec3(south.g-.5,south.b-.5,0.)*weights.z;
         vec3 chipUV=uv*4.83+.054*rock.r;
         vec4 chips=texture2D(detail,chipUV.xz)*weights.y
                   +texture2D(detail,chipUV.zy)*weights.x
@@ -282,7 +305,8 @@ export function seabed(
         float cracks=smoothstep(.26,.54,rock.r+.28*(chips.r-.5));
         vec4 grain=texture2D(detail,q*.52);
         vec4 bed=texture2D(detail,vec2(.10*(q.x-q.y),.42*p.y+.023*q.y)+.006*mass.r);
-        vec4 mat=texture2D(materials,q*.33+.025*mass.r);
+        vec2 grassUV=q*.33+.011*mass.r;
+        vec4 mat=texture2D(materials,grassUV);
         float crests=mix(.5,mat.r,smoothstep(.2,.74,mat.a)*(1.-.56*m.r));
         float cups=texture2D(materials,uv.xz*3.).b*weights.y
                   +texture2D(materials,uv.zy*3.).b*weights.x
@@ -294,7 +318,7 @@ export function seabed(
         float drift=.27*(mat.a-.5)+.17*(mass.r-.55)+.08*(grain.r-.5);
         float incline=slope+drift;
         float stone=smoothstep(.075,.33,incline+.12*(m.b-.5));
-        float meadow=smoothstep(.43,.69,m.b+drift*1.9+.16*(mat.g-.5))
+        float meadow=smoothstep(.4,.7,m.b+.095*(mat.g-.5))
                     *(1.-smoothstep(.05,.22,incline));
         float reef=smoothstep(.09,.26,incline)*(1.-smoothstep(.38,.64,incline))
                   *smoothstep(.27,.61,mat.a+.45*(m.b-.5));
@@ -303,13 +327,21 @@ export function seabed(
         vec3 sand=mix(vec3(.115,.22,.22),vec3(.36,.415,.31),mat.a);
         sand=mix(sand,vec3(.60,.61,.44),route*.88);
         sand*=.57+.28*grain.a+.17*mass.r+.37*crests+.16*fleck;
-        vec3 grass=mix(vec3(.006,.047,.056),vec3(.14,.30,.116),
+        vec3 grass=mix(vec3(.024,.074,.062),vec3(.114,.205,.115),
                       smoothstep(.12,.87,mat.g*.7+mat.a*.3));
-        grass*=.45+.76*grain.r+.33*mat.g;
+        grass*=.57+.51*grain.r+.29*grain.a;
         float band=sin(46.*p.y+2.4*q.x+5.*mass.r+bed.r*3.);
-        float scaleBand=1.-smoothstep(.025,.09,length(fwidth(p)));
+
         vec3 basalt=mix(vec3(.008,.018,.042),vec3(.165,.25,.25),
                       smoothstep(.3,.85,mass.r*.42+rock.r*.58));
+        // Iron-rich bands intersect lighter grey outcrops. Distort the
+        // strata at three scales so color follows the fracture network.
+        float vein=sin(4.2*p.y+.94*q.x+.41*q.y+3.4*mass.r+1.54*rock.r);
+        float iron=smoothstep(.04,.63,.61*vein+1.25*(bed.r-.52)+.58*(chips.r-.5));
+        float ash=smoothstep(.33,.67,mass.r*.6+bed.r*.4-.18*vein);
+        vec3 shale=mix(vec3(.072,.053,.046),vec3(.54,.32,.254),rock.r);
+        vec3 ochre=mix(vec3(.135,.023,.018),vec3(.76,.148,.067),rock.r);
+        basalt=mix(mix(basalt,shale,ash),ochre,iron);
         basalt*=.29+.48*bed.r+.52*rock.r+(.08*band+.48*(bed.r-.5))*slope;
         basalt*=.43+.87*chips.r+.34*chips.a;
         basalt*=.36+.87*cracks;
@@ -327,11 +359,16 @@ export function seabed(
         vec3 limestone=mix(vec3(.023,.042,.061),vec3(.29,.098,.128),
                       smoothstep(.38,.77,grain.r*.71+.29*chips.r));
         albedo=mix(albedo,limestone*(.34+.87*cups+.49*chips.a),colony);
-        vec3 sediment=vec3(grain.g-.5,0.,grain.b-.5)*(.13+.27*meadow);
-        vec3 rockSlope=facets*1.35+vec3(chips.g-.5, chips.b-.5, chips.g-.5)*.56;
-        rockSlope.y+=.12*band*scaleBand;
-        rockSlope-=N*dot(N,rockSlope);
-        vec3 normal=normalize(N-mix(sediment,rockSlope,max(stone,colony)*(1.-route)));
+        vec4 blades=texture2D(grassRelief,grassUV);
+        vec2 tilt=normalSlope(blades);
+        vec3 grassOffset=vec3(tilt.x,0.,tilt.y)*.29;
+        grassOffset-=N*dot(N,grassOffset);
+        grassOffset-=bumpGradient(metric,N,.016*blades.a);
+        vec3 rockOffset=rockNormalOffset(metric,N,uv,weights,.075);
+        vec3 sandOffset=-vec3(grain.g-.5,0.,grain.b-.5)*.13;
+        vec3 detailNormal=mix(sandOffset,grassOffset,meadow);
+        detailNormal=mix(detailNormal,rockOffset,max(stone,colony));
+        vec3 normal=normalize(N+mix(detailNormal,sandOffset,route));
         vec3 sun=normalize(vec3(-.72,.74,-.56));
         float diffuse=max(0.,dot(normal,sun));
         // A cool fill reveals broken edges on the shaded side of the terrace.
