@@ -466,7 +466,9 @@ async function start() {
       if (name === "ramp")
         orbit.target.copy(
           target.setY(
-            ground.height(target.x, target.z) + span * 0.32 * specimen.size,
+            target.y +
+              ground.height(target.x, target.z) +
+              span * 0.32 * specimen.size,
           ),
         );
       camera.position
@@ -708,7 +710,9 @@ async function start() {
       else {
         crowd.follow(time, target, false, specimen.level);
         target.y =
-          ground.height(target.x, target.z) + span * 0.32 * specimen.size;
+          target.y +
+          ground.height(target.x, target.z) +
+          span * 0.32 * specimen.size;
       }
       delta.subVectors(target, orbit.target);
       camera.position.add(delta);
@@ -880,7 +884,11 @@ async function start() {
             : "8 patas com IK");
       if (sim) {
         el("movement").textContent =
-          sim.avoiding + " desviando · " + crabPercent(size.max) + " máx.";
+          (sim.citadel
+            ? sim.climbing + " sobre carapaças · "
+            : sim.avoiding + " desviando · ") +
+          crabPercent(size.max) +
+          " máx.";
         el("routes").textContent =
           "Rota · vivos / saídas\n" +
           Array.from(

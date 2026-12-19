@@ -1,3 +1,4 @@
+import { randomSequence } from "./surface.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -43,114 +44,304 @@ export function horn(rings: Ring[], sides = 6) {
   return g;
 }
 
-// Bind-space carapaces. The thornback carries paired recurved tusks.
-// The final mutation has a radial, toothed maw growing out of its back.
-export function carapace(level: 2 | 3) {
-  const maw = level === 3;
-  const plates: T.BufferGeometry[] = [];
-  const ink = 0x170f28,
-    scale = maw ? 0x692245 : 0x794323;
-  const enamel = maw ? 0xffd1b8 : 0xffeab2,
-    hot = maw ? 0xff265c : 0xffa418;
-  function add(g: T.BufferGeometry, color: number, glow = 1) {
+// Use the original bind frame (+Z faces the mouth, +X is the walking
+// direction). Pigment is baked once and shared by every animal in a batch.
+function cuticle() {
+  const pieces: T.BufferGeometry[] = [];
+  function add(g: T.BufferGeometry, color: number, tip?: number) {
+    const pos = g.attributes.position;
+    const tint = new T.BufferAttribute(new Float32Array(3 * pos.count), 3);
+    const root = new T.Color(color),
+      end = new T.Color(tip ?? color),
+      c = new T.Color();
+    for (let i = 0; i < pos.count; i++) {
+      c.copy(root).lerp(end, Math.pow(i / (pos.count - 1), 1.65));
+      tint.setXYZ(i, c.r, c.g, c.b);
+    }
     g.deleteAttribute("uv");
-    const c = new T.Color(color).multiplyScalar(glow);
-    const tint = new T.BufferAttribute(
-      new Float32Array(3 * g.attributes.position.count),
-      3,
-    );
-    for (let i = 0; i < tint.count; i++) tint.setXYZ(i, c.r, c.g, c.b);
     g.setAttribute("color", tint);
-    plates.push(g);
+    pieces.push(g);
   }
-  function bulb(
+  function lobe(
     x: number,
     y: number,
     z: number,
     w: number,
     h: number,
     d: number,
-    color: number,
-    glow = 1,
+    c: number,
+    n = 10,
   ) {
     add(
-      new T.SphereGeometry(1, 9, 6).scale(w, h, d).translate(x, y, z),
-      color,
-      glow,
+      new T.SphereGeometry(1, n, Math.floor(n * 0.65))
+        .scale(w, h, d)
+        .translate(x, y, z),
+      c,
     );
   }
-  bulb(0, 9, 0, 10, 4.8, 9, scale);
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      const z = 5 - i * 5;
-      const reach = maw ? 16 - i : 13 - i;
-      bulb(6 * s, 10, z, 4.5, 3.3, 3.8, ink);
-      add(
-        horn([
-          [6 * s, 10, z, 2.7],
-          [10 * s, 13, z - 1, 2],
-          [reach * s, maw ? 17 : 15, z - 4, 1],
-          [(reach - 1) * s, maw ? 21 : 16, z - 7, 0],
-        ]),
-        enamel,
-      );
-      bulb(8 * s, 12, z, 1.35, 1.4, 1.6, hot, 2);
+  return { add, lobe, finish: () => mergeGeometries(pieces) };
+}
+
+// Broad branchial chambers, a raised centre and shallow channels between
+// them. Surface growths are placed on this same relief, not a sphere.
+export function carapace(level: 2 | 3) {
+  const { add, lobe, finish } = cuticle();
+  const large = level === 3,
+    random = randomSequence(level * 139);
+  const w = large ? 13.3 : 11.35,
+    d = large ? 11 : 9.6;
+  const shell = large ? 0x673c2c : 0x8b4328,
+    rust = large ? 0x925138 : 0xa95d36;
+  const lip = large ? 0xad7952 : 0xd39158,
+    seam = 0x34231c;
+  function ridge(x: number, z: number) {
+    const a = Math.abs(x);
+    const channel = a - (0.25 + 0.085 * Math.cos(z * 5) + 0.16 * z * z);
+    const neck = z - 0.28 + 0.56 * a * a;
+    return (
+      0.83 * Math.exp(-30 * (a - 0.56) ** 2 - 2 * z * z) +
+      0.72 * Math.exp(-24 * x * x - 5 * z * z) -
+      0.85 * Math.exp(-260 * channel * channel) -
+      0.63 * Math.exp(-190 * neck * neck) +
+      0.19 * Math.cos(23 * a + 2 * z) * Math.sin(15 * z)
+    );
+  }
+  function point(a: number, r: number) {
+    const x = r * Math.cos(a),
+      z = r * Math.sin(a);
+    const scallop =
+      1 + r ** 4 * (0.033 * Math.cos(14 * a) + 0.015 * Math.cos(27 * a));
+    const y =
+      8.3 +
+      (large ? 6.6 : 5.1) * Math.sqrt(Math.max(0, 1 - r * r)) +
+      ridge(x, z);
+    return new T.Vector3(
+      x * w * scallop * (1 - 0.15 * z),
+      y,
+      z * d * scallop - 1,
+    );
+  }
+  const n = large ? 64 : 48,
+    rings = large ? 19 : 14;
+  const vertices: number[] = [],
+    indices: number[] = [],
+    colors: number[] = [];
+  for (let j = 0; j <= rings + 2; j++) {
+    const r = Math.sin(Math.PI * 0.5 * Math.min(j / rings, 1));
+    for (let i = 0; i < n; i++) {
+      const a = (i * 2 * Math.PI) / n,
+        p = point(a, r);
+      if (j > rings) {
+        p.y -= j === rings + 1 ? 1.1 : 4.2;
+        p.x *= j === rings + 1 ? 0.99 : 0.64;
+        p.z *= j === rings + 1 ? 0.99 : 0.64;
+      }
+      vertices.push(...p.toArray());
+      const c = new T.Color(j > rings ? seam : j === rings ? lip : shell);
+      if (j < rings)
+        c.lerp(
+          new T.Color(rust),
+          T.MathUtils.clamp(
+            0.3 + ridge(r * Math.cos(a), r * Math.sin(a)) * 0.5,
+            0,
+            1,
+          ),
+        );
+      c.multiplyScalar(0.8 + 0.26 * random());
+      colors.push(c.r, c.g, c.b);
+      if (j) {
+        const k = j * n + i,
+          b = j * n + ((i + 1) % n);
+        if (j > 1) indices.push(k - n, b - n, k);
+        indices.push(k, b - n, b);
+      }
     }
-    // Jaw hooks grow forward between the original animated pincers.
+  }
+  const dome = new T.BufferGeometry();
+  dome.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  dome.setIndex(indices);
+  dome.computeVertexNormals();
+  add(dome, shell);
+  dome.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+
+  function barb(a: number, r: number, h: number, width: number, sweep: number) {
+    const p = point(a, r);
+    const x = Math.cos(a) * sweep,
+      z = Math.sin(a) * sweep - 0.24;
+    add(
+      horn(
+        [
+          [p.x, p.y - width * 0.8, p.z, width * 1.18],
+          [
+            p.x + x * h * 0.26,
+            p.y + 0.21 * h,
+            p.z + z * h * 0.26,
+            width * 0.82,
+          ],
+          [
+            p.x + x * h * 0.64,
+            p.y + h * 0.66,
+            p.z + z * h * 0.64,
+            width * 0.34,
+          ],
+          [p.x + x * h, p.y + h, p.z + z * h, 0],
+        ],
+        7,
+      ),
+      random() < 0.4 ? rust : shell,
+      lip,
+    );
+  }
+  // Broken lateral rims and worn tips, sparse on the younger shell.
+  for (let s of [-1, 1]) {
+    for (let j = 0; j < 9; j++) {
+      const a = (j - 4) * 0.291;
+      const h =
+        (large ? 3.5 : 2.25) * (0.47 + 0.4 * Math.cos(a * 2) + 0.28 * random());
+      barb(s === 1 ? a : Math.PI - a, 0.94, h, 0.62 + h * 0.22, 1.12);
+    }
+    for (let j = 0; j < (large ? 5 : 3); j++) {
+      const a = (j - 2) * 0.45;
+      barb(
+        s === 1 ? a : Math.PI - a,
+        0.57 + random() * 0.12,
+        (large ? 3.35 : 1.95) * (0.6 + 0.65 * random()),
+        1.04,
+        0.47,
+      );
+    }
+    // Short stalks with a dark cornea, buried beneath the orbital rim.
+    lobe(4.1 * s, 9.2, 8.1, 2.6, 2.25, 2.55, seam);
     add(
       horn([
-        [s * 5, 8, 6, 2.5],
-        [s * 6, 8, 11, 1.9],
-        [s * 4, 6, 15, 1.2],
-        [s * 2, 8, 16, 0],
+        [3 * s, 8.8, 8, 1.1],
+        [4.45 * s, 10.4, 10, 0.73],
+        [4.6 * s, 10.5, 10.55, 0.56],
       ]),
-      enamel,
+      rust,
+      lip,
     );
-    for (let i = 0; i < (maw ? 3 : 2); i++) {
-      const x = s * (2 + i * 2.6),
-        y = 10.9 - i * 0.65,
-        z = 9 - i * 0.9;
-      bulb(x, y, z, 1.8, 1.9, 1.6, ink);
-      bulb(x, y + 0.7, z + 0.8, 1.25, 1.2, 1.15, hot, 3);
-      bulb(x, y + 1, z + 1.7, 0.32, 0.95, 0.3, ink);
-    }
-    if (!maw) {
-      add(
-        horn([
-          [3 * s, 11, 1, 3.3],
-          [5 * s, 15, -1, 2.6],
-          [6 * s, 18, -6, 1.7],
-          [5 * s, 19, -11, 0.8],
-          [3 * s, 19, -14, 0],
-        ]),
-        0xf5a32e,
+    lobe(4.6 * s, 10.5, 10.63, 0.72, 0.71, 0.8, 0x0e1617, 12);
+    lobe(4.72 * s, 10.94, 11.08, 0.2, 0.14, 0.14, 0xabcac2, 6);
+    add(
+      horn([
+        [1.7 * s, 9.6, 7, 1.45],
+        [1.4 * s, 10.2, 10, 0.8],
+        [1.2 * s, 10.6, 12.25, 0],
+      ]),
+      rust,
+      lip,
+    );
+    add(
+      horn(
+        [
+          [2 * s, 8, 9, 0.25],
+          [3 * s, 8.6, 12, 0.18],
+          [5.3 * s, 9.7, 16, 0.09],
+          [8 * s, 10.5, 19, 0],
+        ],
+        5,
+      ),
+      rust,
+      lip,
+    );
+    for (let i = 0; i < 3; i++)
+      lobe(
+        (1.3 + i * 0.86) * s,
+        6.2,
+        9.8 - i * 0.62,
+        0.78,
+        1.48,
+        1.1,
+        i === 1 ? lip : rust,
       );
-    }
   }
-  if (maw) {
-    bulb(0, 13.2, -1, 7, 1.5, 7, ink);
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6,
-        x = Math.cos(a),
-        z = Math.sin(a);
-      bulb(6 * x, 14, 6 * z - 1, 2.05, 2, 2.05, 0xb42a50);
-      add(
-        horn([
-          [6 * x, 15, 6 * z - 1, 1.5],
-          [5.2 * x, 17, 5.2 * z - 1, 0.94],
-          [2.8 * x, 16 + (i % 2), 2.8 * z - 1, 0],
-        ]),
-        enamel,
-      );
-      bulb(4 * x, 14.6, 4 * z - 1, 0.76, 0.7, 0.76, hot, 2);
-    }
-    bulb(0, 14.6, -1, 2.8, 1.3, 2.8, hot, 2);
-    bulb(0, 15.8, -1, 0.58, 0.5, 2.2, ink);
-  } else {
+  for (let i = 0; i < (large ? 84 : 39); i++) {
+    const a = random() * Math.PI * 2,
+      r = 0.14 + 0.74 * Math.sqrt(random());
+    const h = 0.22 + random() ** 2 * (large ? 1.5 : 1.04);
+    barb(a, r, h, 0.19 + 0.24 * h, 0.25 * r);
+  }
+  return finish();
+}
+
+// The larger crusher and the narrower cutting claw pivot independently.
+// A dark biting edge follows the animated dactyl on each side.
+export function chela(s: number, finger: boolean) {
+  const { add, lobe, finish } = cuticle();
+  const umber = 0x48241d,
+    black = 0x171c1d,
+    ochre = 0xb47045;
+  if (finger) {
+    add(
+      horn(
+        [
+          [s * 10, 6.8, 12, 1.95],
+          [s * 8.5, 7, 14, 1.93],
+          [s * 6.9, 7.2, 16.8, 1.52],
+          [s * 6.6, 7.3, 18.3, 1.12],
+          [s * 7.25, 7.35, 20, 0.66],
+          [s * 8, 7.32, 20.65, 0],
+        ],
+        10,
+      ),
+      umber,
+      black,
+    );
     for (let i = 0; i < 4; i++)
-      bulb(0, 13, 6 - i * 3.5, 3.1, 1.4, 1.5, hot, 1.45);
+      lobe(
+        s * (10.1 - i * 0.65),
+        7.1,
+        14.4 + i * 1.3,
+        0.59,
+        0.58,
+        0.56,
+        0xd2ae78,
+        7,
+      );
+  } else {
+    const mass = s === 1 ? 1 : 0.88;
+    lobe(s * 12.25, 6.52, 12.42, 5.1 * mass, 4.32 * mass, 5.25, 0x8d4229, 18);
+    add(
+      horn(
+        [
+          [s * 13, 6.4, 12, 3.7 * mass],
+          [s * 13.2, 6.45, 15.4, 3.28 * mass],
+          [s * 12.2, 6.6, 18.2, 1.95],
+          [s * 10.55, 7, 20.28, 1.1],
+          [s * 8.2, 7.35, 20.9, 0],
+        ],
+        12,
+      ),
+      0x90432a,
+      black,
+    );
+    for (let i = 0; i < 5; i++) {
+      const x = s * (12 + i * 0.93),
+        z = 9.3 + i * 1.54;
+      add(
+        horn([
+          [x, 8, z, 0.97],
+          [x + s * 0.58, 9.56 - i * 0.28, z, 0.73],
+          [x + s * 1.3, 10.54 - i * 0.36, z - 0.52, 0],
+        ]),
+        umber,
+        ochre,
+      );
+    }
+    for (let i = 0; i < 8; i++)
+      lobe(
+        s * (10.7 + 1.3 * Math.sin(i * 1.9)),
+        6.52 + 4.05 * mass,
+        10 + i * 0.61,
+        0.4,
+        0.47,
+        0.48,
+        ochre,
+        6,
+      );
   }
-  return mergeGeometries(plates);
+  return finish();
 }
 
 // Sample in bind space so the mineral flecks and growth lines stay fixed
@@ -159,8 +350,8 @@ export function shellMaterial() {
   const material = new T.MeshPhongMaterial({
     vertexColors: true,
     side: T.DoubleSide,
-    shininess: 32,
-    specular: 0x736271,
+    shininess: 44,
+    specular: 0x42413b,
   });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
@@ -195,13 +386,12 @@ export function shellMaterial() {
       float detail=1.-smoothstep(.3,1.2,length(fwidth(shellPoint)));
       float rough=fleck(shellPoint*2.3);
       float mineral=fleck(shellPoint*.52);
-      float rings=sin(7.*length(shellPoint-vec3(0.,7.,0.))+3.*mineral);
-      float eye=step(1.1,diffuseColor.r);
-      float bone=step(.46,diffuseColor.g)*(1.-eye);
-      float striation=.84+.25*rough+.23*(mineral-.5)+.055*rings;
-      diffuseColor.rgb*=mix(1.,striation,detail*(1.-eye));
-      diffuseColor.rgb+=detail*vec3(.22,.135,.065)*smoothstep(.72,.87,rough)*(1.-eye);
-      diffuseColor.rgb*=mix(vec3(1.),vec3(1.,.82,.61),bone*(1.-smoothstep(8.,18.,shellPoint.y)));
+      float grainMask=smoothstep(.58,.87,fleck(shellPoint*1.06));
+      float crust=smoothstep(.55,.79,mineral+.24*(rough-.5));
+      float wear=smoothstep(8.,15.,shellPoint.y);
+      diffuseColor.rgb*=.73+.42*mineral+detail*(.32*(rough-.5)-.22*grainMask);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.41,.32,.2),crust*wear*.43);
+      diffuseColor.rgb+=detail*vec3(.094,.07,.038)*smoothstep(.72,.86,rough);
     `,
         )
         .replace(
@@ -209,7 +399,7 @@ export function shellMaterial() {
           `
       #include <normal_fragment_maps>
       vec3 grainNormal=cross(dFdx(vViewPosition),dFdy(vViewPosition));
-      float slope=detail*(1.-eye)*.018;
+      float slope=detail*.00055;
       vec3 perturbation=dFdx(rough)*cross(dFdy(vViewPosition),normal)
                        +dFdy(rough)*cross(normal,dFdx(vViewPosition));
       normal=normalize(normal+perturbation*slope/max(length(grainNormal),.00001));

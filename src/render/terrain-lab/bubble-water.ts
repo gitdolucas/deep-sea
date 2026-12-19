@@ -297,7 +297,7 @@ export function bubbles(
       walker.speed;
     const x = walker.x + walker.guide.dx * travel;
     const z = walker.z + walker.guide.dz * travel;
-    goal.set(x, height(x, z) + walker.radius * 0.62, z);
+    goal.set(x, height(x, z) + walker.elevation + walker.radius * 0.62, z);
     fire(time, flight);
   }
   function fire(time: number, flight: number) {
@@ -407,7 +407,11 @@ export function bubbles(
             victim?.grounded &&
             (victim.x - p.x) ** 2 +
               (victim.z - p.z) ** 2 +
-              (height(victim.x, victim.z) + victim.radius * 0.62 - p.y) ** 2 <=
+              (height(victim.x, victim.z) +
+                victim.elevation +
+                victim.radius * 0.62 -
+                p.y) **
+                2 <=
               (victim.radius + bubbleRadius) ** 2
           ) {
             // Just over two body widths also covers a row of three
@@ -415,7 +419,9 @@ export function bubbles(
             b.splash = victim.radius * 4.6;
             p.set(
               victim.x,
-              height(victim.x, victim.z) + victim.radius * 0.62,
+              height(victim.x, victim.z) +
+                victim.elevation +
+                victim.radius * 0.62,
               victim.z,
             );
             const { damage, kills } = crowd.bubbleHit(victim, b.splash);

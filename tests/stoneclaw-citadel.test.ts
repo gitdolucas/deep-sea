@@ -20,6 +20,10 @@ import {
 import {
   channels,
   distribute,
+  gait,
+  channel,
+  footholds,
+  type Shift,
   point,
 } from "../src/render/terrain-lab/shoal-paths.js";
 import { simulate } from "../src/render/terrain-lab/shoal-simulation.js";
@@ -68,6 +72,78 @@ describe("Drowned Terrace industrial citadel", () => {
       expect(hull.boundingBox!.min[axis]).toBeGreaterThanOrEqual(-1.5);
       expect(hull.boundingBox!.max[axis]).toBeLessThanOrEqual(1.5);
     }
+  });
+
+  it("joins both sides of the eel behind the jaw at both detail levels", () => {
+    for (const detailed of [false, true]) {
+      let girth = 0;
+      for (const level of [1, 2, 3] as const) {
+        const g = eelSkin(detailed, level);
+        const { position, pigment } = g.attributes;
+        const edges = new Map<number, number[]>();
+        let widest = 0;
+        for (let i = 0; i < position.count; i++) {
+          const tag = pigment.getW(i),
+            z = position.getZ(i);
+          if (tag >= 0 || z < 0.19) continue;
+          const x = position.getX(i),
+            y = position.getY(i);
+          widest = Math.max(widest, Math.abs(x));
+          const edge = edges.get(z) ?? [Infinity, -Infinity];
+          if (tag === -1) edge[0] = Math.min(edge[0], y);
+          else edge[1] = Math.max(edge[1], y);
+          edges.set(z, edge);
+        }
+        expect(edges.size).toBeGreaterThan(10);
+        for (const [upper, lower] of edges.values())
+          expect(upper).toBeCloseTo(lower, 6);
+        expect(widest).toBeGreaterThan(girth);
+        girth = widest;
+        g.dispose();
+      }
+    }
+  });
+
+  it("keeps quick juvenile steps tied to travel across render rates, stun and reset", () => {
+    const flat = () => 0;
+    const a = distribute(channels(doc, flat), 50, 0.1).find(
+      (a) => a.route.mutation.level === 1,
+    )!;
+    const stride = 6.3926;
+    for (const fps of [30, 60, 120]) {
+      const sim = simulate(doc, [{ ...a, start: 1 }]);
+      const shift: Shift = { x: 0, z: 0 };
+      const motion = gait(a, stride, shift);
+      const phase = (time: number) => {
+        sim.advance(time);
+        return motion.cycle(sim.pose(0, shift));
+      };
+      const start = phase(0);
+      let previous = start;
+      for (let i = 1; i <= fps; i++) {
+        const next = phase(i / fps);
+        expect(next - previous).toBeGreaterThanOrEqual(0);
+        expect(next - previous).toBeLessThan(6.1 / fps);
+        previous = next;
+      }
+      expect(previous - start).toBeCloseTo((5.9 * 29) / 30, 1);
+      sim.targets[0].daze.until = 3;
+      const stopped = phase(1.1);
+      expect(phase(2)).toBe(stopped);
+      expect(phase(0)).toBe(start);
+    }
+    const shift: Shift = { x: 0, z: 0, routeDistance: 1 };
+    const place = footholds(a, stride, shift);
+    const toe = new Vector3(0, 0, 12),
+      foot = new Vector3();
+    place(0, 0.01, 0, toe, flat, foot);
+    const planted = foot.clone();
+    shift.x += 0.003;
+    shift.routeDistance = 1.02;
+    place(0, 0.59, 0, toe, flat, foot);
+    expect(foot).toEqual(planted);
+    place(0, 0.8, 0, toe, flat, foot);
+    expect(foot.y).toBeGreaterThan(0);
   });
 
   it("builds distinct silhouettes and keeps each active eel on its own spine after a kill", () => {
@@ -182,30 +258,82 @@ describe("Drowned Terrace industrial citadel", () => {
     expect(farthest).toBeLessThan(0.5);
   });
 
-  it("reserves room for giant claws when spawning, moving, and restarting", () => {
+  it("walks over a slower giant and returns to the floor without skipping a step", () => {
+    const agents = distribute(channels(doc, ground.height), 500, 0.1);
+    const pair = ([1, 3] as const).map((level) => {
+      const seed = agents.find((a) => a.route.mutation.level === level)!;
+      const route = channel(
+        doc.paths[0].waypoints,
+        scale,
+        0,
+        0,
+        () => 0,
+        seed.route.mutation,
+      );
+      return { ...seed, path: 0, route, start: level === 1 ? 0.55 : 1.05 };
+    });
+    const crowd = simulate(doc, pair);
+    const [small, large] = crowd.targets;
+    let peak = 0,
+      ascent = false,
+      descent = false;
+    expect(small.elevation).toBe(0);
+    for (let tick = 1; tick <= 330; tick++) {
+      crowd.step();
+      expect(small.distance - small.previousDistance).toBeCloseTo(
+        small.speed / 30,
+        8,
+      );
+      expect(large.elevation).toBe(0);
+      expect(Math.abs(small.elevation - small.prevElevation)).toBeLessThan(
+        0.02,
+      );
+      peak = Math.max(peak, small.elevation);
+      if (small.elevation > small.prevElevation) ascent = true;
+      if (small.elevation < small.prevElevation) descent = true;
+    }
+    expect(ascent && descent).toBe(true);
+    expect(peak).toBeGreaterThan(0.5 * large.radius);
+    expect(small.distance).toBeGreaterThan(large.distance);
+    expect(small.elevation).toBe(0);
+  });
+
+  it("keeps the siege moving within the path and separates overlapping cores vertically", () => {
     const agents = distribute(channels(doc, ground.height), 500, 0.11);
     const crowd = simulate(doc, agents, true);
     const snapshot = () =>
-      crowd.targets.map((t) => [t.x, t.z, t.hp, t.speed, t.radius]);
+      crowd.targets.map((t) => [
+        t.x,
+        t.z,
+        t.elevation,
+        t.slopeX,
+        t.slopeZ,
+        t.hp,
+        t.speed,
+        t.radius,
+      ]);
     const initial = snapshot();
     for (const time of [0, 2, 12]) {
       crowd.advance(time);
-      const active = crowd.targets.filter((t) => t.hp);
-      expect(active.length + crowd.waiting).toBe(500);
-      let gap = Infinity,
-        edge = 0;
-      for (const a of active) {
+      expect(crowd.waiting).toBe(0);
+      expect(crowd.climbing).toBeGreaterThan(0);
+      let edge = 0,
+        crossings = 0;
+      for (const a of crowd.targets) {
         edge = Math.max(edge, field.distance(a.x, a.z / scale) + a.radius);
-        for (const b of active) {
+        for (const b of crowd.targets) {
           if (a.slot <= b.slot) continue;
-          gap = Math.min(
-            gap,
-            Math.hypot(a.x - b.x, a.z - b.z) - a.radius - b.radius,
-          );
+          if (Math.hypot(a.x - b.x, a.z - b.z) < 0.21 * (a.radius + b.radius)) {
+            const base = a.elevation < b.elevation ? a : b;
+            expect(Math.abs(a.elevation - b.elevation)).toBeGreaterThan(
+              0.5 * base.radius,
+            );
+            crossings++;
+          }
         }
       }
       expect(edge).toBeLessThan(0.5);
-      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(crossings).toBeGreaterThan(0);
     }
     crowd.reset();
     expect(snapshot()).toEqual(initial);

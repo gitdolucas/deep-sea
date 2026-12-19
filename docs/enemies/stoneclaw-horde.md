@@ -16,9 +16,17 @@ Abra `/stoneclaw-horde.html?mutations` para comparar 500 vagas de Stoneclaw e 10
 
 A largura padrão do Stoneclaw passou de 10% para 13% de uma célula. Cada nível recebeu mais 30% de tamanho e 50% de velocidade sobre a primeira regulagem das mutações. A velocidade livre do nível I passou de 0,14 para 0,21 célula por segundo. A Razor Eel I nada a 2,2 células por segundo. Os pequenos mudam de direção mais vezes dentro do canal. As enguias de cada nível nadam em alturas distintas para poderem se ultrapassar.
 
-No nível II, placas com espinhos curvos e olhos âmbar cobrem o Stoneclaw. O III ganha uma boca dorsal com dentes radiais. A Razor Eel II tem barbatanas em leque e uma crista serrilhada. A III ganha mandíbulas externas, mais olhos, isca luminosa e cauda bifurcada.
+O [caranguejo-real](https://www.newscientist.nl/nieuws/waarom-zijn-in-alaska-miljarden-krabben-verdwenen/) inspirou a carapaça larga dos níveis II e III, com sulcos, espinhos irregulares e olhos pequenos. O III tem cracas e pinças assimétricas articuladas. A Razor Eel segue a silhueta da [moreia-gigante](https://reefguide.org/hawaii/pixhtml/giantmoray2.html), com cabeça espessa, pele manchada, mandíbula móvel e nadadeira contínua. As malhas e a pigmentação são procedurais.
 
-A população inclui os indivíduos que aguardam espaço para entrar. O nível III ocupa 16 vezes a área do I. Na vista geral com 2.000 vagas, combate, efeitos e IK, a coleta de 10 s no painel Codex em desktop registrou 118,1 FPS, P50 de 8,3 ms e P95 de 9,2 ms. Ao fim da coleta, o painel mostrava 1.144 Stoneclaws ativos e 856 aguardando. A auditoria separada de 360 passos com Arc Spine registrou zero colisões, zero saídas de rota e nenhuma falha nos 95.330 apoios amostrados. Falta medir em celular físico.
+No cerco, os Stoneclaws podem subir uns nos outros. Os gigantes formam a base inicial. Quem chega depois pisa sobre quem já está no caminho. Indivíduos de mesmo porte se espalham sem interromper a marcha. A posição e a inclinação do corpo e o apoio das patas acompanham uma aproximação da superfície da carapaça. Pinças e espinhos ainda podem se cruzar. O contador **sobre carapaças** mostra quantos estão elevados. O teste de desvio do mapa original continua com separação lateral.
+
+Nos pequenos, a passada acompanha a distância percorrida após as correções de trajetória. Em velocidade livre, são cerca de 5,9 ciclos por segundo. O modo **Ciclo gravado** tem outras 48 poses para essa passada e continua aproximando o apoio em terreno plano.
+
+Com 2.000 Stoneclaws ativos, combate, efeitos e IK, a medição de 10 s no painel Codex em desktop registrou 92,8 FPS, P50 de 8,4 ms e P95 de 16,8 ms. Na auditoria de 85 s com Arc Spine, a fila permaneceu vazia e nenhum indivíduo saiu da rota. Os 1.444.772 apoios amostrados ficaram dentro da tolerância de 1 mm no plano de apoio. Falta medir em celular físico.
+
+```sh
+SIEGE=1 SECONDS_TO_TEST=85 COUNT=2000 ARC=1 node --import tsx scripts/verify-traffic.mjs
+```
 
 ## Cidadela industrial 3×3
 

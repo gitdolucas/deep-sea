@@ -30,6 +30,7 @@ type Target = {
   z: number;
   hp: number;
   radius: number;
+  elevation?: number;
 };
 export type Impact = Omit<Target, "grounded"> & {
   damage: number;
@@ -184,7 +185,16 @@ export function arcCombat(
       );
       const damage = hurt(slot, Math.max(1, raw - ENEMY_ARMOR.stoneclaw));
       const { x, z, id: enemy, hp, radius } = t;
-      hits.push({ x, z, id: enemy, hp, radius, slot, damage });
+      hits.push({
+        x,
+        z,
+        elevation: t.elevation,
+        id: enemy,
+        hp,
+        radius,
+        slot,
+        damage,
+      });
       stats.hits++;
       // The first two arcs are lethal against standard Stoneclaws.
       if (stage.active === 3 && !ignited && t.hp > 0) {

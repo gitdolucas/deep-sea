@@ -1,7 +1,7 @@
 import { CRAB_SPEED } from "./mob-mutations.js";
 import { siege } from "./citadel-siege.js";
 import type { MapDocument } from "../../game/map-types.js";
-import { point, type Agent } from "./shoal-paths.js";
+import { point, type Agent, type Shift } from "./shoal-paths.js";
 
 import { seismicCombat, dazeState } from "./seismic-combat.js";
 import { arcCombat } from "./shoal-combat.js";
@@ -60,6 +60,16 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       grounded: true,
       daze: dazeState(),
       previousDistance: start,
+      previousTravel: 0,
+      driftX: 0,
+      driftZ: 0,
+      elevation: 0,
+      prevElevation: 0,
+      slopeX: 0,
+      slopeZ: 0,
+      prevSlopeX: 0,
+      prevSlopeZ: 0,
+      travel: 0,
       slot: i,
       speed: a.speed,
       path: a.path,
@@ -130,8 +140,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       }
     }
     if (citadel && tick > 0) {
-      // A neighbour can deflect a shell, but cannot catapult it faster
-      // than a full-speed lateral step. Keep the planted feet in reach.
+      // Ease back onto the guide from a lateral spawn within toe reach.
       const dx = t.x - t.prevX,
         dz = t.z - t.prevZ;
       const limit = (1.25 * CRAB_SPEED) / HZ;
@@ -142,25 +151,92 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       }
     }
     if (citadel && t.distance > t.length - 4) {
-      // The rest of the horde can push the leader sideways into a different
-      // sector. Keep the entire 3x3 hull solid, including the corners.
+      // Keep the entire 3x3 hull solid, including the corners.
       citadel.constrain(t);
     }
   }
 
-  // Insert in stable slot order. Only earlier neighbours can appear in
-  // the nine buckets. A pair is therefore considered once per pass.
-  function separate(mode: "steer" | "settle" | "thin" | "queue" | "hold") {
-    const steer = mode === "steer";
-    const queueEvery = mode === "thin" ? 16 : mode === "queue" ? 1 : 0;
+  // Build a one-way support graph. Start with giants, use slot as a
+  // tie-breaker, and let replacements join on top. No cyclic lifts.
+  const bottomFirst = citadel ? targets.slice() : [];
+  let climbing = 0;
+  function climb(initial: boolean) {
     heads.fill(-1);
-    let unresolved = 0,
-      overlaps = 0;
+    climbing = 0;
+    for (const a of bottomFirst) a.driftX = a.driftZ = 0;
+    for (const a of bottomFirst) {
+      if (!a.hp) continue;
+      const cell = key(a.x, a.z);
+      let top = 0,
+        slopeX = 0,
+        slopeZ = 0;
+      for (let k = cell - stride; k <= cell + stride; k += stride)
+        for (let h = k - 1; h <= k + 1; h++)
+          for (let j = heads[h]; j !== -1; j = links[j]) {
+            const b = targets[j];
+            checks++;
+            // Keep the landing plane through a pulse. Airborne motion
+            // is applied on top of this plane by the renderer.
+            const x = a.x - b.x,
+              z = a.z - b.z,
+              d2 = x * x + z * z;
+            // The reach envelope includes outstretched legs. Start the
+            // ramp at the legs and level off over the crown of the shell.
+            const reach = 0.44 * a.radius + 0.82 * b.radius;
+            if (d2 >= reach * reach) continue;
+            const d = Math.sqrt(d2);
+            // Peers travelling together fan out into empty water. Apply
+            // a small, bounded steering bias on the next tick only. It
+            // cannot cancel a forward step or roll back a neighbour.
+            if (a.radius === b.radius) {
+              const f = (1 - d / reach) / Math.max(0.001, d);
+              const dx = x * f,
+                dz = z * f;
+              a.driftX += dx;
+              a.driftZ += dz;
+              b.driftX -= dx;
+              b.driftZ -= dz;
+            }
+            const u = Math.min(
+              1,
+              (reach - d) / (reach - 0.22 * (a.radius + b.radius)),
+            );
+            const crest =
+              b.elevation + b.radius * (b.mutation.level === 3 ? 0.62 : 0.54);
+            const y = crest * u * u * (3 - 2 * u);
+            if (y <= top) continue;
+            top = y;
+            // Tilt into the climb. Keep a shallow local support plane
+            // across the eight toes even on the side of a tall shell.
+            const slope = (-0.26 * 4 * u * (1 - u)) / Math.max(d, 0.00001);
+            slopeX = x * slope;
+            slopeZ = z * slope;
+          }
+      const snap = initial || a.distance === 0;
+      // Ease down if the supporting crab dies.
+      a.elevation = snap ? top : Math.max(top, a.prevElevation - 0.52 / HZ);
+      a.slopeX = snap ? slopeX : a.prevSlopeX + 0.36 * (slopeX - a.prevSlopeX);
+      a.slopeZ = snap ? slopeZ : a.prevSlopeZ + 0.36 * (slopeZ - a.prevSlopeZ);
+      if (snap) {
+        a.prevElevation = a.elevation;
+        a.prevSlopeX = a.slopeX;
+        a.prevSlopeZ = a.slopeZ;
+      }
+      if (a.elevation > 0.002) climbing++;
+      links[a.slot] = heads[cell];
+      heads[cell] = a.slot;
+    }
+  }
+
+  // The legacy single-cell traffic demo still benchmarks lateral avoidance.
+  function separate(steer: boolean) {
+    heads.fill(-1);
+    let unresolved = 0;
     for (let i = 0; i < count; i++) {
       const a = targets[i];
       if (!a.hp) continue;
       const cell = key(a.x, a.z);
-      neighbours: for (let k = cell - stride; k <= cell + stride; k += stride) {
+      for (let k = cell - stride; k <= cell + stride; k += stride) {
         for (let h = k - 1; h <= k + 1; h++) {
           for (let j = heads[h]; j !== -1; j = links[j]) {
             const b = targets[j];
@@ -170,34 +246,6 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
             const d2 = x * x + z * z;
             const min = a.radius + b.radius;
             if (d2 >= min * min * (steer ? 1.21 ** 2 : 1.035 ** 2)) continue;
-            if (mode === "hold") {
-              // A packed turn may have no legal sidestep. Yield this tick
-              // and propagate the stop to the next follower, if necessary.
-              if (
-                d2 < min * min &&
-                (a.x !== a.prevX ||
-                  a.z !== a.prevZ ||
-                  b.x !== b.prevX ||
-                  b.z !== b.prevZ)
-              ) {
-                a.x = a.prevX;
-                a.z = a.prevZ;
-                b.x = b.prevX;
-                b.z = b.prevZ;
-                unresolved++;
-              }
-              continue;
-            }
-            // At the densest presets a bend may be full even after
-            // settling. Queue the excess shell instead of stacking it.
-            if (queueEvery && d2 < min * min && ++overlaps % queueEvery === 0) {
-              a.hp = a.distance = a.previousDistance = 0;
-              alive[a.path]--;
-              agents[i].route.at(0, a.guide);
-              queues[a.path].push(i);
-              break neighbours;
-            }
-            if (queueEvery === 1) continue;
             const fixedA = a.daze.until > tick / HZ,
               fixedB = b.daze.until > tick / HZ;
             if (fixedA && fixedB) continue;
@@ -235,28 +283,16 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   }
   function settle(initial: boolean) {
     checks = 0;
+    if (citadel) return climb(initial);
     moved.fill(0);
-    separate("steer");
-    for (let pass = 0; pass < (initial ? 50 : citadel ? 10 : 6); pass++) {
-      // Gradually release the crowded bends at startup. Let neighbours
-      // fill each freed space before deciding which slots still need to wait.
-      const thin = initial && citadel && pass >= 10 && pass % 6 === 0;
-      if (separate(thin ? "thin" : "settle") === 0) break;
-    }
-    if (initial && citadel) {
-      separate("queue");
-      for (let pass = 0; pass < 30; pass++) if (!separate("settle")) break;
-      separate("queue");
-    }
-    if (citadel && !initial) {
-      // Each additional pass stops at least one moving agent.
-      while (separate("hold")) {}
-    }
+    separate(true);
+    for (let pass = 0; pass < (initial ? 50 : 6); pass++)
+      if (!separate(false)) break;
     avoiding = 0;
     for (let i = 0; i < count; i++) avoiding += moved[i];
   }
-  // Search backwards into the entrance cell. Never insert a replacement
-  // through its neighbour and let the solver kick the neighbour away.
+  // Prefer open ground. In the siege, a full entrance still offers
+  // footholds on other shells, so take the best in-bounds point.
   const arrivals: number[] = [];
   const queues = boxes.map(() => [] as number[]);
   function enterAt(i: number) {
@@ -271,9 +307,19 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
           : Math.ceil(Math.floor(n / 11) / 2) *
             (Math.floor(n / 11) % 2 ? 1 : -1) *
             0.12;
-      const back = checkEntry ? n % 11 : n;
+      const sample = n % 11;
+      const back = citadel
+        ? Math.ceil(sample / 2) * (sample % 2 ? 2 : -2)
+        : checkEntry
+          ? sample
+          : n;
       const u = x - 0.028 * back * dx + lateral * dz,
         v = z - 0.028 * back * dz - lateral * dx;
+      if (
+        citadel &&
+        (Math.abs(u - x) > 0.46 || Math.abs(v - z) > 0.46 * scaleZ)
+      )
+        continue;
       if (checkEntry && !fits(t, u, v)) continue;
       let gap = Infinity;
       const cell = key(u, v);
@@ -299,9 +345,16 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
         t.z = v;
         best = gap;
       }
-      if (best >= 1.09 ** 2) break;
+      if (best >= (citadel ? 0.67 : 1.09) ** 2) break;
     }
-    if (checkEntry && best < 1.06 ** 2) return false;
+    if (best === -Infinity || (checkEntry && !citadel && best < 1.06 ** 2))
+      return false;
+    // A newcomer steps onto the current group. Inserting a new base
+    // under them would teleport the whole group up in one tick.
+    if (citadel) {
+      bottomFirst.splice(bottomFirst.indexOf(t), 1);
+      bottomFirst.push(t);
+    }
     if (checkEntry) arrivals.push(i);
     t.hp = t.mutation.hp.stoneclaw;
     alive[t.path]++;
@@ -314,11 +367,18 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     t.daze = dazeState();
     t.grounded = true;
     t.previousDistance = t.distance;
+    t.elevation =
+      t.prevElevation =
+      t.slopeX =
+      t.slopeZ =
+      t.prevSlopeX =
+      t.prevSlopeZ =
+        0;
+    t.previousTravel = t.travel = 0;
     const queue = queues[targets[i].path];
     if (queue.length || !enterAt(i)) queue.push(i);
   }
-  // Both combat and the end of a lap retire the old lifetime. A blocked
-  // slot remains inactive until the entrance has room for its full radius.
+  // Both combat and the end of a lap retire the old lifetime.
   function replace(i: number) {
     const t = targets[i];
     t.hp = 0;
@@ -338,6 +398,9 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       const a = agents[i],
         t = targets[i];
       if (!t.hp) continue;
+      t.prevElevation = t.elevation;
+      t.prevSlopeX = t.slopeX;
+      t.prevSlopeZ = t.slopeZ;
       t.prevX = t.x;
       t.prevZ = t.z;
       t.previousDistance = t.distance;
@@ -375,6 +438,16 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
           );
         t.x = t.guide.x + dx * relax;
         t.z = t.guide.z + dz * relax;
+        if (citadel && t.distance < t.length - 1) {
+          const gain = Math.min(
+            0.003,
+            (0.26 * a.speed) /
+              HZ /
+              Math.max(0.01, Math.hypot(t.driftX, t.driftZ)),
+          );
+          t.x += gain * t.driftX;
+          t.z += gain * t.driftZ;
+        }
       }
       constrain(i);
     }
@@ -413,6 +486,10 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
         t.prevX = t.x;
         t.prevZ = t.z;
       }
+      // Track the actual stride after the sidestep and path constraints.
+      t.previousTravel = t.travel;
+      if (t.hp && t.daze.until <= time)
+        t.travel += Math.hypot(t.x - t.prevX, t.z - t.prevZ);
     }
   }
   function reset() {
@@ -430,6 +507,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
         t = targets[i];
       alive[t.path]++;
       t.previousDistance = t.distance = t.start;
+      t.previousTravel = t.travel = 0;
       t.daze = dazeState();
       t.grounded = true;
       t.id = i + 1;
@@ -439,6 +517,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       t.z = t.guide.z;
       if (citadel) constrain(i);
     }
+    bottomFirst.sort((a, b) => b.radius - a.radius || a.slot - b.slot);
     settle(true);
     for (const t of targets) {
       t.prevX = t.x;
@@ -454,15 +533,22 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     alpha = Math.max(0, seconds * HZ - tick);
   }
   const sample = point();
-  function pose(i: number, shift: { x: number; z: number; id?: number }) {
+  function pose(i: number, shift: Shift) {
     const t = targets[i],
       a = agents[i];
     const distance =
       t.previousDistance + (t.distance - t.previousDistance) * alpha;
     a.route.at(distance, sample);
     shift.id = t.id;
+    shift.travel = t.previousTravel + (t.travel - t.previousTravel) * alpha;
+    shift.routeDistance = distance;
+    shift.elevation = t.prevElevation + (t.elevation - t.prevElevation) * alpha;
+    shift.slopeX = t.prevSlopeX + (t.slopeX - t.prevSlopeX) * alpha;
+    shift.slopeZ = t.prevSlopeZ + (t.slopeZ - t.prevSlopeZ) * alpha;
     shift.x = t.prevX + (t.x - t.prevX) * alpha - sample.x;
     shift.z = t.prevZ + (t.z - t.prevZ) * alpha - sample.z;
+    shift.centerX = sample.x + shift.x;
+    shift.centerZ = sample.z + shift.z;
     return distance;
   }
   // The same spatial index serves selection, with grid Z converted to
@@ -557,6 +643,9 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     },
     get checks() {
       return checks;
+    },
+    get climbing() {
+      return climbing;
     },
     get avoiding() {
       return avoiding;

@@ -1,4 +1,4 @@
-import { carapace, shellMaterial } from "./mutation-shell.js";
+import { carapace, chela, shellMaterial } from "./mutation-shell.js";
 import { mutations } from "./mob-mutations.js";
 import * as T from "three";
 import type { MapDocument } from "../../game/map-types.js";
@@ -13,6 +13,8 @@ import {
   frame,
   point,
   footholds,
+  gait,
+  type Shift,
   type channels,
   type Height,
 } from "./shoal-paths.js";
@@ -56,7 +58,19 @@ export function shoalSource(gltf: GLTF) {
   const low = distantMesh(rig);
   const thorax = rig.index("Thorax");
   const chitin = shellMaterial();
-  const shells = [carapace(2), carapace(3)];
+  const plates = [
+    { geo: carapace(2), bone: thorax, level: 2 },
+    { geo: carapace(3), bone: thorax, level: 3 },
+    ...[-1, 1].flatMap((s) =>
+      [false, true].map((finger) => ({
+        geo: chela(s, finger),
+        bone: rig.index(
+          (finger ? "Dactyl_" : "Propodus_") + (s === 1 ? "R" : "L"),
+        ),
+        level: 3,
+      })),
+    ),
+  ];
   const far = new T.MeshLambertMaterial({
     vertexColors: true,
     side: T.DoubleSide,
@@ -64,9 +78,9 @@ export function shoalSource(gltf: GLTF) {
   const high = skin.geometry;
   const near = skin.material as T.MeshStandardMaterial;
   const shellTint = [
-    new T.Color(1, 1, 1),
-    new T.Color(2.25, 1.55, 0.65),
-    new T.Color(2.35, 0.72, 1.63),
+    new T.Color(0.69, 0.68, 0.6),
+    new T.Color(0.61, 0.57, 0.39),
+    new T.Color(0.34, 0.38, 0.31),
   ];
   const skeletonMaterials = mutations.map(({ level }) => {
     const close = near.clone(),
@@ -87,21 +101,29 @@ export function shoalSource(gltf: GLTF) {
     const group = new T.Group();
     const seeds = distribute(paths, count, span);
     const simulation = doc ? simulate(doc, seeds, combat) : undefined;
-    const armor = shells.map((geo, i) => {
+    const armor = plates.map(({ geo, level, bone }) => {
       const mesh = new T.InstancedMesh(
         geo,
         chitin,
-        seeds.filter((a) => a.route.mutation.level === i + 2).length,
+        seeds.filter((a) => a.route.mutation.level === level).length,
       );
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       group.add(mesh);
-      return mesh;
+      return { mesh, level, bone };
     });
+    const attachments = mutations.map((m) =>
+      armor.filter((p) => p.level === m.level),
+    );
     const joint = new T.Matrix4();
     const agents = seeds.map((a) => {
-      const shift = simulation ? { x: 0, z: 0 } : undefined;
-      return { ...a, shift, place: footholds(a, rig.stride, shift) };
+      const shift: Shift | undefined = simulation ? { x: 0, z: 0 } : undefined;
+      return {
+        ...a,
+        shift,
+        motion: gait(a, rig.stride, shift),
+        place: footholds(a, rig.stride, shift),
+      };
     });
     function distanceAt(i: number, time: number) {
       const a = agents[i];
@@ -111,8 +133,11 @@ export function shoalSource(gltf: GLTF) {
     }
     const skeleton = mode === "skeleton",
       baked = mode === "baked";
+    const fast = baked && agents.find((a) => a.motion.fast);
     const data = baked
-      ? rig.cache
+      ? fast
+        ? rig.bakeFast(fast.motion.step / fast.scale, fast.motion.spread)
+        : rig.cache
       : new Float32Array(skeleton ? 0 : count * rig.width);
     // Three.js pads a skeleton to a square RGBA32F texture in multiples
     // of four pixels. Count only pose storage, separately from the JS heap.
@@ -120,7 +145,7 @@ export function shoalSource(gltf: GLTF) {
     const poses = new T.DataTexture(
       data,
       rig.width / 4,
-      baked ? POSES : count,
+      baked ? data.length / rig.width : count,
       T.RGBAFormat,
       T.FloatType,
     );
@@ -202,7 +227,7 @@ export function shoalSource(gltf: GLTF) {
           camera.matrixWorldInverse,
         ),
       );
-      for (const mesh of armor) mesh.count = 0;
+      for (const { mesh } of armor) mesh.count = 0;
       let visible = 0;
       for (let i = 0; i < count; i++) {
         const a = agents[i];
@@ -221,8 +246,12 @@ export function shoalSource(gltf: GLTF) {
         const show = frustum.intersectsSphere(bounds);
         if (skeleton) individuals[i].model.visible = show;
         if (!show) continue;
-        const cycle = distance / (rig.stride * a.scale) + a.phase;
-        shadow.setMatrixAt(visible, root);
+        const cycle = a.motion.cycle(distance);
+        if (a.shift?.elevation) {
+          joint.copy(root);
+          joint.elements[13] -= a.shift.elevation;
+          shadow.setMatrixAt(visible, joint);
+        } else shadow.setMatrixAt(visible, root);
         if (daze && t) {
           // The campaign stagger, remapped to this rig's local +X heading.
           // Rotate before solving planted feet, lift the entire rig afterwards.
@@ -252,30 +281,36 @@ export function shoalSource(gltf: GLTF) {
           model.position.y += lift;
         } else {
           if (!baked) rig.solve(data, visible, root, cycle, height, a.place);
-          rows.setX(visible, baked ? Math.floor((cycle % 1) * POSES) : visible);
+          rows.setX(
+            visible,
+            baked
+              ? (a.motion.fast ? POSES : 0) + Math.floor((cycle % 1) * POSES)
+              : visible,
+          );
           root.elements[13] += lift;
           batch.setMatrixAt(visible, root);
           batch.setColorAt(visible, shellTint[a.route.mutation.level - 1]);
         }
-        const shell = armor[a.route.mutation.level - 2];
-        if (shell) {
+        const parts = attachments[a.route.mutation.level - 1];
+        if (skeleton && parts.length)
+          individuals[i].model.updateMatrixWorld(true);
+        for (const { mesh: shell, bone } of parts) {
           if (skeleton) {
-            const { model, mesh } = individuals[i];
-            model.updateMatrixWorld(true);
+            const { mesh } = individuals[i];
             joint.multiplyMatrices(
-              mesh.skeleton.bones[thorax].matrixWorld,
-              mesh.skeleton.boneInverses[thorax],
+              mesh.skeleton.bones[bone].matrixWorld,
+              mesh.skeleton.boneInverses[bone],
             );
           } else {
             joint
-              .fromArray(data, rig.width * rows.getX(visible) + 16 * thorax)
+              .fromArray(data, rig.width * rows.getX(visible) + 16 * bone)
               .premultiply(root);
           }
           shell.setMatrixAt(shell.count++, joint);
         }
         visible++;
       }
-      for (const mesh of armor) mesh.instanceMatrix.needsUpdate = true;
+      for (const { mesh } of armor) mesh.instanceMatrix.needsUpdate = true;
       shadow.count = visible;
       shadow.instanceMatrix.needsUpdate = true;
       if (!skeleton) {
@@ -294,7 +329,7 @@ export function shoalSource(gltf: GLTF) {
       poses.dispose();
       for (const mat of mats) mat.dispose();
       for (const geo of geom) geo.dispose();
-      for (const mesh of armor) mesh.dispose();
+      for (const { mesh } of armor) mesh.dispose();
       shadow.dispose();
       shadow.geometry.dispose();
       shadow.material.dispose();
@@ -331,7 +366,7 @@ export function shoalSource(gltf: GLTF) {
         }
       }
       location(tracked, time);
-      out.set(center.x, 0, center.z);
+      out.set(center.x, agents[tracked].shift?.elevation ?? 0, center.z);
     }
     return {
       group,

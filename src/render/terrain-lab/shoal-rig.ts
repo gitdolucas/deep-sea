@@ -112,7 +112,33 @@ export function rigData(
   const rigid = bones
     .map((_, i) => i)
     .filter((i) => !legs.some((leg) => leg.u === i || leg.l === i));
-  return { index, rest, width, cache, solve, stride: walker.stride, legs };
+  // Keep the original poses for adults. The fast cohort shares one
+  // longer stride, baked in local space on flat ground for profiling.
+  function bakeFast(step: number, spread: number) {
+    const result = new Float32Array(cache.length * 2);
+    result.set(cache);
+    const root = new T.Matrix4();
+    const place: FootTargets = (_, cycle, offset, toe, _height, target) => {
+      const phase = (cycle + offset) % 1;
+      const swing = Math.max(0, (phase - 0.6) / 0.4);
+      target.copy(toe).multiplyScalar(spread);
+      target.x += step * (0.3 - phase + swing * swing * (3 - 2 * swing));
+      target.y = 1.68 * Math.sin(swing * Math.PI) ** 2;
+    };
+    for (let i = 0; i < POSES; i++)
+      solve(result, POSES + i, root, i / POSES, flat, place);
+    return result;
+  }
+  return {
+    index,
+    rest,
+    width,
+    cache,
+    solve,
+    bakeFast,
+    stride: walker.stride,
+    legs,
+  };
 }
 export type Rig = ReturnType<typeof rigData>;
 

@@ -188,7 +188,11 @@ export function arcVisual(scaleZ: number, height: Height) {
         const t = age - i * 0.032;
         if (t < 0) break;
         const p = hit.id === live.id ? live : hit;
-        to.set(p.x, height(p.x, p.z) + p.radius * 0.55, p.z);
+        to.set(
+          p.x,
+          height(p.x, p.z) + (p.elevation ?? 0) + p.radius * 0.55,
+          p.z,
+        );
 
         const lifetime = i === 0 ? 0.3 + 0.19 * strength : 0.36;
         if (t < lifetime) {

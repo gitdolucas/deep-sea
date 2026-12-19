@@ -6,333 +6,210 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { bank, swim, EEL_SCALE, type Eel } from "./razor-school.js";
 
-// Model space Z is distance behind the snout, expressed as a fraction of length.
+// Z is the fraction along the spine, measured from the snout. Model the
+// two lips as separate sections of the same loft, welded behind the gape.
 export function eelSkin(detailed: boolean, level: 1 | 2 | 3) {
-  const abyss = level === 3;
-  const accent = [0x6afaff, 0xffbb32, 0xff2a66][level - 1];
-  const fin = [0x127799, 0x9e5118, 0x852052][level - 1];
+  const mass = [1, 1.18, 1.39][level - 1];
   const parts: T.BufferGeometry[] = [];
-  function add(g: T.BufferGeometry, tint: number, lit = 0) {
+  const smooth = (lo: number, hi: number, u: number) =>
+    T.MathUtils.smoothstep(u, lo, hi);
+  const n = (detailed ? 44 : 19) + level * (detailed ? 8 : 2);
+  const sides = (detailed ? 8 : 3) + level;
+  const jawEnd = 0.128 + 0.009 * level;
+  function add(g: T.BufferGeometry, color: number, kind = 0) {
+    const c = new T.Color(color);
     const pos = g.attributes.position;
-    const c = new T.Color(tint);
-    const attr = new T.BufferAttribute(new Float32Array(pos.count * 4), 4);
-    for (let i = 0; i < pos.count; i++) attr.setXYZW(i, c.r, c.g, c.b, lit);
-    g.setAttribute("pigment", attr);
+    const pigment = new T.BufferAttribute(new Float32Array(pos.count * 4), 4);
+    for (let i = 0; i < pos.count; i++) pigment.setXYZW(i, c.r, c.g, c.b, kind);
+    g.setAttribute("pigment", pigment);
     g.deleteAttribute("uv");
     parts.push(g);
   }
-  const n = detailed ? 40 : 16,
-    m = detailed ? 12 : 6,
-    xyz: number[] = [],
-    cells: number[] = [];
-  const radius = (u: number) =>
-    0.052 *
-    Math.pow(Math.max(0.001, 1 - u), 0.7) *
-    (0.18 + 0.82 * Math.min(1, Math.sqrt(u * 9))) *
-    (1 + 0.12 * Math.exp(-((u - 0.135) ** 2) / 0.003));
-  for (let i = 0; i <= n; i++) {
-    const u = i / n;
-    for (let j = 0; j < m; j++) {
-      const theta = (j / m) * Math.PI * 2,
-        r = radius(u);
-      xyz.push(r * 0.88 * Math.cos(theta), r * Math.sin(theta), u);
-      if (i === n) continue;
-      const a = i * m + j,
-        b = i * m + ((j + 1) % m);
-      cells.push(a, b, a + m, b, b + m, a + m);
-    }
+  function surface(
+    rows: number,
+    cols: number,
+    at: (i: number, j: number) => number[],
+    color: number,
+    kind: number,
+  ) {
+    const xyz: number[] = [],
+      indices: number[] = [];
+    for (let i = 0; i <= rows; i++)
+      for (let j = 0; j <= cols; j++) {
+        xyz.push(...at(i, j));
+        if (i && j) {
+          const b = i * (cols + 1) + j,
+            a = b - cols - 1;
+          indices.push(a - 1, a, b - 1, b - 1, a, b);
+        }
+      }
+    const geo = new T.BufferGeometry();
+    geo.setIndex(indices);
+    geo.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+    geo.computeVertexNormals();
+    add(geo, color, kind);
   }
-  const body = new T.BufferGeometry();
-  body.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
-  body.setIndex(cells);
-  body.computeVertexNormals();
-  add(body, 0x113e54, -1);
   function oval(
     x: number,
     y: number,
     z: number,
-    rx: number,
-    ry: number,
-    rz: number,
+    w: number,
+    h: number,
+    d: number,
     color: number,
-    glow = 0,
+    kind = 0,
   ) {
     add(
-      new T.SphereGeometry(1, detailed ? 10 : 5, detailed ? 7 : 3)
-        .scale(rx, ry, rz)
+      new T.SphereGeometry(1, detailed ? 12 : 7, detailed ? 8 : 4)
+        .scale(w, h, d)
         .translate(x, y, z),
       color,
-      glow,
+      kind,
     );
   }
-  oval(0, 0.008, 0.05, 0.033, 0.022, 0.05, 0x165268);
-  oval(0, -0.009, 0.049, 0.035, 0.006, 0.055, 0x041322);
-  oval(0, -0.017, 0.049, 0.033, 0.012, 0.054, 0x7eaca8);
-  function blade(vertices: number[], color: number, glow = 0) {
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.computeVertexNormals();
-    add(g, color, glow);
+  const swell = (v: number) => Math.exp(-v * v);
+  const profile = (u: number) =>
+    0.053 *
+    mass *
+    Math.pow(Math.max(0.0001, 1 - u), 0.63) *
+    (0.8 + 0.32 * smooth(0, 0.163, u) + 0.15 * swell((u - 0.185) / 0.083)) *
+    Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, u / 0.05)) ** 2));
+  const width = (u: number) => profile(u) * (0.85 - 0.47 * smooth(0.34, 1, u));
+  const gape = (u: number) => 1 - smooth(0.012, jawEnd, u);
+  const lip = (u: number, top: boolean) =>
+    mass *
+    (-0.009 * (1 - smooth(0.08, 0.23, u)) +
+      (top ? 0.011 : -0.011 - 0.004 * level) * gape(u));
+  // More samples around the muzzle, where the cross section changes rapidly.
+  const along = (i: number) => 0.42 * (i / n) + 0.58 * (i / n) ** 2;
+  for (const top of [true, false]) {
+    surface(
+      n,
+      sides,
+      (i, j) => {
+        const u = along(i),
+          a = Math.PI * (j / sides + (top ? 0 : 1));
+        const rise = top
+          ? 1 + 0.16 * swell((u - 0.108) / 0.05)
+          : 0.89 - 0.47 * gape(u);
+        return [
+          width(u) * Math.cos(a),
+          lip(u, top) + rise * profile(u) * Math.sin(a),
+          u,
+        ];
+      },
+      0x665744,
+      top ? -1 : -2,
+    );
+    surface(
+      16,
+      3,
+      (i, j) => {
+        const u = (i * jawEnd) / 16;
+        return [width(u) * ((2 * j) / 3 - 1), lip(u, top), u];
+      },
+      0x431d17,
+      top ? 0 : 2,
+    );
   }
+  // The dark inner tissue recedes between the teeth towards the hinge.
+  surface(
+    12,
+    6,
+    (i, j) => {
+      const a = (i / 12 - 0.5) * Math.PI,
+        v = j / 6;
+      const u = 0.078 + 0.056 * Math.cos(a);
+      return [
+        width(u) * Math.sin(a),
+        T.MathUtils.lerp(lip(u, false), lip(u, true), v),
+        u,
+      ];
+    },
+    0x210f0f,
+    1,
+  );
+  // Interpolate the lower jaw weight across the back of the mouth.
+  const lining = parts.at(-1)!.getAttribute("pigment");
+  for (let i = 0; i < lining.count; i++) lining.setW(i, 2 - (i % 7) / 6);
   for (const s of [-1, 1]) {
-    oval(0.039 * s, 0.014, 0.096, 0.01, 0.013, 0.032, 0x06132a);
-    oval(0.045 * s, 0.016, 0.095, 0.006, 0.008, 0.015, 0xffb427, 1.5);
-    oval(0.05 * s, 0.016, 0.095, 0.002, 0.006, 0.004, 0x100822);
-    if (detailed)
-      for (let i = 0; i < 4; i++) {
-        const z = 0.014 + 0.016 * i;
-        add(
-          new T.ConeGeometry(0.0028, 0.011, 5)
-            .rotateX(Math.PI)
-            .translate(s * (0.026 + i * 0.0037), -0.009, z),
-          0xe7ffef,
-        );
-      }
-    blade(
-      [
-        s * 0.038,
-        0,
-        0.18,
-        s * 0.089,
-        -0.013,
-        0.283,
-        s * 0.051,
-        -0.009,
-        0.272,
-        s * 0.032,
-        0,
-        0.25,
-      ],
-      0x0f7693,
-    );
-    blade(
-      [
-        s * 0.038,
-        0,
-        0.18,
-        s * 0.089,
-        -0.013,
-        0.283,
-        s * 0.079,
-        -0.011,
-        0.277,
-        s * 0.034,
-        0.002,
-        0.19,
-      ],
-      accent,
-      0.9,
-    );
-    for (let j = 0; j < 3; j++) {
-      const z = 0.148 + 0.022 * j;
-      blade(
-        [
-          s * 0.039,
-          0.024,
-          z,
-          s * 0.049,
-          0.006,
-          z + 0.008,
-          s * 0.045,
-          -0.023,
-          z + 0.02,
-          s * 0.043,
-          0.005,
-          z + 0.016,
-        ],
-        accent,
-        1,
-      );
-    }
-  }
-  // Lionfish rays and a serrated sail use the same longitudinal coordinate
-  // as the spine. The largest eel grows a lure and paired external jaws.
-  if (level > 1) {
-    const ivory = 0xffedba;
-    const count = abyss ? 12 : 7;
-    for (let i = 0; i < count; i++) {
-      const z = 0.19 + (i * 0.6) / count,
-        r = radius(z);
-      const h =
-        r +
-        (abyss ? 0.115 : 0.07) *
-          (1 - i / count) *
-          (0.82 + 0.18 * Math.cos(i * Math.PI));
-      blade(
-        [
-          0,
-          r * 0.65,
-          z,
-          0,
-          h,
-          z + 0.064,
-          0,
-          h * 0.58,
-          z + 0.084,
-          0,
-          r * 0.6,
-          z + 0.083,
-        ],
-        fin,
-        0.32,
-      );
+    const eye = 0.082,
+      x = s * width(eye) * 0.87,
+      y = 0.018 * mass;
+    oval(x, y, eye, 0.0068, 0.009, 0.016, 0x312b1d);
+    oval(x * 1.08, y, eye, 0.005, 0.0067, 0.011, 0x997742);
+    oval(x * 1.135, y, eye, 0.0044, 0.005, 0.0085, 0x090f0c);
+    oval(x * 1.19, y + 0.0018, eye - 0.003, 0.0012, 0.0013, 0.002, 0xbee1cc);
+    if (detailed || level > 1) {
+      // A short tube above the lip and the gill opening behind the jaw.
       add(
         horn(
           [
-            [0, r * 0.73, z, 0.009],
-            [0, h * 0.8, z + 0.035, 0.005],
-            [0, h, z + 0.064, 0],
+            [s * 0.017 * mass, 0.016 * mass, 0.027, 0.0032],
+            [s * 0.019 * mass, 0.021 * mass, 0.014, 0.0027],
+            [s * 0.02 * mass, 0.023 * mass, 0.006, 0.002],
           ],
-          5,
+          6,
         ),
-        ivory,
-        0.36,
+        0x5f543d,
       );
-    }
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < (abyss ? 5 : 3); i++) {
-        const z = 0.145 + i * 0.031,
-          span = (abyss ? 0.135 : 0.105) - i * 0.009;
-        const y = 0.068 - i * 0.025;
-        blade(
-          [
-            s * 0.031,
-            0.017,
-            z,
-            s * span,
-            y,
-            z + 0.105,
-            s * (span - 0.012),
-            y - 0.03,
-            z + 0.14,
-            s * 0.027,
-            -0.02,
-            z + 0.038,
-          ],
-          fin,
-          0.3,
-        );
-        add(
-          horn(
-            [
-              [s * 0.029, 0.017, z, 0.008],
-              [s * (span - 0.01), y, z + 0.055, 0.005],
-              [s * span, y, z + 0.105, 0],
-            ],
-            5,
-          ),
-          accent,
-          1.2,
-        );
-      }
-      for (let i = 0; i < (abyss ? 3 : 1); i++) {
-        const z = 0.124 + i * 0.033;
-        oval(0.043 * s, 0.025, z, 0.013, 0.012, 0.02, 0x100826);
-        oval(0.049 * s, 0.031, z, 0.008, 0.009, 0.013, accent, 1.7);
-        oval(0.055 * s, 0.034, z, 0.003, 0.006, 0.004, 0x100826);
-      }
-      add(
-        horn([
-          [s * 0.036, 0.002, 0.062, 0.009],
-          [s * 0.041, -0.026, 0.04, 0.006],
-          [s * 0.029, -0.045, 0.019, 0],
-        ]),
-        ivory,
-      );
-      if (abyss) {
-        add(
-          horn([
-            [s * 0.028, -0.015, 0.13, 0.02],
-            [s * 0.053, -0.054, 0.08, 0.015],
-            [s * 0.05, -0.053, 0.022, 0.009],
-            [s * 0.038, -0.022, 0.003, 0],
-          ]),
-          0xa72754,
-        );
-        for (let j = 0; j < 4; j++) {
-          const z = 0.025 + j * 0.013;
+      const gill = width(0.209) * s;
+      oval(gill, -0.003, 0.209, 0.002, 0.014 * mass, 0.007, 0x201c15);
+      const teeth = (detailed ? 6 : 2) + level;
+      for (let i = 0; i < teeth; i++) {
+        const u = 0.014 + (0.1 * i) / teeth;
+        for (const top of [true, false]) {
+          const z = u + (top ? 0 : 0.005);
+          const x = width(z) * s * 0.92,
+            y = lip(z, top),
+            sign = top ? -1 : 1;
+          const r = (0.0027 - (0.001 * i) / teeth) * mass;
+          const len =
+            (i === 1 ? 0.017 : 0.01 + 0.002 * Math.sin(4.1 * i + s)) *
+            mass *
+            gape(z) *
+            (top ? 1 : 0.82);
           add(
             horn(
               [
-                [s * 0.05, -0.054, z, 0.005],
-                [s * 0.04, -0.026, z - 0.008, 0],
+                [x, y - sign * r, z, r],
+                [x * 0.97, y + sign * len * 0.53, z + 0.001, r * 0.59],
+                [x * 0.9, y + sign * len, z + 0.006, 0],
               ],
               5,
             ),
-            ivory,
-            0.5,
+            0xe3d4ad,
+            top ? 0 : 2,
           );
         }
-        add(
-          horn(
-            [
-              [s * 0.014, 0, 0.79, 0.012],
-              [s * 0.037, 0.026, 0.9, 0.009],
-              [s * 0.066, 0.02, 1, 0],
-            ],
-            5,
-          ),
-          accent,
-          0.65,
-        );
       }
     }
-    if (abyss) {
-      add(
-        horn([
-          [0, 0.041, 0.164, 0.011],
-          [0, 0.104, 0.15, 0.008],
-          [0, 0.138, 0.092, 0.006],
-          [0, 0.133, 0.041, 0.005],
-          [0, 0.109, 0.017, 0.004],
-        ]),
-        0x912044,
-      );
-      oval(0, 0.103, 0.018, 0.016, 0.02, 0.017, accent, 2.6);
-      oval(0, 0.098, 0.013, 0.013, 0.013, 0.014, 0xffefcd, 1.8);
-    }
   }
-  // Stitch both membranes to shared edge samples as the tail tapers.
-  for (const side of [1, -1]) {
-    const start = side === 1 ? 0.18 : 0.58;
-    const steps = detailed ? 42 : 14;
-    const rim = (u: number) => {
-      const t = (u - start) / (1 - start);
-      const flare =
-        Math.sin(t * Math.PI) * (0.016 + 0.004 * Math.sin(50 * u)) +
-        0.033 * Math.exp(-((u - 0.94) ** 2) / 0.0016);
-      return side * (radius(u) + flare);
-    };
-    for (let j = 0; j < steps; j++) {
-      const u = start + ((1 - start) * j) / steps,
-        v = start + ((1 - start) * (j + 1)) / steps;
-      const x = rim(u),
-        y = rim(v);
-      blade(
-        [
-          0,
-          side * radius(u) * 0.82,
+  // A continuous dorsal fold and a lower caudal fold trail the tail.
+  for (const top of [true, false]) {
+    const start = top ? 0.13 : 0.53;
+    surface(
+      n,
+      3,
+      (i, j) => {
+        const t = i / n,
+          u = start + (1 - start) * t,
+          v = j / 3;
+        const flare =
+          Math.pow(Math.sin(t * Math.PI), 0.55) *
+            (0.019 + 0.005 * level + 0.003 * Math.sin(u * 61)) +
+          0.018 * swell((u - 0.93) / 0.052);
+        const root = lip(u, top) + (top ? 1 : -0.89) * profile(u);
+        return [
+          v * v * 0.003 * Math.sin(42 * u),
+          root +
+            (top ? 1 : -1) * (v * flare - 0.003) * (1 - smooth(0.955, 1, u)),
           u,
-          0,
-          x,
-          u,
-          0,
-          y,
-          v,
-          0,
-          side * radius(v) * 0.82,
-          v,
-        ],
-        j % 2 || level > 1 ? fin : 0x126582,
-        0.12,
-      );
-      blade(
-        [0, x - 0.002 * side, u, 0, x, u, 0, y, v, 0, y - 0.002 * side, v],
-        accent,
-        0.65,
-      );
-    }
+        ];
+      },
+      0x544a35,
+      4,
+    );
   }
   return mergeGeometries(parts);
 }
@@ -348,10 +225,15 @@ export function eelModel(eels: Eel[]) {
   );
   const material = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { spine: { value: spine }, bodyScale: { value: EEL_SCALE } },
+    uniforms: {
+      time: { value: 0 },
+      spine: { value: spine },
+      bodyScale: { value: EEL_SCALE },
+    },
     vertexShader: `
       uniform highp sampler2D spine;
-      uniform float bodyScale;
+      uniform float bodyScale,time;
+      attribute float breath;
       attribute vec4 pigment;
       attribute vec4 roll;
       varying vec4 tint;
@@ -366,40 +248,62 @@ export function eelModel(eels: Eel[]) {
         vec3 side=normalize(cross(vec3(0.,1.,0.),dir));
         vec3 up=cross(dir,side);
         mat3 frame=mat3(side*roll.x+up*roll.y,up*roll.x-side*roll.y,dir);
-        N=normalize(frame*normal);P=position;tint=pigment;flash=pivot.w;size=roll.z;
-        vec3 p=pivot.xyz+frame*vec3(position.xy*bodyScale*roll.z,0.);
+        N=normalize(frame*(normal*vec3(1.,1.,1.7857)));P=position;tint=pigment;flash=pivot.w;size=roll.z;
+        vec2 crossSection=position.xy;
+        float gape=1.-smoothstep(0.,.14,position.z);
+        float hinge=pigment.a==-2.?1.:(pigment.a>=1. && pigment.a<=2.?pigment.a-1.:0.);
+        crossSection.y-=hinge*gape*.009*(1.+sin(time*(3.3-.32*size)+breath));
+        vec3 p=pivot.xyz+frame*vec3(crossSection*bodyScale*roll.z,0.);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
       varying vec4 tint;
       varying vec3 N,P;
       varying float flash, size;
+      float hash(vec3 p){
+        p=fract(p*.1031);
+        p+=dot(p,p.yxz+33.33);
+        return fract((p.x+p.y)*p.z);
+      }
+      float mottling(vec3 p){
+        vec3 i=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        vec2 s=vec2(0.,1.);
+        return mix(mix(mix(hash(i),hash(i+s.yxx),f.x),mix(hash(i+s.xyx),hash(i+s.yyx),f.x),f.y),
+                   mix(mix(hash(i+s.xxy),hash(i+s.yxy),f.x),mix(hash(i+s.xyy),hash(i+1.),f.x),f.y),f.z);
+      }
       void main(){
         vec3 n=normalize(N);
+        vec3 q=P*vec3(1.,1.,.56);
+        float patches=mottling(q*36.);
+        float detail=mottling(q*144.);
+        float grain=mottling(q*390.);
         vec3 base=tint.rgb;
-        float emit=max(tint.a,0.);
-        if(tint.a<0.){
-          float v=P.y/(.052*pow(max(.01,1.-P.z),.7));
-          float bar=sin(95.*P.z+2.6*v);
-          base=mix(vec3(.29,.58,.55),vec3(.012,.092,.134),smoothstep(-.78,-.12,v));
-          if(size>1.)base=mix(base,size>3.?vec3(.14,.008,.066):vec3(.14,.056,.01),.44);
-          base*=.82+.18*bar;
-          float line=1.-smoothstep(.055,.15,abs(v-.26-.12*sin(P.z*30.)));
-          float spot=smoothstep(.72,.98,bar)*(1.-smoothstep(.05,.19,abs(v-.62)));
-          emit=(line+.95*spot)*smoothstep(.12,.22,P.z);
-          vec3 stripe=size>3.?vec3(1.,.19,.46):size>1.?vec3(1.,.68,.08):vec3(.04,.84,1.);
-          base+=stripe*emit;
+        if(tint.a<0. || tint.a>3.5){
+          float v=P.y/(.053*pow(max(.01,1.-P.z),.63));
+          float mask=smoothstep(-.8,.18,v);
+          vec3 dorsal=size>3.?vec3(.092,.089,.054):size>1.?vec3(.158,.121,.059):vec3(.027,.095,.115);
+          vec3 belly=vec3(.41,.365,.24);
+          base=mix(belly,dorsal,mask);
+          float broke=patches+.33*(detail-.5)+.14*(grain-.5);
+          float spot=smoothstep(.57,.68,broke);
+          float rim=smoothstep(.48,.57,broke)-spot;
+          base=mix(base,base*.19,spot*(.54+.44*mask));
+          base+=vec3(.066,.059,.034)*rim;
+          base*=.77+.44*detail+.32*(grain-.5);
+          float seam=1.-smoothstep(.0,.006,abs(P.y-.002));
+          base=mix(base,vec3(.31,.244,.136),seam*(1.-smoothstep(.08,.141,P.z))*.46);
+          if(tint.a>3.5){
+            float ray=pow(abs(sin(348.*P.z-158.*P.y)),9.);
+            base=base*.62+vec3(.066,.055,.027)*ray;
+          }
         }
-        if(size>1.){
-          float barbs=sin(347.*P.z-108.*abs(P.x)-110.*P.y);
-          float rib=smoothstep(.76,.98,barbs);
-          float veins=sin(P.z*119.+P.y*391.)*sin(P.x*271.-P.y*197.);
-          float detail=1.-smoothstep(.002,.02,fwidth(P.z));
-          base*=1.+detail*(.135*veins+.24*rib-.11);
-          if(tint.a>0. && tint.a<.45) base+=vec3(.22,.085,.045)*rib*detail;
-        }
-        float light=max(0.,dot(n,normalize(vec3(-.45,1.,.48))));
-        vec3 c=base*(.43+light*.77+emit)+vec3(.24,.51,.64)*pow(light,19.);
+        vec3 sun=normalize(vec3(-.43,.86,.38));
+        vec3 eye=normalize((vec4(0.,0.,1.,0.)*viewMatrix).xyz);
+        vec3 halfVec=normalize(eye+sun);
+        float spec=pow(max(0.,dot(n,halfVec)),39.);
+        float sheen=pow(max(0.,1.-abs(dot(n,eye))),3.);
+        vec3 c=base*(.39+.93*max(0.,dot(n,sun)))+vec3(.6,.83,.87)*(.22*spec*(.4+detail)+.073*sheen);
         gl_FragColor=vec4(c+flash*vec3(.5,.9,1.),1.);
         #include <colorspace_fragment>
       }`,
@@ -415,12 +319,18 @@ export function eelModel(eels: Eel[]) {
     ).setUsage(T.DynamicDrawUsage);
     const near = eelSkin(true, level),
       far = eelSkin(false, level);
+    const breath = new T.InstancedBufferAttribute(
+      new Float32Array(capacity),
+      1,
+    ).setUsage(T.DynamicDrawUsage);
+    near.setAttribute("breath", breath);
+    far.setAttribute("breath", breath);
     near.setAttribute("roll", roll);
     far.setAttribute("roll", roll);
     const batch = new T.InstancedMesh(near, material, capacity);
     batch.frustumCulled = false;
     mesh.add(batch);
-    return { batch, near, far, roll };
+    return { batch, near, far, roll, breath };
   });
   const p = new T.Vector3();
   function update(
@@ -429,6 +339,7 @@ export function eelModel(eels: Eel[]) {
     camera: T.OrthographicCamera,
     stars?: EnemyDazeFx,
   ) {
+    material.uniforms.time.value = time;
     for (const { batch, near, far } of batches) {
       batch.geometry = camera.zoom > 3 ? near : far;
       batch.count = 0;
@@ -450,7 +361,8 @@ export function eelModel(eels: Eel[]) {
           weight,
         );
       }
-      const { roll, batch } = batches[e.mutation.level - 1];
+      const { roll, batch, breath } = batches[e.mutation.level - 1];
+      breath.setX(batch.count, e.phase);
       roll.setXYZW(
         batch.count++,
         Math.cos(angle),
@@ -467,7 +379,8 @@ export function eelModel(eels: Eel[]) {
       row++;
     }
     count = row;
-    for (const { roll } of batches) roll.needsUpdate = true;
+    for (const { roll, breath } of batches)
+      roll.needsUpdate = breath.needsUpdate = true;
     spine.needsUpdate = true;
   }
   return {

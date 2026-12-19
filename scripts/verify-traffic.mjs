@@ -14,6 +14,8 @@ import {
   channels,
   distribute,
   footholds,
+  gait,
+  support,
   frame,
 } from "../src/render/terrain-lab/shoal-paths.ts";
 import { rigData } from "../src/render/terrain-lab/shoal-rig.ts";
@@ -73,6 +75,7 @@ function audit(count, percent, seconds) {
   const identities = new Int32Array(count);
   const down = new Uint8Array(count);
   const shifts = agents.map(() => ({ x: 0, z: 0 }));
+  const steps = agents.map((a, i) => gait(a, rig.stride, shifts[i]));
   const place = agents.map((a, i) => footholds(a, rig.stride, shifts[i]));
   const stats = {
     count,
@@ -80,6 +83,11 @@ function audit(count, percent, seconds) {
     ticks: seconds * HZ,
     respawns: 0,
     collisions: 0,
+    crossings: 0,
+    peakHeight: 0,
+    peakWaiting: 0,
+    peakClimbing: 0,
+    peakRise: 0,
     closest: 10,
     outside: 0,
     maxStep: 0,
@@ -99,10 +107,14 @@ function audit(count, percent, seconds) {
     if (k % 2 === 0) ground.move((k / HZ) * 0.47, true);
     heads.fill(-1);
     stats.checks += sim.checks;
+    stats.peakWaiting = Math.max(stats.peakWaiting, sim.waiting);
+    stats.peakClimbing = Math.max(stats.peakClimbing, sim.climbing);
     for (let i = 0; i < count; i++) {
       const a = agents[i],
         t = sim.targets[i];
       if (!t.hp) continue;
+      stats.peakHeight = Math.max(stats.peakHeight, t.elevation);
+      stats.peakRise = Math.max(stats.peakRise, t.elevation - t.prevElevation);
       const replaced = identities[i] !== t.id;
       if (k && replaced) {
         const [x, z] = doc.paths[t.path].waypoints[0];
@@ -123,7 +135,16 @@ function audit(count, percent, seconds) {
               ((t.x - b.x) ** 2 + (t.z - b.z) ** 2) /
               (t.radius + b.radius) ** 2;
             stats.closest = Math.min(stats.closest, ratio);
-            if (ratio < 1) stats.collisions++;
+            if (!sim.citadel) {
+              if (ratio < 1) stats.collisions++;
+            } else if (ratio < 0.21 ** 2 && t.grounded && b.grounded) {
+              // Overlapping walking envelopes are intentional. When the
+              // cores coincide they must occupy different vertical layers.
+              const base = t.elevation < b.elevation ? t : b;
+              if (Math.abs(t.elevation - b.elevation) < 0.5 * base.radius)
+                stats.collisions++;
+              else stats.crossings++;
+            }
           }
       next[i] = heads[cell];
       heads[cell] = i;
@@ -135,7 +156,7 @@ function audit(count, percent, seconds) {
       // Follow a stable subset throughout the entire walk, including respawns.
       if (i % 17 !== 0) continue;
       const d = sim.pose(i, shifts[i]);
-      const cycle = d / (a.scale * rig.stride) + a.phase;
+      const cycle = steps[i].cycle(d);
       if (d === 0 || replaced) down[i] = 0;
       frame(a.route, d, a.scale, ground.height, root, shifts[i]);
       rig.solve(data, 0, root, cycle, ground.height, place[i]);
@@ -148,7 +169,12 @@ function audit(count, percent, seconds) {
           continue;
         }
         stats.supports++;
-        const error = Math.abs(tip.y - ground.height(tip.x, tip.z)) * metres;
+        const error =
+          Math.abs(
+            tip.y -
+              ground.height(tip.x, tip.z) -
+              support(shifts[i], tip.x, tip.z),
+          ) * metres;
         if (error > 0.001) stats.misses++;
         if (error > stats.maxError)
           worst = { i, k, x: t.x, z: t.z, leg: leg.index };
@@ -169,6 +195,7 @@ function audit(count, percent, seconds) {
   stats.checks = Math.round(stats.checks / (stats.ticks + 1));
   if (sim.combat) console.log(sim.combat.stats);
   console.log({ ...stats, exits: Array.from(sim.exits), worst });
+  if (sim.citadel) assert.equal(stats.peakWaiting, 0);
   assert.equal(stats.collisions, 0);
   assert.equal(stats.outside, 0);
   assert.ok(stats.maxStep < 0.009);
