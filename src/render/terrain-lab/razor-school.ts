@@ -1,7 +1,10 @@
 import * as T from "three";
-import { dazeState, type seismicCombat } from "./seismic-combat.js";
+import {
+  dazeState,
+  type seismicCombat,
+  type SeismicFront,
+} from "./seismic-combat.js";
 import { foot } from "./seismic-bed.js";
-import type { VibrationWave } from "../../game/vibration-pulses.js";
 import {
   ENEMY_BASE_MAX_HP,
   ENEMY_GLOBAL_STRENGTH_MULT,
@@ -189,7 +192,7 @@ const before = new T.Vector3();
 export function pushEel(
   e: Eel,
   zone: ReturnType<typeof seismicCombat>,
-  waves: VibrationWave[],
+  waves: SeismicFront[],
   time: number,
   dt: number,
   center: T.Vector3,
@@ -234,7 +237,7 @@ export function pushEel(
     const p = e.route.at(distance(e, e.daze.start) + EEL_LENGTH * 0.5, sample);
     e.turn = Math.atan2(p.dz * x - p.dx * z, -p.dx * x - p.dz * z);
   }
-  const force = initial ? 0.76 : 0.28;
+  const force = e.daze.power * (initial ? 0.76 : 0.28);
   e.priorY += e.clearance;
   e.clearance = 0;
   e.priorX += e.dx;
@@ -328,7 +331,7 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
   const offsetZ = dz * back + e.carryZ * carry + dx * bend + p.dx * sway;
   const lift =
     back * (e.priorY + e.clearance * smooth(age, 0, 0.23)) +
-    drift * (0.14 + 0.05 * Math.sin(elapsed * 4 + e.phase));
+    drift * e.daze.power * (0.14 + 0.05 * Math.sin(elapsed * 4 + e.phase));
   // Relax around the midline, then steer the snout first. A bounded lag
   // along the spine lets the tail trail the head without folding in half.
   const loose = smooth(elapsed, 0, 0.28) * (1 - smooth(wake, 0.55, recovery));

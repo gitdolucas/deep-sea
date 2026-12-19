@@ -7,12 +7,13 @@ import {
 } from "../../game/vibration-pulses.js";
 import type { MapDocument } from "../../game/map-types.js";
 import type { Height } from "./shoal-paths.js";
-import { foot, radius, stroke } from "./seismic-bed.js";
+import { fullPress, pressLevels, type PressLevel } from "./seismic-levels.js";
+import { foot, stroke } from "./seismic-bed.js";
 import { randomSequence } from "./surface.js";
 
 const tau = 2 * Math.PI;
 
-// A four-post hydraulic press. Only the central striker translates.
+// Bake each independently moving section once, including all four posts.
 export function vibrationZone(doc: MapDocument, height: Height) {
   const scaleZ = doc.gridSize[0] / doc.gridSize[1];
   const group = new T.Group();
@@ -34,10 +35,16 @@ export function vibrationZone(doc: MapDocument, height: Height) {
     specular: 0x7a878b,
   });
   const parts: T.BufferGeometry[] = [];
+  const litBands: { attr: T.BufferAttribute; first: number; end: number }[] =
+    [];
+  const bands: number[] = [];
+  let vertices = 0;
   function add(g: T.BufferGeometry, color: number) {
     const tint = new T.Color(color);
-    if (color === light) tint.multiplyScalar(2.8);
+
     const n = g.attributes.position.count;
+    if (color === light) bands.push(vertices, vertices + n);
+    vertices += n;
     const a = new T.BufferAttribute(new Float32Array(n * 3), 3);
     // Bake narrow, reflected bands of light into the machined steel.
     const normals = g.attributes.normal;
@@ -57,6 +64,12 @@ export function vibrationZone(doc: MapDocument, height: Height) {
   }
   function bake(surface: T.Material = material) {
     const mesh = new T.Mesh(mergeGeometries(parts), surface);
+    if (surface === material) {
+      const attr = mesh.geometry.getAttribute("color") as T.BufferAttribute;
+      for (let i = 0; i < bands.length; i += 2)
+        litBands.push({ attr, first: bands[i], end: bands[i + 1] });
+    }
+    bands.length = vertices = 0;
     group.add(mesh);
     parts.length = 0;
     return mesh;
@@ -113,6 +126,7 @@ export function vibrationZone(doc: MapDocument, height: Height) {
     plate(a, 0.481, 0.062, 0.071, 0.026, 0.014, light, -0.34);
     post(a, 0.395, 0.147, 0.019, 0.047, chrome, 6);
   }
+  bake();
   // The crosshead leaves a wide window onto the full hammer stroke.
   for (let j = 0; j < 4; j++) {
     const a = (j * tau) / 4 + Math.PI / 4;
@@ -177,7 +191,49 @@ export function vibrationZone(doc: MapDocument, height: Height) {
     );
     if (i % 2 === 0) post(a, 0.323, 1.132, 0.013, 0.024, seal, 6);
   }
-  bake();
+  const frame = bake();
+
+  // Four accumulator jackets telescope up from the anchor shoes at II.
+  for (let j = 0; j < 4; j++) {
+    const a = ((j + 0.5) * tau) / 4;
+    post(a, 0.427, 0.305, 0.074, 0.61, iron, 12);
+    post(a, 0.427, 0.315, 0.062, 0.55, chrome);
+    post(a, 0.427, 0.205, 0.084, 0.337, steel);
+    post(a, 0.427, 0.21, 0.086, 0.24, bronze);
+    for (let k = 0; k < 4; k++)
+      post(a, 0.427, 0.125 + k * 0.056, 0.088, 0.016, iron);
+    post(a, 0.427, 0.392, 0.077, 0.033, seal);
+    post(a, 0.427, 0.422, 0.069, 0.021, light);
+    post(a, 0.427, 0.565, 0.085, 0.115, enamel);
+    post(a, 0.427, 0.635, 0.074, 0.033, steel);
+    post(a, 0.427, 0.659, 0.053, 0.018, seal, 8);
+    post(a, 0.427, 0.675, 0.031, 0.022, chrome, 6);
+    plate(a, 0.494, 0.564, 0.061, 0.085, 0.044, iron);
+    plate(a, 0.516, 0.564, 0.029, 0.056, 0.006, light);
+    plate(a, 0.38, 0.546, 0.094, 0.06, 0.12, steel);
+  }
+  const jackets = bake();
+
+  // A second pressure chamber and locking teeth emerge on the crown at III.
+  drum(0.049, 0.306, 0.098, iron, 0.309, 16);
+  drum(0.111, 0.304, 0.028, light);
+  drum(0.148, 0.322, 0.053, steel, 0.297, 16);
+  drum(0.179, 0.25, 0.024, seal);
+  drum(0.199, 0.203, 0.02, chrome, 0.168, 12);
+  drum(0.215, 0.151, 0.02, iron, 0.13, 12);
+  drum(0.227, 0.092, 0.012, light, 0.081, 12);
+  for (let j = 0; j < 8; j++) {
+    const a = (j * tau) / 8;
+    plate(a, 0.333, 0.103, 0.164, 0.192, 0.098, iron, 0.14);
+    plate(a, 0.378, 0.129, 0.14, 0.135, 0.055, enamel, 0.14);
+    plate(a, 0.351, 0.206, 0.155, 0.046, 0.104, steel, 0.14);
+    post(a, 0.351, 0.238, 0.03, 0.018, seal, 6);
+    post(a, 0.351, 0.249, 0.019, 0.015, chrome, 6);
+    for (const side of [-1, 1])
+      plate(a + side * 0.082, 0.407, 0.127, 0.031, 0.082, 0.01, seal, 0.14);
+    plate(a, 0.235, 0.195, 0.093, 0.018, 0.041, light);
+  }
+  const crown = bake();
 
   // A flared striking face, laminated counterweight and telescoping stem.
   drum(contact + 0.026, 0.251, 0.052, steel, 0.277);
@@ -203,29 +259,70 @@ export function vibrationZone(doc: MapDocument, height: Height) {
       .translate(0, 1.17, 0),
     light,
   );
+  const glow = new T.MeshBasicMaterial();
+  const dial = bake(glow);
   add(
     new T.TorusGeometry(0.394, 0.012, 6, 48)
       .rotateX(Math.PI / 2)
       .translate(0, 0.141, 0),
     light,
   );
-  const glow = new T.MeshBasicMaterial();
   bake(glow);
-  const plume = sediment(doc, scaleZ, height);
+  const plumes = pressLevels.map((tier) => sediment(doc, scaleZ, height, tier));
   const scene = new T.Group();
-  scene.add(group, plume);
-  function update(time: number, armed: boolean, effects: boolean) {
+  scene.add(group, ...plumes);
+  const colours = pressLevels.map((tier) => new T.Color(tier.neon));
+  const tint = new T.Color();
+  let lastStage = -1;
+  let extension = 1;
+  function configure(stage: number) {
+    if (stage === lastStage) return;
+    lastStage = stage;
+    const second = T.MathUtils.smoothstep(stage, 1, 2);
+    const third = T.MathUtils.smoothstep(stage, 2, 3);
+    extension = 0.69 + 0.24 * second + 0.17 * third;
+    // Stretch only the guide assembly. The anvil and contact plane never move.
+    frame.position.y = dial.position.y = 0.16 * (1 - extension);
+    frame.scale.y = dial.scale.y = extension;
+    hammer.scale.y = extension;
+    jackets.visible = second > 0;
+    jackets.position.y = 0.118;
+    jackets.scale.setScalar(0.78 + 0.22 * second);
+    jackets.scale.y = second * (0.93 + 0.14 * third);
+    crown.visible = third > 0;
+    crown.position.y = frame.position.y + 1.115 * extension;
+    crown.scale.setScalar(0.73 + 0.27 * third);
+    crown.scale.y = third;
+    tint.copy(colours[0]).lerp(colours[1], second).lerp(colours[2], third);
+    for (const { attr, first, end } of litBands) {
+      for (let i = first; i < end; i++)
+        attr.setXYZ(i, tint.r * 3, tint.g * 3, tint.b * 3);
+      attr.needsUpdate = true;
+    }
+  }
+  function update(
+    time: number,
+    armed: boolean,
+    effects: boolean,
+    stage: number = 3,
+    wave: PressLevel = fullPress,
+  ) {
     scene.visible = armed;
+    configure(stage);
     const pose = stroke(time);
     const { age, travel, charge, flare } = pose;
-    hammer.position.y = travel;
-    stem.position.y = 0.54 + travel;
-    stem.scale.y = Math.max(0.01, 1.086 - stem.position.y);
-    glow.color.setRGB(
-      0.36 + charge + flare,
-      0.053 + 0.54 * charge + 0.84 * flare,
-      0.008 + 0.12 * charge + 0.53 * flare,
+    hammer.position.y = contact * (1 - extension) + travel * extension;
+    stem.position.y = hammer.position.y + 0.54 * extension;
+    stem.scale.y = Math.max(
+      0.01,
+      frame.position.y + 1.086 * extension - stem.position.y,
     );
+    glow.color
+      .copy(tint)
+      .multiplyScalar(0.88 + charge * 1.35 + flare * 1.9)
+      .addScalar(0.34 * flare);
+    for (const plume of plumes) plume.visible = false;
+    const plume = plumes[wave.level - 1];
     plume.visible = effects && age >= 0 && age < 2.5;
     plume.material.uniforms.age.value = age;
     return pose;
@@ -235,15 +332,23 @@ export function vibrationZone(doc: MapDocument, height: Height) {
     position: group.position,
     update,
     hammer,
+    jackets,
+    crown,
+    glow,
     anvilY: group.position.y + contact,
   };
 }
 
 // One instanced pass for both sediment fronts, including stones dislodged by
 // the striking plate. Closed trajectories make pause and restart exact.
-function sediment(doc: MapDocument, scaleZ: number, height: Height) {
+function sediment(
+  doc: MapDocument,
+  scaleZ: number,
+  height: Height,
+  { radius, power }: PressLevel,
+) {
   const random = randomSequence(127),
-    n = 560;
+    n = Math.round(560 * power);
   const plane = new T.PlaneGeometry(2, 2);
   const geo = new T.InstancedBufferGeometry();
   geo.setIndex(plane.index);
@@ -254,7 +359,7 @@ function sediment(doc: MapDocument, scaleZ: number, height: Height) {
     const angle = i * 2.39996,
       dx = Math.sin(angle),
       dz = Math.cos(angle);
-    const near = i < 175;
+    const near = i < 175 * power;
     const d = near ? 0.43 + random() * 0.27 : 0.74 + random() * (radius - 0.86);
     const x = foot[0] + dx * d,
       z = foot[1] + dz * d;
@@ -271,7 +376,7 @@ function sediment(doc: MapDocument, scaleZ: number, height: Height) {
     motion.push(
       dx,
       dz,
-      (0.45 + 0.55 * random()) * (near ? 1 : 0.43) * (echo ? 0.64 : 1),
+      power * (0.45 + 0.55 * random()) * (near ? 1 : 0.43) * (echo ? 0.64 : 1),
       random(),
     );
   }

@@ -1,14 +1,15 @@
 import * as T from "three";
-import { VIBRATION_PULSE, auraRadiusTiles } from "../../game/combat-balance.js";
+import { VIBRATION_PULSE } from "../../game/combat-balance.js";
 import {
   vibrationArrivalSec,
   vibrationTerrainInRange,
 } from "../../game/vibration-pulses.js";
 import type { MapDocument } from "../../game/map-types.js";
 import type { GridPos } from "../../game/types.js";
+import { fullPress, pressLevels, type PressLevel } from "./seismic-levels.js";
 
 export const foot: GridPos = [9, 7];
-export const radius = auraRadiusTiles("vibration_zone", 3);
+export const radius = fullPress.radius;
 const { cycleSec, stompSec, echoDelaySec, travelSec } = VIBRATION_PULSE;
 const smooth = T.MathUtils.smoothstep;
 
@@ -55,8 +56,7 @@ export function seismicBed(geometry: T.BufferGeometry, doc: MapDocument) {
     nx: number;
     ny: number;
     nz: number;
-    arrival: number;
-    weight: number;
+    profiles: { arrival: number; weight: number }[];
   }[] = [];
   for (let i = stride + 1; i < pos.count - stride - 1; i++) {
     const x = pos.getX(i),
@@ -65,33 +65,43 @@ export function seismicBed(geometry: T.BufferGeometry, doc: MapDocument) {
     if (d > radius + 0.2 || !vibrationTerrainInRange(doc.terrain, foot, [x, z]))
       continue;
     // Pin the anvil and taper to rest before the edge of the range.
-    const weight =
-      smooth(d, 0.37, 0.67) *
-      (1 - smooth(d, radius - 0.7, radius)) *
-      (1 - (0.44 * d) / radius);
+    const profiles = pressLevels.map(({ radius, power }) => ({
+      arrival: vibrationArrivalSec(d, radius),
+      weight:
+        power *
+        smooth(d, 0.37, 0.67) *
+        (1 - smooth(d, radius - 0.7, radius)) *
+        (1 - (0.44 * d) / radius),
+    }));
     patch.push({
       i,
       y: pos.getY(i),
       nx: normal.getX(i),
       ny: normal.getY(i),
       nz: normal.getZ(i),
-      arrival: vibrationArrivalSec(d, radius),
-      weight,
+      profiles,
     });
   }
   const start = patch[0].i,
     count = patch[patch.length - 1].i - start + 1;
   let live = false,
-    last = -Infinity;
-  function update(age: number, enabled: boolean) {
+    last = -Infinity,
+    lastTier = fullPress;
+  function update(age: number, enabled: boolean, tier: PressLevel = fullPress) {
     const active = enabled && age >= 0 && age < travelSec + echoDelaySec + 0.32;
-    if ((!active && !live) || (active && live && last === age)) return;
+    if (
+      (!active && !live) ||
+      (active && live && last === age && lastTier === tier)
+    )
+      return;
     live = active;
     last = age;
+    lastTier = tier;
     for (const p of patch) {
-      const t = age - p.arrival;
+      const { arrival, weight } = p.profiles[tier.level - 1];
+      const t = age - arrival;
       const v = active
-        ? p.weight * (crest(t) + 0.62 * crest(t - echoDelaySec))
+        ? weight * (crest(t) + 0.62 * crest(t - echoDelaySec))
         : 0;
       pos.setY(p.i, p.y + 0.115 * v);
       wake.setX(p.i, v);

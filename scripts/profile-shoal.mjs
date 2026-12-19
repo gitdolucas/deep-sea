@@ -95,6 +95,7 @@ try {
           if (combat) {
             assert.equal(sample.level, 3);
             assert.equal(sample.gunLevel, 3);
+            assert.equal(sample.pressLevel, 3);
             assert.ok(
               sample.vibration.walkers > 0 && sample.vibration.eels > 0,
             );
@@ -200,6 +201,20 @@ try {
         await page.click("#fx");
       await page.click("#impact");
       await page.getByRole("heading", { name: "Vibration Zone" }).waitFor();
+      for (const level of [1, 2, 3]) {
+        const button = page.locator("#pressLevels button").nth(level - 1);
+        await button.click();
+        await page
+          .getByText(`Nível ${level} · ${level + 1} células`, { exact: true })
+          .waitFor({ timeout: 5000 });
+        assert.equal(await button.getAttribute("aria-pressed"), "true");
+        await page.click("#reset");
+        await page
+          .locator("#strike")
+          .filter({ hasText: `Impacto · ${level * 2 + 2} PV` })
+          .waitFor({ timeout: 5000 });
+        await page.screenshot({ path: dir + "/press-" + level + ".png" });
+      }
       await page.click("#reset");
       for (const [phase, file] of [
         ["Carregando", "lift"],

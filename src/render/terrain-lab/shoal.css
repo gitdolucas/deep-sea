@@ -259,7 +259,7 @@ output:not(:empty) {
 #levels {
   margin-top: 10px;
 }
-:is(#levels, #gunLevels) button {
+:is(#levels, #gunLevels, #pressLevels) button {
   min-height: 34px;
   font:
     bold 14px Georgia,
@@ -267,16 +267,16 @@ output:not(:empty) {
   border-bottom: 2px solid var(--tier);
   color: var(--tier);
 }
-:is(#levels, #gunLevels) button:nth-child(1) {
+:is(#levels, #gunLevels, #pressLevels) button:nth-child(1) {
   --tier: #64baff;
 }
-:is(#levels, #gunLevels) button:nth-child(2) {
+:is(#levels, #gunLevels, #pressLevels) button:nth-child(2) {
   --tier: #ffdf49;
 }
-:is(#levels, #gunLevels) button:nth-child(3) {
+:is(#levels, #gunLevels, #pressLevels) button:nth-child(3) {
   --tier: #ff584e;
 }
-:is(#levels, #gunLevels) button[aria-pressed="true"] {
+:is(#levels, #gunLevels, #pressLevels) button[aria-pressed="true"] {
   color: #021321;
   background: var(--tier);
   box-shadow: 0 0 12px color-mix(in srgb, var(--tier) 38%, transparent);
@@ -286,7 +286,7 @@ output:not(:empty) {
   font-weight: 700;
 }
 @media (max-width: 540px) {
-  :is(#levels, #gunLevels) button {
+  :is(#levels, #gunLevels, #pressLevels) button {
     min-width: 38px;
     min-height: 30px;
   }
@@ -295,7 +295,7 @@ output:not(:empty) {
   #levels {
     margin-top: 1px;
   }
-  :is(#levels, #gunLevels) button {
+  :is(#levels, #gunLevels, #pressLevels) button {
     min-height: 22px;
   }
 }
@@ -378,6 +378,7 @@ output:not(:empty) {
 }
 
 #strike,
+#pressState,
 #gunState {
   margin: 4px 0;
   font: bold 12px system-ui;
@@ -393,17 +394,43 @@ header:has(#gunLevels:not([hidden]), #strike:not([hidden])) #routes {
   }
 }
 @media (max-width: 650px) {
+  #pressState,
   #gunState {
     font-size: 10px;
     max-width: 48vw;
   }
 }
 @media (max-height: 600px) {
+  #pressState,
   #gunState {
     margin: 0;
   }
   #swimmers,
   #info {
     display: none;
+  }
+}
+
+#pressState {
+  color: #e4f6ff;
+}
+@media (max-width: 540px) {
+  #strike {
+    font-size: 10px;
+  }
+}
+
+@media (min-width: 651px) and (max-width: 940px) {
+  header:has(#pressLevels:not([hidden])) .simulation {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 164px;
+  }
+}
+@media (min-width: 541px) {
+  #pressLevels:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
   }
 }

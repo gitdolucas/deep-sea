@@ -13,10 +13,14 @@ import { bubbleFx, waterline } from "./bubble-fx.js";
 import { machineGun, gunTiers } from "./bubble-gun.js";
 import { eelModel } from "./razor-model.js";
 import { swim, school } from "./razor-school.js";
-import { foot, seismicBed, radius } from "./seismic-bed.js";
+import { fullPress, pressLevels } from "./seismic-levels.js";
+import { foot, seismicBed } from "./seismic-bed.js";
 import { EnemyDazeFx } from "../enemy-daze-fx.js";
 import { vibrationZone } from "./vibration-zone.js";
-import { VIBRATION_PULSE } from "../../game/combat-balance.js";
+import {
+  VIBRATION_ARMOR_DAMAGE,
+  VIBRATION_PULSE,
+} from "../../game/combat-balance.js";
 import { arcVisual } from "./shoal-arc.js";
 import { maxSpanPercent } from "./shoal-simulation.js";
 import { shoalSource, type Mode } from "./shoal-render.js";
@@ -101,7 +105,7 @@ async function start() {
   const views = [...combatViews, "map", "channel", "ramp"];
   const framing: Record<string, number> = {
     tower: 1.65,
-    impact: 1.59,
+    impact: 1.78,
     bubbles: 1.14,
     intake: 1.22,
     eel: 0.44,
@@ -210,6 +214,21 @@ async function start() {
       : "";
     if (el("selected").textContent !== text) el("selected").textContent = text;
   }
+  let selectedPress = fullPress;
+  const pressButtons = document.querySelectorAll<HTMLButtonElement>(
+    "#pressLevels button",
+  );
+  pressButtons.forEach(
+    (button, i) =>
+      (button.onclick = () => {
+        selectedPress = pressLevels[i];
+        crowd.simulation?.zone?.drive.select(selectedPress, time);
+        pressButtons.forEach((b, j) =>
+          b.setAttribute("aria-pressed", String(i === j)),
+        );
+        restartStats();
+      }),
+  );
   const gunButtons =
     document.querySelectorAll<HTMLButtonElement>("#gunLevels button");
   function selectGun(i: number) {
@@ -297,6 +316,7 @@ async function start() {
       armed,
     );
     scene.add(crowd.group);
+    crowd.simulation?.zone?.drive.reset(selectedPress);
     crowd.simulation?.combat?.reset(true);
     updateLevel();
     if (view === "ramp" || view === "eel") focus(view);
@@ -313,7 +333,10 @@ async function start() {
         : "Stoneclaws";
     el("wave").hidden = el("swimmers").hidden = !armed || impact;
     el("gunLevels").hidden = el("levels").hidden = !armed || impact;
-    el("strike").hidden = el("shockStats").hidden = !impact;
+    el("pressLevels").hidden =
+      el("strike").hidden =
+      el("shockStats").hidden =
+        !impact;
     document.title =
       document.querySelector("h1")!.textContent + " • Deep Abyss";
   }
@@ -346,7 +369,7 @@ async function start() {
       orbit.target.copy(gun.pivot).add(new T.Vector3(0.26, 0.025, 0.17));
       camera.position.copy(orbit.target).add(new T.Vector3(-7, 8, 22));
     } else if (name === "impact") {
-      orbit.target.copy(pressTower.position).add(new T.Vector3(0, 0.44, 0));
+      orbit.target.copy(pressTower.position).add(new T.Vector3(0, 0.62, 0));
       camera.position.copy(orbit.target).add(new T.Vector3(-6, 12, 23));
     } else if (name === "tower") {
       orbit.target.copy(tower.position).add(new T.Vector3(-0.26, 0.41, 0.38));
@@ -487,8 +510,11 @@ async function start() {
     }
     updateLevel();
     ground.move(time * 0.47, swell);
-    const strike = pressTower.update(time, armed, effects);
-    bed.update(strike.age, armed);
+    const drive = sim?.zone?.drive;
+    const wave = drive?.wave(time) ?? selectedPress;
+    const stage = drive?.stage(time) ?? selectedPress.level;
+    const strike = pressTower.update(time, armed, effects, stage, wave);
+    bed.update(strike.age, armed, wave);
     if (view === "impact") {
       const { cycleSec, echoDelaySec, travelSec } = VIBRATION_PULSE;
       const phase =
@@ -499,8 +525,23 @@ async function start() {
             : strike.age < echoDelaySec + travelSec
               ? "Eco"
               : "Recuperando";
+      const active = drive?.active(time) ?? selectedPress;
+      const state =
+        stage === selectedPress.level
+          ? "Nível " + active.level + " · " + active.radius + " células"
+          : active === selectedPress
+            ? "Retornando ao nível " + active.level
+            : `Nível ${active.level} → ${selectedPress.level} · Ajustando`;
+      if (el("pressState").textContent !== state)
+        el("pressState").textContent = state;
       const label =
-        phase + " · " + radius + " células · " + cycleSec + " s por ciclo";
+        phase +
+        " · " +
+        (strike.age >= 0 && strike.age < echoDelaySec + travelSec
+          ? (wave !== active ? wave.radius + " células · " : "") +
+            VIBRATION_ARMOR_DAMAGE[wave.level] +
+            " PV por onda"
+          : cycleSec + " s por ciclo");
       if (el("strike").textContent !== label) el("strike").textContent = label;
       if (sim?.zone) {
         const { damage, kills, walkers, eels } = sim.zone.stats;
@@ -596,6 +637,7 @@ async function start() {
           simulation: !!sim,
           combat: sim?.combat?.stats,
           vibration: sim?.zone?.stats,
+          pressLevel: drive?.active(time).level,
           bubble: armed ? water.stats : undefined,
           gunLevel: armed ? water.tier.level : undefined,
           level: sim?.combat?.stage.active,

@@ -1,7 +1,4 @@
-import {
-  VIBRATION_ARMOR_DAMAGE,
-  VIBRATION_PULSE,
-} from "../../game/combat-balance.js";
+import { VIBRATION_PULSE } from "../../game/combat-balance.js";
 import type { MapDocument } from "../../game/map-types.js";
 import type { DefenseSnapshot } from "../../game/types.js";
 import {
@@ -10,10 +7,9 @@ import {
   type VibrationWave,
 } from "../../game/vibration-pulses.js";
 import { foot, radius } from "./seismic-bed.js";
+import { pressDrive } from "./seismic-levels.js";
 
-// The demo has no separate armour pool. Both fronts deal the level III
-// chip amount directly to health. Each life can meet each front only once.
-export const pulseDamage = VIBRATION_ARMOR_DAMAGE[3];
+export type SeismicFront = VibrationWave & { power: number };
 export function dazeState() {
   return {
     pulse: -1,
@@ -21,6 +17,7 @@ export function dazeState() {
     launch: -Infinity,
     until: -Infinity,
     flight: 0,
+    power: 0,
   };
 }
 export type Daze = ReturnType<typeof dazeState>;
@@ -28,7 +25,7 @@ export function airHeight(d: Daze, time: number) {
   const age = time - d.launch;
   if (age <= 0 || age >= d.flight) return 0;
   const t = age / d.flight;
-  return (d.pulse % 2 === 0 ? 0.25 : 0.14) * 4 * t * (1 - t);
+  return d.power * (d.pulse % 2 === 0 ? 0.25 : 0.14) * 4 * t * (1 - t);
 }
 export function stunWeight(d: Daze, time: number) {
   if (time <= d.start || time >= d.until + 0.24) return 0;
@@ -41,6 +38,7 @@ export function stunWeight(d: Daze, time: number) {
 }
 
 export function seismicCombat(doc: MapDocument) {
+  const drive = pressDrive();
   const scale = doc.gridSize[1] / doc.gridSize[0];
   const towers: DefenseSnapshot[] = [
     {
@@ -55,15 +53,20 @@ export function seismicCombat(doc: MapDocument) {
     to: [number, number] = [0, 0];
   const stats = { walkers: 0, eels: 0, damage: 0, kills: 0 };
   function reset() {
+    drive.reset();
     stats.walkers = stats.eels = stats.damage = stats.kills = 0;
   }
   function fronts(time: number, dt: number) {
-    return vibrationWavesInTick(towers, time - dt, dt, doc.terrain);
+    const { level, power } = drive.wave(time);
+    towers[0].level = level;
+    return vibrationWavesInTick(towers, time - dt, dt, doc.terrain).map(
+      (wave) => ({ ...wave, power }),
+    );
   }
   function hit(
     target: { id: number; daze: Daze; hp: number },
     kind: "walkers" | "eels",
-    waves: VibrationWave[],
+    waves: SeismicFront[],
     time: number,
     dt: number,
     x0: number,
@@ -91,7 +94,8 @@ export function seismicCombat(doc: MapDocument) {
       if (d.until <= at) d.start = at;
       d.pulse = pulse;
       d.launch = at;
-      d.flight = wave.echo ? 0.3 : 0.42;
+      d.power = wave.power;
+      d.flight = (wave.echo ? 0.3 : 0.42) * Math.sqrt(d.power);
       // Stun spans both rings. Even an outer-rim hit must allow a landing.
       // One deterministic extra second at most, shared by both fronts.
       const stagger = (target.id * 0.61803398875 + wave.cycle * 0.41421356) % 1;
@@ -104,7 +108,8 @@ export function seismicCombat(doc: MapDocument) {
         VIBRATION_PULSE.travelSec +
         0.34 +
         stagger;
-      const dealt = Math.min(target.hp, pulseDamage);
+      // The demo uses direct HP in place of a separate armour pool.
+      const dealt = Math.min(target.hp, wave.armorDamage);
       target.hp -= dealt;
       stats[kind]++;
       stats.damage += dealt;
@@ -113,5 +118,5 @@ export function seismicCombat(doc: MapDocument) {
     }
     return false;
   }
-  return { fronts, hit, stats, reset };
+  return { drive, fronts, hit, stats, reset };
 }

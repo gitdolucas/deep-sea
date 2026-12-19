@@ -12,6 +12,10 @@ import {
   seismicBed,
   stroke,
 } from "../src/render/terrain-lab/seismic-bed.js";
+import {
+  pressLevels,
+  pressDrive,
+} from "../src/render/terrain-lab/seismic-levels.js";
 import { vibrationZone } from "../src/render/terrain-lab/vibration-zone.js";
 
 import { simulate } from "../src/render/terrain-lab/shoal-simulation.js";
@@ -224,5 +228,129 @@ describe("Vibration Zone on Drowned Terrace", () => {
     expect(struck.every((e) => e.hp === EEL_HP && swimTime(e, 1) === 1)).toBe(
       true,
     );
+  });
+});
+
+describe("Vibration Zone levels", () => {
+  it("reverses at the current extension and locks both rings to the completed level at impact", () => {
+    const [one, two, three] = pressLevels;
+    const drive = pressDrive();
+    drive.reset(one);
+    drive.select(three, 0);
+    expect(drive.active(0.999)).toBe(one);
+    expect(drive.active(1)).toBe(two);
+    expect(drive.wave(stompSec)).toBe(two);
+    drive.select(one, 1.6);
+    expect(drive.stage(1.6)).toBeCloseTo(2.6);
+    expect(drive.active(1.61)).toBe(two);
+    expect(drive.stage(2.2)).toBeCloseTo(2);
+    expect(drive.wave(stompSec + echoDelaySec)).toBe(two);
+    expect(drive.active(3.2)).toBe(one);
+    expect(drive.wave(cycleSec + stompSec)).toBe(one);
+    drive.select(three, 9);
+    drive.reset();
+    expect(drive.active(0)).toBe(three);
+    expect(drive.wave(stompSec)).toBe(three);
+  });
+  it("keeps hammer contact and blends the lamps during both mechanical upgrades", () => {
+    const { ground } = setup();
+    const tower = vibrationZone(doc, ground.height);
+    let previousHeight = 0;
+    for (const step of [1, 1.5, 2, 2.5, 3]) {
+      tower.update(stompSec, true, true, step);
+      tower.scene.updateMatrixWorld(true);
+      expect(new Box3().setFromObject(tower.hammer).min.y).toBeCloseTo(
+        tower.anvilY,
+        5,
+      );
+      expect(tower.jackets.visible).toBe(step > 1);
+      expect(tower.crown.visible).toBe(step > 2);
+      tower.update(0.9, true, true, step);
+      tower.scene.updateMatrixWorld(true);
+      const lift = new Box3().setFromObject(tower.hammer).min.y - tower.anvilY;
+      expect(lift).toBeGreaterThan(previousHeight);
+      previousHeight = lift;
+      if (step === 1.5 || step === 2.5) {
+        const middle = tower.glow.color.clone();
+        tower.update(0.9, true, true, step - 0.5);
+        const lower = tower.glow.color.clone();
+        tower.update(0.9, true, true, step + 0.5);
+        const expected = lower.lerp(tower.glow.color, 0.5);
+        for (const c of ["r", "g", "b"] as const)
+          expect(middle[c]).toBeCloseTo(expected[c]);
+      }
+    }
+  });
+  it("increases surface displacement, reach, launch height and radial push in the same cycle", () => {
+    const { ground, bed } = setup();
+    const [x, z] = foot;
+    const rest = ground.height(x - 1, z * scale);
+    let rise = 0,
+      jump = 0,
+      kick = 0;
+    for (const tier of pressLevels) {
+      const { radius, level } = tier;
+      expect(radius).toBe(level + 1);
+      const peak = vibrationArrivalSec(1, radius) + 0.055;
+      bed.update(peak, true, tier);
+      const y = ground.height(x - 1, z * scale) - rest;
+      expect(y).toBeGreaterThan(rise);
+      rise = y;
+      const outside = x - radius - 0.25;
+      bed.update(
+        vibrationArrivalSec(radius + 0.25, radius) + 0.055,
+        true,
+        tier,
+      );
+      expect(ground.height(outside, z * scale)).toBeCloseTo(
+        ground.restingHeight(outside, z * scale),
+      );
+      bed.update(0, false, tier);
+      const zone = seismicCombat(doc);
+      zone.drive.reset(tier);
+      const dt = 1 / 30;
+      const target = { id: 1, hp: 36, daze: dazeState() };
+      const contact = stompSec + peak - 0.055 + 0.001;
+      const waves = zone.fronts(contact, dt);
+      expect(waves[0].radius).toBe(radius);
+      expect(
+        zone.hit(
+          target,
+          "walkers",
+          waves,
+          contact,
+          dt,
+          x - 1,
+          z * scale,
+          x - 1,
+          z * scale,
+        ),
+      ).toBe(true);
+      expect(target.hp).toBe(36 - [4, 6, 8][level - 1]);
+      const height = airHeight(
+        target.daze,
+        target.daze.launch + target.daze.flight / 2,
+      );
+      expect(height).toBeGreaterThan(jump);
+      jump = height;
+      const sim = simulate(
+        doc,
+        distribute(channels(doc, ground.height), 50, 0.1),
+        true,
+      );
+      sim.zone!.drive.reset(tier);
+      const eels = school(doc, ground.height);
+      const water = bubbles(
+        eels,
+        new Vector3(-100, 0, -100),
+        doc,
+        ground.height,
+      );
+      water.advance(1.6, sim);
+      const e = eels.find((e) => e.daze.pulse === 0)!;
+      const push = Math.hypot(e.dx, e.dz);
+      expect(push).toBeGreaterThan(kick);
+      kick = push;
+    }
   });
 });
