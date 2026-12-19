@@ -4,7 +4,13 @@ import { terrainBlocksSight } from "../../game/defense-coverage.js";
 import type { MapDocument } from "../../game/map-types.js";
 import type { simulate } from "./shoal-simulation.js";
 import type { Height } from "./shoal-paths.js";
-import { GUN, gunTiers, type GunTier } from "./bubble-gun.js";
+import {
+  GUN,
+  gunTiers,
+  boreAngle,
+  deployment,
+  type GunTier,
+} from "./bubble-gun.js";
 import {
   EEL_HP,
   EEL_SCALE,
@@ -15,7 +21,7 @@ import {
 } from "./razor-school.js";
 
 type Crowd = ReturnType<typeof simulate>;
-const waveSeconds = 5;
+const waveSeconds = 10;
 // Habitat motes reach y=6 + .22 of drift. Leave a clear column above.
 export const SURFACE_Y = 9;
 const maxBurst = gunTiers[2].burst;
@@ -110,7 +116,17 @@ export function bubbles(
   const gridZ = doc.gridSize[1] / doc.gridSize[0];
   const origin: [number, number] = [pivot.x, pivot.z * gridZ];
   const tile: [number, number] = [0, 0];
-  let tier: GunTier = gunTiers[2];
+  let selected: GunTier = gunTiers[2];
+  let gearTick = selected.level * WATER_HZ;
+  let pose = deployment(selected.level);
+  let tier = pose.tier;
+  function moveTo(nextTick: number) {
+    if (gearTick === nextTick) return;
+    gearTick = nextTick;
+    pose = deployment(gearTick / WATER_HZ);
+    if (pose.tier !== tier) previousTarget = undefined;
+    tier = pose.tier;
+  }
   const drive = gunDrive();
   const aim = drive.state;
   const stats = {
@@ -159,6 +175,7 @@ export function bubbles(
     phase = 0;
   function reset() {
     tick = 0;
+    moveTo(selected.level * WATER_HZ);
     drive.reset();
     previousTarget = undefined;
     phase = 0;
@@ -252,7 +269,8 @@ export function bubbles(
     fire(time, flight);
   }
   function fire(time: number, flight: number) {
-    const { barrels, burst, scale } = tier;
+    const { barrels, burst } = tier;
+    const { scale } = pose;
     const s = firingSolution(pivot, goal, scale, flight);
     const shotDistance = goal.distanceTo(pivot);
     const target = aimedEel ?? walkerId;
@@ -285,12 +303,8 @@ export function bubbles(
     up.set(sin * sp, cp, cos * sp);
     for (let j = 0; j < count; j++) {
       const b = pool[stats.shots % pool.length];
-      const angle =
-        aim.spin +
-        (((index + Math.floor((j * barrels) / count)) % barrels) *
-          2 *
-          Math.PI) /
-          barrels;
+      const slot = (index + Math.floor((j * barrels) / count)) % barrels;
+      const angle = aim.spin + boreAngle(slot, pose);
       const side = -GUN.bore * scale * Math.sin(angle);
       b.origin
         .copy(pivot)
@@ -323,6 +337,8 @@ export function bubbles(
   }
   function step(crowd?: Crowd) {
     const time = ++tick / WATER_HZ;
+    // One second per upgrade. Reversing direction retraces the same stroke.
+    moveTo(gearTick + Math.sign(selected.level * WATER_HZ - gearTick));
     crowd?.advance(time);
     track(time, crowd);
     if (!walker && !aimedEel) {
@@ -452,9 +468,14 @@ export function bubbles(
     get tier() {
       return tier;
     },
+    get pose() {
+      return pose;
+    },
+    get selected() {
+      return selected;
+    },
     select(next: GunTier) {
-      if (next !== tier) previousTarget = undefined;
-      tier = next;
+      selected = next;
     },
     advance,
     pool,

@@ -85,7 +85,8 @@ export function bubbleFx(water: BubbleFire, head: T.Object3D) {
   const trail = intakeTrail(),
     flow = intakeFlow();
   function intake(time: number) {
-    const { level, scale } = water.tier;
+    const { level } = water.tier;
+    const { scale } = water.pose;
     flow.update(time, water.intakeLoad);
     const power = flow.strength;
     const clock = flow.phase;

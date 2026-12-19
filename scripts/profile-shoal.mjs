@@ -106,16 +106,11 @@ try {
               sample.bubble.hits + sample.bubble.splashHits,
             );
             assert.ok(sample.bubble.splashHits <= 2 * sample.bubble.groundHits);
+            // At 12s the first school is still crossing. The full 20s cycle,
+            // including splash kills and retargeting, runs in stoneclaw-bubbles.
             if (count === 2000) {
-              assert.ok(
-                sample.bubble.groundShots > 0 &&
-                  sample.bubble.groundHits > 0 &&
-                  sample.bubble.splashHits > 0,
-              );
-              assert.ok(
-                sample.bubble.groundKills > 0 &&
-                  sample.bubble.hits > sample.bubble.groundHits,
-              );
+              assert.equal(sample.bubble.groundShots, 0);
+              assert.ok(sample.bubble.hits > 0);
             }
             assert.ok(sample.bubble.kills > 0 && sample.bubble.surfaced > 0);
             assert.ok(sample.combat.shots > 0 && sample.combat.damage > 0);
@@ -196,26 +191,29 @@ try {
   await page.selectOption("#mode", "ik");
   if (traffic) {
     if (combat) {
+      if ((await page.getAttribute("#fx", "aria-pressed")) !== "true")
+        await page.click("#fx");
+      // Let the independent Arc Spine showcase finish before changing guns.
+      await page.waitForFunction(
+        () => document.getElementById("levelState").textContent === "Nível 3",
+      );
       for (const key of ["eel", "bubbles", "surface"]) {
         await page.click("#" + key);
         await page.screenshot({ path: dir + "/" + key + ".png" });
       }
       await page.click("#intake");
       const arcLevel = page.locator("#levels [aria-pressed=true]");
-      await page.click("#pause");
       const arcText = await arcLevel.innerText();
       for (const [i, shots] of [96, 132, 186].entries()) {
         const button = page.locator("#gunLevels button").nth(i);
         await button.click();
         assert.equal(await button.getAttribute("aria-pressed"), "true");
         assert.equal(await arcLevel.innerText(), arcText);
-        assert.match(
-          await page.innerText("#gunState"),
-          new RegExp(shots + " bolhas"),
-        );
+        await page
+          .getByText(shots + " bolhas por rajada")
+          .waitFor({ timeout: 6000 });
         await page.screenshot({ path: dir + "/intake-" + (i + 1) + ".png" });
       }
-      await page.click("#pause");
       await page.click("#tower");
       await page.click("#reset");
       for (const tier of [1, 2, 3]) {

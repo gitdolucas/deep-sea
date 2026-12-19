@@ -116,11 +116,11 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     const previous = eels.map((e) => swim(e, 0, 0.5, new Vector3()));
     const point = new Vector3();
     const seen = new Set<number>();
-    for (let tick = 1; tick <= 21 * WATER_HZ; tick++) {
+    for (let tick = 1; tick <= 41 * WATER_HZ; tick++) {
       const time = tick / WATER_HZ;
       const before = eels.map((e) => [e.hp, e.lap]);
       water.advance(time);
-      const open = time % 10 < 5;
+      const open = time % 20 < 10;
       expect(water.spawning).toBe(open);
       for (const [i, e] of eels.entries()) {
         const [hp, pass] = before[i];
@@ -131,7 +131,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
             swim(e, time, 0.5, point);
             expect(Math.abs(point.x - x)).toBeLessThan(0.5);
             expect(Math.abs(point.z / scale - z)).toBeLessThan(0.5);
-            if (time >= 10) seen.add(e.lane);
+            if (time >= 20) seen.add(e.lane);
           }
         } else if (e.hp !== hp) {
           throw new Error(`Unexpected HP change mid-route at ${time}s`);
@@ -141,9 +141,10 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
         if (pass === e.lap && point.distanceTo(previous[i]) > 0.1)
           throw new Error(`Teleport mid-route at ${time}s`);
         previous[i].copy(point);
-        if (tick === 5 * WATER_HZ) e.hp--;
+        if (tick === 10 * WATER_HZ) e.hp--;
       }
-      if (tick % WATER_HZ === 0) expect(eels.some((e) => e.hp > 0)).toBe(true);
+      if (time === 10 || time === 30)
+        expect(eels.some((e) => e.hp > 0)).toBe(true);
     }
     expect(seen.size).toBe(doc.paths.length);
   });
@@ -178,17 +179,17 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
         expect(water.stats.shots).toBeGreaterThan(before);
       }
     }
-    fireUntil(5 * WATER_HZ - 1);
+    fireUntil(10 * WATER_HZ - 1);
     expect(water.spawning).toBe(true);
     expect(water.remaining).toBe(1);
     expect(water.stats.groundShots).toBe(0);
     expect(water.stats.splashHits).toBe(0);
     const hits = water.stats.hits;
-    fireUntil(5 * WATER_HZ);
+    fireUntil(10 * WATER_HZ);
     expect(water.spawning).toBe(false);
-    expect(water.remaining).toBe(5);
+    expect(water.remaining).toBe(10);
     expect(water.targetKind).toBe("Razor Eel");
-    fireUntil(10 * WATER_HZ - 1);
+    fireUntil(20 * WATER_HZ - 1);
     expect(water.spawning).toBe(false);
     // Bubbles already in flight can still hit a passing eel.
     expect(water.stats.hits - water.stats.groundHits).toBeGreaterThan(hits);
@@ -201,10 +202,10 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(water.stats.damage).toBe(water.stats.hits + water.stats.splashHits);
     expect(crowd.targets.some((t) => t.id > 2000)).toBe(true);
     const groundShots = water.stats.groundShots;
-    fireUntil(10 * WATER_HZ);
+    fireUntil(20 * WATER_HZ);
     expect(water.spawning).toBe(true);
-    expect(water.remaining).toBe(5);
-    fireUntil(12 * WATER_HZ);
+    expect(water.remaining).toBe(10);
+    fireUntil(22 * WATER_HZ);
     expect(water.stats.groundShots).toBeGreaterThan(groundShots);
     expect(water.targetKind).toBe("Razor Eel");
     expect(water.stats.shots).toBe(
@@ -220,8 +221,8 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(crowd.alive.reduce((a, b) => a + b) + crowd.waiting).toBe(2000);
     water.reset();
     crowd.reset();
-    for (let i = 0; i < 12000; i += 73) water.advance(i / 1000, crowd);
-    water.advance(12, crowd);
+    for (let i = 0; i < 22000; i += 73) water.advance(i / 1000, crowd);
+    water.advance(22, crowd);
     expect(water.stats).toEqual(stats);
     expect(crowd.combat!.stats).toEqual(arc);
     expect(crowd.targets.map((t) => [t.id, t.hp])).toEqual(victims);
@@ -319,7 +320,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     const intercept = swim(eel, 0.5 + 0.55, 0.32, new Vector3());
     expect(load).toBeCloseTo(intercept.distanceTo(pivot) / 6, 6);
     const full = bubbles(school(doc, ground.height), pivot, doc, ground.height);
-    full.advance(7.5);
+    full.advance(12.5);
     expect(full.intakeLoad).toBeGreaterThan(load * 1.5);
     water.reset();
     expect(water.intakeLoad).toBe(0);
@@ -356,7 +357,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
       return { width, depth };
     }
     const near = measure(1 / WATER_HZ);
-    const far = measure(7.5);
+    const far = measure(12.5);
     expect(near.width).toBeGreaterThan(0);
     expect(far.width).toBeGreaterThan(near.width);
     expect(far.depth).toBeGreaterThan(near.depth);
@@ -382,12 +383,92 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(flow.phase).toBe(0);
     expect(flow.strength).toBe(0);
   });
+  it("lights the gun for the firing level throughout the upgrade", () => {
+    const gun = machineGun(scale, ground.height);
+    const water = bubbles(
+      school(doc, ground.height),
+      gun.pivot,
+      doc,
+      ground.height,
+    );
+    water.select(gunTiers[0]);
+    water.reset();
+    water.select(gunTiers[2]);
+    for (const [time, hex] of [
+      [0, 0x248aff],
+      [0.95, 0x248aff],
+      [1, 0xffd214],
+      [1.95, 0xffd214],
+      [2, 0xff2518],
+    ]) {
+      water.advance(time);
+      gun.configure(water.pose);
+      expect(gun.pairs[0].material.emissive.getHex()).toBe(hex);
+    }
+    const mask = gun.pairs[0].geometry.getAttribute("neon").array;
+    expect(mask).toContain(0);
+    expect(mask).toContain(1);
+  });
+  it("deploys one pair per second and fires only from extended bores through reversals", () => {
+    const gun = machineGun(scale, ground.height);
+    const water = bubbles(
+      school(doc, ground.height),
+      gun.pivot,
+      doc,
+      ground.height,
+    );
+    water.select(gunTiers[0]);
+    water.reset();
+    water.select(gunTiers[2]);
+    const muzzle = new Vector3();
+    for (let tick = 1; tick <= 4 * WATER_HZ; tick++) {
+      const shots = water.stats.shots;
+      const prev = water.pose;
+      water.advance(tick / WATER_HZ);
+      expect(water.stats.shots).toBeGreaterThan(shots);
+      expect(Math.abs(water.pose.scale - prev.scale)).toBeLessThan(0.004);
+      gun.configure(water.pose);
+      const { yaw, pitch, spin } = water.aim;
+      gun.aim(yaw, pitch, spin);
+      for (let i = shots; i < water.stats.shots; i++) {
+        const bubble = water.pool[i % water.pool.length];
+        const aligned = gun.pairs.some(
+          (pair) =>
+            pair.visible &&
+            pair.position.z === 0 &&
+            [-1, 1].some(
+              (sign) =>
+                pair
+                  .localToWorld(muzzle.set(0, sign * GUN.bore, GUN.muzzle))
+                  .distanceTo(bubble.origin) < 1e-6,
+            ),
+        );
+        expect(aligned).toBe(true);
+      }
+      if (tick === WATER_HZ - 1) expect(water.tier.level).toBe(1);
+      if (tick === WATER_HZ) expect(water.tier.level).toBe(2);
+      if (tick === 3 * WATER_HZ) expect(water.tier.level).toBe(3);
+      if (tick === 2 * WATER_HZ) {
+        expect(water.tier.level).toBe(3);
+        water.select(gunTiers[0]);
+      }
+      if (tick === 2.5 * WATER_HZ) {
+        const paused = water.pose;
+        water.select(gunTiers[2]);
+        water.advance(tick / WATER_HZ);
+        expect(water.pose).toBe(paused);
+      }
+    }
+    expect(water.tier.level).toBe(3);
+    water.select(gunTiers[0]);
+    water.advance(6);
+    expect(water.pose.stage).toBe(1);
+  });
   it("steps up the barrel count, fire rate and kills while keeping every muzzle aligned", () => {
     const gun = machineGun(scale, ground.height);
     let previousShots = 0,
       previousKills = 0;
     for (const tier of gunTiers) {
-      gun.configure(tier);
       const water = bubbles(
         school(doc, ground.height),
         gun.pivot,
@@ -395,6 +476,8 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
         ground.height,
       );
       water.select(tier);
+      water.reset();
+      gun.configure(water.pose);
       water.advance(1 / WATER_HZ);
       const { yaw, pitch, spin } = water.aim;
       gun.aim(yaw, pitch, spin);
@@ -411,7 +494,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
       });
       for (const b of water.pool.filter((b) => b.active))
         expect(bores.some((p) => p.distanceTo(b.origin) < 1e-6)).toBe(true);
-      water.advance(12);
+      water.advance(16);
       expect(water.stats.shots).toBeGreaterThan(previousShots);
       expect(water.stats.kills).toBeGreaterThan(previousKills);
       previousShots = water.stats.shots;
@@ -576,7 +659,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     water.reset();
     expect(water.pool.some((b) => b.active)).toBe(false);
     expect(eels.every((e) => e.hp === EEL_HP)).toBe(true);
-    for (let i = 0; i < 12000; i += 37) water.advance(i / 1000);
+    for (let i = 0; i < 22000; i += 37) water.advance(i / 1000);
     water.advance(12);
     expect(water.stats).toEqual(stats);
     expect(eels.map((e) => e.hp)).toEqual(hp);

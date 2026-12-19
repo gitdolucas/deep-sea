@@ -85,7 +85,7 @@ async function start() {
   const views = [...combatViews, "map", "channel", "ramp"];
   const framing: Record<string, number> = {
     tower: 1.65,
-    bubbles: 1.84,
+    bubbles: 1.14,
     intake: 1.22,
     eel: 0.44,
     channel: 2.55,
@@ -198,12 +198,11 @@ async function start() {
   function selectGun(i: number) {
     const tier = gunTiers[i];
     water.select(tier);
-    gun.configure(tier);
+
     gunButtons.forEach((b, j) =>
       b.setAttribute("aria-pressed", String(j === i)),
     );
-    el("gunState").textContent =
-      tier.barrels + " tubos · " + tier.burst + " bolhas por rajada";
+
     restartStats();
   }
   gunButtons.forEach((b, i) => (b.onclick = () => selectGun(i)));
@@ -316,8 +315,8 @@ async function start() {
       orbit.target.copy(gun.pivot).add(new T.Vector3(-0.23, 0.09, -0.1));
       camera.position.copy(orbit.target).add(new T.Vector3(4, 8, -21));
     } else if (name === "bubbles") {
-      orbit.target.set(8.62, 2.42, 4.17);
-      camera.position.copy(orbit.target).add(new T.Vector3(-11, 5, 22));
+      orbit.target.copy(gun.pivot).add(new T.Vector3(0.26, 0.025, 0.17));
+      camera.position.copy(orbit.target).add(new T.Vector3(-7, 8, 22));
     } else if (name === "tower") {
       orbit.target.copy(tower.position).add(new T.Vector3(-0.26, 0.41, 0.38));
       camera.position.copy(orbit.target).add(new T.Vector3(-9, 14, 21));
@@ -437,6 +436,8 @@ async function start() {
   rebuild();
   focus(armed ? "tower" : "map");
   measure.disabled = false;
+  let shownPose: typeof water.pose | undefined;
+  let shownSelection: typeof water.selected | undefined;
   let lastDamage = -1;
   const fmt = (v: number) => v.toFixed(1);
   renderer.setAnimationLoop((now) => {
@@ -459,6 +460,18 @@ async function start() {
     spray.mesh.visible = armed && effects;
     surface.visible = spray.mesh.visible && view === "surface";
     if (armed) {
+      if (shownPose !== water.pose || shownSelection !== water.selected) {
+        shownPose = water.pose;
+        shownSelection = water.selected;
+        gun.configure(shownPose);
+        const { barrels, burst } = water.tier;
+        const state =
+          shownPose.stage === shownSelection.level
+            ? barrels + " tubos · " + burst + " bolhas por rajada"
+            : barrels + " tubos · Ajustando para nível " + shownSelection.level;
+        if (el("gunState").textContent !== state)
+          el("gunState").textContent = state;
+      }
       const waveLabel = water.targetKind
         ? "Mira · " + water.targetKind
         : "Sem alvo";
