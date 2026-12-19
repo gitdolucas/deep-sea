@@ -66,7 +66,7 @@ async function start() {
   const floor = new T.Mesh(makeSurface(field, 4), seabed(field, maps, true));
   const terrain = new T.Group();
   terrain.scale.z = w / h;
-  terrain.add(floor, habitat(doc, field, 42, maps.shade));
+  terrain.add(floor, habitat(doc, field, 42, maps, floor.geometry));
   scene.add(terrain);
   const ground = walkingSurface(
     floor.geometry,

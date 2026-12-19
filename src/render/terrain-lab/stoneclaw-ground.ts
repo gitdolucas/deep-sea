@@ -2,13 +2,8 @@ import * as T from "three";
 
 // The surface is an indexed, rectilinear height field with variable density.
 // Only cache X/Z. Read current vertex heights on every contact query.
-export function walkingSurface(
-  geometry: T.BufferGeometry,
-  scaleZ: number,
-  laneX: number,
-) {
+export function surfaceSampler(geometry: T.BufferGeometry, scaleZ: number) {
   const pos = geometry.getAttribute("position") as T.BufferAttribute;
-  const normals = geometry.getAttribute("normal") as T.BufferAttribute;
   let columns = 1;
   while (columns < pos.count && pos.getZ(columns) === pos.getZ(0)) columns++;
   const xs = Array.from({ length: columns }, (_, i) => pos.getX(i));
@@ -50,6 +45,17 @@ export function walkingSurface(
       ? a + (d - c) * u + (c - a) * v
       : a + (b - a) * u + (d - b) * v;
   }
+
+  return { pos, columns, xs, zs, height };
+}
+
+export function walkingSurface(
+  geometry: T.BufferGeometry,
+  scaleZ: number,
+  laneX: number,
+) {
+  const { pos, columns, xs, zs, height } = surfaceSampler(geometry, scaleZ);
+  const normals = geometry.getAttribute("normal") as T.BufferAttribute;
 
   // Local moving relief for the ramp stress test. Update only the strip
   // under the animal, including neighbouring normals, without rebuilding it.

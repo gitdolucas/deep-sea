@@ -1,3 +1,6 @@
+import * as T from "three";
+import { habitat } from "../src/render/terrain-lab/habitat.js";
+import { surfaceSampler } from "../src/render/terrain-lab/stoneclaw-ground.js";
 import { describe, expect, it } from "vitest";
 import source from "../data/campaign/normal/map-10-drowned-terrace.json" with { type: "json" };
 import type { MapDocument } from "../src/game/map-types.js";
@@ -84,7 +87,7 @@ describe("Drowned Terrace visual surface", () => {
   });
 
   it("keeps the baked channel inside route cells", () => {
-    const { bare, coverage, detail } = makeMaps(field, 42);
+    const { bare, coverage, detail, materials } = makeMaps(field, 42);
     const { data, width } = bare.image;
     let painted = 0,
       overflow = 0;
@@ -101,6 +104,7 @@ describe("Drowned Terrace visual surface", () => {
     bare.dispose();
     coverage.dispose();
     detail.dispose();
+    materials.dispose();
   });
 
   it.each([2, 4, 8])(
@@ -137,5 +141,104 @@ describe("Drowned Terrace visual surface", () => {
     expect(vertices.array.every(Number.isFinite)).toBe(true);
     expect(mesh.getAttribute("normal").array.every(Number.isFinite)).toBe(true);
     mesh.dispose();
+  });
+});
+
+describe("Drowned Terrace habitat", () => {
+  function build(steps: number) {
+    const geometry = makeSurface(field, steps);
+    const reef = habitat(
+      doc,
+      field,
+      42,
+      { shade: () => {}, detail: new T.DataTexture() },
+      geometry,
+    );
+    const roots = (name: string) => {
+      const mesh = reef.getObjectByName(name) as T.InstancedMesh;
+      return Array.from({ length: mesh.count }, (_, i) => {
+        const matrix = new T.Matrix4();
+        mesh.getMatrixAt(i, matrix);
+        return new T.Vector3().setFromMatrixPosition(matrix);
+      });
+    };
+    return { geometry, reef, roots };
+  }
+
+  it("keeps seeded colonies off routes and on the rendered triangles at all detail levels", () => {
+    const reference = build(4);
+    for (const { roots, geometry } of [reference, build(2), build(8)]) {
+      const { height } = surfaceSampler(geometry, 1);
+      for (const kind of ["seagrass", "plate-corals", "vent-chimneys"]) {
+        const plants = roots(kind);
+        expect(plants.length).toBeGreaterThan(0);
+        expect(plants.map((p) => [p.x, p.z])).toEqual(
+          reference.roots(kind).map((p) => [p.x, p.z]),
+        );
+        for (const { x, y, z } of plants) {
+          expect(field.distance(x, z)).toBeGreaterThan(0.7);
+          expect(y).toBeCloseTo(height(x, z), 4);
+        }
+      }
+    }
+  });
+
+  it("tiles each material without a jump at the texture boundary", () => {
+    const maps = makeMaps(field, 42);
+    const { width: n, data } = maps.materials.image;
+    for (let c = 0; c < 4; c++) {
+      for (const stride of [1, n]) {
+        // Compare mean adjacent differences at the wrap with interior samples.
+        const delta = (offset: number) => {
+          let total = 0;
+          for (let i = 0; i < n; i++) {
+            const start = i * (stride === 1 ? n : 1);
+            const at = (j: number) => data![(start + (j % n) * stride) * 4 + c];
+            total += Math.abs(at(offset) - at(offset + 1));
+          }
+          return total / n;
+        };
+        const interior = (delta(41) + delta(107) + delta(289)) / 3;
+        expect(interior).toBeGreaterThan(0);
+        expect(delta(n - 1)).toBeLessThan(interior * 1.75);
+      }
+    }
+    for (const map of [maps.bare, maps.coverage, maps.detail, maps.materials])
+      map.dispose();
+  });
+
+  it("aligns every bubble burst with an authored vent", () => {
+    const { reef, roots } = build(4);
+    const mouths = roots("vent-chimneys").filter((_, i) => i % 4 === 0);
+    const anchors = doc.decorations
+      .filter((d) => d.type === "vent_bubble")
+      .map(({ position: [x, , z] }) => [Math.floor(x), Math.floor(z)]);
+    expect(mouths.map(({ x, z }) => [x, z]).sort()).toEqual(anchors.sort());
+    const bubbles = reef.children.find(
+      (o) => o instanceof T.Points && o.geometry.hasAttribute("jet"),
+    ) as T.Points;
+    const sources = bubbles.geometry.getAttribute("position");
+    expect(sources.count).toBe(mouths.length * 48);
+    for (let i = 0; i < sources.count; i++) {
+      const p = mouths[Math.floor(i / 48)];
+      expect(sources.getX(i)).toBe(p.x);
+      expect(sources.getZ(i)).toBe(p.z);
+      expect(sources.getY(i)).toBeCloseTo(p.y + 0.39);
+    }
+  });
+
+  it("stays inside the 4x terrain draw and triangle budgets for seed 42", () => {
+    const { geometry, reef } = build(4);
+    let triangles = geometry.index!.count / 3;
+    for (const mesh of reef.children) {
+      if (mesh instanceof T.InstancedMesh)
+        triangles +=
+          (mesh.count *
+            (mesh.geometry.index?.count ??
+              mesh.geometry.getAttribute("position").count)) /
+          3;
+    }
+    expect(reef.children.length + 1).toBeLessThanOrEqual(20);
+    expect(triangles).toBeLessThanOrEqual(100000);
   });
 });

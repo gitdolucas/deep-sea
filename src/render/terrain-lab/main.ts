@@ -52,7 +52,7 @@ function generate() {
   const field = createField(doc, seed);
   const maps = makeMaps(field, seed);
   const floor = new T.Mesh(makeSurface(field, steps), seabed(field, maps));
-  const reef = habitat(doc, field, seed, maps.shade);
+  const reef = habitat(doc, field, seed, maps, floor.geometry);
   floor.material.uniforms.grid!.value = grid;
   reef.visible = life;
   floor.material.uniforms.coverage!.value = life ? maps.coverage : maps.bare;
@@ -70,6 +70,7 @@ function generate() {
       maps.bare.dispose();
       maps.coverage.dispose();
       maps.detail.dispose();
+      maps.materials.dispose();
       reef.traverse((obj) => {
         if (obj instanceof T.InstancedMesh) obj.dispose();
         if (obj instanceof T.Mesh || obj instanceof T.Points) {
@@ -95,6 +96,26 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-n]")) {
     rebuild();
   };
 }
+// Repeatable close views of the eastern terrace for material comparisons.
+function focus(
+  x: number,
+  y: number,
+  z: number,
+  zoom: number,
+  offset: T.Vector3,
+) {
+  controls.target.set(x, y, z * landscape.scale.z);
+  camera.position.copy(controls.target).add(offset);
+  camera.zoom = zoom;
+  camera.updateProjectionMatrix();
+  controls.update();
+}
+element("reef").onclick = () =>
+  focus(15.05, 1.1, 5.57, 7.8, new T.Vector3(13, 13, 29));
+element("meadow").onclick = () =>
+  focus(14.1, 0.25, 9.36, 10, new T.Vector3(-12, 13, 29));
+element("vent").onclick = () =>
+  focus(15, 0.84, 9, 11.5, new T.Vector3(15, 10, 29));
 element("reset").onclick = reset;
 element("grid").onclick = () => {
   grid = !grid;

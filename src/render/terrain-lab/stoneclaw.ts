@@ -85,7 +85,7 @@ async function start() {
   let moving = true;
   const landscape = new T.Group();
   landscape.scale.z = track.scaleZ;
-  landscape.add(floor, habitat(doc, field, 42, maps.shade));
+  landscape.add(floor, habitat(doc, field, 42, maps, floor.geometry));
   scene.add(landscape);
 
   const studio = new T.Mesh(

@@ -149,3 +149,15 @@ output:not(:empty) {
   border: 1px solid currentColor;
   border-top: none;
 }
+
+.locations {
+  display: flex;
+  pointer-events: auto;
+  width: fit-content;
+  border-radius: 11px;
+  background: #041928cc;
+  border: 1px solid #89d9e54d;
+}
+.locations button {
+  color: #90f1de;
+}
