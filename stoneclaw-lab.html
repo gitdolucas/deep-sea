@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Stoneclaw • Deep Abyss</title>
+    <link rel="stylesheet" href="/src/render/terrain-lab/stoneclaw.css" />
+  </head>
+  <body>
+    <canvas aria-label="Stoneclaw animado em 3D"></canvas>
+    <header>
+      <div>
+        <small>DEEP ABYSS &nbsp; / &nbsp; FAUNA 01</small>
+        <h1>Stoneclaw</h1>
+        <a
+          href="/stoneclaw-horde.html"
+          style="pointer-events: auto; color: #ffbc83"
+          >Testar horda ↗</a
+        >
+      </div>
+      <aside id="info" aria-live="polite">Carregando modelo…</aside>
+    </header>
+    <footer>
+      <div class="help">
+        Arraste para girar · Pinça ou scroll para aproximar
+      </div>
+      <nav aria-label="Câmera">
+        <button data-view="studio" aria-pressed="true">Modelo</button>
+        <button data-view="ramp" aria-pressed="false">Rampa</button>
+        <button data-view="map" aria-pressed="false">Mapa</button>
+        <button id="swell" aria-pressed="true" hidden>Ondulação</button>
+      </nav>
+      <section aria-label="Ciclo de caminhada">
+        <button id="pause">Pausar</button>
+        <input
+          type="range"
+          id="phase"
+          min="0"
+          max="1000"
+          step="1"
+          value="0"
+          aria-label="Fase da passada"
+        />
+        <output id="time">0,00 s</output>
+        <button id="slow" aria-pressed="false">0,25×</button>
+      </section>
+    </footer>
+    <script type="module" src="/src/render/terrain-lab/stoneclaw.ts"></script>
+  </body>
+</html>
