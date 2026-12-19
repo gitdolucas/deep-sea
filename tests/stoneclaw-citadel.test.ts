@@ -1,5 +1,6 @@
 import { carapace } from "../src/render/terrain-lab/mutation-shell.js";
-import { eelSkin, eelModel } from "../src/render/terrain-lab/razor-model.js";
+import { sharkSkin, Part } from "../src/render/terrain-lab/shark-skin.js";
+import { sharkModel } from "../src/render/terrain-lab/shark-model.js";
 import { describe, it, expect, vi } from "vitest";
 import {
   Mesh,
@@ -16,7 +17,7 @@ import {
   school,
   swim,
   resetSchool,
-} from "../src/render/terrain-lab/razor-school.js";
+} from "../src/render/terrain-lab/shark-school.js";
 import {
   channels,
   distribute,
@@ -28,7 +29,10 @@ import {
 } from "../src/render/terrain-lab/shoal-paths.js";
 import { simulate } from "../src/render/terrain-lab/shoal-simulation.js";
 import { machineGun } from "../src/render/terrain-lab/bubble-gun.js";
-import { bubbles } from "../src/render/terrain-lab/bubble-water.js";
+import {
+  bubbles,
+  sharkContact,
+} from "../src/render/terrain-lab/bubble-water.js";
 import {
   siegeTerrace,
   siege,
@@ -74,33 +78,85 @@ describe("Drowned Terrace industrial citadel", () => {
     }
   });
 
-  it("joins both sides of the eel behind the jaw at both detail levels", () => {
+  it("retains each shark silhouette and five gill slits on either side at both detail levels", () => {
     for (const detailed of [false, true]) {
-      let girth = 0;
-      for (const level of [1, 2, 3] as const) {
-        const g = eelSkin(detailed, level);
-        const { position, pigment } = g.attributes;
-        const edges = new Map<number, number[]>();
-        let widest = 0;
+      const profiles = ([1, 2, 3] as const).map((level) => {
+        const g = sharkSkin(detailed, level);
+        const { position, mark } = g.attributes;
+        let eye = 0,
+          peak = 0,
+          depth = 0,
+          lower = 0,
+          span = 0;
+        const slits = new Set<number>();
         for (let i = 0; i < position.count; i++) {
-          const tag = pigment.getW(i),
+          const part = mark.getX(i),
+            x = Math.abs(position.getX(i)),
+            y = position.getY(i),
             z = position.getZ(i);
-          if (tag >= 0 || z < 0.19) continue;
-          const x = position.getX(i),
-            y = position.getY(i);
-          widest = Math.max(widest, Math.abs(x));
-          const edge = edges.get(z) ?? [Infinity, -Infinity];
-          if (tag === -1) edge[0] = Math.min(edge[0], y);
-          else edge[1] = Math.max(edge[1], y);
-          edges.set(z, edge);
+          if (part === Part.Eye) eye = Math.max(eye, x);
+          if (part === Part.Skin) depth = Math.max(depth, y);
+          if (part === Part.Fin && z < 0.5) peak = Math.max(peak, y);
+          if (part === Part.Fin && z > 0.8) lower = Math.min(lower, y);
+          if (part === Part.Pectoral) span = Math.max(span, x);
+          // Each slit starts a separate connected strip.
+          if (part === Part.Gills) slits.add(i);
         }
-        expect(edges.size).toBeGreaterThan(10);
-        for (const [upper, lower] of edges.values())
-          expect(upper).toBeCloseTo(lower, 6);
-        expect(widest).toBeGreaterThan(girth);
-        girth = widest;
+        const triangles = g.index!.array;
+        for (let i = 0; i < triangles.length; i += 3) {
+          const a = triangles[i],
+            b = triangles[i + 1],
+            c = triangles[i + 2];
+          const first = Math.min(a, b, c);
+          for (const j of [a, b, c]) if (j !== first) slits.delete(j);
+        }
+        expect(slits.size).toBe(10);
+        expect(g.index!.array.every((i) => i < position.count)).toBe(true);
         g.dispose();
-      }
+        return { eye, peak, depth, lower, span };
+      });
+      const [tiger, hammer, white] = profiles;
+      expect(hammer.eye).toBeGreaterThan(2 * Math.max(tiger.eye, white.eye));
+      expect(hammer.peak).toBeGreaterThan(white.peak);
+      expect(white.depth).toBeGreaterThan(tiger.depth);
+      expect(white.lower).toBeLessThan(hammer.lower);
+      expect(white.span).toBeGreaterThan(hammer.span);
+    }
+  });
+
+  it("hits either end of the hammer without extending the hit volume to the surrounding water", () => {
+    const shark = school(doc, () => 0).find((s) => s.mutation.level === 2)!;
+    shark.start = 0.5;
+    const head = swim(shark, 0, 0.044, new Vector3());
+    const direction = swim(shark, 0, 0.102, new Vector3()).sub(head);
+    const axis = new Vector3(0, 1, 0).cross(direction).normalize();
+    for (const side of [-1, 1]) {
+      const eye = head
+        .clone()
+        .addScaledVector(axis, side * 0.15 * shark.bodyLength);
+      expect(sharkContact(shark, 0, eye)).toBe(true);
+      expect(
+        sharkContact(shark, 0, eye.addScaledVector(axis, side * 0.1)),
+      ).toBe(false);
+    }
+  });
+
+  it("drives the tail harder than the head while holding the lane", () => {
+    for (const level of [1, 2, 3]) {
+      const shark = school(doc, () => 0).find(
+        (s) => s.mutation.level === level,
+      )!;
+      shark.start = 0.35;
+      shark.rate = 0;
+      shark.speed = 0;
+      const span = (u: number) => {
+        const points = Array.from(
+          { length: 120 },
+          (_, i) => swim(shark, i / 60, u, new Vector3()).z,
+        );
+        return Math.max(...points) - Math.min(...points);
+      };
+      expect(span(1)).toBeGreaterThan(4 * span(0));
     }
   });
 
@@ -146,11 +202,11 @@ describe("Drowned Terrace industrial citadel", () => {
     expect(foot.y).toBeGreaterThan(0);
   });
 
-  it("builds distinct silhouettes and keeps each active eel on its own spine after a kill", () => {
+  it("builds distinct silhouettes and keeps each active shark on its own spine after a kill", () => {
     for (const models of [
       [carapace(2), carapace(3)],
-      [eelSkin(false, 1), eelSkin(false, 2), eelSkin(false, 3)],
-      [eelSkin(true, 1), eelSkin(true, 2), eelSkin(true, 3)],
+      [sharkSkin(false, 1), sharkSkin(false, 2), sharkSkin(false, 3)],
+      [sharkSkin(true, 1), sharkSkin(true, 2), sharkSkin(true, 3)],
     ]) {
       let vertices = 0;
       for (const g of models) {
@@ -161,10 +217,10 @@ describe("Drowned Terrace industrial citadel", () => {
         g.dispose();
       }
     }
-    const eels = school(doc, ground.height);
-    const model = eelModel(eels);
-    eels[1].hp = 0;
-    const active = eels.filter((e) => e.hp);
+    const sharks = school(doc, ground.height);
+    const model = sharkModel(sharks);
+    sharks[1].hp = 0;
+    const active = sharks.filter((e) => e.hp);
     model.update(0, true, new OrthographicCamera());
     expect(model.count).toBe(active.length);
     const rows = new Set<number>();
@@ -186,12 +242,12 @@ describe("Drowned Terrace industrial citadel", () => {
     expect(
       new Set(doc.waves.flatMap((w) => w.groups.map((g) => g.enemyType))),
     ).toEqual(new Set(["stoneclaw", "razoreel"]));
-    const eels = school(doc, ground.height);
+    const sharks = school(doc, ground.height);
     const agents = distribute(channels(doc, ground.height), 500, 0.1);
-    expect(eels).toHaveLength(108);
+    expect(sharks).toHaveLength(108);
     const speeds = [1, 0.72, 0.48];
     for (const [i, size] of [1, 2, 4].entries()) {
-      const e = eels.find((e) => e.mutation.level === i + 1)!;
+      const e = sharks.find((e) => e.mutation.level === i + 1)!;
       // Isolate each shell so a full entrance cannot delay the replacement.
       const a = agents.find((a) => a.route.mutation.level === i + 1)!;
       const crowd = simulate(doc, [a], true);
@@ -209,11 +265,11 @@ describe("Drowned Terrace industrial citadel", () => {
       expect(t.id).not.toBe(id);
       expect(t.hp).toBe(36 * size);
     }
-    resetSchool(eels);
-    expect(eels.every((e) => e.hp === 42 * e.mutation.size)).toBe(true);
+    resetSchool(sharks);
+    expect(sharks.every((e) => e.hp === 42 * e.mutation.size)).toBe(true);
   });
 
-  it("keeps faster and wider weaving inside the channels, including eel tails", () => {
+  it("keeps faster and wider weaving inside the channels, including shark tails", () => {
     const paths = channels(doc, ground.height);
     const position = point(),
       tip = new Vector3();
@@ -340,9 +396,9 @@ describe("Drowned Terrace industrial citadel", () => {
   });
 
   it("registers live attacks at all eight walls from each species against one health pool", () => {
-    const eels = school(doc, ground.height);
+    const sharks = school(doc, ground.height);
     const water = bubbles(
-      eels,
+      sharks,
       machineGun(scale, ground.height).pivot,
       doc,
       ground.height,
@@ -391,7 +447,7 @@ describe("Drowned Terrace industrial citadel", () => {
     expect(fort.hp).toBe(fort.maxHp);
     expect(fort.cells.every((c) => !c.hits)).toBe(true);
     expect(fort.stats.damage).toBe(0);
-    for (const e of eels) {
+    for (const e of sharks) {
       e.start = e.length - 0.001;
       e.hp = 0;
     }

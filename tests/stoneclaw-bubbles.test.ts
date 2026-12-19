@@ -9,10 +9,10 @@ import {
   bank,
   school,
   swim,
-  EEL_HP,
-  EEL_LENGTH,
-  EEL_SCALE,
-} from "../src/render/terrain-lab/razor-school.js";
+  SHARK_HP,
+  SHARK_LENGTH,
+  SHARK_SCALE,
+} from "../src/render/terrain-lab/shark-school.js";
 import { BUBBLE_BURST_DIRECT_DAMAGE } from "../src/game/combat-balance.js";
 import {
   ENEMY_BASE_SPEED_TILES_PER_SEC,
@@ -91,13 +91,13 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(isolated.hp).toBe(hp - 1);
   });
   it("doubles every lane with smaller bodies and the same total starting health", () => {
-    const eels = school(doc, ground.height);
+    const sharks = school(doc, ground.height);
     const originalHp = ENEMY_BASE_MAX_HP.razoreel * ENEMY_GLOBAL_STRENGTH_MULT;
-    expect(eels).toHaveLength(108);
-    expect(EEL_SCALE).toBe(0.75);
-    expect(EEL_LENGTH).toBeCloseTo(0.42);
+    expect(sharks).toHaveLength(108);
+    expect(SHARK_SCALE).toBe(0.75);
+    expect(SHARK_LENGTH).toBeCloseTo(0.42);
     for (const [lane, previousCount] of [21, 17, 16].entries()) {
-      const entries = eels.filter((e) => e.lane === lane);
+      const entries = sharks.filter((e) => e.lane === lane);
       expect(entries).toHaveLength(2 * previousCount);
       expect(entries.reduce((sum, e) => sum + e.hp, 0)).toBe(
         previousCount * originalHp,
@@ -105,27 +105,32 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
       for (const [i, e] of entries.entries()) {
         const next = entries[(i + 1) % entries.length];
         const gap = (next.start - e.start + e.length) % e.length;
-        expect(gap).toBeGreaterThan(EEL_LENGTH);
+        expect(gap).toBeGreaterThan(SHARK_LENGTH);
       }
     }
   });
   it("pauses only new arrivals and preserves survivors across successive spawn windows", () => {
-    const eels = school(doc, ground.height);
-    // Keep the turret out of range so only natural exits remove eels.
-    const water = bubbles(eels, new Vector3(-100, 0, -100), doc, ground.height);
-    const previous = eels.map((e) => swim(e, 0, 0.5, new Vector3()));
+    const sharks = school(doc, ground.height);
+    // Keep the turret out of range so only natural exits remove sharks.
+    const water = bubbles(
+      sharks,
+      new Vector3(-100, 0, -100),
+      doc,
+      ground.height,
+    );
+    const previous = sharks.map((e) => swim(e, 0, 0.5, new Vector3()));
     const point = new Vector3();
     const seen = new Set<number>();
     for (let tick = 1; tick <= 41 * WATER_HZ; tick++) {
       const time = tick / WATER_HZ;
-      const before = eels.map((e) => [e.hp, e.lap]);
+      const before = sharks.map((e) => [e.hp, e.lap]);
       water.advance(time);
       const open = time % 20 < 10;
       expect(water.spawning).toBe(open);
-      for (const [i, e] of eels.entries()) {
+      for (const [i, e] of sharks.entries()) {
         const [hp, pass] = before[i];
         if (e.lap !== pass) {
-          expect(e.hp).toBe(open ? EEL_HP : 0);
+          expect(e.hp).toBe(open ? SHARK_HP : 0);
           if (e.hp) {
             const [x, z] = doc.paths[e.lane].waypoints[0];
             swim(e, time, 0.5, point);
@@ -144,33 +149,33 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
         if (tick === 10 * WATER_HZ) e.hp--;
       }
       if (time === 10 || time === 30)
-        expect(eels.some((e) => e.hp > 0)).toBe(true);
+        expect(sharks.some((e) => e.hp > 0)).toBe(true);
     }
     expect(seen.size).toBe(doc.paths.length);
   });
   it("switches to ground and back without a blank tick while spawning is active", () => {
     const paths = channels(doc, ground.height);
     const crowd = simulate(doc, distribute(paths, 200, 0.1), true);
-    const eels = school(doc, ground.height);
-    const water = bubbles(eels, pivot, doc, ground.height);
-    for (const e of eels) e.hp = 0;
-    const eel = eels.find((e) => e.lane === 1)!;
-    eel.start = 3;
+    const sharks = school(doc, ground.height);
+    const water = bubbles(sharks, pivot, doc, ground.height);
+    for (const e of sharks) e.hp = 0;
+    const shark = sharks.find((e) => e.lane === 1)!;
+    shark.start = 3;
     for (let i = 1; i <= 3; i++) {
-      eel.hp = i === 2 ? EEL_HP : 0;
+      shark.hp = i === 2 ? SHARK_HP : 0;
       const shots = water.stats.shots;
       water.advance(i / WATER_HZ, crowd);
       expect(water.spawning).toBe(true);
-      expect(water.targetKind).toBe(i === 2 ? "Razor Eel" : "Stoneclaw");
+      expect(water.targetKind).toBe(i === 2 ? "Tubarão-tigre" : "Stoneclaw");
       expect(water.stats.shots).toBeGreaterThan(shots);
       expect(water.pool[shots].ground).toBe(i !== 2);
     }
   });
-  it("prioritizes passing eels independently of the spawn timer and replays ground damage consistently", () => {
+  it("prioritizes passing sharks independently of the spawn timer and replays ground damage consistently", () => {
     const paths = channels(doc, ground.height);
     const crowd = simulate(doc, distribute(paths, 2000, 0.1), true);
-    const eels = school(doc, ground.height);
-    const water = bubbles(eels, pivot, doc, ground.height);
+    const sharks = school(doc, ground.height);
+    const water = bubbles(sharks, pivot, doc, ground.height);
     let tick = 0;
     function fireUntil(end: number) {
       while (tick < end) {
@@ -188,10 +193,10 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     fireUntil(10 * WATER_HZ);
     expect(water.spawning).toBe(false);
     expect(water.remaining).toBe(10);
-    expect(water.targetKind).toBe("Razor Eel");
+    expect(water.targetKind).toBe("Tubarão-tigre");
     fireUntil(20 * WATER_HZ - 1);
     expect(water.spawning).toBe(false);
-    // Bubbles already in flight can still hit a passing eel.
+    // Bubbles already in flight can still hit a passing shark.
     expect(water.stats.hits - water.stats.groundHits).toBeGreaterThan(hits);
     expect(water.stats.groundShots).toBeGreaterThan(0);
     expect(water.stats.groundKills).toBeGreaterThan(0);
@@ -207,7 +212,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(water.remaining).toBe(10);
     fireUntil(22 * WATER_HZ);
     expect(water.stats.groundShots).toBeGreaterThan(groundShots);
-    expect(water.targetKind).toBe("Razor Eel");
+    expect(water.targetKind).toBe("Tubarão-tigre");
     expect(water.stats.shots).toBe(
       water.stats.hits +
         water.stats.surfaced +
@@ -307,9 +312,9 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
   it("drives intake from the predicted shot distance and idles without a shot", () => {
     // Hold one target while the drive settles. A dense school can switch
     // targets mid-interpolation, when intake is between two distances.
-    const eel = school(doc, ground.height).find((e) => e.lane === 1)!;
-    eel.start = 3;
-    const water = bubbles([eel], pivot, doc, ground.height);
+    const shark = school(doc, ground.height).find((e) => e.lane === 1)!;
+    shark.start = 3;
+    const water = bubbles([shark], pivot, doc, ground.height);
     water.advance(1 / WATER_HZ);
     const startup = water.intakeLoad;
     water.advance(0.5);
@@ -317,7 +322,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(load).toBeGreaterThan(startup);
     expect(load).toBeGreaterThan(0);
     expect(load).toBeLessThan(1);
-    const intercept = swim(eel, 0.5 + 0.55, 0.32, new Vector3());
+    const intercept = swim(shark, 0.5 + 0.55, 0.32, new Vector3());
     expect(load).toBeCloseTo(intercept.distanceTo(pivot) / 6, 6);
     const full = bubbles(school(doc, ground.height), pivot, doc, ground.height);
     full.advance(12.5);
@@ -514,13 +519,13 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     }
   });
   it("turns gradually inside the three corridors at full speed", () => {
-    const eels = school(doc, ground.height);
+    const sharks = school(doc, ground.height);
     const step = ENEMY_BASE_SPEED_TILES_PER_SEC.razoreel / WATER_HZ;
     const point = new Vector3();
     let maxTurn = 0,
       maxDistance = 0;
     for (const [lane, { waypoints }] of doc.paths.entries()) {
-      const { route } = eels.find((e) => e.lane === lane)!;
+      const { route } = sharks.find((e) => e.lane === lane)!;
       let previous = route.at(0, { x: 0, z: 0, dx: 0, dz: 0 });
       for (let d = step; d < route.length; d += step) {
         const p = route.at(d, { ...previous });
@@ -538,10 +543,10 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
           bottom: Math.max(z, b),
         };
       });
-      for (const eel of eels.filter((e) => e.lane === lane)) {
-        for (let i = 0; i * step < eel.length; i++) {
+      for (const shark of sharks.filter((e) => e.lane === lane)) {
+        for (let i = 0; i * step < shark.length; i++) {
           for (const u of [0, 0.25, 0.5, 0.75, 1]) {
-            swim(eel, i / WATER_HZ, u, point);
+            swim(shark, i / WATER_HZ, u, point);
             const x = point.x,
               z = point.z / scale;
             let distance = Infinity;
@@ -593,10 +598,10 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(SURFACE_Y).toBeGreaterThan(6.22);
   });
   it("keeps a continuous school above each lane, clear of the seabed", () => {
-    const eels = school(doc, ground.height);
+    const sharks = school(doc, ground.height);
     const p = new Vector3();
-    expect(new Set(eels.map((e) => e.lane)).size).toBe(3);
-    for (const e of eels) {
+    expect(new Set(sharks.map((e) => e.lane)).size).toBe(3);
+    for (const e of sharks) {
       for (const u of [0, 0.5, 1]) {
         swim(e, 1, u, p);
         expect(p.y - ground.height(p.x, p.z)).toBeGreaterThan(0.4);
@@ -604,8 +609,8 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     }
   });
   it("fires down, hits on the ascent and bursts misses at the surface exactly once", () => {
-    const eels = school(doc, ground.height);
-    const water = bubbles(eels, pivot, doc, ground.height);
+    const sharks = school(doc, ground.height);
+    const water = bubbles(sharks, pivot, doc, ground.height);
     const p = new Vector3();
     let hits = 0,
       misses = 0,
@@ -639,7 +644,9 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
           misses++;
         } else {
           expect(b.position.y).toBeLessThan(SURFACE_Y);
-          expect(eels.some((e) => e.hit === time && e.hp < EEL_HP)).toBe(true);
+          expect(sharks.some((e) => e.hit === time && e.hp < SHARK_HP)).toBe(
+            true,
+          );
           hits++;
         }
       }
@@ -648,7 +655,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(water.stats).toMatchObject({ shots, hits, surfaced: misses });
     expect(water.stats.kills).toBeGreaterThan(0);
     expect(water.stats.damage).toBeGreaterThanOrEqual(
-      water.stats.kills * EEL_HP,
+      water.stats.kills * SHARK_HP,
     );
     expect(hits).toBeGreaterThan(shots / 2);
     expect(misses).toBeGreaterThan(0);
@@ -657,18 +664,18 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     );
   });
   it("replays identically at irregular frame intervals and leaves no projectiles on reset", () => {
-    const eels = school(doc, ground.height);
-    const water = bubbles(eels, pivot, doc, ground.height);
+    const sharks = school(doc, ground.height);
+    const water = bubbles(sharks, pivot, doc, ground.height);
     water.advance(12);
     const stats = { ...water.stats },
-      hp = eels.map((e) => e.hp);
+      hp = sharks.map((e) => e.hp);
     water.reset();
     expect(water.pool.some((b) => b.active)).toBe(false);
-    expect(eels.every((e) => e.hp === EEL_HP)).toBe(true);
+    expect(sharks.every((e) => e.hp === SHARK_HP)).toBe(true);
     for (let i = 0; i < 22000; i += 37) water.advance(i / 1000);
     water.advance(12);
     expect(water.stats).toEqual(stats);
-    expect(eels.map((e) => e.hp)).toEqual(hp);
+    expect(sharks.map((e) => e.hp)).toEqual(hp);
     const empty = bubbles([], pivot, doc, ground.height);
     empty.advance(12);
     expect(empty.stats.shots).toBe(0);

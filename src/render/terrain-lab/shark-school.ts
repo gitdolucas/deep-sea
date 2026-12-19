@@ -11,12 +11,18 @@ import { ENEMY_BASE_SPEED_TILES_PER_SEC } from "../../game/enemy-stats.js";
 import type { MapDocument } from "../../game/map-types.js";
 import { point, sampleRoute, type Height } from "./shoal-paths.js";
 
-// Split each original health budget between two smaller eels in the lab.
+export const sharkNames = [
+  "Tubarão-tigre",
+  "Tubarão-martelo",
+  "Tubarão-branco",
+] as const;
+
+// The campaign's razoreel wave slot and health budget still drive the lab.
 const density = 2;
-export const EEL_SCALE = 0.75;
+export const SHARK_SCALE = 0.75;
 const baseLength = 0.56;
-export const EEL_LENGTH = baseLength * EEL_SCALE;
-export const EEL_HP = mutations[0].hp.razoreel;
+export const SHARK_LENGTH = baseLength * SHARK_SCALE;
+export const SHARK_HP = mutations[0].hp.razoreel;
 const speed = ENEMY_BASE_SPEED_TILES_PER_SEC.razoreel;
 // Enter each bend before the corner. Cubic handles preserve the tangent
 // on both straights. Adjacent bends share at most 98% of a short run.
@@ -95,7 +101,7 @@ export function school(doc: MapDocument, height: Height) {
       // layer so a slow giant cannot set the speed of the entire shoal.
       return (cell ? mutations : [mutations[0]]).flatMap((mutation) => {
         const size = mutation.size;
-        const bodyLength = EEL_LENGTH * size;
+        const bodyLength = SHARK_LENGTH * size;
         const length =
           route.length -
           (cell ? cell.stop + bodyLength + 0.04 : baseLength + 0.4);
@@ -142,9 +148,9 @@ export function school(doc: MapDocument, height: Height) {
       });
     });
 }
-export type Eel = ReturnType<typeof school>[number];
-export function resetSchool(eels: Eel[]) {
-  for (const e of eels) {
+export type Shark = ReturnType<typeof school>[number];
+export function resetSchool(sharks: Shark[]) {
+  for (const e of sharks) {
     e.tickTime = 0;
     e.rate = 1;
     e.lap = 0;
@@ -155,13 +161,13 @@ export function resetSchool(eels: Eel[]) {
   }
 }
 export const recovery = 0.86;
-function clearKick(e: Eel) {
+function clearKick(e: Shark) {
   e.daze = dazeState();
   e.dx = e.dz = e.priorX = e.priorZ = e.priorY = e.clearance = 0;
 }
 // Freeze the path clock at contact. Integrate a smoothstep velocity ramp
 // during recovery so the head cannot skip ahead or snap back after a hit.
-export function swimTime(e: Eel, time: number) {
+export function swimTime(e: Shark, time: number) {
   const { start, until } = e.daze;
   if (time <= start || start === -Infinity) return time - e.delay;
   const t = T.MathUtils.clamp((time - until) / recovery, 0, 1);
@@ -175,22 +181,22 @@ export function swimTime(e: Eel, time: number) {
 // A pushed swimmer reserves room to rejoin its lane. Each route is already
 // in cyclic order, so following slots only need to yield to their leader.
 // Two backwards sweeps also propagate a queue across the lap seam.
-export function spaceSchool(eels: Eel[], time: number, dt: number) {
+export function spaceSchool(sharks: Shark[], time: number, dt: number) {
   let first = 0;
-  while (first < eels.length) {
+  while (first < sharks.length) {
     let end = first + 1;
     while (
-      end < eels.length &&
-      eels[end].lane === eels[first].lane &&
-      eels[end].mutation === eels[first].mutation
+      end < sharks.length &&
+      sharks[end].lane === sharks[first].lane &&
+      sharks[end].mutation === sharks[first].mutation
     )
       end++;
     for (let pass = 0; pass < 2; pass++) {
-      const leader = eels[first];
+      const leader = sharks[first];
       let front =
         leader.start + swimTime(leader, time) * leader.speed + leader.length;
       for (let i = end - 1; i >= first; i--) {
-        const e = eels[i];
+        const e = sharks[i];
         if (!pass) {
           e.tickTime = time;
           e.held = 0;
@@ -221,8 +227,8 @@ export function spaceSchool(eels: Eel[], time: number, dt: number) {
 }
 
 const before = new T.Vector3();
-export function pushEel(
-  e: Eel,
+export function pushShark(
+  e: Shark,
   zone: ReturnType<typeof seismicCombat>,
   waves: SeismicFront[],
   time: number,
@@ -239,7 +245,7 @@ export function pushEel(
   if (
     !zone.hit(
       e,
-      "eels",
+      "sharks",
       waves,
       time,
       dt,
@@ -289,12 +295,12 @@ export function pushEel(
   }
   swim(e, time, 0.5, center);
 }
-export function lap(e: Eel, time: number) {
+export function lap(e: Shark, time: number) {
   return Math.floor((e.start + swimTime(e, time) * e.speed) / e.length);
 }
 // Rendering may run between simulation ticks. Hold the end of the route
 // until the simulation decides whether the next pass is allowed to spawn.
-function distance(e: Eel, time: number) {
+function distance(e: Shark, time: number) {
   // Between fixed ticks, extrapolate only at the allowed lane speed.
   const extra = Math.min(1 / 60, Math.max(0, time - e.tickTime));
   return Math.min(
@@ -307,12 +313,12 @@ function distance(e: Eel, time: number) {
 const behind = point(),
   ahead = point();
 // Signed change of course around the body, independent of tail oscillation.
-export function bank(e: Eel, time: number) {
+export function bank(e: Shark, time: number) {
   const d = distance(e, time) + e.bodyLength * 0.55;
   const a = e.route.at(d - 0.55, behind),
     b = e.route.at(d + 0.55, ahead);
   const turn = Math.atan2(a.dz * b.dx - a.dx * b.dz, a.dx * b.dx + a.dz * b.dz);
-  const normal = T.MathUtils.clamp(0.8 * turn, -Math.PI / 2, Math.PI / 2);
+  const normal = T.MathUtils.clamp(0.47 * turn, -0.64, 0.64);
   const age = time - e.daze.start;
   const weight =
     T.MathUtils.smoothstep(age, 0, 0.5) *
@@ -325,30 +331,50 @@ export function bank(e: Eel, time: number) {
     weight,
   );
 }
-const sample = point();
+const sample = point(),
+  neck = point();
 // u runs from snout to tail. The tail traces the previous path through bends.
-export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
-  const d = distance(e, time) + e.bodyLength * (1 - u);
+export function swim(e: Shark, time: number, u: number, out: T.Vector3) {
+  const progress = distance(e, time);
+  const d = progress + e.bodyLength * (1 - u);
   const p = e.route.at(d, sample);
-  // Tail beats continue even when another swimmer holds the lane.
+  // Keep the skull and gill basket rigid around a tight corner. Use the
+  // snout-to-shoulder chord, then ease into the curved spine at the fins.
+  if (u < 0.36) {
+    const nose = e.route.at(d + u * e.bodyLength, neck);
+    const shoulder = e.route.at(d + (u - 0.36) * e.bodyLength, behind);
+    const dx = nose.x - shoulder.x,
+      dz = nose.z - shoulder.z;
+    const len = Math.hypot(dx, dz) || 1;
+    // Square up with the last approach instead of projecting the
+    // snout past the wall along the chord of the last turn.
+    const w =
+      (1 - T.MathUtils.smoothstep(u, 0.19, 0.36)) *
+      T.MathUtils.smoothstep(e.length - progress, 0, 0.47);
+    p.x += (nose.x - (dx * u) / 0.36 - p.x) * w;
+    p.z += (nose.z - (dz * u) / 0.36 - p.z) * w;
+    p.dx += (dx / len - p.dx) * w;
+    p.dz += (dz / len - p.dz) * w;
+  }
+  // Translate the shoulders together. The travelling wave grows behind
+  // the dorsal fin, with the fastest beat on the smallest swimmer.
   const clock = time * e.mutation.speed;
   const phase = e.phase + clock * 3.8;
+  const stroke = clock * 14 + e.phase;
+  const bodyMid = d + e.bodyLength * (u - 0.5);
+  const flex = T.MathUtils.smoothstep(u, 0.31, 1);
   const lateral =
     e.offset +
-    e.weave * Math.sin(d * e.frequency + e.phase) +
-    EEL_SCALE *
-      (0.012 + 0.085 * u * u) *
-      Math.sin(u * 8.4 - clock * 14 + e.phase);
-  const x = p.x + p.dz * lateral,
-    z = p.z - p.dx * lateral;
+    e.weave * Math.sin(bodyMid * e.frequency + e.phase) +
+    e.bodyLength * (0.009 - 0.018 * u) * Math.sin(stroke) +
+    (0.057 + 0.014 * e.mutation.level) * flex * Math.sin(4.65 * u - stroke);
   out.set(
-    x,
+    p.x + p.dz * lateral,
     e.route.elevation(d) +
       e.mutation.swimHeight +
-      EEL_SCALE *
-        (0.069 * Math.sin(phase - u * 1.8) +
-          0.022 * Math.cos(u * 9 - clock * 9)),
-    z,
+      0.043 * Math.sin(phase - 0.42 * u) +
+      0.006 * Math.cos(stroke - 2 * u),
+    p.z - p.dx * lateral,
   );
   if (time <= e.daze.start || time >= e.daze.until + recovery) return out;
   const elapsed = time - e.daze.start;
@@ -393,7 +419,7 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
   const arc = u * (1 - u) * Math.sin(elapsed * 4 - u * 2 + e.phase);
   const reach = e.bodyLength * (0.5 - u);
   const curl =
-    0.17 * arc + 0.065 * u * u * Math.sin(elapsed * 3 - u * 3 + e.phase);
+    0.07 * arc + 0.065 * flex * Math.sin(elapsed * 3 - u * 3 + e.phase);
   out.x = T.MathUtils.lerp(
     out.x,
     c.x + c.dz * side + fx * reach + fz * curl,

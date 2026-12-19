@@ -26,9 +26,9 @@ import {
   school,
   swim,
   swimTime,
-  EEL_HP,
+  SHARK_HP,
   recovery,
-} from "../src/render/terrain-lab/razor-school.js";
+} from "../src/render/terrain-lab/shark-school.js";
 import {
   airHeight,
   dazeState,
@@ -126,7 +126,7 @@ describe("Vibration Zone on Drowned Terrace", () => {
     expect(mob.hp).toBe(3);
     expect(hit(arrive + 0.002)).toBe(false);
     expect(hit(arrive + echoDelaySec + 0.001)).toBe(true);
-    expect(zone.stats).toEqual({ walkers: 2, eels: 0, damage: 11, kills: 1 });
+    expect(zone.stats).toEqual({ walkers: 2, sharks: 0, damage: 11, kills: 1 });
   });
   it("launches the whole walker, holds its landing through the echo and staggers waking by at most one second", () => {
     const { ground } = setup();
@@ -166,10 +166,15 @@ describe("Vibration Zone on Drowned Terrace", () => {
       distribute(channels(doc, ground.height), 50, 0.1),
       true,
     );
-    const eels = school(doc, ground.height);
-    const water = bubbles(eels, new Vector3(-100, 0, -100), doc, ground.height);
+    const sharks = school(doc, ground.height);
+    const water = bubbles(
+      sharks,
+      new Vector3(-100, 0, -100),
+      doc,
+      ground.height,
+    );
     water.advance(1.6, sim);
-    const struck = eels.filter((e) => e.daze.start > 0);
+    const struck = sharks.filter((e) => e.daze.start > 0);
     expect(struck.length).toBeGreaterThan(3);
     const wakes = struck.map((e) => e.daze.until);
     expect(Math.max(...wakes) - Math.min(...wakes)).toBeLessThanOrEqual(1);
@@ -181,7 +186,7 @@ describe("Vibration Zone on Drowned Terrace", () => {
     const v = new Vector3();
     for (const e of struck) {
       const start = e.daze.start;
-      expect(e.hp).toBe(EEL_HP - 8);
+      expect(e.hp).toBe(SHARK_HP - 8);
       const p = swim(e, start, 0.5, new Vector3());
       const radial = new Vector3(
         p.x - foot[0],
@@ -214,7 +219,7 @@ describe("Vibration Zone on Drowned Terrace", () => {
     }
     expect(maxStep).toBeLessThan(0.085);
     for (const [i, e] of struck.entries()) {
-      expect(e.hp).toBe(EEL_HP - 16);
+      expect(e.hp).toBe(SHARK_HP - 16);
       expect(e.daze.until).toBeCloseTo(wakes[i]);
       expect(e.daze.until + recovery).toBeLessThan(5.2);
       const normal = { ...e, delay: 5.2 - swimTime(e, 5.2), daze: dazeState() };
@@ -225,7 +230,7 @@ describe("Vibration Zone on Drowned Terrace", () => {
     }
     expect(struck.some((e) => Math.abs(bank(e, 2.3)) > 2.5)).toBe(true);
     water.reset();
-    expect(struck.every((e) => e.hp === EEL_HP && swimTime(e, 1) === 1)).toBe(
+    expect(struck.every((e) => e.hp === SHARK_HP && swimTime(e, 1) === 1)).toBe(
       true,
     );
   });
@@ -339,15 +344,15 @@ describe("Vibration Zone levels", () => {
         true,
       );
       sim.zone!.drive.reset(tier);
-      const eels = school(doc, ground.height);
+      const sharks = school(doc, ground.height);
       const water = bubbles(
-        eels,
+        sharks,
         new Vector3(-100, 0, -100),
         doc,
         ground.height,
       );
       water.advance(1.6, sim);
-      const e = eels.find((e) => e.daze.pulse === 0)!;
+      const e = sharks.find((e) => e.daze.pulse === 0)!;
       const push = Math.hypot(e.dx, e.dz);
       expect(push).toBeGreaterThan(kick);
       kick = push;

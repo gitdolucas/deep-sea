@@ -12,7 +12,7 @@ Os botões **I**, **II** e **III** controlam a prensa. Cada etapa leva 1 s. A es
 | II | Quatro cilindros externos | Amarelo | 3 | 6 PV | 66% | 0,165 | 0,502 |
 | III | Coroa blindada | Vermelho | 4 | 8 PV | 100% | 0,250 | 0,760 |
 
-A força controla a amplitude do relevo, a quantidade de sedimento e o arremesso. As duas últimas colunas mostram a altura do salto do Stoneclaw acima do piso e o deslocamento radial inicial da Razor Eel em unidades da cena. O nível completo no instante da batida determina a onda e o eco. Trocar de nível durante o percurso preserva o alcance e a força da onda em andamento.
+A força controla a amplitude do relevo, a quantidade de sedimento e o arremesso. As duas últimas colunas mostram a altura do salto do Stoneclaw acima do piso e o deslocamento radial inicial do tubarão em unidades da cena. O nível completo no instante da batida determina a onda e o eco. Trocar de nível durante o percurso preserva o alcance e a força da onda em andamento.
 
 ## Movimento
 
@@ -26,7 +26,7 @@ Cada frente varre o deslocamento do inimigo entre dois passos da simulação. A 
 
 Os Stoneclaws sobem em arco, caem no mesmo ponto e cambaleiam com estrelas sobre a cabeça. Enquanto estão no ar, a Arc Spine não os seleciona. Durante o atordoamento, os vizinhos desviam do ponto de queda.
 
-As Razor Eels recebem um impulso radial. Se o eco também as alcançar, ele acrescenta 0,28 unidade no nível III, com redução proporcional nos demais níveis. Uma spline cúbica preserva o movimento de entrada. O corpo amolece, a cauda afunda e algumas enguias viram de barriga para cima. Ao acordar, cada uma recupera a inclinação e retorna à rota em 0,86 s. A cabeça conduz a curva e a cauda acompanha com até 0,12 s de atraso. As enguias atrás cedem espaço e continuam ondulando. A mira, as colisões e o modelo usam a mesma curva.
+Os tubarões recebem um impulso radial. Se o eco também os alcançar, ele acrescenta 0,28 unidade no nível III, com redução proporcional nos demais níveis. Uma spline cúbica preserva o movimento de entrada. O corpo amolece, a cauda afunda e alguns tubarões viram de barriga para cima. Ao acordar, cada um recupera a inclinação e retorna à rota em 0,86 s. A cabeça conduz a curva e a cauda acompanha com até 0,12 s de atraso. Os tubarões atrás cedem espaço e continuam ondulando. A mira, as colisões e o modelo usam a mesma curva.
 
 A recuperação começa entre 3,22 e 4,22 s após o início de cada ciclo. A variação depende do inimigo e do ciclo. O eco preserva o horário de despertar. **Efeitos** controla as estrelas e o sedimento. A balística das bolhas usa o relevo em repouso para manter o resultado independente da taxa de quadros.
 

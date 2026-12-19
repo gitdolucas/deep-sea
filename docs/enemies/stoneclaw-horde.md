@@ -6,17 +6,25 @@ A demo agora inicia com a [Arc Spine do dia 10](arc-spine.md). O modo [Desvio](s
 
 ## Mutações na demo v2
 
-Abra `/stoneclaw-horde.html?mutations` para comparar 500 vagas de Stoneclaw e 108 de Razor Eel na curva oeste. Em **Patas** ou **Razor Eel**, use I, II e III para seguir um indivíduo do nível escolhido. A demo exclui o Colossus e mantém os acompanhantes das ondas. A campanha continua com o boss.
+Abra `/stoneclaw-horde.html?mutations` para comparar 500 vagas de Stoneclaw e 108 de tubarões na curva oeste. Em **Patas** ou **Tubarões**, use I, II e III para seguir um indivíduo do nível escolhido. A demo exclui o Colossus e mantém os acompanhantes das ondas. A campanha continua com o boss.
 
-| Nível | Escala | Ritmo da espécie | Stoneclaw · PV / dano | Razor Eel · PV / dano |
+| Nível | Escala | Ritmo da espécie | Stoneclaw · PV / dano | Tubarões · PV / dano |
 |---|---|---|---|---|
 | I | 1× | 100% | 36 / 3 | 42 / 6 |
 | II | 2× | 72% | 72 / 6 | 84 / 12 |
 | III | 4× | 48% | 144 / 12 | 168 / 24 |
 
-A largura padrão do Stoneclaw passou de 10% para 13% de uma célula. Cada nível recebeu mais 30% de tamanho e 50% de velocidade sobre a primeira regulagem das mutações. A velocidade livre do nível I passou de 0,14 para 0,21 célula por segundo. A Razor Eel I nada a 2,2 células por segundo. Os pequenos mudam de direção mais vezes dentro do canal. As enguias de cada nível nadam em alturas distintas para poderem se ultrapassar.
+A largura padrão do Stoneclaw passou de 10% para 13% de uma célula. Cada nível recebeu mais 30% de tamanho e 50% de velocidade sobre a primeira regulagem das mutações. A velocidade livre do nível I passou de 0,14 para 0,21 célula por segundo. O tubarão-tigre nada a 2,2 células por segundo. Os pequenos mudam de direção mais vezes dentro do canal. Os tubarões de cada nível nadam em alturas distintas para poderem se ultrapassar.
 
-O [caranguejo-real](https://www.newscientist.nl/nieuws/waarom-zijn-in-alaska-miljarden-krabben-verdwenen/) inspirou a carapaça larga dos níveis II e III, com sulcos, espinhos irregulares e olhos pequenos. O III tem cracas e pinças assimétricas articuladas. A Razor Eel segue a silhueta da [moreia-gigante](https://reefguide.org/hawaii/pixhtml/giantmoray2.html), com cabeça espessa, pele manchada, mandíbula móvel e nadadeira contínua. As malhas e a pigmentação são procedurais.
+O [caranguejo-real](https://www.newscientist.nl/nieuws/waarom-zijn-in-alaska-miljarden-krabben-verdwenen/) inspirou a carapaça larga dos níveis II e III, com sulcos, espinhos irregulares e olhos pequenos. O III tem cracas e pinças assimétricas articuladas.
+
+Abra `/stoneclaw-horde.html?sharks` para seguir um exemplar. O seletor mantém os níveis de combate. A identificação visual segue os perfis do Florida Museum.
+
+- I · [Tubarão-tigre](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/tiger-shark/) tem focinho arredondado, listras interrompidas e cauda assimétrica.
+- II · [Tubarão-martelo](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/great-hammerhead/) tem dorsal alta e olhos nas pontas da cabeça achatada.
+- III · [Tubarão-branco](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/white-shark/) tem tronco espesso, ventre branco e cauda em meia-lua.
+
+A troca vale para a demo v2. As ondas e os atributos de combate continuam usando a chave interna `razoreel`. As malhas e a pigmentação são procedurais.
 
 No cerco, os Stoneclaws podem subir uns nos outros. Os gigantes formam a base inicial. Quem chega depois pisa sobre quem já está no caminho. Indivíduos de mesmo porte se espalham sem interromper a marcha. A posição e a inclinação do corpo e o apoio das patas acompanham uma aproximação da superfície da carapaça. Pinças e espinhos ainda podem se cruzar. O contador **sobre carapaças** mostra quantos estão elevados. O teste de desvio do mapa original continua com separação lateral.
 
@@ -32,7 +40,7 @@ SIEGE=1 SECONDS_TO_TEST=85 COUNT=2000 ARC=1 node --import tsx scripts/verify-tra
 
 Abra `/stoneclaw-horde.html?citadel` ou escolha **Cidadela** no modo **Combate**. **Reiniciar** zera PV perdidos e contadores. **Grade** mostra a posição no mapa.
 
-A demo deriva oito rotas das três entradas originais. O núcleo continua em (10, 14). Os oito setores ao redor compartilham a mesma barra. Stoneclaws acertam a parede ao alcance das garras e Razor Eels atingem a muralha com a cabeça no fim da curva. Cada contato causa dano uma vez e o próximo inimigo entra pelo spawn. Os impactos brilham no setor atingido.
+A demo deriva oito rotas das três entradas originais. O núcleo continua em (10, 14). Os oito setores ao redor compartilham a mesma barra. Stoneclaws acertam a parede ao alcance das garras e tubarões atingem a muralha com a cabeça no fim da curva. Cada contato causa dano uma vez e o próximo inimigo entra pelo spawn. Os impactos brilham no setor atingido.
 
 Para sustentar o teste contínuo, a demo usa 4.200 PV (100 vezes os 42 da campanha). O dano de cada contato depende da espécie e do nível, conforme a tabela acima. Depois de uma queda, o próximo ataque começa com a cidadela restaurada. Os contadores acumulam até reiniciar. O arquivo da campanha segue intacto.
 

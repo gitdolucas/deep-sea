@@ -1,4 +1,4 @@
-# Razor Eel e Bubble Machine Gun
+# Tubarões e Bubble Machine Gun
 
 Rode `npm run dev` e abra `/stoneclaw-horde.html` em **Combate**. A demo usa o Drowned Terrace da campanha normal com semente 42. Os ajustes ficam restritos à demo v2.
 
@@ -6,7 +6,7 @@ Rode `npm run dev` e abra `/stoneclaw-horde.html` em **Combate**. A demo usa o D
 |---|---|
 | Impacto | Martelo da [Vibration Zone](vibration-zone.md), deformação do leito e eco |
 | Torres | Bubble Machine Gun em (8, 3) e [Arc Spine](arc-spine.md) em (9, 3) |
-| Razor Eel | Ondulação, inclinação e curvas em uma enguia viva, inclusive durante a pausa de spawn |
+| Tubarões | Acompanhe o tigre (I), o martelo (II) ou o branco (III) com o seletor de nível. |
 | Bolhas | Saída para baixo, perda de velocidade e impactos na subida |
 | Sucção | Turbina traseira e movimento da água depois de cada giro |
 | Superfície | Coluna de água inteira e ondas onde as bolhas perdidas estouram |
@@ -14,21 +14,15 @@ Rode `npm run dev` e abra `/stoneclaw-horde.html` em **Combate**. A demo usa o D
 
 ## Movimento e alvos
 
-Ao iniciar ou reiniciar o teste de carga, a demo distribui os Stoneclaws e 108 Razor Eels pelas três rotas, com 42, 34 e 32 enguias respectivamente. Depois disso, os inimigos só retornam na entrada da própria rota. Se a célula de entrada estiver cheia, os Stoneclaws aguardam em fila, sem ocupar espaço nem receber dano. O painel separa ativos e fila.
+A demo distribui 108 tubarões pelas três entradas, com 42, 34 e 32 indivíduos respectivamente. As oito rotas da cidadela recebem 76 tigres, 24 martelos e oito brancos no total. Os comprimentos são 0,42, 0,84 e 1,68 célula. Os níveis mantêm [vida, velocidade e dano da demo](stoneclaw-horde.md). A entrada de reforços alterna 10 s de atividade e 10 s de pausa. Os sobreviventes continuam em cena até chegar à muralha ou perder todos os PV.
 
-O spawn de Razor Eels alterna 10 s ativo e 10 s pausado. As enguias em cena continuam nadando até morrer ou chegar à base. Cada uma tem 42 PV e nada a 2,2 células por segundo quando a rota está livre. Quando o spawn volta, novas enguias entram aos poucos. As sobreviventes mantêm posição e PV. O painel mostra o número de enguias vivas e o tempo até a próxima troca.
+A cada passo de 1/60 s, a Bubble Machine Gun procura um tubarão ao alcance com linha de visão. A torre prioriza quem vai passar pela curva próxima e reduz a dispersão do jato em 35%. Quando nenhum tubarão pode ser interceptado, ela acompanha o Stoneclaw visível mais próximo. O alcance nos níveis I, II e III é de 4, 5 e 6 células. A mira para alvos terrestres antecipa o movimento em 0,3 s. Os projéteis em voo conservam a trajetória e a categoria de alvo.
 
-O corpo, a ondulação e os volumes de colisão ficaram 25% menores. A enguia mede 0,42 célula de comprimento. Cada rota recebe o dobro de enguias no mesmo tempo de percurso. O cardume inicial mantém 4.536 PV no total. O canhão concentra o jato contra as enguias com 35% menos dispersão. O dano por bolha, a cadência e a dispersão contra Stoneclaws continuam iguais.
-
-A cada passo de 1/60 s, a Bubble Machine Gun procura uma Razor Eel ao alcance e com linha de visão, inclusive durante a pausa de spawn. Se nenhuma puder ser interceptada, a torre mira no Stoneclaw visível mais próximo e o acompanha até que apareça uma enguia ou o alvo deixe de ser válido. O alcance nos níveis I, II e III é de 4, 5 e 6 células. A câmera **Razor Eel** acompanha uma enguia viva e só volta à torre se o cardume estiver vazio.
-
-Os projéteis em voo conservam a trajetória e a categoria de alvo. A torre antecipa o movimento dos Stoneclaws em 0,3 s. Ao tocar o leito, a bolha perde a velocidade vertical e sobe. As duas defesas descontam os mesmos PV. A reposição dos Stoneclaws usa o mesmo mecanismo de separação da Arc Spine. O contador da horda continua contando apenas os Stoneclaws. A Arc Spine exige contato com o solo na aquisição, a cada salto e ao aplicar queimadura. Entre as enguias elegíveis, a torre prefere as que vão passar pela curva ao lado das torres.
-
-A curva cúbica começa até 1,1 célula antes da esquina e ocupa no máximo 49% de cada trecho vizinho. A tabela de distâncias leva em conta o relevo. A altura de nado segue a média local do fundo. Cada uma das 19 amostras do corpo percorre a mesma curva, com oscilação lateral crescente até a cauda. A mudança de direção entre os pontos à frente e atrás da enguia determina a inclinação para dentro da curva. O limite é 90° em cada sentido. O pico observado neste mapa foi 71°.
+A rota arredonda as esquinas e segue a altura média do terreno. As 19 amostras do corpo formam uma coluna móvel. O focinho e as brânquias atravessam a curva juntos. A batida lateral cresce atrás da primeira dorsal e continua durante a espera. Em nado livre, o corpo inclina até 0,64 radiano para dentro da curva. A Vibration Zone pode virar o tubarão durante o atordoamento.
 
 ## Rajadas
 
-A torre antecipa a posição da enguia em 0,55 s. O tambor distribui as bolhas por 52 passos a 60 Hz. A torre segue atirando enquanto gira e só para quando fica sem alvo. Cada bolha causa 1 de dano por inimigo. Uma colisão com enguia afeta apenas essa enguia. No chão, o impacto atinge o Stoneclaw e até dois vizinhos mais próximos dentro de 4,6 raios do alvo. Os três recebem dano antes de qualquer reposição. No nível III a rajada mantém o dano bruto de seis tiros de 31.
+A torre antecipa a posição do tubarão em 0,55 s. O tambor distribui as bolhas por 52 passos a 60 Hz. A torre segue atirando enquanto gira e só para quando fica sem alvo. Cada bolha causa 1 de dano por inimigo. Uma colisão com um tubarão afeta apenas esse indivíduo. No chão, o impacto atinge o Stoneclaw e até dois vizinhos mais próximos dentro de 4,6 raios do alvo. Os três recebem dano antes de qualquer reposição. No nível III a rajada mantém o dano bruto de seis tiros de 31.
 
 A cada troca de alvo, a torre interpola o giro pelo caminho mais curto, a inclinação, a velocidade de saída das bolhas e a força de sucção. A curva `smoothstep` acelera no início e freia no fim. O movimento dura no mínimo 0,16 s e se estende conforme a diferença de ângulo e de pressão. Se o alvo mudar durante o giro, a nova transição começa na posição e pressão atuais. A torre continua calculando o ponto de interceptação a cada passo e pode errar disparos durante a virada.
 
@@ -50,9 +44,9 @@ No nível III, os Stoneclaws receberam 158 impactos diretos e 316 em área. As R
 
 Uma spline Catmull-Rom com oito pontos conduz as partículas em espiral até a grade traseira. O primeiro segmento acompanha o eixo do canhão. Os demais preservam as posições anteriores no mundo, com amortecimento e limite de correção angular de 8° por elo em relação ao eixo amortecido. O fluxo se alinha de novo depois da virada. A distância do pivô ao ponto de interceptação, dividida pelo alcance do nível, controla a força da sucção até o máximo de 100%. Tiros longos alongam e alargam o funil, aceleram o giro e intensificam as bolhas na entrada. A sucção ganha força mais rápido do que desacelera e volta ao repouso sem alvo. A extração de oxigênio é um efeito visual.
 
-Cada bolha sai de um tubo com velocidade e direção próprias. O arrasto reduz a velocidade horizontal e a flutuação inverte a componente vertical. Só a subida causa dano. A primeira colisão com um dos sete volumes ao longo da enguia encerra o tiro. A superfície fica na altura 9, acima das partículas que atingem 6,22. O efeito de expansão na subida é visual.
+Cada bolha sai de um tubo com velocidade e direção próprias. O arrasto reduz a velocidade horizontal e a flutuação inverte a componente vertical. Só a subida causa dano. Dez volumes acompanham o perfil do corpo. Um segmento adicional cobre a cabeça do martelo entre os olhos. O primeiro contato encerra o tiro. A superfície fica na altura 9, acima das partículas que atingem 6,22. O efeito de expansão na subida é visual.
 
-O cardume usa uma chamada de desenho com duas opções de detalhe. A sucção, as bolhas, os impactos e as ondas compartilham outra chamada. A simulação reutiliza 1.302 projéteis. O botão **Efeitos** preserva a trajetória, a colisão e o dano.
+Cada espécie usa uma chamada de desenho com duas opções de detalhe. A sucção, as bolhas, os impactos e as ondas compartilham outra chamada. A simulação reutiliza 1.302 projéteis. O botão **Efeitos** preserva a trajetória, a colisão e o dano.
 
 ## Medição local
 

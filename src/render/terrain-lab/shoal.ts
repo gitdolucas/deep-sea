@@ -15,8 +15,8 @@ import { channels } from "./shoal-paths.js";
 import { bubbles, SURFACE_Y } from "./bubble-water.js";
 import { bubbleFx, waterline } from "./bubble-fx.js";
 import { machineGun, gunTiers } from "./bubble-gun.js";
-import { eelModel } from "./razor-model.js";
-import { swim, school } from "./razor-school.js";
+import { sharkModel } from "./shark-model.js";
+import { sharkNames, swim, school } from "./shark-school.js";
 import { fullPress, pressLevels } from "./seismic-levels.js";
 import { foot, seismicBed } from "./seismic-bed.js";
 import { EnemyDazeFx } from "../enemy-daze-fx.js";
@@ -106,10 +106,10 @@ async function start() {
   const source = shoalSource(gltf);
   const params = new URLSearchParams(location.search);
   const tower = arcVisual(w / h, ground.height);
-  const eels = school(doc, ground.height);
-  const swimmers = eelModel(eels);
+  const sharks = school(doc, ground.height);
+  const swimmers = sharkModel(sharks);
   const gun = machineGun(w / h, ground.height);
-  const water = bubbles(eels, gun.pivot, doc, ground.restingHeight);
+  const water = bubbles(sharks, gun.pivot, doc, ground.restingHeight);
   const spray = bubbleFx(water, gun.head),
     surface = waterline();
   scene.add(tower.group, swimmers.mesh, gun.group, spray.mesh, surface);
@@ -120,7 +120,7 @@ async function start() {
     "bubbles",
     "intake",
     "surface",
-    "eel",
+    "shark",
   ];
   const views = [...combatViews, "map", "channel", "ramp", "wrecks"];
   el("mutationRows").innerHTML = mutations
@@ -135,7 +135,7 @@ async function start() {
     citadel: 2.94,
     bubbles: 1.14,
     intake: 1.22,
-    eel: 0.44,
+    shark: 0.32,
     channel: 2.55,
   };
   let simulate = !params.has("load"),
@@ -144,7 +144,10 @@ async function start() {
     peakCalls = 0,
     peakTriangles = 0,
     count =
-      simulate && !params.has("mutations") && !params.has("wrecks")
+      simulate &&
+      !params.has("mutations") &&
+      !params.has("wrecks") &&
+      !params.has("sharks")
         ? 2000
         : 500,
     requestedSize = 10,
@@ -355,11 +358,11 @@ async function start() {
     crowd.simulation?.zone?.drive.reset(selectedPress);
     crowd.simulation?.combat?.reset(true);
     updateLevel();
-    if (view === "ramp" || view === "eel") focus(view);
+    if (view === "ramp" || view === "shark") focus(view);
   }
   const target = new T.Vector3(),
     delta = new T.Vector3();
-  let followedEel: (typeof eels)[number] | undefined;
+  let followedShark: (typeof sharks)[number] | undefined;
   let site = sites[0];
   const relicButtons = sites.map((s) => {
     const button = document.createElement("button");
@@ -390,13 +393,13 @@ async function start() {
     relicButtons.forEach((b, i) =>
       b.setAttribute("aria-pressed", String(sites[i] === site)),
     );
-    const following = view === "eel" || view === "ramp";
+    const following = view === "shark" || view === "ramp";
     el("specimen").hidden = !following;
     if (following) {
       inspect.forEach((b, i) =>
         b.setAttribute("aria-pressed", String(i + 1 === specimen.level)),
       );
-      const type = view === "eel" ? "razoreel" : "stoneclaw";
+      const type = view === "shark" ? "razoreel" : "stoneclaw";
       el("traits").textContent =
         specimen.size +
         "× · " +
@@ -414,8 +417,8 @@ async function start() {
     document.querySelector("h1")!.textContent = wrecks
       ? "Destroços"
       : following
-        ? view === "eel"
-          ? "Razor Eel"
+        ? view === "shark"
+          ? sharkNames[specimen.level - 1]
           : "Stoneclaw"
         : comparing
           ? "Mutações"
@@ -442,13 +445,13 @@ async function start() {
     showDefense();
     for (const key of views)
       el(key).setAttribute("aria-pressed", String(name === key));
-    if (name === "eel") {
-      followedEel = eels.find((e) => e.hp > 0 && e.mutation === specimen);
-      if (!followedEel) name = "bubbles";
+    if (name === "shark") {
+      followedShark = sharks.find((e) => e.hp > 0 && e.mutation === specimen);
+      if (!followedShark) name = "bubbles";
     }
     const half = camera.top * Math.min(1, innerWidth / innerHeight);
     camera.zoom = Math.min(90, half / (framing[name] ?? span * 2.2));
-    if (name === "eel") camera.zoom /= followedEel!.mutation.size;
+    if (name === "shark") camera.zoom /= followedShark!.mutation.size;
     if (name === "ramp")
       camera.zoom = Math.min(90, half / (span * 1.28 * specimen.size));
     if (name === "wrecks") {
@@ -475,9 +478,11 @@ async function start() {
       camera.zoom = 1;
       orbit.target.set((w - 1) / 2, 0.35, (8.05 * w) / h);
       camera.position.copy(orbit.target).add(new T.Vector3(0, 35, 16));
-    } else if (name === "eel") {
-      swim(followedEel!, time, 0.48, orbit.target);
-      camera.position.copy(orbit.target).add(new T.Vector3(11, 6, 16));
+    } else if (name === "shark") {
+      swim(followedShark!, time, 0.48, orbit.target);
+      camera.position
+        .copy(orbit.target)
+        .add(new T.Vector3(6, specimen.level === 2 ? 14 : 8, 19));
     } else if (name === "intake") {
       orbit.target.copy(gun.pivot).add(new T.Vector3(-0.23, 0.09, -0.1));
       camera.position.copy(orbit.target).add(new T.Vector3(4, 8, -21));
@@ -514,8 +519,8 @@ async function start() {
             : new T.Vector3(-9, 18, 19),
         );
     }
-    orbit.enablePan = name !== "ramp" && name !== "eel";
-    orbit.zoomToCursor = name !== "ramp" && name !== "eel";
+    orbit.enablePan = name !== "ramp" && name !== "shark";
+    orbit.zoomToCursor = name !== "ramp" && name !== "shark";
     camera.updateProjectionMatrix();
     orbit.update();
     if (resetStats) restartStats();
@@ -616,17 +621,19 @@ async function start() {
   resize();
   rebuild();
   focus(
-    params.has("wrecks")
-      ? "wrecks"
-      : armed
-        ? params.has("mutations")
-          ? "channel"
-          : params.has("citadel")
-            ? "citadel"
-            : params.has("impact")
-              ? "impact"
-              : "tower"
-        : "map",
+    armed && params.has("sharks")
+      ? "shark"
+      : params.has("wrecks")
+        ? "wrecks"
+        : armed
+          ? params.has("mutations")
+            ? "channel"
+            : params.has("citadel")
+              ? "citadel"
+              : params.has("impact")
+                ? "impact"
+                : "tower"
+          : "map",
   );
   measure.disabled = false;
   let shownPose: typeof water.pose | undefined;
@@ -644,8 +651,8 @@ async function start() {
     if (armed) water.advance(time, sim);
     else sim?.advance(time);
     if (previousSecond !== water.remaining) next = 0;
-    if (view === "eel" && !followedEel?.hp) {
-      if (followedEel || eels.some((e) => e.hp && e.mutation === specimen))
+    if (view === "shark" && !followedShark?.hp) {
+      if (followedShark || sharks.some((e) => e.hp && e.mutation === specimen))
         focus(view, false);
     }
     updateLevel();
@@ -664,7 +671,7 @@ async function start() {
         stats.stoneclaw +
         " Stoneclaws · " +
         stats.razoreel +
-        " enguias";
+        " tubarões";
       if (el("attacks").textContent !== report)
         el("attacks").textContent = report;
     }
@@ -703,12 +710,12 @@ async function start() {
           : cycleSec + " s por ciclo");
       if (el("strike").textContent !== label) el("strike").textContent = label;
       if (sim?.zone) {
-        const { damage, kills, walkers, eels } = sim.zone.stats;
+        const { damage, kills, walkers, sharks } = sim.zone.stats;
         const text =
           walkers +
           " impactos no solo · " +
-          eels +
-          " em enguias\n" +
+          sharks +
+          " em tubarões\n" +
           damage +
           " dano · " +
           kills +
@@ -744,8 +751,9 @@ async function start() {
       if (effects) spray.update(time);
       surface.material.uniforms.time.value = time;
     }
-    if (view === "ramp" || (view === "eel" && followedEel)) {
-      if (view === "eel" && followedEel) swim(followedEel, time, 0.48, target);
+    if (view === "ramp" || (view === "shark" && followedShark)) {
+      if (view === "shark" && followedShark)
+        swim(followedShark, time, 0.48, target);
       else {
         crowd.follow(time, target, false, specimen.level);
         target.y =
@@ -881,7 +889,7 @@ async function start() {
         const { shots, hits, kills, surfaced, damage } = water.stats;
         el("swimmers").textContent =
           swimmers.count +
-          " enguias · " +
+          " tubarões · " +
           (water.spawning ? "spawn ativo" : "spawn pausado") +
           " · " +
           water.remaining +

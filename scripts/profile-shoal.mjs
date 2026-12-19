@@ -104,7 +104,7 @@ try {
               );
             }
             assert.ok(
-              sample.vibration.walkers > 0 && sample.vibration.eels > 0,
+              sample.vibration.walkers > 0 && sample.vibration.sharks > 0,
             );
             assert.ok(sample.vibration.damage > 0);
             assert.equal(sample.effects, active);
@@ -243,7 +243,7 @@ try {
           .waitFor({ timeout: 9500 });
         await page.screenshot({ path: dir + "/" + file + ".png" });
       }
-      for (const key of ["eel", "bubbles", "surface"]) {
+      for (const key of ["shark", "bubbles", "surface"]) {
         await page.click("#" + key);
         await page.screenshot({ path: dir + "/" + key + ".png" });
       }

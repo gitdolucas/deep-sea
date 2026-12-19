@@ -1,3 +1,4 @@
+import { section } from "./shark-skin.js";
 import * as T from "three";
 import { attackRangeTiles } from "../../game/combat-balance.js";
 import { terrainBlocksSight } from "../../game/defense-coverage.js";
@@ -12,14 +13,15 @@ import {
   type GunTier,
 } from "./bubble-gun.js";
 import {
-  EEL_SCALE,
+  sharkNames,
+  bank,
   resetSchool,
-  pushEel,
+  pushShark,
   spaceSchool,
   lap,
   swim,
-  type Eel,
-} from "./razor-school.js";
+  type Shark,
+} from "./shark-school.js";
 
 type Crowd = ReturnType<typeof simulate>;
 const waveSeconds = 10;
@@ -34,7 +36,42 @@ const drag = 3.1,
   lead = 0.55;
 const advanceFactor = (t: number) => -Math.expm1(-drag * t) / drag;
 export const bubbleRadius = 0.032;
-const eelBounds = (e: Eel) => bubbleRadius + 0.43 * EEL_SCALE * e.mutation.size;
+const sharkBounds = (e: Shark) => bubbleRadius + 0.75 * e.bodyLength;
+const probes = ([1, 2, 3] as const).map((level) =>
+  [0.05, 0.14, 0.24, 0.35, 0.46, 0.56, 0.65, 0.73, 0.803, 0.89].map((u) => {
+    const { width, height } = section(level, u);
+    return { u, r: Math.max(0.029, width, height) };
+  }),
+);
+const head = new T.Vector3(),
+  lateral = new T.Vector3(),
+  back = new T.Vector3();
+const vertical = new T.Vector3(0, 1, 0);
+export function sharkContact(e: Shark, time: number, position: T.Vector3) {
+  const length = e.bodyLength;
+  for (const { u, r } of probes[e.mutation.level - 1]) {
+    swim(e, time, u, head);
+    if (head.distanceToSquared(position) <= (bubbleRadius + length * r) ** 2)
+      return true;
+  }
+  // Cover the two wings of the hammer without inflating its entire head.
+  if (e.mutation.level !== 2) return false;
+  swim(e, time, 0.044, head);
+  swim(e, time, 0.102, back).sub(head).normalize();
+  lateral
+    .crossVectors(vertical, back)
+    .normalize()
+    .applyAxisAngle(back, bank(e, time));
+  const side = T.MathUtils.clamp(
+    lateral.dot(back.subVectors(position, head)),
+    -0.15 * length,
+    0.15 * length,
+  );
+  head.addScaledVector(lateral, side);
+  return (
+    head.distanceToSquared(position) <= (bubbleRadius + length * 0.021) ** 2
+  );
+}
 type Flight = { origin: T.Vector3; velocity: T.Vector3 };
 // Closed form for dv/dt = drag * (terminal velocity - v).
 export function trajectory(b: Flight, age: number, out: T.Vector3) {
@@ -63,7 +100,7 @@ function firingSolution(
 }
 
 // Blend target changes at simulation frequency. The destination keeps
-// moving with the intercept so tracking a swimming eel adds no steady lag.
+// moving with the intercept so tracking a swimming shark adds no steady lag.
 export function gunDrive() {
   const initial = { yaw: 0.92, pitch: 0.42, speed: 0, load: 0 };
   const from = { ...initial };
@@ -109,7 +146,7 @@ export function gunDrive() {
 }
 
 export function bubbles(
-  eels: Eel[],
+  sharks: Shark[],
   pivot: T.Vector3,
   doc: MapDocument,
   height: Height,
@@ -162,9 +199,9 @@ export function bubbles(
   const mark = new T.Vector3(),
     goal = new T.Vector3(),
     point = new T.Vector3();
-  const centres = eels.map(() => new T.Vector3());
+  const centres = sharks.map(() => new T.Vector3());
   let ceiling = 0;
-  let previousTarget: Eel | number | undefined;
+  let previousTarget: Shark | number | undefined;
   const forward = new T.Vector3(),
     up = new T.Vector3();
   const waveTicks = WATER_HZ * waveSeconds;
@@ -172,7 +209,7 @@ export function bubbles(
     walker: Crowd["targets"][number] | undefined,
     walkerId = 0;
   let tick = 0,
-    aimedEel: Eel | undefined,
+    aimedShark: Shark | undefined,
     phase = 0;
   function reset() {
     tick = 0;
@@ -180,7 +217,7 @@ export function bubbles(
     drive.reset();
     previousTarget = undefined;
     phase = 0;
-    aimedEel = undefined;
+    aimedShark = undefined;
     walker = undefined;
     spawning = true;
     stats.splashHits =
@@ -190,7 +227,7 @@ export function bubbles(
         0;
 
     stats.shots = stats.hits = stats.kills = stats.damage = stats.surfaced = 0;
-    resetSchool(eels);
+    resetSchool(sharks);
     for (const b of pool) {
       b.active = false;
       b.born = b.ended = -Infinity;
@@ -209,15 +246,15 @@ export function bubbles(
     ceiling = 0;
     const zone = crowd?.zone;
     const waves = zone?.fronts(time, 1 / WATER_HZ);
-    if (zone?.stats.eels) spaceSchool(eels, time, 1 / WATER_HZ);
+    if (zone?.stats.sharks) spaceSchool(sharks, time, 1 / WATER_HZ);
     const rangeSq = attackRangeTiles("bubble_shotgun", tier.level) ** 2;
     let best = Infinity,
-      choice: Eel | undefined;
-    for (let i = 0; i < eels.length; i++) {
-      const e = eels[i];
+      choice: Shark | undefined;
+    for (let i = 0; i < sharks.length; i++) {
+      const e = sharks[i];
       const pass = lap(e, time);
       // A stun delays the next pass. Skip only
-      // entries during the pause, never reset a surviving eel mid-route.
+      // entries during the pause, never reset a surviving shark mid-route.
       if (e.lap !== pass) {
         if (e.hp && crowd?.citadel && crowd.zone) {
           swim(e, time, 0, point);
@@ -237,7 +274,7 @@ export function bubbles(
       if (!e.hp) continue;
       swim(e, time, 0.5, centres[i]);
       if (zone && waves?.length) {
-        pushEel(
+        pushShark(
           e,
           zone,
           waves,
@@ -249,7 +286,7 @@ export function bubbles(
         );
         if (!e.hp) continue;
       }
-      ceiling = Math.max(ceiling, centres[i].y + eelBounds(e));
+      ceiling = Math.max(ceiling, centres[i].y + sharkBounds(e));
       if (distanceSq(centres[i]) > rangeSq || lap(e, time + lead) !== pass)
         continue;
       swim(e, time + lead, 0.32, mark);
@@ -262,7 +299,7 @@ export function bubbles(
         goal.copy(mark);
       }
     }
-    aimedEel = choice;
+    aimedShark = choice;
     if (choice) {
       walker = undefined;
       fire(time, lead);
@@ -305,7 +342,7 @@ export function bubbles(
     const { scale } = pose;
     const s = firingSolution(pivot, goal, scale, flight);
     const shotDistance = goal.distanceTo(pivot);
-    const target = aimedEel ?? walkerId;
+    const target = aimedShark ?? walkerId;
     drive.step(
       {
         ...s,
@@ -326,7 +363,7 @@ export function bubbles(
     // Narrow the stream against smaller swimming bodies. Ground fire keeps
     // its original spread, and both use the same distance falloff.
     const spread =
-      scale * (aimedEel ? 0.65 : 1) * Math.min(1, 1.6 / shotDistance);
+      scale * (aimedShark ? 0.65 : 1) * Math.min(1, 1.6 / shotDistance);
     const sin = Math.sin(aim.yaw),
       cos = Math.cos(aim.yaw);
     const cp = Math.cos(aim.pitch),
@@ -373,7 +410,7 @@ export function bubbles(
     moveTo(gearTick + Math.sign(selected.level * WATER_HZ - gearTick));
     crowd?.advance(time);
     track(time, crowd);
-    if (!walker && !aimedEel) {
+    if (!walker && !aimedShark) {
       drive.step(
         { yaw: aim.yaw, pitch: aim.pitch, speed: 0, load: 0 },
         previousTarget !== undefined,
@@ -446,30 +483,21 @@ export function bubbles(
         continue;
       }
       // Only rising bubbles can land a hit. Test the articulated length
-      // rather than an oversized sphere around the eel's centre.
+      // rather than an oversized sphere around the shark's centre.
       if (
         b.ground ||
         b.position.y > ceiling ||
         rise + (b.velocity.y - rise) * Math.exp(-drag * age) <= 0
       )
         continue;
-      for (let i = 0; i < eels.length; i++) {
-        const e = eels[i];
+      for (let i = 0; i < sharks.length; i++) {
+        const e = sharks[i];
         if (
           !e.hp ||
-          centres[i].distanceToSquared(b.position) > eelBounds(e) ** 2
+          centres[i].distanceToSquared(b.position) > sharkBounds(e) ** 2
         )
           continue;
-        for (let j = 0; j < 7; j++) {
-          const u = (j + 0.5) / 7;
-          swim(e, time, u, point);
-          if (
-            point.distanceToSquared(b.position) >
-            (bubbleRadius +
-              EEL_SCALE * e.mutation.size * 0.05 * (1 - 0.75 * u)) **
-              2
-          )
-            continue;
+        if (sharkContact(e, time, b.position)) {
           e.hp--;
           e.hit = time;
           stats.hits++;
@@ -479,13 +507,12 @@ export function bubbles(
           b.ended = time;
           break;
         }
-        if (!b.active) break;
       }
     }
   }
   function targetKind() {
     if (walker?.hp && walker.id === walkerId) return "Stoneclaw";
-    if (aimedEel?.hp) return "Razor Eel";
+    if (aimedShark?.hp) return sharkNames[aimedShark.mutation.level - 1];
     return undefined;
   }
   function advance(time: number, crowd?: Crowd) {

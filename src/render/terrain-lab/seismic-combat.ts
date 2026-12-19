@@ -51,10 +51,10 @@ export function seismicCombat(doc: MapDocument) {
   ];
   const from: [number, number] = [0, 0],
     to: [number, number] = [0, 0];
-  const stats = { walkers: 0, eels: 0, damage: 0, kills: 0 };
+  const stats = { walkers: 0, sharks: 0, damage: 0, kills: 0 };
   function reset() {
     drive.reset();
-    stats.walkers = stats.eels = stats.damage = stats.kills = 0;
+    stats.walkers = stats.sharks = stats.damage = stats.kills = 0;
   }
   function fronts(time: number, dt: number) {
     const { level, power } = drive.wave(time);
@@ -65,7 +65,7 @@ export function seismicCombat(doc: MapDocument) {
   }
   function hit(
     target: { id: number; daze: Daze; hp: number },
-    kind: "walkers" | "eels",
+    kind: "walkers" | "sharks",
     waves: SeismicFront[],
     time: number,
     dt: number,
