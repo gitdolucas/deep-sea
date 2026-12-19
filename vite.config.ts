@@ -2,6 +2,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Connect } from "vite";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { idleShutdown } from "./scripts/vite-idle.js";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -18,6 +19,7 @@ const serveGamePage: Connect.NextHandleFunction = (req, _res, next) => {
 export default defineConfig({
   plugins: [
     react(),
+    idleShutdown,
     {
       name: "game-pages",
       configureServer(server) {
