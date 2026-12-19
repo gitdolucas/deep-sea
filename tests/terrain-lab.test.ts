@@ -682,6 +682,49 @@ describe("Drowned Terrace habitat", () => {
     }
   });
 
+  it("keeps all three burrows open along the outgoing path and closed at the back", () => {
+    const { reef, geometry } = build(4);
+    const { height } = surfaceSampler(geometry, 1);
+    const scale = field.w / field.h;
+    const camera = new T.OrthographicCamera(-14, 14, 14, -14);
+    reef.scale.z = scale;
+    reef.updateMatrixWorld();
+    for (const close of [false, true]) {
+      camera.zoom = close ? 5 : 1;
+      reef.updateFlow(camera);
+      const shell = reef.getObjectByName(
+        close ? "spawn-burrows" : "spawn-burrows-distant",
+      )!;
+      expect(shell.visible).toBe(true);
+      expect(reef.getObjectByName("burrow-shadow")!.visible).toBe(close);
+      for (const {
+        position: [x, z],
+        pathIds,
+      } of doc.spawnPoints) {
+        const [tx, tz] = doc.paths.find((p) => pathIds.includes(p.id))!
+          .waypoints[1];
+        const dir = new T.Vector3(tx - x, 0, (tz - z) * scale).normalize();
+        for (const y of [0.09, 0.57, 0.83, 1.35, 1.7]) {
+          const origin = new T.Vector3(x, height(x, z) + y, z * scale);
+          const out = new T.Raycaster(origin, dir, 0, 2.3);
+          const back = new T.Raycaster(origin, dir.clone().negate(), 0, 3);
+          expect(out.intersectObject(shell)).toHaveLength(0);
+          expect(back.intersectObject(shell).length).toBeGreaterThan(0);
+        }
+        expect(height(x - dir.x, z - dir.z / scale)).toBeLessThan(
+          height(x, z) - 0.4,
+        );
+      }
+    }
+    reef.updateFlow(camera, 0, -1, fullPress, true);
+    for (const name of [
+      "spawn-burrows",
+      "spawn-burrows-distant",
+      "burrow-shadow",
+    ])
+      expect(reef.getObjectByName(name)!.visible).toBe(false);
+  });
+
   it("stays inside the 4x overview draw and triangle budgets for seed 42", () => {
     const { geometry, reef } = build(4);
     reef.updateFlow(new T.OrthographicCamera(-14, 14, 14, -14));

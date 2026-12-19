@@ -289,7 +289,8 @@ async function start() {
       }
       pose();
     }
-    if (landscape.visible) reef.updateFlow(camera, waterTime);
+    if (landscape.visible)
+      reef.updateFlow(camera, waterTime, -1, undefined, view === "ramp");
     renderer.render(scene, camera);
   });
 }

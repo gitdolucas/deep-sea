@@ -580,7 +580,8 @@ header:has(#specimen:not([hidden])) #routes {
     padding: 0 5px;
   }
 }
-header:has(#relics:not([hidden])) #routes {
+header:has(#relics:not([hidden])) #routes,
+body:has(#burrow[aria-pressed="true"]) #routes {
   display: none;
 }
 @media (max-width: 540px) {
@@ -590,10 +591,12 @@ header:has(#relics:not([hidden])) #routes {
 }
 @media (min-width: 651px) and (max-width: 780px) {
   footer nav:first-of-type {
-    gap: 1px;
+    max-width: 94vw;
+    gap: 4px 1px;
   }
   footer nav:first-of-type button {
-    padding: 0 1px;
+    flex: 1 0 11%;
+    padding: 0 4px;
     min-width: 24px;
   }
 }

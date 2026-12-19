@@ -282,7 +282,7 @@ export function speciesMaterial(
       varying vec3 local,tint,N,metric;
       void main(){
         vec3 pos=position;
-        #if defined(BRAIN) || defined(ROCK)
+        #if defined(BRAIN) || (defined(ROCK) && defined(USE_INSTANCING))
           float fold=sin(pos.x*6.+pos.z*2.)*cos(pos.z*7.+pos.y*3.);
           pos*=1.+.11*fold+.042*cos(pos.y*11.+pos.z*6.);
           #ifdef ROCK
@@ -290,9 +290,16 @@ export function speciesMaterial(
             pos.x+=.17*pos.y;
           #endif
         #endif
-        vec4 p=instanceMatrix*vec4(pos,1.);
+        #ifdef USE_INSTANCING
+          mat4 placement=instanceMatrix;
+          tint=instanceColor;
+        #else
+          // The burrow arches are baked together in terrain coordinates.
+          mat4 placement=mat4(1.);
+          tint=vec3(1.);
+        #endif
+        vec4 p=placement*vec4(pos,1.);
         local=position;
-        tint=instanceColor;
         #ifdef USE_COLOR
           tint*=color;
         #endif
@@ -318,7 +325,7 @@ export function speciesMaterial(
           p.xz+=smoothstep(.32,1.,position.y)*vec2(.032*sin(phase+p.z*8.),.019*cos(phase+p.x*9.));
         #endif
         metric=(modelMatrix*p).xyz;
-        mat3 basis=mat3(modelMatrix*instanceMatrix);
+        mat3 basis=mat3(modelMatrix*placement);
         vec3 scale2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
         N=normalize(basis*(normal/scale2));
         gl_Position=projectionMatrix*modelViewMatrix*p;

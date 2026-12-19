@@ -96,9 +96,20 @@ export function createField(doc: MapDocument, seed: number) {
     const crest = ridge * ridge * (0.35 + 0.65 * f);
     if (outside >= 0) {
       const range = noise(x * 0.31, z * 0.31);
+      // Hollow the apron behind each entrance. Keep the playable grid,
+      // including the first footfall and the ramp, at its authored height.
+      let hollow = 0;
+      if (outside < 1.15)
+        for (const {
+          position: [sx, sz],
+        } of doc.spawnPoints) {
+          const r = Math.hypot(x - sx, z - sz);
+          hollow = Math.max(hollow, 1 - smooth(r, 0.92, 1.65));
+        }
       return (
+        -1.06 * hollow * smooth(outside, 0, 0.57) +
         smooth(outside, 0, 1.65) *
-        ((range - 0.46) * 3.5 + 1.75 * crest + 0.42 * f - 0.54 * outside)
+          ((range - 0.46) * 3.5 + 1.75 * crest + 0.42 * f - 0.54 * outside)
       );
     }
     const d = routeDistance ?? distance(x, z);

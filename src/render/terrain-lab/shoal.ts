@@ -1,3 +1,4 @@
+import { entrances } from "./burrows.js";
 import { sites } from "./relics.js";
 import { CRAB_SIZE, mutations, type Mutation } from "./mob-mutations.js";
 import { industrialCitadel } from "./industrial-citadel.js";
@@ -122,7 +123,9 @@ async function start() {
     "surface",
     "shark",
   ];
-  const views = [...combatViews, "map", "channel", "ramp", "wrecks"];
+  const views = [...combatViews, "map", "channel", "ramp", "wrecks", "burrow"];
+  const gates = entrances(doc);
+  let gate = 0;
   el("mutationRows").innerHTML = mutations
     .map(
       (m) =>
@@ -137,6 +140,7 @@ async function start() {
     intake: 1.22,
     shark: 0.32,
     channel: 2.55,
+    burrow: 2.64,
   };
   let simulate = !params.has("load"),
     armed = simulate && !params.has("traffic"),
@@ -146,6 +150,7 @@ async function start() {
     count =
       simulate &&
       !params.has("mutations") &&
+      !params.has("burrow") &&
       !params.has("wrecks") &&
       !params.has("sharks")
         ? 2000
@@ -388,6 +393,7 @@ async function start() {
       }),
   );
   function showDefense() {
+    const burrow = view === "burrow";
     const wrecks = view === "wrecks";
     el("relics").hidden = !wrecks;
     relicButtons.forEach((b, i) =>
@@ -414,25 +420,25 @@ async function start() {
     const fortress = armed && view === "citadel";
     el("siege").hidden = !fortress;
     const impact = armed && view === "impact";
-    document.querySelector("h1")!.textContent = wrecks
-      ? "Destroços"
-      : following
-        ? view === "shark"
-          ? sharkNames[specimen.level - 1]
-          : "Stoneclaw"
-        : comparing
-          ? "Mutações"
-          : fortress
-            ? "Cidadela"
-            : impact
-              ? "Vibration Zone"
-              : armed
-                ? "Bubble Machine Gun"
-                : "Stoneclaws";
-    el("wave").hidden = el("swimmers").hidden =
-      !armed || impact || fortress || comparing || following || wrecks;
-    el("gunLevels").hidden = el("levels").hidden =
-      !armed || impact || fortress || comparing || following || wrecks;
+    let heading = armed ? "Bubble Machine Gun" : "Stoneclaws";
+    if (burrow) heading = "Toca " + ["oeste", "norte", "leste"][gate];
+    else if (wrecks) heading = "Destroços";
+    else if (following)
+      heading = view === "shark" ? sharkNames[specimen.level - 1] : "Stoneclaw";
+    else if (comparing) heading = "Mutações";
+    else if (fortress) heading = "Cidadela";
+    else if (impact) heading = "Vibration Zone";
+    document.querySelector("h1")!.textContent = heading;
+    const hideWeapons =
+      !armed ||
+      impact ||
+      fortress ||
+      comparing ||
+      following ||
+      wrecks ||
+      burrow;
+    el("wave").hidden = el("swimmers").hidden = hideWeapons;
+    el("gunLevels").hidden = el("levels").hidden = hideWeapons;
     el("pressLevels").hidden =
       el("strike").hidden =
       el("shockStats").hidden =
@@ -454,7 +460,21 @@ async function start() {
     if (name === "shark") camera.zoom /= followedShark!.mutation.size;
     if (name === "ramp")
       camera.zoom = Math.min(90, half / (span * 1.28 * specimen.size));
-    if (name === "wrecks") {
+    if (name === "burrow") {
+      const { at, dir } = gates[gate];
+      const { x, z } = at(1.16, 0);
+      orbit.target.set(x, ground.height(x, (z * w) / h) + 0.74, (z * w) / h);
+      const side = dir.y > 0 ? 9 : -12;
+      camera.position
+        .copy(orbit.target)
+        .add(
+          new T.Vector3(
+            21 * dir.x + side * dir.y,
+            dir.y > 0 ? 17 : 10,
+            21 * dir.y - side * dir.x,
+          ),
+        );
+    } else if (name === "wrecks") {
       const z = (site.z * w) / h;
       const size = site.half;
       camera.zoom = half / size;
@@ -548,7 +568,11 @@ async function start() {
     if (startAt && document.hidden) finish("Medição cancelada · aba oculta");
     last = 0;
   });
-  for (const key of views) el(key).onclick = () => focus(key);
+  for (const key of views)
+    el(key).onclick = () => {
+      if (key === "burrow" && view === key) gate = (gate + 1) % gates.length;
+      focus(key);
+    };
   const buttons =
     document.querySelectorAll<HTMLButtonElement>("#counts button");
   el("arc").onclick = () => {
@@ -620,21 +644,17 @@ async function start() {
   };
   resize();
   rebuild();
-  focus(
-    armed && params.has("sharks")
-      ? "shark"
-      : params.has("wrecks")
-        ? "wrecks"
-        : armed
-          ? params.has("mutations")
-            ? "channel"
-            : params.has("citadel")
-              ? "citadel"
-              : params.has("impact")
-                ? "impact"
-                : "tower"
-          : "map",
-  );
+  function initialView() {
+    if (params.has("burrow")) return "burrow";
+    if (armed && params.has("sharks")) return "shark";
+    if (params.has("wrecks")) return "wrecks";
+    if (!armed) return "map";
+    if (params.has("mutations")) return "channel";
+    if (params.has("citadel")) return "citadel";
+    if (params.has("impact")) return "impact";
+    return "tower";
+  }
+  focus(initialView());
   measure.disabled = false;
   let shownPose: typeof water.pose | undefined;
   let shownSelection: typeof water.selected | undefined;
@@ -780,7 +800,13 @@ async function start() {
       effects,
       (2 * camera.top) / (camera.zoom * innerHeight),
     );
-    reef.updateFlow(camera, time, armed ? strike.age : -1, wave);
+    reef.updateFlow(
+      camera,
+      time,
+      armed ? strike.age : -1,
+      wave,
+      view === "shark" || view === "ramp",
+    );
     renderer.render(scene, camera);
     const load = performance.now() - begin;
     const { calls, triangles } = renderer.info.render;

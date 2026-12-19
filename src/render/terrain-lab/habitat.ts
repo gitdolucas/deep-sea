@@ -1,3 +1,4 @@
+import { burrows, entrances, throatShadow } from "./burrows.js";
 import { relics } from "./relics.js";
 import * as T from "three";
 import type { MapDocument } from "../../game/map-types.js";
@@ -170,6 +171,27 @@ export function habitat(
         material.uniforms.time.value = performance.now() * 0.001;
       };
     return mesh;
+  }
+  const mouthsOfPaths = entrances(doc);
+  for (const { at } of mouthsOfPaths) {
+    for (const side of [-1, 1]) {
+      for (const d of [0.62, 1.1]) {
+        const { x, z } = at(d, side * 1.18);
+        place(
+          x,
+          height(x, z),
+          z,
+          0.29,
+          0.24,
+          0.32,
+          slate,
+          0.2 * side,
+          d * 5,
+          1,
+        );
+        shade(x, z, 0.29);
+      }
+    }
   }
   species("basalt", new T.IcosahedronGeometry(1), "rock");
 
@@ -583,39 +605,43 @@ export function habitat(
         cy + 0.38,
         cz - 0.32 * Math.sin(a),
         0.09,
-        0.7 + rand() * 0.58,
+        0.35 + rand() * 0.29,
         0.1,
         0xf2b45b,
         -0.25,
         a,
       );
     }
+    // The spires and pearl share one draw, leaving one for the arches.
+    place(cx, cy + 1, cz, 0.32, 0.35, 0.32, 0xffefad, 0, 0, 1.42);
     batch(
-      new T.ConeGeometry(1, 1, 5),
+      new T.IcosahedronGeometry(1),
       new T.MeshLambertMaterial({ flatShading: true }),
     );
-    place(cx, cy + 1, cz, 0.32, 0.35, 0.32, 0xffefad);
     glow(cx, cy + 1, cz, 0xffb050, 3.8);
   }
-  for (const {
-    position: [x, z],
-  } of doc.spawnPoints) {
-    const y = height(x, z);
-    for (let i = 0; i < 14; i++) {
-      const a = (i * tau) / 14;
-      place(
-        x + 0.37 * Math.cos(a),
-        y + 0.05,
-        z + 0.37 * Math.sin(a),
-        0.063,
-        0.11,
-        0.063,
-        0x45ffea,
-      );
+  for (const { at } of mouthsOfPaths) {
+    for (const d of [-0.69, -0.2, 0.18, 0.56, 0.88]) {
+      const { x, z } = at(d, 0);
+      shade(x, z, 1.13);
     }
-    glow(x, y + 0.2, z, 0x00ffe3, 2.7);
+    for (const side of [-1, 1]) {
+      const { x, z } = at(1.12, side * 1.05);
+      encrust(x, z, 0.69);
+      glow(x, height(x, z) + 0.27, z, 0x57e9cc, 0.42);
+    }
   }
-  batch(new T.IcosahedronGeometry(1), new T.MeshBasicMaterial());
+  const throat = throatShadow(doc, height);
+  group.add(throat);
+  const shell = speciesMaterial(detail, "rock", relief);
+  shell.vertexColors = true;
+  const [caves, farCaves] = [true, false].map((close) => {
+    const mesh = new T.Mesh(burrows(doc, height, field.noise, close), shell);
+    mesh.name = close ? "spawn-burrows" : "spawn-burrows-distant";
+    mesh.visible = !close;
+    group.add(mesh);
+    return mesh;
+  });
   for (let i = 0; i < 850; i++)
     glow(
       rand() * (w + 9) - 5,
@@ -708,7 +734,12 @@ export function habitat(
     time = 0,
     age = -1,
     tier = fullPress,
+    cutaway = false,
   ) {
+    // Keep the subject visible when a tracking camera crosses the roof.
+    const close = (camera.top - camera.bottom) / camera.zoom < 13;
+    throat.visible = caves.visible = !cutaway && close;
+    farCaves.visible = !cutaway && !close;
     updateMeadow(camera, time, age, tier);
     material.uniforms.time.value = time;
     const lifted = floorVersion !== sampler.pos.version;
