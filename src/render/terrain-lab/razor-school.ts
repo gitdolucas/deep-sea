@@ -1,3 +1,4 @@
+import { mutations } from "./mob-mutations.js";
 import { siege } from "./citadel-siege.js";
 import * as T from "three";
 import {
@@ -6,11 +7,7 @@ import {
   type SeismicFront,
 } from "./seismic-combat.js";
 import { foot } from "./seismic-bed.js";
-import {
-  ENEMY_BASE_MAX_HP,
-  ENEMY_GLOBAL_STRENGTH_MULT,
-  ENEMY_BASE_SPEED_TILES_PER_SEC,
-} from "../../game/enemy-stats.js";
+import { ENEMY_BASE_SPEED_TILES_PER_SEC } from "../../game/enemy-stats.js";
 import type { MapDocument } from "../../game/map-types.js";
 import { point, sampleRoute, type Height } from "./shoal-paths.js";
 
@@ -19,12 +16,11 @@ const density = 2;
 export const EEL_SCALE = 0.75;
 const baseLength = 0.56;
 export const EEL_LENGTH = baseLength * EEL_SCALE;
-export const EEL_HP =
-  (ENEMY_BASE_MAX_HP.razoreel * ENEMY_GLOBAL_STRENGTH_MULT) / density;
+export const EEL_HP = mutations[0].hp.razoreel;
 const speed = ENEMY_BASE_SPEED_TILES_PER_SEC.razoreel;
 // Enter each bend before the corner. Cubic handles preserve the tangent
 // on both straights. Adjacent bends share at most 98% of a short run.
-function swimRoute(nodes: T.Vector2[], height: Height) {
+function swimRoute(nodes: T.Vector2[], height: Height, mixed: boolean) {
   const samples: T.Vector2[] = [];
   let start = nodes[0];
   for (let i = 1; i < nodes.length; i++) {
@@ -32,7 +28,7 @@ function swimRoute(nodes: T.Vector2[], height: Height) {
       next = nodes[i + 1];
     const trim = next
       ? Math.min(
-          1.1,
+          mixed ? 0.75 : 1.1,
           0.49 * corner.distanceTo(nodes[i - 1]),
           0.49 * corner.distanceTo(next),
         )
@@ -87,43 +83,63 @@ export function school(doc: MapDocument, height: Height) {
   return doc.paths
     .map((p) => p.waypoints.map(([x, z]) => new T.Vector2(x, z * scale)))
     .flatMap((nodes, lane) => {
-      const route = swimRoute(nodes, height);
+      const route = swimRoute(nodes, height, !!citadel);
       // Preserve lap duration while doubling the arrival rate on each route.
       const cell = citadel?.cells[lane];
-      const length =
-        route.length -
-        (cell ? cell.stop + EEL_LENGTH + 0.04 : baseLength + 0.4);
+
       // Partition the existing 42 / 34 / 32 swimmers among their exits.
       const count = cell
         ? [14, 14, 14, 12, 11, 11, 16, 16][lane]
-        : Math.floor(length / 1.04) * density;
-      return Array.from({ length: count }, (_, i) => ({
-        id: ++serial,
-        lane,
-        offset: cell ? [-0.18, 0, 0.18, 0.18, 0, -0.18, -0.12, 0.12][lane] : 0,
-        route,
-        length,
-        start: (length * (i + 0.38)) / count,
-        phase: i * 2.39 + lane,
-        daze: dazeState(),
-        delay: 0,
-        held: 0,
-        tickTime: 0,
-        rate: 1,
-        carryX: 0,
-        carryZ: 0,
-        turn: 0,
-        dx: 0,
-        dz: 0,
-        priorX: 0,
-        priorZ: 0,
-        priorY: 0,
-        clearance: 0,
-        hp: EEL_HP,
-        grounded: false as const,
-        lap: 0,
-        hit: -Infinity,
-      }));
+        : Math.floor((route.length - baseLength - 0.4) / 1.04) * density;
+      // Each size swims in its own layer. Keep cyclic order within that
+      // layer so a slow giant cannot set the speed of the entire shoal.
+      return (cell ? mutations : [mutations[0]]).flatMap((mutation) => {
+        const size = mutation.size;
+        const bodyLength = EEL_LENGTH * size;
+        const length =
+          route.length -
+          (cell ? cell.stop + bodyLength + 0.04 : baseLength + 0.4);
+        const population = cell ? [count - 4, 3, 1][mutation.level - 1] : count;
+        const offset = cell
+          ? [-0.18, 0, 0.18, 0.18, 0, -0.18, -0.12, 0.12][lane] / size
+          : 0;
+        const entry = cell
+          ? (0.38 + lane * 0.382 + (mutation.level - 1) * 0.31) % 1
+          : 0.38;
+        return Array.from({ length: population }, (_, i) => ({
+          id: ++serial,
+          lane,
+          offset,
+          mutation,
+          bodyLength,
+          speed: speed * mutation.speed,
+
+          weave: cell ? mutation.weave : 0.074,
+          frequency: cell ? mutation.frequency : 1.8,
+          route,
+          length,
+          start: (length * (i + entry)) / population,
+          phase: i * 2.39 + lane,
+          daze: dazeState(),
+          delay: 0,
+          held: 0,
+          tickTime: 0,
+          rate: 1,
+          carryX: 0,
+          carryZ: 0,
+          turn: 0,
+          dx: 0,
+          dz: 0,
+          priorX: 0,
+          priorZ: 0,
+          priorY: 0,
+          clearance: 0,
+          hp: mutation.hp.razoreel,
+          grounded: false as const,
+          lap: 0,
+          hit: -Infinity,
+        }));
+      });
     });
 }
 export type Eel = ReturnType<typeof school>[number];
@@ -134,7 +150,7 @@ export function resetSchool(eels: Eel[]) {
     e.lap = 0;
     e.delay = e.held = 0;
     clearKick(e);
-    e.hp = EEL_HP;
+    e.hp = e.mutation.hp.razoreel;
     e.hit = -Infinity;
   }
 }
@@ -163,10 +179,16 @@ export function spaceSchool(eels: Eel[], time: number, dt: number) {
   let first = 0;
   while (first < eels.length) {
     let end = first + 1;
-    while (end < eels.length && eels[end].lane === eels[first].lane) end++;
+    while (
+      end < eels.length &&
+      eels[end].lane === eels[first].lane &&
+      eels[end].mutation === eels[first].mutation
+    )
+      end++;
     for (let pass = 0; pass < 2; pass++) {
       const leader = eels[first];
-      let front = leader.start + swimTime(leader, time) * speed + leader.length;
+      let front =
+        leader.start + swimTime(leader, time) * leader.speed + leader.length;
       for (let i = end - 1; i >= first; i--) {
         const e = eels[i];
         if (!pass) {
@@ -174,8 +196,9 @@ export function spaceSchool(eels: Eel[], time: number, dt: number) {
           e.held = 0;
           e.rate = Math.min(1, e.rate + dt * 4);
         }
+        const speed = e.speed;
         let position = e.start + swimTime(e, time) * speed;
-        const excess = position + EEL_LENGTH + 0.04 - front;
+        const excess = position + e.bodyLength + 0.04 - front;
         if ((excess > 0 || e.rate < 1) && e.daze.until < time) {
           const progress = Math.max(
             0,
@@ -243,7 +266,10 @@ export function pushEel(
     // the lane by the short arc while the body is still drifting.
     e.carryX = (center.x - before.x) / dt;
     e.carryZ = (center.z - before.z) / dt;
-    const p = e.route.at(distance(e, e.daze.start) + EEL_LENGTH * 0.5, sample);
+    const p = e.route.at(
+      distance(e, e.daze.start) + e.bodyLength * 0.5,
+      sample,
+    );
     e.turn = Math.atan2(p.dz * x - p.dx * z, -p.dx * x - p.dz * z);
   }
   const force = e.daze.power * (initial ? 0.76 : 0.28);
@@ -256,12 +282,15 @@ export function pushEel(
   // Clear terrace lips on the way out and on the return curve.
   for (let j = 1; j <= 6; j++) {
     const floor = height(center.x + (e.dx * j) / 6, center.z + (e.dz * j) / 6);
-    e.clearance = Math.max(e.clearance, floor + 0.32 - center.y);
+    e.clearance = Math.max(
+      e.clearance,
+      floor + 0.32 * e.mutation.size - center.y,
+    );
   }
   swim(e, time, 0.5, center);
 }
 export function lap(e: Eel, time: number) {
-  return Math.floor((e.start + swimTime(e, time) * speed) / e.length);
+  return Math.floor((e.start + swimTime(e, time) * e.speed) / e.length);
 }
 // Rendering may run between simulation ticks. Hold the end of the route
 // until the simulation decides whether the next pass is allowed to spawn.
@@ -271,7 +300,7 @@ function distance(e: Eel, time: number) {
   return Math.min(
     e.length,
     e.start +
-      swimTime(e, time - extra * (1 - e.rate)) * speed -
+      swimTime(e, time - extra * (1 - e.rate)) * e.speed -
       e.lap * e.length,
   );
 }
@@ -279,7 +308,7 @@ const behind = point(),
   ahead = point();
 // Signed change of course around the body, independent of tail oscillation.
 export function bank(e: Eel, time: number) {
-  const d = distance(e, time) + EEL_LENGTH * 0.55;
+  const d = distance(e, time) + e.bodyLength * 0.55;
   const a = e.route.at(d - 0.55, behind),
     b = e.route.at(d + 0.55, ahead);
   const turn = Math.atan2(a.dz * b.dx - a.dx * b.dz, a.dx * b.dx + a.dz * b.dz);
@@ -299,14 +328,14 @@ export function bank(e: Eel, time: number) {
 const sample = point();
 // u runs from snout to tail. The tail traces the previous path through bends.
 export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
-  const d = distance(e, time) + EEL_LENGTH * (1 - u);
+  const d = distance(e, time) + e.bodyLength * (1 - u);
   const p = e.route.at(d, sample);
   // Tail beats continue even when another swimmer holds the lane.
-  const clock = time;
+  const clock = time * e.mutation.speed;
   const phase = e.phase + clock * 3.8;
   const lateral =
     e.offset +
-    0.074 * Math.sin(d * 1.8 + e.phase) +
+    e.weave * Math.sin(d * e.frequency + e.phase) +
     EEL_SCALE *
       (0.012 + 0.085 * u * u) *
       Math.sin(u * 8.4 - clock * 14 + e.phase);
@@ -315,7 +344,7 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
   out.set(
     x,
     e.route.elevation(d) +
-      0.57 +
+      e.mutation.swimHeight +
       EEL_SCALE *
         (0.069 * Math.sin(phase - u * 1.8) +
           0.022 * Math.cos(u * 9 - clock * 9)),
@@ -345,7 +374,7 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
   // Relax around the midline, then steer the snout first. A bounded lag
   // along the spine lets the tail trail the head without folding in half.
   const loose = smooth(elapsed, 0, 0.28) * (1 - smooth(wake, 0.55, recovery));
-  const mid = distance(e, time) + EEL_LENGTH * 0.5;
+  const mid = distance(e, time) + e.bodyLength * 0.5;
   const c = e.route.at(mid, ahead);
   const lag = u * 0.12;
   const yaw =
@@ -360,9 +389,9 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
     sine = Math.sin(yaw);
   const fx = c.dx * cosine - c.dz * sine,
     fz = c.dz * cosine + c.dx * sine;
-  const side = e.offset + 0.074 * Math.sin(mid * 1.8 + e.phase);
+  const side = e.offset + e.weave * Math.sin(mid * e.frequency + e.phase);
   const arc = u * (1 - u) * Math.sin(elapsed * 4 - u * 2 + e.phase);
-  const reach = EEL_LENGTH * (0.5 - u);
+  const reach = e.bodyLength * (0.5 - u);
   const curl =
     0.17 * arc + 0.065 * u * u * Math.sin(elapsed * 3 - u * 3 + e.phase);
   out.x = T.MathUtils.lerp(
@@ -377,7 +406,7 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
   );
   out.y = T.MathUtils.lerp(
     out.y,
-    e.route.elevation(mid) + 0.57 - 0.105 * u * u + 0.11 * arc,
+    e.route.elevation(mid) + e.mutation.swimHeight - 0.105 * u * u + 0.11 * arc,
     loose,
   );
   out.x += offsetX;

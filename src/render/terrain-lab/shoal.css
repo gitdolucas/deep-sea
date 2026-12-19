@@ -485,3 +485,72 @@ header:has(#siege:not([hidden])) #routes {
     font-size: 10px;
   }
 }
+
+header:has(#mutations:not([hidden])) #routes {
+  display: none;
+}
+#mutations table {
+  background: #041928df;
+  border: 1px solid #89d9e54d;
+  border-radius: 12px;
+  padding: 6px;
+  font:
+    600 12px/1.6 ui-monospace,
+    monospace;
+  text-align: right;
+  margin: 0 0 6px;
+}
+#mutations caption {
+  font: 600 12px system-ui;
+  text-align: left;
+  color: #bde2ed;
+  margin-bottom: 5px;
+}
+#mutations th {
+  text-align: left;
+}
+#mutations th + *,
+#mutations td {
+  padding-left: 12px;
+}
+#mutations thead {
+  color: #bde2ed;
+}
+#mutationRows tr:nth-child(1) th {
+  color: #74e8f6;
+}
+#mutationRows tr:nth-child(2) th {
+  color: #ffda74;
+}
+#mutationRows tr:nth-child(3) th {
+  color: #ff8fae;
+}
+@media (max-width: 600px) {
+  header:has(#mutations:not([hidden])) aside {
+    display: none;
+  }
+  #mutations table {
+    font-size: 11px;
+  }
+}
+
+header:has(#specimen:not([hidden])) #routes {
+  display: none;
+}
+#traits {
+  margin: 6px 0;
+  color: #abfff4;
+  font: bold 12px system-ui;
+}
+#specimen button[aria-pressed="true"] {
+  background: #76e4d2;
+  color: #082130;
+}
+@media (max-width: 540px) {
+  header:has(#specimen:not([hidden])) aside {
+    display: none;
+  }
+  #traits {
+    font-size: 10px;
+  }
+}

@@ -1,3 +1,9 @@
+import {
+  CRAB_SIZE,
+  CRAB_SPEED,
+  mutations,
+  type Mutation,
+} from "./mob-mutations.js";
 import * as T from "three";
 import type { MapDocument } from "../../game/map-types.js";
 import { randomSequence } from "./surface.js";
@@ -14,6 +20,7 @@ export function channel(
   side: number,
   wave: number,
   height: Height,
+  mutation?: Mutation,
 ) {
   const nodes = points.map(([x, z], i) => {
     const prev = points[Math.max(0, i - 1)]!,
@@ -42,9 +49,9 @@ export function channel(
     for (let j = 0; j < n; j++) {
       const t = j / n;
       const drift =
-        0.068 *
+        (mutation?.weave ?? 0.068) *
         Math.sin(Math.PI * t) ** 2 *
-        Math.sin(wave + i * 7.2 + len * t * 2.4);
+        Math.sin(wave + i * 7.2 + len * t * (mutation?.frequency ?? 2.4));
       samples.push(start.clone().lerp(end, t).addScaledVector(normal, drift));
     }
     if (next) {
@@ -53,10 +60,13 @@ export function channel(
       for (let j = 0; j < 24; j++) samples.push(curve.getPoint(j / 24));
     } else samples.push(corner);
   }
-  return sampleRoute(samples,height);
+  return {
+    ...sampleRoute(samples, height),
+    mutation: mutation ?? mutations[0],
+  };
 }
 
-export function sampleRoute(samples:T.Vector2[],height:Height){
+export function sampleRoute(samples: T.Vector2[], height: Height) {
   // Parameterise by 3D arc length on the original relief. Equal spacing
   // gives constant-time lookup for the torso and the next eight footholds.
   const arc = [0];
@@ -105,16 +115,25 @@ export function sampleRoute(samples:T.Vector2[],height:Height){
 
 export function channels(doc: MapDocument, height: Height) {
   const random = randomSequence(42);
+  // Keep the original traffic benchmark for the single-cell map.
+  // The siege has shared route tables for each body size, so the feet,
+  // steering and collision prediction all follow the same bends.
+  const siege = doc.castle.size[0] === 3;
   return doc.paths.map((p) =>
-    Array.from({ length: 36 }, (_, i) =>
-      channel(
-        p.waypoints,
-        doc.gridSize[0] / doc.gridSize[1],
-        (i / 35 - 0.5) * 0.54,
-        i * 0.075 + random() * 0.32,
-        height,
-      ),
-    ),
+    (siege ? mutations : [undefined]).flatMap((mutation) => {
+      const n = mutation ? [36, 16, 8][mutation.level - 1] : 36;
+      const spread = mutation ? [0.46, 0.36, 0.105][mutation.level - 1] : 0.54;
+      return Array.from({ length: n }, (_, i) =>
+        channel(
+          p.waypoints,
+          doc.gridSize[0] / doc.gridSize[1],
+          (i / (n - 1) - 0.5) * spread,
+          i * (siege ? 2.4 : 0.075) + random() * 0.32,
+          height,
+          mutation,
+        ),
+      );
+    }),
   );
 }
 export type Route = ReturnType<typeof channel>;
@@ -134,19 +153,34 @@ export function distribute(paths: Route[][], count: number, span: number) {
     const density = (n * span) / variants[18].length;
     const bands = Math.min(5, Math.max(2, Math.ceil(density * 1.7)));
     const bias = Array.from({ length: bands }, () => random());
+    const routes = mutations.map((m) =>
+      variants.filter((v) => v.mutation === m),
+    );
+    const mixed = routes[2].length > 0;
+    // A 4x shell occupies 16x the area. Spread the largest mutations
+    // across entrances and thin their numbers at stress-test densities.
+    const rare = count >= 2000 ? 71 : count >= 1000 ? 43 : 19;
+    const medium = count >= 2000 ? 17 : count >= 1000 ? 11 : 7;
     return Array.from({ length: n }, (_, i) => {
+      const slot = count - left - n + i;
+      const pool = !mixed
+        ? variants
+        : routes[slot % rare === 2 ? 2 : slot % medium === 0 ? 1 : 0];
       const band = i % bands,
         row = Math.floor(i / bands),
         rows = Math.ceil((n - band) / bands);
       const center = (band + 0.15) / (bands - 0.7);
       const drift = (random() - 0.5) * (0.52 / bands);
       const route =
-        variants[
+        pool[
           Math.round(
-            T.MathUtils.clamp(center + drift, 0, 1) * (variants.length - 1),
+            T.MathUtils.clamp(center + drift, 0, 1) * (pool.length - 1),
           )
         ];
-      const scale = (span * (0.88 + 0.2 * random())) / 40.6;
+      const scale =
+        (span *
+          (mixed ? CRAB_SIZE * route.mutation.size : 0.88 + 0.2 * random())) /
+        40.6;
       const start =
         ((row +
           0.28 +
@@ -160,9 +194,10 @@ export function distribute(paths: Route[][], count: number, span: number) {
         scale,
         start,
         phase: random(),
-        speed:
-          (0.079 * (0.93 + 0.14 * bias[band]) * route.length) /
-          variants[18].length,
+        speed: mixed
+          ? CRAB_SPEED * route.mutation.speed
+          : (0.079 * (0.93 + 0.14 * bias[band]) * route.length) /
+            variants[18].length,
       };
     });
   });
@@ -218,7 +253,7 @@ export function footholds(
   }));
   // Leave reach in reserve for the outside foot on eroded banks and
   // for the extra arc swept by the shell when crossing a bend.
-  const spread = 0.87;
+  const spread = agent.route.mutation.level === 3 ? 0.8 : 0.87;
   const step = stride * agent.scale;
   return (
     i: number,

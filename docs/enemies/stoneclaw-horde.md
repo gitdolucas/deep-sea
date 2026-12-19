@@ -4,15 +4,31 @@ A demo agora inicia com a [Arc Spine do dia 10](arc-spine.md). O modo [Desvio](s
 
 **Recomendação para o próximo passo** — manter instâncias com IK. Com 500 criaturas, o tempo mediano de CPU foi de 1,8 ms contra 6,9 ms com esqueletos individuais. Com 2.000, as instâncias sustentaram 60 FPS nas três rodadas e o modo de esqueleto caiu para 26,1 FPS na mediana. O maior patamar estável testado, com P95 até 18 ms em todas as rodadas, foi de 2.000 com instâncias e 500 com esqueletos. O limite das instâncias ainda pode ser maior.
 
+## Mutações na demo v2
+
+Abra `/stoneclaw-horde.html?mutations` para comparar 500 vagas de Stoneclaw e 108 de Razor Eel na curva oeste. Em **Patas** ou **Razor Eel**, use I, II e III para seguir um indivíduo do nível escolhido. A demo exclui o Colossus e mantém os acompanhantes das ondas. A campanha continua com o boss.
+
+| Nível | Escala | Ritmo da espécie | Stoneclaw · PV / dano | Razor Eel · PV / dano |
+|---|---|---|---|---|
+| I | 1× | 100% | 36 / 3 | 42 / 6 |
+| II | 2× | 72% | 72 / 6 | 84 / 12 |
+| III | 4× | 48% | 144 / 12 | 168 / 24 |
+
+A largura padrão do Stoneclaw passou de 10% para 13% de uma célula. Cada nível recebeu mais 30% de tamanho e 50% de velocidade sobre a primeira regulagem das mutações. A velocidade livre do nível I passou de 0,14 para 0,21 célula por segundo. A Razor Eel I nada a 2,2 células por segundo. Os pequenos mudam de direção mais vezes dentro do canal. As enguias de cada nível nadam em alturas distintas para poderem se ultrapassar.
+
+No nível II, placas com espinhos curvos e olhos âmbar cobrem o Stoneclaw. O III ganha uma boca dorsal com dentes radiais. A Razor Eel II tem barbatanas em leque e uma crista serrilhada. A III ganha mandíbulas externas, mais olhos, isca luminosa e cauda bifurcada.
+
+A população inclui os indivíduos que aguardam espaço para entrar. O nível III ocupa 16 vezes a área do I. Na vista geral com 2.000 vagas, combate, efeitos e IK, a coleta de 10 s no painel Codex em desktop registrou 118,1 FPS, P50 de 8,3 ms e P95 de 9,2 ms. Ao fim da coleta, o painel mostrava 1.144 Stoneclaws ativos e 856 aguardando. A auditoria separada de 360 passos com Arc Spine registrou zero colisões, zero saídas de rota e nenhuma falha nos 95.330 apoios amostrados. Falta medir em celular físico.
+
 ## Cidadela industrial 3×3
 
 Abra `/stoneclaw-horde.html?citadel` ou escolha **Cidadela** no modo **Combate**. **Reiniciar** zera PV perdidos e contadores. **Grade** mostra a posição no mapa.
 
 A demo deriva oito rotas das três entradas originais. O núcleo continua em (10, 14). Os oito setores ao redor compartilham a mesma barra. Stoneclaws acertam a parede ao alcance das garras e Razor Eels atingem a muralha com a cabeça no fim da curva. Cada contato causa dano uma vez e o próximo inimigo entra pelo spawn. Os impactos brilham no setor atingido.
 
-Para sustentar o teste contínuo, a demo usa 4.200 PV (100 vezes os 42 da campanha). Cada Stoneclaw tira 3 PV e cada Razor Eel tira 6 PV. Depois de uma queda, o próximo ataque começa com a cidadela restaurada. Os contadores acumulam até reiniciar. O arquivo da campanha segue intacto.
+Para sustentar o teste contínuo, a demo usa 4.200 PV (100 vezes os 42 da campanha). O dano de cada contato depende da espécie e do nível, conforme a tabela acima. Depois de uma queda, o próximo ataque começa com a cidadela restaurada. Os contadores acumulam até reiniciar. O arquivo da campanha segue intacto.
 
-### Medição do cerco
+### Medição do cerco antes das mutações
 
 No Chrome 159 com Apple M4 Pro, a vista geral a 1280×720 manteve 60 FPS na rodada de 10 segundos com IK, combate e efeitos. O tempo de quadro no percentil 95 foi 16,7 ms. Ao final dos 12 segundos de simulação, 1.826 dos 2.000 Stoneclaws estavam ativos e 174 aguardavam no spawn. Houve 96 ataques terrestres e 130 de enguias, com os oito setores atingidos. Desligar efeitos preservou a distribuição e o dano.
 
@@ -25,12 +41,12 @@ ROUNDS=1 ARC=1 REPORT=citadel node scripts/profile-shoal.mjs
 
 Rode `npm run dev` e abra `/stoneclaw-horde.html?load`. A página usa o Drowned Terrace de 1 km², 500 indivíduos e **Instâncias + IK**. O [piloto individual](stoneclaw-v2.md) também tem um atalho.
 
-- **Mapa** enquadra os três canais. **Canal** mostra o espaço lateral e a curva norte. **Patas** acompanha um indivíduo, escolhido perto da rampa no momento do clique.
+- **Mapa** enquadra os três canais. **Canal** mostra o espaço lateral e a curva norte. **Patas** acompanha um indivíduo do nível selecionado.
 - **Grade** revela os limites lógicos. Pause e alterne **Ondulação** para observar como o apoio muda na rampa. A roda aproxima. Arraste para girar.
-- **Tamanho** ajusta a largura de referência entre 9% e 20% de uma célula de 45,45 m, com variação individual de −12% a +8%. Sugestão visual de 17% para 500 e 9% para 2.000. A comparação de desempenho usa sempre 17%.
+- **Base** ajusta a largura de referência do nível I entre 11,7% e 14,3% de uma célula. Com 2.000 vagas e simulação ativa, o máximo é 13% para acomodar os gigantes.
 - **Medir 10 s** reinicia a marcha e volta ao mapa. Após 2 s de aquecimento, a página mede 10 s com controles bloqueados. Redimensionar ou ocultar a aba cancela a coleta.
 
-## Movimento e custo
+## Movimento e custo no teste original
 
 Cada canal tem 36 variantes internas. O deslocamento lateral varia ao longo do percurso, com curvas arredondadas e margem para as patas. A posição é contínua e a distância considera as subidas. O tempo de uma volta é sincronizado entre trajetórias vizinhas para limitar acúmulo. As criaturas têm amplitudes, fases e tamanhos distintos. As trajetórias são determinísticas. Pode haver sobreposição, sobretudo perto da base e em alta densidade. Ainda não há colisão entre indivíduos.
 

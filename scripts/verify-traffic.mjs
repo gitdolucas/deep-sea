@@ -89,6 +89,8 @@ function audit(count, percent, seconds) {
     maxSlip: 0,
     checks: 0,
   };
+  // Cover the full diameter of a pair of level III shells in adjacent cells.
+  const bucket = Math.max(1 / 3, ...sim.targets.map((t) => 2 * t.radius));
   const heads = new Int32Array(96 * 96),
     next = new Int32Array(count);
   let worst;
@@ -111,7 +113,8 @@ function audit(count, percent, seconds) {
         stats.respawns++;
       }
       identities[i] = t.id;
-      const cell = Math.floor((t.x + 1) * 3) + 96 * Math.floor((t.z + 1) * 3);
+      const cell =
+        Math.floor((t.x + 2) / bucket) + 96 * Math.floor((t.z + 2) / bucket);
       for (let h = cell - 96; h <= cell + 96; h += 96)
         for (let l = h - 1; l <= h + 1; l++)
           for (let j = heads[l]; j !== -1; j = next[j]) {
@@ -174,6 +177,9 @@ function audit(count, percent, seconds) {
 const count = Number(process.env.COUNT ?? 2000);
 audit(
   count,
-  Number(process.env.SPAN ?? maxSpanPercent(count)),
+  Number(
+    process.env.SPAN ??
+      (process.env.SIEGE === "1" ? 10 : maxSpanPercent(count)),
+  ),
   Number(process.env.SECONDS_TO_TEST ?? 360),
 );

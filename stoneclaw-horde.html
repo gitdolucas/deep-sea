@@ -15,6 +15,30 @@
       <div>
         <small>DEEP ABYSS &nbsp; / &nbsp; V2</small>
         <h1>Bubble Machine Gun</h1>
+        <div id="specimen" hidden>
+          <nav aria-label="Mutação observada">
+            <button aria-label="Mutação nível 1">I</button>
+            <button aria-label="Mutação nível 2">II</button>
+            <button aria-label="Mutação nível 3">III</button>
+          </nav>
+          <div id="traits"></div>
+        </div>
+        <div id="mutations" hidden>
+          <table>
+            <caption>
+              PV / dano à cidadela
+            </caption>
+            <thead>
+              <tr>
+                <th>Nível</th>
+                <th>Ritmo</th>
+                <th>Stoneclaw</th>
+                <th>Razor Eel</th>
+              </tr>
+            </thead>
+            <tbody id="mutationRows"></tbody>
+          </table>
+        </div>
         <div id="siege" hidden>
           <div id="integrity"></div>
           <div class="integrity-bar"><div id="hull"></div></div>
@@ -118,7 +142,7 @@
           <option value="skeleton">Esqueleto + IK</option>
         </select>
         <label
-          >Tamanho
+          >Base
           <input
             aria-label="Tamanho"
             id="size"

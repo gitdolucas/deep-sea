@@ -1,15 +1,11 @@
+import { CRAB_SPEED } from "./mob-mutations.js";
 import { siege } from "./citadel-siege.js";
 import type { MapDocument } from "../../game/map-types.js";
-import {
-  ENEMY_BASE_MAX_HP,
-  ENEMY_GLOBAL_STRENGTH_MULT,
-} from "../../game/enemy-stats.js";
 import { point, type Agent } from "./shoal-paths.js";
 
 import { seismicCombat, dazeState } from "./seismic-combat.js";
 import { arcCombat } from "./shoal-combat.js";
 
-const maxHp = ENEMY_BASE_MAX_HP.stoneclaw * ENEMY_GLOBAL_STRENGTH_MULT;
 export const HZ = 30;
 // Conservative horizontal envelope in GLB metres, including open pincers.
 export const REACH = 25;
@@ -41,6 +37,7 @@ function corridors(doc: MapDocument) {
 export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   const citadel = siege(doc);
   const count = agents.length;
+  const checkEntry = armed || !!citadel;
   const boxes = corridors(doc);
   // The last tile of each branch is shared at the junctions.
   const junctions = boxes.map((row) => [
@@ -66,7 +63,8 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       slot: i,
       speed: a.speed,
       path: a.path,
-      hp: maxHp,
+      mutation: a.route.mutation,
+      hp: a.route.mutation.hp.stoneclaw,
       x: p.x,
       z: p.z,
       prevX: p.x,
@@ -83,12 +81,14 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     checks = 0,
     avoiding = 0;
   const side = 1.25 * 2 * Math.max(...targets.map((t) => t.radius));
-  const stride = Math.ceil((doc.gridSize[0] + 2) / side) + 3;
+  // Leave a full bucket of padding even when a 4x shell is wider
+  // than the remaining space behind the entry cell.
+  const stride = Math.ceil((doc.gridSize[0] + 2) / side) + 4;
   const heads = new Int32Array(stride * stride),
     links = new Int32Array(count);
   const moved = new Uint8Array(count);
   const key = (x: number, z: number) =>
-    Math.floor((z + 1) / side) * stride + Math.floor((x + 1) / side);
+    (1 + Math.floor((z + 1) / side)) * stride + 1 + Math.floor((x + 1) / side);
 
   function fits(t: (typeof targets)[number], x: number, z: number) {
     for (const r of boxes[t.path]) {
@@ -111,7 +111,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       let v = Math.max(rect.top, Math.min(rect.bottom, z));
       // Match the rounded tips of the terrain mask when a replacement
       // enters diagonally near a corner.
-      if (armed) {
+      if (checkEntry) {
         const dx = u - Math.max(rect.x0, Math.min(rect.x1, u)),
           dz = v - Math.max(rect.z0, Math.min(rect.z1, v));
         const sq = dx * dx + (dz / scaleZ) ** 2;
@@ -129,6 +129,18 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
         if (d === 0) break;
       }
     }
+    if (citadel && tick > 0) {
+      // A neighbour can deflect a shell, but cannot catapult it faster
+      // than a full-speed lateral step. Keep the planted feet in reach.
+      const dx = t.x - t.prevX,
+        dz = t.z - t.prevZ;
+      const limit = (1.25 * CRAB_SPEED) / HZ;
+      if (dx * dx + dz * dz > limit * limit) {
+        const f = limit / Math.hypot(dx, dz);
+        t.x = t.prevX + dx * f;
+        t.z = t.prevZ + dz * f;
+      }
+    }
     if (citadel && t.distance > t.length - 4) {
       // The rest of the horde can push the leader sideways into a different
       // sector. Keep the entire 3x3 hull solid, including the corners.
@@ -138,14 +150,17 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
 
   // Insert in stable slot order. Only earlier neighbours can appear in
   // the nine buckets. A pair is therefore considered once per pass.
-  function separate(steer: boolean) {
+  function separate(mode: "steer" | "settle" | "thin" | "queue" | "hold") {
+    const steer = mode === "steer";
+    const queueEvery = mode === "thin" ? 16 : mode === "queue" ? 1 : 0;
     heads.fill(-1);
-    let unresolved = 0;
+    let unresolved = 0,
+      overlaps = 0;
     for (let i = 0; i < count; i++) {
       const a = targets[i];
       if (!a.hp) continue;
       const cell = key(a.x, a.z);
-      for (let k = cell - stride; k <= cell + stride; k += stride) {
+      neighbours: for (let k = cell - stride; k <= cell + stride; k += stride) {
         for (let h = k - 1; h <= k + 1; h++) {
           for (let j = heads[h]; j !== -1; j = links[j]) {
             const b = targets[j];
@@ -155,6 +170,34 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
             const d2 = x * x + z * z;
             const min = a.radius + b.radius;
             if (d2 >= min * min * (steer ? 1.21 ** 2 : 1.035 ** 2)) continue;
+            if (mode === "hold") {
+              // A packed turn may have no legal sidestep. Yield this tick
+              // and propagate the stop to the next follower, if necessary.
+              if (
+                d2 < min * min &&
+                (a.x !== a.prevX ||
+                  a.z !== a.prevZ ||
+                  b.x !== b.prevX ||
+                  b.z !== b.prevZ)
+              ) {
+                a.x = a.prevX;
+                a.z = a.prevZ;
+                b.x = b.prevX;
+                b.z = b.prevZ;
+                unresolved++;
+              }
+              continue;
+            }
+            // At the densest presets a bend may be full even after
+            // settling. Queue the excess shell instead of stacking it.
+            if (queueEvery && d2 < min * min && ++overlaps % queueEvery === 0) {
+              a.hp = a.distance = a.previousDistance = 0;
+              alive[a.path]--;
+              agents[i].route.at(0, a.guide);
+              queues[a.path].push(i);
+              break neighbours;
+            }
+            if (queueEvery === 1) continue;
             const fixedA = a.daze.until > tick / HZ,
               fixedB = b.daze.until > tick / HZ;
             if (fixedA && fixedB) continue;
@@ -183,6 +226,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
           }
         }
       }
+      if (!a.hp) continue;
       const bucket = key(a.x, a.z);
       links[i] = heads[bucket];
       heads[bucket] = i;
@@ -192,9 +236,21 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   function settle(initial: boolean) {
     checks = 0;
     moved.fill(0);
-    separate(true);
-    for (let pass = 0; pass < (initial ? 50 : 6); pass++) {
-      if (separate(false) === 0) break;
+    separate("steer");
+    for (let pass = 0; pass < (initial ? 50 : citadel ? 10 : 6); pass++) {
+      // Gradually release the crowded bends at startup. Let neighbours
+      // fill each freed space before deciding which slots still need to wait.
+      const thin = initial && citadel && pass >= 10 && pass % 6 === 0;
+      if (separate(thin ? "thin" : "settle") === 0) break;
+    }
+    if (initial && citadel) {
+      separate("queue");
+      for (let pass = 0; pass < 30; pass++) if (!separate("settle")) break;
+      separate("queue");
+    }
+    if (citadel && !initial) {
+      // Each additional pass stops at least one moving agent.
+      while (separate("hold")) {}
     }
     avoiding = 0;
     for (let i = 0; i < count; i++) avoiding += moved[i];
@@ -208,17 +264,17 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
 
     const { x, z, dx, dz } = t.guide;
     let best = -Infinity;
-    for (let n = 0; n < (armed ? 110 : 13); n++) {
+    for (let n = 0; n < (checkEntry ? 110 : 13); n++) {
       const lateral =
-        !armed || n < 11
+        !checkEntry || n < 11
           ? 0
           : Math.ceil(Math.floor(n / 11) / 2) *
             (Math.floor(n / 11) % 2 ? 1 : -1) *
             0.12;
-      const back = armed ? n % 11 : n;
+      const back = checkEntry ? n % 11 : n;
       const u = x - 0.028 * back * dx + lateral * dz,
         v = z - 0.028 * back * dz - lateral * dx;
-      if (armed && !fits(t, u, v)) continue;
+      if (checkEntry && !fits(t, u, v)) continue;
       let gap = Infinity;
       const cell = key(u, v);
       for (let k = cell - stride; k <= cell + stride; k += stride)
@@ -245,9 +301,9 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       }
       if (best >= 1.09 ** 2) break;
     }
-    if (armed && best < 1.06 ** 2) return false;
-    if (armed) arrivals.push(i);
-    t.hp = maxHp;
+    if (checkEntry && best < 1.06 ** 2) return false;
+    if (checkEntry) arrivals.push(i);
+    t.hp = t.mutation.hp.stoneclaw;
     alive[t.path]++;
     t.prevX = t.x;
     t.prevZ = t.z;
@@ -294,7 +350,8 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
         citadel && t.distance > t.length - 4 ? citadel.contact(t) : -1;
       const enter = citadel ? sector !== -1 : t.distance >= t.length;
       if (enter) {
-        if (armed) citadel?.strike(sector, "stoneclaw", time, t.x, t.z);
+        if (armed)
+          citadel?.strike(sector, "stoneclaw", time, t.x, t.z, t.mutation);
         exits[t.path]++;
         t.distance = citadel ? 0 : t.distance - t.length;
         t.hp = 0;
@@ -376,10 +433,11 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       t.daze = dazeState();
       t.grounded = true;
       t.id = i + 1;
-      t.hp = maxHp;
+      t.hp = t.mutation.hp.stoneclaw;
       a.route.at(t.start, t.guide);
       t.x = t.guide.x;
       t.z = t.guide.z;
+      if (citadel) constrain(i);
     }
     settle(true);
     for (const t of targets) {

@@ -1,3 +1,4 @@
+import { CRAB_SIZE, mutations, type Mutation } from "./mob-mutations.js";
 import { industrialCitadel } from "./industrial-citadel.js";
 import { siegeTerrace, siege } from "./citadel-siege.js";
 import * as T from "three";
@@ -27,6 +28,10 @@ import { arcVisual } from "./shoal-arc.js";
 import { maxSpanPercent } from "./shoal-simulation.js";
 import { shoalSource, type Mode } from "./shoal-render.js";
 
+const crabPercent = (base: string) =>
+  (Number(base) * CRAB_SIZE).toLocaleString("pt-BR", {
+    maximumFractionDigits: 1,
+  }) + "%";
 const el = (id: string) => document.getElementById(id)!;
 const doc = siegeTerrace(source as unknown as MapDocument);
 const canvas = document.querySelector("canvas")!;
@@ -91,7 +96,7 @@ async function start() {
   const loadPaths = paths.map((routes, i) =>
     routes.map((route) => ({
       ...route,
-      length: route.length - cells[i].stop - 0.15,
+      length: route.length - cells[i].stop - 0.09 * route.mutation.size,
     })),
   );
   const gltf = await new GLTFLoader().loadAsync(
@@ -120,6 +125,12 @@ async function start() {
     "eel",
   ];
   const views = [...combatViews, "map", "channel", "ramp"];
+  el("mutationRows").innerHTML = mutations
+    .map(
+      (m) =>
+        `<tr><th>${["I", "II", "III"][m.level - 1]} · ${m.size}×</th><td>${Math.round(m.speed * 100)}%</td><td>${m.hp.stoneclaw} / ${m.damage.stoneclaw}</td><td>${m.hp.razoreel} / ${m.damage.razoreel}</td></tr>`,
+    )
+    .join("");
   const framing: Record<string, number> = {
     tower: 1.65,
     impact: 1.78,
@@ -134,9 +145,9 @@ async function start() {
     effects = true,
     peakCalls = 0,
     peakTriangles = 0,
-    count = simulate ? 2000 : 500,
-    requestedSize = 17,
-    span = 0.17,
+    count = simulate && !params.has("mutations") ? 2000 : 500,
+    requestedSize = 10,
+    span = 0.1,
     paused = false,
     swell = true,
     view = "map",
@@ -170,6 +181,7 @@ async function start() {
   let selected:
     | {
         id: number;
+        mutation: Mutation;
         x: number;
         z: number;
         hp: number;
@@ -222,13 +234,17 @@ async function start() {
       ring.quaternion.copy(camera.quaternion);
     }
     const text = selected
-      ? "Alvo #" +
+      ? "Stoneclaw " +
+        ["I", "II", "III"][selected.mutation.level - 1] +
+        " #" +
         selected.id +
         " · Rota " +
         (selected.path + 1) +
         " · " +
         selected.hp +
-        " PV"
+        " PV · " +
+        selected.mutation.damage.stoneclaw +
+        " dano"
       : "";
     if (el("selected").textContent !== text) el("selected").textContent = text;
   }
@@ -308,7 +324,8 @@ async function start() {
     swimmers.mesh.visible = gun.group.visible = armed;
 
     el("fx").setAttribute("aria-pressed", String(effects));
-    size.max = String(simulate ? maxSpanPercent(count) : 20);
+    // Reserve room for a full 4x shell at turns and entrances.
+    size.max = String(simulate ? Math.min(11, maxSpanPercent(count)) : 11);
     size.value = String(Math.min(requestedSize, Number(size.max)));
     el("sim").setAttribute("aria-pressed", String(simulate && !armed));
     el("load").setAttribute("aria-pressed", String(!simulate));
@@ -324,7 +341,7 @@ async function start() {
     restartStats();
     crowd?.dispose();
     span = Number(size.value) / 100;
-    el("span").textContent = size.value + "%";
+    el("span").textContent = crabPercent(size.value);
     crowd = source.create(
       simulate ? paths : loadPaths,
       count,
@@ -342,19 +359,55 @@ async function start() {
   const target = new T.Vector3(),
     delta = new T.Vector3();
   let followedEel: (typeof eels)[number] | undefined;
+  let specimen: Mutation = mutations[2];
+  const inspect =
+    document.querySelectorAll<HTMLButtonElement>("#specimen button");
+  inspect.forEach(
+    (button, i) =>
+      (button.onclick = () => {
+        specimen = mutations[i];
+        focus(view);
+      }),
+  );
   function showDefense() {
+    const following = view === "eel" || view === "ramp";
+    el("specimen").hidden = !following;
+    if (following) {
+      inspect.forEach((b, i) =>
+        b.setAttribute("aria-pressed", String(i + 1 === specimen.level)),
+      );
+      const type = view === "eel" ? "razoreel" : "stoneclaw";
+      el("traits").textContent =
+        specimen.size +
+        "× · " +
+        specimen.hp[type] +
+        " PV · " +
+        specimen.damage[type] +
+        " dano à cidadela";
+    }
+    const comparing = armed && view === "channel";
+    el("mutations").hidden = !comparing;
+    el("channel").textContent = armed ? "Mutações" : "Canal";
     const fortress = armed && view === "citadel";
     el("siege").hidden = !fortress;
     const impact = armed && view === "impact";
-    document.querySelector("h1")!.textContent = fortress
-      ? "Cidadela"
-      : impact
-        ? "Vibration Zone"
-        : armed
-          ? "Bubble Machine Gun"
-          : "Stoneclaws";
-    el("wave").hidden = el("swimmers").hidden = !armed || impact || fortress;
-    el("gunLevels").hidden = el("levels").hidden = !armed || impact || fortress;
+    document.querySelector("h1")!.textContent = following
+      ? view === "eel"
+        ? "Razor Eel"
+        : "Stoneclaw"
+      : comparing
+        ? "Mutações"
+        : fortress
+          ? "Cidadela"
+          : impact
+            ? "Vibration Zone"
+            : armed
+              ? "Bubble Machine Gun"
+              : "Stoneclaws";
+    el("wave").hidden = el("swimmers").hidden =
+      !armed || impact || fortress || comparing || following;
+    el("gunLevels").hidden = el("levels").hidden =
+      !armed || impact || fortress || comparing || following;
     el("pressLevels").hidden =
       el("strike").hidden =
       el("shockStats").hidden =
@@ -368,12 +421,18 @@ async function start() {
     for (const key of views)
       el(key).setAttribute("aria-pressed", String(name === key));
     if (name === "eel") {
-      followedEel = eels.find((e) => e.hp > 0);
+      followedEel = eels.find((e) => e.hp > 0 && e.mutation === specimen);
       if (!followedEel) name = "bubbles";
     }
     const half = camera.top * Math.min(1, innerWidth / innerHeight);
     camera.zoom = Math.min(90, half / (framing[name] ?? span * 2.2));
-    if (name === "surface") {
+    if (name === "eel") camera.zoom /= followedEel!.mutation.size;
+    if (name === "ramp")
+      camera.zoom = Math.min(90, half / (span * 1.28 * specimen.size));
+    if (name === "channel" && armed) {
+      orbit.target.set(3.65, ground.height(4, (6 * w) / h) + 0.4, (6 * w) / h);
+      camera.position.copy(orbit.target).add(new T.Vector3(18, 21, 7));
+    } else if (name === "surface") {
       camera.zoom = camera.top / (innerWidth < 540 ? 7 : 5.6);
       orbit.target.set(9.25, (SURFACE_Y + 1.5) * 0.5 - 0.48, 4.25);
       camera.position.copy(orbit.target).add(new T.Vector3(-8, 5, 24));
@@ -403,17 +462,19 @@ async function start() {
       camera.position.copy(orbit.target).add(new T.Vector3(-9, 14, 21));
     } else {
       if (name === "channel") orbit.target.set(9.45, 1, 3.14);
-      else crowd.follow(time, target, true);
+      else crowd.follow(time, target, true, specimen.level);
       if (name === "ramp")
         orbit.target.copy(
-          target.setY(ground.height(target.x, target.z) + span * 0.13),
+          target.setY(
+            ground.height(target.x, target.z) + span * 0.32 * specimen.size,
+          ),
         );
       camera.position
         .copy(orbit.target)
         .add(
           name === "channel"
             ? new T.Vector3(-15, 23, -8)
-            : new T.Vector3(-18, 15, -7),
+            : new T.Vector3(-9, 18, 19),
         );
     }
     orbit.enablePan = name !== "ramp" && name !== "eel";
@@ -477,7 +538,7 @@ async function start() {
         rebuild();
       }),
   );
-  size.oninput = () => (el("span").textContent = size.value + "%");
+  size.oninput = () => (el("span").textContent = crabPercent(size.value));
   size.onchange = () => {
     requestedSize = Number(size.value);
     rebuild();
@@ -517,11 +578,13 @@ async function start() {
   rebuild();
   focus(
     armed
-      ? params.has("citadel")
-        ? "citadel"
-        : params.has("impact")
-          ? "impact"
-          : "tower"
+      ? params.has("mutations")
+        ? "channel"
+        : params.has("citadel")
+          ? "citadel"
+          : params.has("impact")
+            ? "impact"
+            : "tower"
       : "map",
   );
   measure.disabled = false;
@@ -541,7 +604,8 @@ async function start() {
     else sim?.advance(time);
     if (previousSecond !== water.remaining) next = 0;
     if (view === "eel" && !followedEel?.hp) {
-      if (followedEel || eels.some((e) => e.hp)) focus(view, false);
+      if (followedEel || eels.some((e) => e.hp && e.mutation === specimen))
+        focus(view, false);
     }
     updateLevel();
     fort.update(time, sim?.citadel, effects);
@@ -642,8 +706,9 @@ async function start() {
     if (view === "ramp" || (view === "eel" && followedEel)) {
       if (view === "eel" && followedEel) swim(followedEel, time, 0.48, target);
       else {
-        crowd.follow(time, target, false);
-        target.y = ground.height(target.x, target.z) + span * 0.13;
+        crowd.follow(time, target, false, specimen.level);
+        target.y =
+          ground.height(target.x, target.z) + span * 0.32 * specimen.size;
       }
       delta.subVectors(target, orbit.target);
       camera.position.add(delta);
@@ -772,7 +837,7 @@ async function start() {
       if (armed) {
         const { shots, hits, kills, surfaced, damage } = water.stats;
         el("swimmers").textContent =
-          swimmers.mesh.count +
+          swimmers.count +
           " enguias · " +
           (water.spawning ? "spawn ativo" : "spawn pausado") +
           " · " +
@@ -815,7 +880,7 @@ async function start() {
             : "8 patas com IK");
       if (sim) {
         el("movement").textContent =
-          sim.avoiding + " desviando · " + size.max + "% máx.";
+          sim.avoiding + " desviando · " + crabPercent(size.max) + " máx.";
         el("routes").textContent =
           "Rota · vivos / saídas\n" +
           Array.from(

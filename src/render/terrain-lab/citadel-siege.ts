@@ -1,8 +1,5 @@
 import { CastleController } from "../../game/castle-controller.js";
-import {
-  ENEMY_LEAK_DAMAGE,
-  ENEMY_GLOBAL_STRENGTH_MULT,
-} from "../../game/enemy-stats.js";
+import { mutations, type Mutation, type Species } from "./mob-mutations.js";
 import type { MapDocument, PathDefinition } from "../../game/map-types.js";
 import type { GridPos } from "../../game/types.js";
 
@@ -33,6 +30,13 @@ export function siegeTerrace(source: MapDocument): MapDocument {
   branch(2, [1, 1]);
   return {
     ...source,
+    waves: source.waves.map((wave) => ({
+      ...wave,
+      isBoss: false,
+      groups: wave.groups.filter(
+        (g) => g.enemyType === "stoneclaw" || g.enemyType === "razoreel",
+      ),
+    })),
     castle: { ...source.castle, position: [cx - 1, cz - 1], size: [3, 3] },
     paths,
     spawnPoints: source.spawnPoints.map((p) => ({
@@ -166,13 +170,14 @@ export function siege(doc: MapDocument) {
   }
   function strike(
     lane: number,
-    type: "stoneclaw" | "razoreel",
+    type: Species,
     time: number,
     x: number,
     z: number,
+    mutation: Mutation = mutations[0],
   ) {
     const cell = cells[lane];
-    const damage = ENEMY_LEAK_DAMAGE[type] * ENEMY_GLOBAL_STRENGTH_MULT;
+    const damage = mutation.damage[type];
     if (hull.isDestroyed()) hull = new CastleController(maxHp);
     stats.damage += Math.min(hull.getCurrentHp(), damage);
     hull.applyDamage(damage);
@@ -183,7 +188,8 @@ export function siege(doc: MapDocument) {
     cell.impactX = cell.x + Math.max(-0.5, Math.min(0.5, x - cell.x));
     cell.impactZ =
       (cell.z + Math.max(-0.5, Math.min(0.5, z / scale - cell.z))) * scale;
-    cell.impactY = type === "razoreel" ? 0.54 : 0.1;
+    cell.impactY =
+      type === "razoreel" ? mutation.swimHeight : 0.05 * mutation.size;
   }
   return {
     cells,

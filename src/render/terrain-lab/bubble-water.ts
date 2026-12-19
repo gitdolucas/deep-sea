@@ -12,7 +12,6 @@ import {
   type GunTier,
 } from "./bubble-gun.js";
 import {
-  EEL_HP,
   EEL_SCALE,
   resetSchool,
   pushEel,
@@ -35,7 +34,7 @@ const drag = 3.1,
   lead = 0.55;
 const advanceFactor = (t: number) => -Math.expm1(-drag * t) / drag;
 export const bubbleRadius = 0.032;
-const eelBounds = bubbleRadius + 0.43 * EEL_SCALE;
+const eelBounds = (e: Eel) => bubbleRadius + 0.43 * EEL_SCALE * e.mutation.size;
 type Flight = { origin: T.Vector3; velocity: T.Vector3 };
 // Closed form for dv/dt = drag * (terminal velocity - v).
 export function trajectory(b: Flight, age: number, out: T.Vector3) {
@@ -222,10 +221,17 @@ export function bubbles(
       if (e.lap !== pass) {
         if (e.hp && crowd?.citadel && crowd.zone) {
           swim(e, time, 0, point);
-          crowd.citadel.strike(e.lane, "razoreel", time, point.x, point.z);
+          crowd.citadel.strike(
+            e.lane,
+            "razoreel",
+            time,
+            point.x,
+            point.z,
+            e.mutation,
+          );
         }
         e.lap = pass;
-        e.hp = spawning ? EEL_HP : 0;
+        e.hp = spawning ? e.mutation.hp.razoreel : 0;
         e.hit = -Infinity;
       }
       if (!e.hp) continue;
@@ -243,7 +249,7 @@ export function bubbles(
         );
         if (!e.hp) continue;
       }
-      ceiling = Math.max(ceiling, centres[i].y + eelBounds);
+      ceiling = Math.max(ceiling, centres[i].y + eelBounds(e));
       if (distanceSq(centres[i]) > rangeSq || lap(e, time + lead) !== pass)
         continue;
       swim(e, time + lead, 0.32, mark);
@@ -443,14 +449,19 @@ export function bubbles(
         continue;
       for (let i = 0; i < eels.length; i++) {
         const e = eels[i];
-        if (!e.hp || centres[i].distanceToSquared(b.position) > eelBounds ** 2)
+        if (
+          !e.hp ||
+          centres[i].distanceToSquared(b.position) > eelBounds(e) ** 2
+        )
           continue;
         for (let j = 0; j < 7; j++) {
           const u = (j + 0.5) / 7;
           swim(e, time, u, point);
           if (
             point.distanceToSquared(b.position) >
-            (bubbleRadius + EEL_SCALE * 0.05 * (1 - 0.75 * u)) ** 2
+            (bubbleRadius +
+              EEL_SCALE * e.mutation.size * 0.05 * (1 - 0.75 * u)) **
+              2
           )
             continue;
           e.hp--;

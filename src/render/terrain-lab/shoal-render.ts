@@ -1,3 +1,5 @@
+import { carapace, shellMaterial } from "./mutation-shell.js";
+import { mutations } from "./mob-mutations.js";
 import * as T from "three";
 import type { MapDocument } from "../../game/map-types.js";
 import type { EnemyDazeFx } from "../enemy-daze-fx.js";
@@ -52,12 +54,27 @@ export function shoalSource(gltf: GLTF) {
   const clip = T.AnimationClip.findByName(gltf.animations, "Walk")!;
   const rig = rigData(actor, skin, clip);
   const low = distantMesh(rig);
+  const thorax = rig.index("Thorax");
+  const chitin = shellMaterial();
+  const shells = [carapace(2), carapace(3)];
   const far = new T.MeshLambertMaterial({
     vertexColors: true,
     side: T.DoubleSide,
   });
   const high = skin.geometry;
-  const near = skin.material as T.Material;
+  const near = skin.material as T.MeshStandardMaterial;
+  const shellTint = [
+    new T.Color(1, 1, 1),
+    new T.Color(2.25, 1.55, 0.65),
+    new T.Color(2.35, 0.72, 1.63),
+  ];
+  const skeletonMaterials = mutations.map(({ level }) => {
+    const close = near.clone(),
+      distant = far.clone();
+    close.color.multiply(shellTint[level - 1]);
+    distant.color.multiply(shellTint[level - 1]);
+    return [distant, close];
+  });
 
   function create(
     paths: ReturnType<typeof channels>,
@@ -70,6 +87,18 @@ export function shoalSource(gltf: GLTF) {
     const group = new T.Group();
     const seeds = distribute(paths, count, span);
     const simulation = doc ? simulate(doc, seeds, combat) : undefined;
+    const armor = shells.map((geo, i) => {
+      const mesh = new T.InstancedMesh(
+        geo,
+        chitin,
+        seeds.filter((a) => a.route.mutation.level === i + 2).length,
+      );
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      group.add(mesh);
+      return mesh;
+    });
+    const joint = new T.Matrix4();
     const agents = seeds.map((a) => {
       const shift = simulation ? { x: 0, z: 0 } : undefined;
       return { ...a, shift, place: footholds(a, rig.stride, shift) };
@@ -112,13 +141,18 @@ export function shoalSource(gltf: GLTF) {
     batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
     if (!skeleton) group.add(batch);
     const individuals = skeleton
-      ? agents.map(() => {
+      ? agents.map((a) => {
           const model = clone(actor) as T.Group;
           const mesh = skinOf(model);
           const walker = createWalker(model, mesh, clip);
           mesh.frustumCulled = false;
           group.add(model);
-          return { model, mesh, walker };
+          return {
+            model,
+            mesh,
+            walker,
+            materials: skeletonMaterials[a.route.mutation.level - 1],
+          };
         })
       : [];
     const shadow = new T.InstancedMesh(
@@ -156,9 +190,9 @@ export function shoalSource(gltf: GLTF) {
         lod = level;
         batch.geometry = geom[lod];
         batch.material = mats[lod];
-        for (const { mesh } of individuals) {
+        for (const { mesh, materials } of individuals) {
           mesh.geometry = lod ? high : low;
-          mesh.material = lod ? near : far;
+          mesh.material = materials[lod];
         }
       }
       camera.updateMatrixWorld();
@@ -168,6 +202,7 @@ export function shoalSource(gltf: GLTF) {
           camera.matrixWorldInverse,
         ),
       );
+      for (const mesh of armor) mesh.count = 0;
       let visible = 0;
       for (let i = 0; i < count; i++) {
         const a = agents[i];
@@ -220,14 +255,33 @@ export function shoalSource(gltf: GLTF) {
           rows.setX(visible, baked ? Math.floor((cycle % 1) * POSES) : visible);
           root.elements[13] += lift;
           batch.setMatrixAt(visible, root);
+          batch.setColorAt(visible, shellTint[a.route.mutation.level - 1]);
+        }
+        const shell = armor[a.route.mutation.level - 2];
+        if (shell) {
+          if (skeleton) {
+            const { model, mesh } = individuals[i];
+            model.updateMatrixWorld(true);
+            joint.multiplyMatrices(
+              mesh.skeleton.bones[thorax].matrixWorld,
+              mesh.skeleton.boneInverses[thorax],
+            );
+          } else {
+            joint
+              .fromArray(data, rig.width * rows.getX(visible) + 16 * thorax)
+              .premultiply(root);
+          }
+          shell.setMatrixAt(shell.count++, joint);
         }
         visible++;
       }
+      for (const mesh of armor) mesh.instanceMatrix.needsUpdate = true;
       shadow.count = visible;
       shadow.instanceMatrix.needsUpdate = true;
       if (!skeleton) {
         batch.count = visible;
         batch.instanceMatrix.needsUpdate = true;
+        if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
         rows.needsUpdate = true;
         if (!baked || poses.version === 0) poses.needsUpdate = true;
       }
@@ -240,6 +294,7 @@ export function shoalSource(gltf: GLTF) {
       poses.dispose();
       for (const mat of mats) mat.dispose();
       for (const geo of geom) geo.dispose();
+      for (const mesh of armor) mesh.dispose();
       shadow.dispose();
       shadow.geometry.dispose();
       shadow.material.dispose();
@@ -252,13 +307,23 @@ export function shoalSource(gltf: GLTF) {
       center.x += a.shift?.x ?? 0;
       center.z += a.shift?.z ?? 0;
     }
-    function follow(time: number, out: T.Vector3, pick: boolean) {
-      if (pick || (simulation && !simulation.targets[tracked].hp)) {
+    function follow(
+      time: number,
+      out: T.Vector3,
+      pick: boolean,
+      level: number,
+    ) {
+      if (
+        pick ||
+        agents[tracked].route.mutation.level !== level ||
+        (simulation && !simulation.targets[tracked].hp)
+      ) {
         let best = Infinity;
         for (let i = 0; i < count; i++) {
           if (simulation && !simulation.targets[i].hp) continue;
+          if (agents[i].route.mutation.level !== level) continue;
           location(i, time);
-          const d = (center.x - 10) ** 2 + (center.z - 1.62) ** 2;
+          const d = (center.x - 4) ** 2 + (center.z - 6) ** 2;
           if (d < best) {
             best = d;
             tracked = i;
