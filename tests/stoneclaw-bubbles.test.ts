@@ -14,8 +14,12 @@ import {
 import { BUBBLE_BURST_DIRECT_DAMAGE } from "../src/game/combat-balance.js";
 import { ENEMY_BASE_SPEED_TILES_PER_SEC } from "../src/game/enemy-stats.js";
 import { channels, distribute } from "../src/render/terrain-lab/shoal-paths.js";
+import { bubbleFx } from "../src/render/terrain-lab/bubble-fx.js";
 import { simulate } from "../src/render/terrain-lab/shoal-simulation.js";
-import { intakeTrail } from "../src/render/terrain-lab/bubble-intake.js";
+import {
+  intakeFlow,
+  intakeTrail,
+} from "../src/render/terrain-lab/bubble-intake.js";
 import {
   GUN,
   gunTiers,
@@ -219,25 +223,85 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     trail.update(0, head, 1);
     expect(at(1).x).toBeCloseTo(0);
   });
-  it("aims the laser at the predicted intercept and clears it without a target", () => {
+  it("drives intake from the predicted shot distance and idles without a shot", () => {
     const eels = school(doc, ground.height);
     const water = bubbles(eels, pivot, doc, ground.height);
     water.advance(1 / WATER_HZ);
-    expect(water.target).toBeDefined();
-    const position = new Vector3();
+    const point = new Vector3();
+    const load = water.intakeLoad;
+    expect(load).toBeGreaterThan(0);
+    expect(load).toBeLessThan(1);
     expect(
       eels.some(
         (e) =>
-          swim(e, 1 / WATER_HZ + 0.55, 0.32, position).distanceTo(
-            water.target!,
+          Math.abs(
+            swim(e, 1 / WATER_HZ + 0.55, 0.32, point).distanceTo(pivot) / 6 -
+              load,
           ) < 1e-6,
       ),
     ).toBe(true);
+    water.advance(7.5);
+    expect(water.intakeLoad).toBeGreaterThan(load * 1.5);
     water.reset();
-    expect(water.target).toBeUndefined();
+    expect(water.intakeLoad).toBe(0);
     const empty = bubbles([], pivot, doc, ground.height);
     empty.advance(1);
-    expect(empty.target).toBeUndefined();
+    expect(empty.intakeLoad).toBe(0);
+  });
+  it("extends and widens the intake on long shots without changing combat", () => {
+    const water = bubbles(
+      school(doc, ground.height),
+      pivot,
+      doc,
+      ground.height,
+    );
+    const head = new Group();
+    const fx = bubbleFx(water, head);
+    const geo = fx.mesh.geometry;
+    const centres = geo.getAttribute("centre");
+    const styles = geo.getAttribute("style");
+    function measure(time: number) {
+      water.advance(time);
+      const stats = { ...water.stats };
+      fx.update(time);
+      expect(water.stats).toEqual(stats);
+      expect(geo.instanceCount).toBeLessThanOrEqual(centres.count);
+      let width = 0,
+        depth = 0;
+      for (let i = 0; i < geo.instanceCount; i++) {
+        const kind = styles.getX(i);
+        if (kind !== -1) continue;
+        width = Math.max(width, Math.hypot(centres.getX(i), centres.getY(i)));
+        depth = Math.max(depth, -centres.getZ(i) - 0.334);
+      }
+      return { width, depth };
+    }
+    const near = measure(1 / WATER_HZ);
+    const far = measure(7.5);
+    expect(near.width).toBeGreaterThan(0);
+    expect(far.width).toBeGreaterThan(near.width);
+    expect(far.depth).toBeGreaterThan(near.depth);
+    fx.mesh.geometry.dispose();
+    fx.mesh.material.dispose();
+  });
+  it("speeds up the vortex smoothly, freezes on pause and unwinds after a long shot", () => {
+    const flow = intakeFlow();
+    flow.update(0, 0.2);
+    flow.update(0.1, 0.2);
+    const slow = flow.phase;
+    flow.update(0.2, 1);
+    expect(flow.phase - slow).toBeGreaterThan(slow);
+    expect(flow.strength).toBeGreaterThan(0.2);
+    expect(flow.strength).toBeLessThan(1);
+    const phase = flow.phase;
+    flow.update(0.2, 0);
+    expect(flow.phase).toBe(phase);
+    flow.update(0.4, 0);
+    expect(flow.phase).toBeGreaterThan(phase);
+    expect(flow.strength).toBeLessThan(0.2);
+    flow.update(0, 0);
+    expect(flow.phase).toBe(0);
+    expect(flow.strength).toBe(0);
   });
   it("steps up the barrel count, fire rate and kills while keeping every muzzle aligned", () => {
     const gun = machineGun(scale, ground.height);

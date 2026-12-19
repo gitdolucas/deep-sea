@@ -1,5 +1,35 @@
 import * as T from "three";
 
+// Integrate speed rather than scaling absolute time. Switching targets
+// changes the pull without snapping or reversing the rotating filaments.
+export function intakeFlow() {
+  let last = -Infinity,
+    strength = 0,
+    phase = 0;
+  return {
+    get strength() {
+      return strength;
+    },
+    get phase() {
+      return phase;
+    },
+    update(time: number, load: number) {
+      const dt = time - last;
+      last = time;
+      if (dt === 0) return;
+      if (dt < 0 || dt > 0.25) {
+        strength = load;
+        phase = 0;
+        return;
+      }
+      const rate = load > strength ? 14 : 7;
+      const change = (load - strength) * -Math.expm1(-rate * dt);
+      strength += change;
+      phase += (0.34 + 2.35 * load) * dt - (2.35 * change) / rate;
+    },
+  };
+}
+
 // A short chain in world space. The first link is rigidly attached to the
 // intake, the others keep their previous positions as the barrel turns.
 export function intakeTrail() {
@@ -16,7 +46,12 @@ export function intakeTrail() {
   const turnAxis = new T.Vector3();
   let last = -Infinity,
     lastScale = 0;
-  function update(time: number, head: T.Object3D, scale: number) {
+  function update(
+    time: number,
+    head: T.Object3D,
+    scale: number,
+    length = 0.81,
+  ) {
     head.updateWorldMatrix(true, false);
     const dt = time - last;
     if (dt === 0 && lastScale === scale) return;
@@ -24,7 +59,7 @@ export function intakeTrail() {
     lastScale = scale;
     knots[0].set(0, 0, -0.334).applyMatrix4(head.matrixWorld);
     back.set(0, 0, -1).transformDirection(head.matrixWorld);
-    const spacing = (0.81 * scale) / (knots.length - 1);
+    const spacing = (length * scale) / (knots.length - 1);
     knots[1].copy(knots[0]).addScaledVector(back, spacing);
     // Enforce fixed lengths and a 8 degree bend limit per link. Damping
     // straightens the wake when aim settles. Never advance while paused.

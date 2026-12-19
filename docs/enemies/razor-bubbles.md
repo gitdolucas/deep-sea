@@ -25,7 +25,7 @@ A curva cúbica começa até 1,1 célula antes da esquina e ocupa no máximo 49%
 
 ## Rajadas
 
-A torre antecipa a posição da enguia em 0,55 s. O laser verde marca o ponto de interceptação previsto. O tambor distribui as bolhas por 52 passos a 60 Hz. A torre segue atirando enquanto gira e só para quando fica sem alvo. Cada bolha causa 1 de dano por inimigo. Uma colisão com enguia afeta apenas essa enguia. No chão, o impacto atinge o Stoneclaw e até dois vizinhos mais próximos dentro de 4,6 raios do alvo. Os três recebem dano antes de qualquer reposição. No nível III a rajada mantém o dano bruto de seis tiros de 31.
+A torre antecipa a posição da enguia em 0,55 s. O tambor distribui as bolhas por 52 passos a 60 Hz. A torre segue atirando enquanto gira e só para quando fica sem alvo. Cada bolha causa 1 de dano por inimigo. Uma colisão com enguia afeta apenas essa enguia. No chão, o impacto atinge o Stoneclaw e até dois vizinhos mais próximos dentro de 4,6 raios do alvo. Os três recebem dano antes de qualquer reposição. No nível III a rajada mantém o dano bruto de seis tiros de 31.
 
 O seletor à esquerda muda o canhão imediatamente, inclusive em pausa. Ele preserva os disparos em voo, os contadores e o nível da Arc Spine. O canhão inicia no nível III. **Reiniciar** mantém o nível escolhido. Resultados dos primeiros 12 s no mesmo mapa com 54 vagas de enguias e 2.000 vagas de Stoneclaws.
 
@@ -39,22 +39,22 @@ No nível III, os Stoneclaws receberam 198 impactos diretos e 389 em área. As R
 
 ## Sucção e flutuação
 
-Uma spline Catmull-Rom com oito pontos conduz as partículas em espiral até a grade traseira. O primeiro segmento acompanha o eixo do canhão. Os demais preservam as posições anteriores no mundo, com comprimento fixo, amortecimento e limite de correção angular de 8° por elo em relação ao eixo amortecido. O fluxo se alinha de novo depois da virada. A extração de oxigênio é um efeito visual.
+Uma spline Catmull-Rom com oito pontos conduz as partículas em espiral até a grade traseira. O primeiro segmento acompanha o eixo do canhão. Os demais preservam as posições anteriores no mundo, com amortecimento e limite de correção angular de 8° por elo em relação ao eixo amortecido. O fluxo se alinha de novo depois da virada. A distância do pivô ao ponto de interceptação, dividida pelo alcance do nível, controla a força da sucção até o máximo de 100%. Tiros longos alongam e alargam o funil, aceleram o giro e intensificam as bolhas na entrada. A sucção ganha força mais rápido do que desacelera e volta ao repouso sem alvo. A extração de oxigênio é um efeito visual.
 
 Cada bolha sai de um tubo com velocidade e direção próprias. O arrasto reduz a velocidade horizontal e a flutuação inverte a componente vertical. Só a subida causa dano. A primeira colisão com um dos sete volumes ao longo da enguia encerra o tiro. A superfície fica na altura 9, acima das partículas que atingem 6,22. O efeito de expansão na subida é visual.
 
-O cardume usa uma chamada de desenho com duas opções de detalhe. A sucção, o laser, as bolhas, os impactos e as ondas compartilham outra chamada. A simulação reutiliza 1.302 projéteis. O botão **Efeitos** preserva a trajetória, a colisão e o dano.
+O cardume usa uma chamada de desenho com duas opções de detalhe. A sucção, as bolhas, os impactos e as ondas compartilham outra chamada. A simulação reutiliza 1.302 projéteis. O botão **Efeitos** preserva a trajetória, a colisão e o dano.
 
 ## Medição local
 
-Chrome 159 no Apple M4 Pro, 1280 × 720, DPR 1. Com o mapa inteiro, ambas as torres no nível III, efeitos ativos e 2.000 vagas de Stoneclaws com desvio e oito patas procedurais, a medição final registrou 60,0 FPS, P95 de 16,7 ms, CPU P50 de 5,8 ms e pico de 18 chamadas. Nenhum quadro passou de 25 ms. A janela de 10 s vem após 2 s de aquecimento. Ao final dos 12 s havia 1.850 Stoneclaws ativos e 150 na fila. Esse teste de desktop não mede desempenho em celular.
+Chrome 159 no Apple M4 Pro, 1280 × 720, DPR 1. Com o mapa inteiro, ambas as torres no nível III, efeitos ativos e 2.000 vagas de Stoneclaws com desvio e oito patas procedurais, a medição final registrou 60,0 FPS, P95 de 16,7 ms, CPU P50 de 5,5 ms e pico de 18 chamadas. Nenhum quadro passou de 25 ms. A janela de 10 s vem após 2 s de aquecimento. Ao final dos 12 s havia 1.850 Stoneclaws ativos e 150 na fila. Esse teste de desktop não mede desempenho em celular.
 
 ## Reprodução
 
 ```sh
 npm test -- tests/stoneclaw-bubbles.test.ts tests/stoneclaw-combat.test.ts
 SECONDS_TO_TEST=16 ARC=1 node --import tsx scripts/verify-traffic.mjs
-ARC=1 ROUNDS=1 REPORT=eel-priority node scripts/profile-shoal.mjs
+ARC=1 ROUNDS=1 REPORT=vortex node scripts/profile-shoal.mjs
 ```
 
-O perfil usa a porta 3196. A variável `DEEP_SEA_AUDIT_CHROME` permite indicar o Chrome local. Os resultados ficam em `test-results/shoal/eel-priority.json`.
+O perfil usa a porta 3196. A variável `DEEP_SEA_AUDIT_CHROME` permite indicar o Chrome local. Os resultados ficam em `test-results/shoal/vortex.json`.

@@ -4,7 +4,6 @@ import { BUBBLE_BURST_DIRECT_DAMAGE } from "../../game/combat-balance.js";
 import type { Height } from "./shoal-paths.js";
 
 export const GUN = { x: 8, z: 3, pivot: 0.76, muzzle: 0.49, bore: 0.053 };
-export const sight = new T.Vector3(0, 0.176, 0.19);
 export const gunTiers = [
   { level: 1, barrels: 2, scale: 0.74, burst: 96 },
   { level: 2, barrels: 4, scale: 0.87, burst: 132 },
@@ -165,14 +164,6 @@ export function machineGun(scaleZ: number, height: Height) {
       );
     }
   }
-  // Optical sight above the barrel cluster, independent of bore rotation.
-  part(
-    new T.BoxGeometry(0.075, 0.064, 0.124).translate(0, 0.151, 0.093),
-    black,
-  );
-  shaft(0, sight.y, 0.133, 0.034, 0.101, metal);
-  ring(0, sight.y, 0.182, 0.03, 0.006, brass);
-  shaft(0, sight.y, 0.186, 0.022, 0.008, 0x85ff4c);
   bake(head);
   for (const side of [-1, 1]) {
     const cx = side * 0.136,

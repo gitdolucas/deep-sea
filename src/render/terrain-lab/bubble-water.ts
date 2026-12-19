@@ -91,7 +91,8 @@ export function bubbles(
     goal = new T.Vector3(),
     point = new T.Vector3();
   const centres = eels.map(() => new T.Vector3());
-  let ceiling = 0;
+  let ceiling = 0,
+    shotDistance = 0;
   const forward = new T.Vector3(),
     up = new T.Vector3();
   const waveTicks = WATER_HZ * waveSeconds;
@@ -103,6 +104,7 @@ export function bubbles(
     phase = 0;
   function reset() {
     tick = 0;
+    shotDistance = 0;
     phase = 0;
     aimedEel = undefined;
     walker = undefined;
@@ -132,6 +134,7 @@ export function bubbles(
   function track(time: number, crowd?: Crowd) {
     spawning = tick % (waveTicks * 2) < waveTicks;
     ceiling = 0;
+    shotDistance = 0;
     const rangeSq = attackRangeTiles("bubble_shotgun", tier.level) ** 2;
     let best = Infinity,
       choice: Eel | undefined;
@@ -211,7 +214,8 @@ export function bubbles(
       Math.floor(((index + 1) * burst) / cycleTicks) -
       Math.floor((index * burst) / cycleTicks);
     // Cap dispersion at range so a distant target stays inside the stream.
-    const spread = scale * Math.min(1, 1.6 / goal.distanceTo(pivot));
+    shotDistance = goal.distanceTo(pivot);
+    const spread = scale * Math.min(1, 1.6 / shotDistance);
     const sin = Math.sin(aim.yaw),
       cos = Math.cos(aim.yaw);
     const cp = Math.cos(aim.pitch),
@@ -374,8 +378,11 @@ export function bubbles(
     get targetKind() {
       return targetKind();
     },
-    get target() {
-      return targetKind() ? goal : undefined;
+    get intakeLoad() {
+      return Math.min(
+        1,
+        shotDistance / attackRangeTiles("bubble_shotgun", tier.level),
+      );
     },
     get tier() {
       return tier;

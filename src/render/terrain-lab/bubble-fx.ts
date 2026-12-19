@@ -1,6 +1,5 @@
 import * as T from "three";
-import { sight } from "./bubble-gun.js";
-import { intakeTrail } from "./bubble-intake.js";
+import { intakeFlow, intakeTrail } from "./bubble-intake.js";
 import { bubbleRadius, SURFACE_Y, type BubbleFire } from "./bubble-water.js";
 
 // One draw for projectiles, foam, impact flashes and horizontal ripples.
@@ -9,7 +8,9 @@ export function bubbleFx(water: BubbleFire, head: T.Object3D) {
   const geo = new T.InstancedBufferGeometry();
   geo.setIndex(plane.index);
   geo.setAttribute("position", plane.attributes.position);
-  const capacity = water.pool.length * 6 + 512;
+  // Up to six sprites per impact, five intake strands plus foam and hub.
+  const strandSteps = 128;
+  const capacity = water.pool.length * 6 + 5 * strandSteps + 48 + 1;
   const centres = new T.InstancedBufferAttribute(
     new Float32Array(4 * capacity),
     4,
@@ -27,9 +28,7 @@ export function bubbleFx(water: BubbleFire, head: T.Object3D) {
       depthWrite: false,
       side: T.DoubleSide,
       forceSinglePass: true,
-      uniforms: { laserEnd: { value: new T.Vector3() } },
       vertexShader: `
-     uniform vec3 laserEnd;
      attribute vec4 centre;
      attribute vec2 style;
      varying vec2 p,ink;
@@ -37,13 +36,7 @@ export function bubbleFx(water: BubbleFire, head: T.Object3D) {
        p=position.xy;
        ink=style;
        vec4 v=viewMatrix*vec4(centre.xyz,1.);
-       if(style.x==3.){
-         vec4 end=viewMatrix*vec4(laserEnd,1.);
-         vec2 axis=end.xy-v.xy;
-         vec2 side=vec2(-axis.y,axis.x)/max(length(axis),.00001);
-         v=mix(v,end,.5+.5*p.y);
-         v.xy+=side*centre.w*p.x;
-       }else if(style.x==2.) v+=viewMatrix*vec4(p.x,0.,-p.y,0.)*centre.w;
+       if(style.x==2.) v+=viewMatrix*vec4(p.x,0.,-p.y,0.)*centre.w;
        else v.xy+=p*centre.w;
        gl_Position=projectionMatrix*v;
      }`,
@@ -52,24 +45,14 @@ export function bubbleFx(water: BubbleFire, head: T.Object3D) {
      void main(){
        float r=length(p);
        float aa=clamp(fwidth(r),.012,.25);
-       if(ink.x==3.){
-         float d=abs(p.x);
-         float width=clamp(fwidth(p.x),.012,.55);
-         float core=1.-smoothstep(.055,.12+width,d);
-         gl_FragColor=vec4(.35+.53*core,1.,.19+.40*core,.78*core+.32*pow(1.-d,2.));
-         return;
-       }
        if(r>1.) discard;
        float edge=1.-smoothstep(1.-aa,1.,r);
        vec3 c=vec3(.34,1.,1.);
        float a;
-       if(ink.x==4.){
-         float ring=1.-smoothstep(.026,.06+aa,abs(r-.74));
-         a=ring+.9*(1.-smoothstep(.09,.26,r))+.3*(1.-r);
-         c=vec3(.35,1.,.1);
-       }else if(ink.x<-.5){
-         a=pow(1.-r,1.65);
-         c=vec3(.024,.62,1.)+vec3(.12,.43,.4)*(1.-r);
+       if(ink.x<-.5){
+         float core=1.-smoothstep(.0,.32,r);
+         a=pow(1.-r,1.85)+.32*core;
+         c=mix(vec3(.02,.53,1.),vec3(.83,1.,1.),core*clamp(ink.y,0.,1.));
        }else if(ink.x>1.5){
          a=1.-smoothstep(.02,.065+aa,abs(r-.78));
        }else if(ink.x>.5){
@@ -99,36 +82,61 @@ export function bubbleFx(water: BubbleFire, head: T.Object3D) {
     style.setXY(n++, kind, opacity);
   }
   // Helical water filaments accelerate and narrow toward the rear grille.
-  const trail = intakeTrail();
+  const trail = intakeTrail(),
+    flow = intakeFlow();
   function intake(time: number) {
     const { level, scale } = water.tier;
-    trail.update(time, head, scale);
+    flow.update(time, water.intakeLoad);
+    const power = flow.strength;
+    const clock = flow.phase;
+    trail.update(time, head, scale, 0.48 + 0.72 * power);
     const streams = level + 2;
-    const clock = time * (0.62 + 0.19 * level);
+    const width = (0.11 + 0.34 * power) * (0.79 + 0.07 * level);
+    const twist = 3.6 + 5.6 * power;
+    const spin = clock * 3.2;
+    const opacity = 0.25 + power;
+    const steps = Math.round(80 + (strandSteps - 80) * power);
     for (let i = 0; i < streams; i++) {
       const phi = (i * 2 * Math.PI) / streams;
-      for (let j = 0; j < 88; j++) {
-        const u = j / 88;
-        const r = 0.046 + (0.17 + 0.039 * level) * (1 - u) ** 1.6;
-        const theta = phi + 4.7 * u - clock * 1.6;
+      // The outer turns cover more distance per radian than the throat.
+      for (let j = 0; j < steps; j++) {
+        const t = j / steps;
+        const u = t * (1 - 0.55 * power * (1 - t));
+        const ripple = Math.sin(16 * u - 9 * clock + phi);
+        const r = 0.046 + width * (1 - u) ** 1.55 * (1 + 0.14 * power * ripple);
+        const theta = phi + twist * u - spin + power * 0.13 * ripple;
         const pulse =
           (u ** 0.7 - clock - phi * 0.17 + Math.ceil(clock) + 2) % 1;
-        const fade = Math.sin(Math.PI * u) ** 0.5;
-        const light = 0.21 + 0.79 * pulse ** 5;
+        const fade = Math.sqrt(Math.sin(Math.PI * u));
+        const light = 0.29 + 0.71 * pulse ** 4;
         trail.sample(1 - u, r * scale, theta, pos);
-        sprite(pos, scale * (0.023 + 0.015 * light), -1, fade * light * 0.97);
+        sprite(
+          pos,
+          scale * (0.022 + 0.016 * power + 0.014 * light),
+          -1,
+          fade * light * opacity,
+        );
       }
     }
     for (let i = 0; i < level * 16; i++) {
       const u = ((clock + i * 0.618) % 1) ** 1.5;
-      const r =
-        0.025 + (0.12 + 0.23 * (0.5 + 0.5 * Math.sin(i * 17))) * (1 - u);
-      const theta = i * 2.4 + u * 3.8 - clock;
+      const r = 0.025 + width * (0.88 + 0.38 * Math.sin(i * 17)) * (1 - u);
+      const theta = i * 2.4 + u * twist - spin;
       trail.sample(1 - u, r * scale, theta, pos);
-      sprite(pos, 0.012 * scale, 0, Math.sin(u * Math.PI) * 0.95);
+      sprite(
+        pos,
+        (0.007 + 0.01 * power) * scale,
+        0,
+        Math.sin(u * Math.PI) * opacity,
+      );
     }
     pos.set(0, 0, -0.345).applyMatrix4(head.matrixWorld);
-    sprite(pos, 0.128 * scale, 1, 0.68 + 0.2 * Math.sin(clock * 13));
+    sprite(
+      pos,
+      (0.094 + 0.08 * power) * scale,
+      1,
+      opacity * (0.82 + 0.17 * Math.sin(clock * 9)),
+    );
   }
   function update(time: number) {
     n = 0;
@@ -172,13 +180,6 @@ export function bubbleFx(water: BubbleFire, head: T.Object3D) {
           sprite(pos, 0.014 - 0.009 * t, 0, 1 - t);
         }
       }
-    }
-    if (water.target) {
-      mesh.material.uniforms.laserEnd.value.copy(water.target);
-      pos.copy(sight).applyMatrix4(head.matrixWorld);
-      sprite(pos, 0.023, 3, 1);
-      sprite(pos, 0.036, 4, 1);
-      sprite(water.target, 0.068, 4, 1);
     }
     geo.instanceCount = n;
     for (const attr of [centres, style]) {

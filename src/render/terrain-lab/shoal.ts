@@ -86,7 +86,7 @@ async function start() {
   const framing: Record<string, number> = {
     tower: 1.65,
     bubbles: 1.84,
-    intake: 0.98,
+    intake: 1.22,
     eel: 0.44,
     channel: 2.55,
   };
@@ -313,7 +313,7 @@ async function start() {
       swim(followedEel!, time, 0.48, orbit.target);
       camera.position.copy(orbit.target).add(new T.Vector3(11, 6, 16));
     } else if (name === "intake") {
-      orbit.target.copy(gun.pivot).add(new T.Vector3(-0.12, 0.06, -0.1));
+      orbit.target.copy(gun.pivot).add(new T.Vector3(-0.23, 0.09, -0.1));
       camera.position.copy(orbit.target).add(new T.Vector3(4, 8, -21));
     } else if (name === "bubbles") {
       orbit.target.set(8.62, 2.42, 4.17);
