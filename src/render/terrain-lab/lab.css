@@ -135,3 +135,17 @@ output:not(:empty) {
     display: none;
   }
 }
+
+#scale {
+  color: #d4ebef;
+  font: 11px monospace;
+  text-align: center;
+  white-space: nowrap;
+}
+#scale::after {
+  content: "";
+  display: block;
+  height: 4px;
+  border: 1px solid currentColor;
+  border-top: none;
+}

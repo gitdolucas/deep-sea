@@ -13,10 +13,11 @@ export function randomSequence(seed: number) {
   };
 }
 
-export function noiseField(seed: number) {
+export function noiseField(seed: number, period = 256) {
   const random = randomSequence(seed);
-  const samples = Float32Array.from({ length: 65536 }, random);
-  const get = (x: number, z: number) => samples[(x & 255) + ((z & 255) << 8)]!;
+  const samples = Float32Array.from({ length: period * period }, random);
+  const get = (x: number, z: number) =>
+    samples[(x & (period - 1)) + (z & (period - 1)) * period]!;
   return (x: number, z: number) => {
     const i = Math.floor(x),
       j = Math.floor(z);
@@ -66,90 +67,114 @@ export function createField(doc: MapDocument, seed: number) {
   }
   const edge = (x: number, z: number) =>
     Math.max(-x - 0.5, x - w + 0.5, -z - 0.5, z - h + 0.5);
-  // Evaluate each side of a cliff using its own cell. The visual offset is shared
-  // across continuous seams, including the ends of ramps.
-  function height(
-    x: number,
-    z: number,
-    cx = Math.round(x),
-    cz = Math.round(z),
-  ) {
-    const region = cell(cx, cz)?.region;
-    const base = region ? regionHeightAt(region, x, z) : 0;
+
+  const smooth = T.MathUtils.smoothstep;
+  // Evaluate the authored planes with clamped coordinates, even for adjacent ramps.
+  function sample(cx: number, cz: number, x: number, z: number) {
+    const r = cell(cx, cz)?.region;
+    return r
+      ? regionHeightAt(
+          r,
+          T.MathUtils.clamp(x, cx - 0.5, cx + 0.5),
+          T.MathUtils.clamp(z, cz - 0.5, cz + 0.5),
+        )
+      : 0;
+  }
+
+  // A subcell erosion band tapers off before any build pad or channel center.
+  // Displace the sampling coordinates, never the mesh's X/Z nodes.
+  function height(x: number, z: number, routeDistance?: number) {
     const outside = edge(x, z);
-    if (outside > 0) {
-      const ridge =
-        noise(x * 0.37, z * 0.37) * 1.8 + noise(x * 1.3, z * 1.3) * 0.6;
+    const cx = Math.round(x),
+      cz = Math.round(z);
+    const base = sample(cx, cz, x, z);
+    const u = Math.abs(x - cx),
+      v = Math.abs(z - cz);
+    const n = noise(x * 0.68, z * 0.68),
+      f = noise(x * 2.7, z * 2.7);
+    const ridge = 1 - Math.abs(n * 2 - 1);
+    const crest = ridge * ridge * (0.35 + 0.65 * f);
+    if (outside >= 0) {
+      const range = noise(x * 0.31, z * 0.31);
       return (
-        T.MathUtils.smoothstep(outside, 0, 2.5) * (ridge - 0.8 - outside * 0.63)
+        smooth(outside, 0, 1.65) *
+        ((range - 0.46) * 3.5 + 1.75 * crest + 0.42 * f - 0.54 * outside)
       );
     }
-    const border = T.MathUtils.smoothstep(-outside, 0, 0.5);
-    const center = Math.max(
-      Math.abs(x - Math.round(x)),
-      Math.abs(z - Math.round(z)),
-    );
-    const roughness =
-      T.MathUtils.smoothstep(center, 0.25, 0.5) *
-      T.MathUtils.smoothstep(distance(x, z), 0.35, 0.95);
-    return (
-      base +
-      border *
-        roughness *
-        (0.17 * (noise(x * 0.78, z * 0.78) - 0.25) +
-          0.06 * (noise(x * 3, z * 3) - 0.5))
-    );
+    const d = routeDistance ?? distance(x, z);
+    const protect = smooth(d, 0.12, 0.47);
+    const pad = smooth(Math.max(u, v), 0.13, 0.36);
+    const rough = protect * pad;
+    const tx = x + rough * ((n - 0.5) * 0.57 + (f - 0.5) * 0.26);
+    const tz =
+      z +
+      rough *
+        ((noise(z * 0.85, 12 + x * 0.8) - 0.5) * 0.59 +
+          (noise(z * 3, x * 3) - 0.5) * 0.25);
+    const i = Math.floor(tx),
+      j = Math.floor(tz);
+    const sx = smooth(tx - i, 0.11, 0.89),
+      sz = smooth(tz - j, 0.11, 0.89);
+    const a = sample(i, j, x, z),
+      b = sample(i + 1, j, x, z);
+    const c = sample(i, j + 1, x, z),
+      e = sample(i + 1, j + 1, x, z);
+    const lerp = T.MathUtils.lerp;
+    const blend = lerp(lerp(a, b, sx), lerp(c, e, sx), sz);
+    const fall =
+      4 *
+      (sx * (1 - sx) * lerp(Math.abs(a - b), Math.abs(c - e), sz) +
+        sz * (1 - sz) * lerp(Math.abs(a - c), Math.abs(b - e), sx));
+    const detail =
+      fall * (0.38 * crest + 0.17 * (f - 0.6)) +
+      0.22 * crest +
+      0.12 * (n - 0.6);
+    return lerp(base, blend, rough) + smooth(-outside, 0, 0.7) * rough * detail;
   }
   return { cells, height, distance, edge, noise, w, h };
 }
 export type Field = ReturnType<typeof createField>;
 
+export const MAP_METRES = 1000;
+
+// Refine only rows/columns that touch terraces. Shared coordinates prevent
+// T-junctions, and normals span neighbouring cells even where density changes.
 export function makeSurface(field: Field, steps: number) {
-  const vertices: number[] = [],
-    indices: number[] = [];
-  const { height, w, h } = field;
-  function patch(x: number, z: number, n: number) {
-    const base = vertices.length / 3;
-    for (let j = 0; j <= n; j++)
-      for (let i = 0; i <= n; i++) {
-        const px = x - 0.5 + i / n,
-          pz = z - 0.5 + j / n;
-        vertices.push(px, height(px, pz, x, z), pz);
-        const a = base + j * (n + 1) + i;
-        if (i < n && j < n)
-          indices.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2);
+  const { cells, height, w, h } = field;
+  function axis(key: "x" | "z", length: number) {
+    const dense = new Set<number>();
+    for (const cell of cells)
+      if (cell.region) {
+        for (let d = -1; d <= 1; d++) dense.add(cell[key] + d);
       }
-  }
-  for (const { x, z } of field.cells) patch(x, z, steps);
-  // Each interior edge is visited once. Endpoints of slopes may meet at one end only.
-  for (const { x, z } of field.cells)
-    for (const [dx, dz] of [
-      [1, 0],
-      [0, 1],
-    ] as const) {
-      if (x + dx >= w || z + dz >= h) continue;
-      for (let i = 0; i < steps; i++) {
-        const a = x + dx * 0.5 + dz * (i / steps - 0.5),
-          b = z + dz * 0.5 + dx * (i / steps - 0.5);
-        const c = a + dz / steps,
-          d = b + dx / steps;
-        const y0 = height(a, b, x, z),
-          y1 = height(c, d, x, z);
-        const y2 = height(a, b, x + dx, z + dz),
-          y3 = height(c, d, x + dx, z + dz);
-        if (y0 === y2 && y1 === y3) continue;
-        const k = vertices.length / 3;
-        vertices.push(a, y0, b, c, y1, d, a, y2, b, c, y3, d);
-        indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
-      }
+    const values: number[] = [];
+    for (let i = -10; i < length + 10; i++) {
+      const apron = Math.max(-i, i - length + 1);
+      const n =
+        apron > 3 ? 1 : apron > 0 ? 2 : dense.has(i) ? steps + 4 : steps;
+      for (let j = 0; j < n; j++) values.push(i - 0.5 + j / n);
     }
-  // Low resolution apron outside the board. Perimeter samples all have height zero.
-  for (let z = -9; z < h + 9; z++)
-    for (let x = -9; x < w + 9; x++) {
-      if (x < 0 || z < 0 || x >= w || z >= h) patch(x, z, 2);
+    values.push(length + 9.5);
+    return values;
+  }
+  const xs = axis("x", w),
+    zs = axis("z", h);
+  const positions = new Float32Array(xs.length * zs.length * 3);
+  const indices: number[] = [];
+  for (const [row, z] of zs.entries())
+    for (const [col, x] of xs.entries()) {
+      const a = row * xs.length + col;
+      positions[a * 3] = x;
+      positions[a * 3 + 1] = height(x, z);
+      positions[a * 3 + 2] = z;
+      if (row && col) {
+        const d = a - xs.length;
+        if ((row + col) % 2) indices.push(d - 1, a - 1, d, d, a - 1, a);
+        else indices.push(d - 1, a - 1, a, d - 1, a, d);
+      }
     }
   const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;

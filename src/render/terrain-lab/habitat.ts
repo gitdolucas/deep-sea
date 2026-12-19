@@ -70,28 +70,6 @@ export function habitat(
     );
     shade(x, z, r);
   }
-  // Broken basalt against the exposed sides of terraces.
-  for (const { x, z } of field.cells)
-    for (const [dx, dz] of [
-      [1, 0],
-      [0, 1],
-    ] as const) {
-      for (let i = 0; i < 4; i++) {
-        const px = x + dx * 0.5 + dz * (i / 4 - 0.375),
-          pz = z + dz * 0.5 + dx * (i / 4 - 0.375);
-        const a = height(px, pz, x, z),
-          b = height(px, pz, x + dx, z + dz);
-        if (Math.abs(a - b) < 0.18 || distance(px, pz) < 0.49) continue;
-        const span = Math.abs(a - b);
-        stone(
-          px,
-          (a + b) / 2,
-          pz,
-          Math.min(0.24 + rand() * 0.11, distance(px, pz) - 0.32),
-          span * (0.53 + rand() * 0.21),
-        );
-      }
-    }
   const colonies: number[][] = [];
   for (const { x, z, kind } of field.cells) {
     if (kind !== "decoration") continue;
@@ -99,7 +77,7 @@ export function habitat(
     for (let i = 0; i < 5; i++) {
       const px = x + (rand() - 0.5) * 0.57,
         pz = z + (rand() - 0.5) * 0.57;
-      const r = 0.09 + 0.15 * rand();
+      const r = 0.035 + 0.063 * rand();
       stone(px, height(px, pz), pz, r, r * (0.62 + rand()));
     }
   }
@@ -108,12 +86,12 @@ export function habitat(
       z = rand() * (h + 7) - 4;
     if (edge(x, z) < 0.45 || distance(x, z) < 1.3) continue;
     colonies.push([x, z]);
-    for (let j = 0; j < 10; j++) {
+    for (let j = 0; j < 6; j++) {
       const px = x + rand() * 1.5 - 0.75,
         pz = z + rand() * 1.5 - 0.75;
-      const r = rand() * 0.74 + 0.18;
+      const r = rand() * 0.19 + 0.04;
       if (edge(px, pz) > r && distance(px, pz) > r + 0.6)
-        stone(px, height(px, pz) - 0.08, pz, r, r * (0.46 + rand() * 1.55));
+        stone(px, height(px, pz) - 0.02, pz, r, r * (0.46 + rand() * 1.55));
     }
   }
   for (let i = 0; i < 680; i++) {
@@ -121,10 +99,10 @@ export function habitat(
       z = rand() * h - 0.5,
       d = distance(x, z);
     if (d < 0.49 || (d > 1.07 && rand() < 0.8)) continue;
-    const r = 0.025 + rand() * 0.073;
+    const r = 0.009 + rand() * 0.036;
     stone(x, height(x, z), z, r, r * 0.8);
   }
-  batch(new T.DodecahedronGeometry(1));
+  batch(new T.IcosahedronGeometry(1));
   // Tapered fronds, with clusters of orange and turquoise polyps.
   for (const [x, z] of colonies) {
     const base = height(x, z);
@@ -149,9 +127,9 @@ export function habitat(
           px + dx / 2,
           py + dy / 2,
           pz + dz / 2,
-          0.024 * depth,
+          0.009 * depth,
           length * 1.09,
-          0.021 * depth,
+          0.008 * depth,
           0xff6954,
           -angle,
           yaw,
@@ -166,14 +144,14 @@ export function habitat(
               length * 0.74,
               depth - 1,
             );
-        } else glow(px + dx, py + dy, pz + dz, 0xff7b58, 0.37);
+        } else glow(px + dx, py + dy, pz + dz, 0xff7b58, 0.18);
       }
-      branch(x, base, z, 0, 0.34, 4);
+      branch(x, base, z, 0, 0.14, 4);
       continue;
     }
     for (let i = 0; i < 12; i++) {
       const a = rand() * tau,
-        l = 0.28 + rand() * 0.71,
+        l = 0.09 + rand() * 0.24,
         r = rand() * 0.24;
       const px = x + Math.cos(a) * r,
         pz = z - Math.sin(a) * r;
@@ -183,9 +161,9 @@ export function habitat(
         px,
         base + l * 0.38,
         pz,
-        bulb ? 0.053 : 0.063,
+        bulb ? 0.018 : 0.022,
         l,
-        0.043,
+        0.016,
         bulb ? tint : rand() < 0.5 ? 0x14847f : 0x376d60,
         -bend,
         a,
@@ -196,10 +174,10 @@ export function habitat(
           base + l * (0.38 + 0.5 * Math.cos(bend)),
           pz - Math.sin(a) * l * 0.5 * Math.sin(bend),
           tint,
-          0.45,
+          0.19,
         );
     }
-    if (bloom > 0.58) glow(x, base + 0.43, z, tint, 2.25);
+    if (bloom > 0.58) glow(x, base + 0.18, z, tint, 1.43);
   }
   batch(new T.CylinderGeometry(0.12, 1, 1, 4, 1, true));
   // A bright pearl in a crown of spires at the end of the three channels.
@@ -240,14 +218,14 @@ export function habitat(
     }
     glow(x, y + 0.2, z, 0x00ffe3, 2.7);
   }
-  batch(new T.IcosahedronGeometry(1, 1), true);
+  batch(new T.IcosahedronGeometry(1), true);
   for (let i = 0; i < 850; i++)
     glow(
       rand() * (w + 9) - 5,
       rand() * 6,
       rand() * (h + 9) - 5,
       0xadfaff,
-      rand() * 0.12 + 0.03,
+      rand() * 0.07 + 0.02,
     );
   const dots = new T.BufferGeometry();
   dots.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
