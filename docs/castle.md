@@ -16,6 +16,19 @@ If the Tideheart Crystal falls, the ocean dies. Currents stop. Cold replaces war
 
 The Citadel dominates the back of the map — the focal point of the entire battlefield.
 
+### Proposed 3×3 footprint for the V2 demo
+
+![Four underwater citadel concepts centered on the Tideheart Crystal](citadel-3x3.png)
+
+| Option | Architecture |
+|---|---|
+| A | Basalt keep with crenellated corner towers |
+| B | Pearl shell palace with living coral gardens |
+| C | Armored pressure chambers with copper pipes |
+| D | Gilded sanctuary with a trident framing the crystal |
+
+On Drowned Terrace, the center stays at (10, 14). The proposed footprint spans x = 9–11 and z = 13–15. Four corner towers and four connecting sections occupy the eight neighboring cells. Enemies could attack the citadel through any of those cells. The three existing paths approach the perimeter at (9, 14), (10, 13) and (11, 14). The approach road shown in each concept lies outside the footprint.
+
 ### Structure
 - Tall coral and enchanted stone spires rising from the ocean floor
 - Arched gates at the entrance where the coral path ends
