@@ -11,11 +11,13 @@ import { loadSceneAssets } from "./scene-assets.js";
 import { CAMPAIGNS, NIGHTMARE_LEVELS, NORMAL_LEVELS, campaignForDifficulty } from "./levels.js";
 import {
   hasCompletedTutorial,
+  tutorialProgress,
   hasSeenTutorialLesson,
   markTutorialLessonSeen,
-  TUTORIAL_LEVELS,
+  TUTORIAL_LEVELS as V2_TUTORIAL_LEVELS,
   TUTORIAL_TIDEHEART_MISSION_ID,
 } from "./tutorial-levels.js";
+import { legacyTutorialLevels } from "./legacy-tutorial-levels.js";
 import { DescentMenu, type DescentMenuOptions } from "./descent-menu.js";
 import { hasClearedTrail, loadClearedMissions, markMissionCleared } from "./campaign-progress.js";
 import { CampaignShop } from "./campaign-shop.js";
@@ -46,7 +48,7 @@ translateStaticDocument();
 installLanguageSelector(document.querySelector<HTMLElement>(".descent__topbar-end")!);
 
 const PLAYTEST_SESSION_KEY = "deepSeaPlaytestMap";
-const TUTORIAL_HREF = "/tutorial/";
+
 const TRAIL_DESCRIPTIONS = {
   tutorial: tr("Learn to read enemy routes, build your defenses, and hold the Citadel.", "Aprenda a entender as rotas inimigas, construir defesas e proteger a Cidadela."),
   normal: tr("Defend the Citadel across three depth zones as new enemies and branching routes test your defenses.", "Defenda a Cidadela em três zonas de profundidade contra novos inimigos e rotas ramificadas."),
@@ -54,8 +56,11 @@ const TRAIL_DESCRIPTIONS = {
   nightmare: tr("Face all four enemy variants in the deepest waters, where every breach threatens the Citadel.", "Enfrente as quatro variantes inimigas nas águas mais profundas, onde cada invasão ameaça a Cidadela."),
 };
 const params = new URLSearchParams(location.search);
+const legacyPreview = import.meta.env.DEV && params.get("legacyTutorial") === "1";
+const TUTORIAL_LEVELS = legacyPreview ? legacyTutorialLevels() : V2_TUTORIAL_LEVELS;
+const TUTORIAL_HREF = legacyPreview ? "/tutorial/?legacyTutorial=1" : "/tutorial/";
 const shopShells = parseShopShells(params.get(SHOP_SHELLS_PARAM));
-const clearedAtLoad = loadClearedMissions();
+const clearedAtLoad = tutorialProgress(loadClearedMissions());
 const tutorialComplete = hasCompletedTutorial(clearedAtLoad);
 const mapPlaytestId = params.get("mapPlaytest");
 const localMapId = params.get("customMap");
@@ -151,13 +156,6 @@ const skipToContent = document.getElementById(
 ) as HTMLAnchorElement | null;
 
 mainMenu?.setAttribute("data-trail", activeTrail);
-if (tutorial && !standalone) {
-  const link = document.createElement("a");
-  link.href = "/tutorial-v2.html";
-  link.textContent = tr("Play tutorial V2", "Jogar tutorial V2");
-  link.style.cssText = "display:inline-block;pointer-events:auto;margin-top:8px;color:#74f6e4;font-weight:750";
-  mainMenu?.querySelector(".descent__hero")?.append(link);
-}
 const trailTitle = tutorial ? "Tutorial" : selectedCampaign.label;
 document.title = `${pilotMap?.name ?? trailTitle} · Deep Abyss`;
 for (const [id, copy] of Object.entries({
@@ -225,7 +223,8 @@ skipToContent?.addEventListener("click", () => {
   });
 });
 
-let app: GameApp | null = null;
+type MissionApp = Pick<GameApp, "start" | "dispose" | "prepareReveal"> & Partial<Pick<GameApp, "focusDefense">>;
+let app: MissionApp | null = null;
 let missionRequest = 0;
 let winningMissionId: string | undefined;
 let advanceToHard = false;
@@ -401,14 +400,23 @@ async function startMission(
   app?.dispose();
   app = null;
   try {
-    const useTerrainKit = Boolean(playableDoc.terrain?.length);
-    const assets = await loadSceneAssets(doc.waves, [], playableDoc.decorations, useTerrainKit);
-    if (request !== missionRequest) return false;
-    const mission = new GameApp(playableDoc, gameMount,
-      buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.autoReturnOnVictory), ...assets);
-    // Let the spell GIF capture script stage effects through the real game session.
-    if (new URLSearchParams(window.location.search).has("spellCapture")) {
-      (window as Window & { __supplyCaptureGame?: GameApp }).__supplyCaptureGame = mission;
+    const nav = buildMissionEndNav(Boolean(opts.campaign), opts.builder, opts.autoReturnOnVictory);
+    let mission: MissionApp;
+    if (tutorial && opts.campaign && !legacyPreview) {
+      const { tutorialMission } = await import("./terrain-lab/academy-hud.js");
+      if (request !== missionRequest) return false;
+      const run = await tutorialMission(doc, gameMount, nav, () => request === missionRequest);
+      if (!run) return false;
+      mission = run;
+    } else {
+      const useTerrainKit = Boolean(playableDoc.terrain?.length);
+      const assets = await loadSceneAssets(doc.waves, [], playableDoc.decorations, useTerrainKit);
+      if (request !== missionRequest) return false;
+      const game = new GameApp(playableDoc, gameMount, nav, ...assets);
+      if (params.has("spellCapture")) {
+        (window as Window & { __supplyCaptureGame?: GameApp }).__supplyCaptureGame = game;
+      }
+      mission = game;
     }
     app = mission;
     if (opts.keepMenu) await mission.prepareReveal();
@@ -433,7 +441,7 @@ async function startMission(
 cracaDemoControls?.addEventListener("click", (event) => {
   if (!(event.target instanceof HTMLButtonElement)) return;
   const id = event.target.dataset.cracaDefense;
-  if (id !== undefined) app?.focusDefense(id || null);
+  if (id !== undefined) app?.focusDefense?.(id || null);
   if (event.target.id === "cracaDemoReplay") void startMission(CRACA_DEMO_MAP);
 });
 

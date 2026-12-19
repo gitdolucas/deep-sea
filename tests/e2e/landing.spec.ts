@@ -7,12 +7,12 @@ const nightmareMissionIds = readdirSync(new URL("../../data/campaign/", import.m
   .sort()
   .map((name) => (JSON.parse(readFileSync(new URL(`../../data/campaign/${name}`, import.meta.url), "utf8")) as { id: string }).id);
 
-test.use({ locale: "pt-BR" });
+test.use({ locale: "en-US" });
 
 test("home links to the game and opens technical sheets with keyboard focus", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Deep\s*Abyss TD/i);
   await expect(page.getByRole("button", { name: "Skip intro" })).toHaveCount(0);
   const defenses = page.getByRole("region", { name: "Defenses" });
@@ -37,7 +37,7 @@ test("home links to the game and opens technical sheets with keyboard focus", as
 
   await page.getByRole("link", { name: "Play now" }).click();
   await expect(page).toHaveURL(/\/tutorial\/\?start=1$/);
-  await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", "tutorial_01_first_spark");
+  await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", "v2_tutorial_01_first_spark");
   await expect(page.locator("#mainMenu")).toBeHidden();
   await expect(page.getByRole("region", { name: "Tutorial objectives" })).toContainText("Build Arc Spine", { timeout: 20_000 });
   await expect(page.locator("#gameMount")).not.toHaveAttribute("data-citadel-opening", "");

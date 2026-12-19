@@ -1,0 +1,20 @@
+#gameScreen[data-tutorial-phase] #tutorialTarget:enabled {
+  pointer-events: auto;
+  background: #192622ce;
+  color: #ffe496;
+  font: 700 24px/1 system-ui;
+}
+#gameScreen[data-tutorial-phase] #tutorialTarget[data-action="upgrade"] {
+  color: #92efc4;
+}
+#gameScreen[data-tutorial-phase] .hud-utilities > button[hidden] {
+  display: none;
+}
+#gameScreen[data-tutorial-phase] .defense-inventory__thumb img {
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+#gameScreen[data-tutorial-phase] .hud-utilities > button {
+  pointer-events: auto;
+}

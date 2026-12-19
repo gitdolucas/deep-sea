@@ -36,7 +36,7 @@ test("tutorial briefing and mission controls use the selected language", async (
   await expect(page.getByText(/Posicione Arc Spine dentro da primeira curva/)).toBeVisible();
   await page.getByRole("button", { name: "Mergulhar" }).click();
   await expect(page.getByRole("button", { name: "Enviar onda" })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByRole("button", { name: /Arc Spine.*Tutorial cobre/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Arc Spine.*1 concha/ })).toBeVisible();
 });
 
 test("map builder respects a saved Portuguese preference", async ({ page }) => {

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import firstSpark from "../../tutorial/01-first-spark.json" with { type: "json" };
 import type { GameSession } from "../../src/game/game-session.js";
 
-declare global { interface Window { tutorialBudgetTestGame: { session: GameSession } } }
+declare const window: Window & { __supplyCaptureGame: { session: GameSession } };
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 test.describe.configure({ timeout: 90_000 });
 
@@ -20,22 +20,14 @@ test("shows the reserve and blocks optional upgrades while allowing planned defe
       ],
     })}`,
   }));
-  await page.goto("/tutorial/");
-  await page.evaluate(async (path) => {
-    const { GameApp } = await import(path);
-    const start = GameApp.prototype.start;
-    GameApp.prototype.start = function (this: { session: GameSession }, ...args: unknown[]) {
-      window.tutorialBudgetTestGame = this;
-      return start.apply(this, args);
-    };
-  }, "/src/render/GameApp.ts");
+  await page.goto("/tutorial/?legacyTutorial=1&spellCapture=1");
   await page.locator("#btnQuickDive").click();
   await page.getByRole("button", { name: "Dive", exact: true }).click();
   await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", firstSpark.id, { timeout: 40_000 });
   await expect(page.locator("#btnDefensesToggle")).toBeVisible({ timeout: 40_000 });
-  await expect.poll(() => page.evaluate(() => !!window.tutorialBudgetTestGame)).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!window.__supplyCaptureGame)).toBe(true);
   const setup = await page.evaluate(() => {
-    const game = window.tutorialBudgetTestGame as any;
+    const game = window.__supplyCaptureGame as any;
     const session = game.session as GameSession;
     return [
       session.tryPurchaseDefenseL1("arc_spine", "guided", [6, 3]),
@@ -54,7 +46,7 @@ test("shows the reserve and blocks optional upgrades while allowing planned defe
   await expect(arc).toHaveAccessibleName(/192 shells reserved for tutorial wave 2/);
   await expect(bubble).toBeEnabled();
   await expect(bubble).toHaveAccessibleName(/Place a planned defense/);
-  await page.evaluate(() => (window.tutorialBudgetTestGame as any).selectDefense("optional"));
+  await page.evaluate(() => (window.__supplyCaptureGame as any).selectDefense("optional"));
   const upgrade = page.getByRole("button", { name: /Upgrade to level 2.*192 shells reserved for wave 2/ });
   await expect(upgrade).toBeVisible();
   await expect(upgrade).toBeDisabled();
@@ -64,7 +56,7 @@ test("shows the reserve and blocks optional upgrades while allowing planned defe
 
 
 test("explains when the tutorial covers a cost to protect the next wave", async ({ page }) => {
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await page.getByRole("button", { name: "Dive", exact: true }).click();
   await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", firstSpark.id, { timeout: 40_000 });

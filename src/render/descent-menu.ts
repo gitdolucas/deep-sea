@@ -2,6 +2,7 @@ import { locale, tr } from "../i18n/runtime.js";
 import type { MapDocument } from "../game/map-types.js";
 import type { EnemyStatRange } from "../game/enemy-variant-counts.js";
 import type { LevelEntry } from "./levels.js";
+import { tutorialProgress } from "./tutorial-levels.js";
 import { loadClearedMissions } from "./campaign-progress.js";
 import { buildMapSvg, createMapLens, elevationColor, svgEl } from "./descent-map.js";
 import { setEnemyPortrait } from "./enemy-portraits.js";
@@ -517,7 +518,7 @@ export class DescentMenu {
   /* ——— Trail state & layout ——— */
 
   private refreshProgress(): void {
-    const saved = loadClearedMissions();
+    const saved = this.tutorial ? tutorialProgress(loadClearedMissions()) : loadClearedMissions();
     for (const { id } of this.levels) {
       if (saved.has(id)) this.cleared.add(id);
     }

@@ -2,13 +2,24 @@ import first from "../../../tutorial/01-first-spark.json" with { type: "json" };
 import narrows from "../../../tutorial/03-bubble-narrows.json" with { type: "json" };
 import bend from "../../../tutorial/04-resonant-bend.json" with { type: "json" };
 import crossing from "../../../tutorial/06-citadel-crossroads.json" with { type: "json" };
-import type { MapDocument } from "../../game/map-types.js";
+import {
+  ENEMY_BASE_MAX_HP,
+  ENEMY_GLOBAL_STRENGTH_MULT,
+  ENEMY_BASE_SPEED_TILES_PER_SEC,
+} from "../../game/enemy-stats.js";
+import type { TutorialObjective } from "../../game/tutorial-objectives.js";
+import type { MapDocument, WaveGroupDefinition } from "../../game/map-types.js";
 import type { GridPos } from "../../game/types.js";
 import { HZ } from "./shoal-simulation.js";
 import { WATER_HZ } from "./bubble-water.js";
 import type { Eel } from "./razor-school.js";
 import type { Agent, Route } from "./shoal-paths.js";
 
+export const defenseTypes = {
+  arc: "arc_spine",
+  gun: "bubble_shotgun",
+  press: "vibration_zone",
+} as const;
 export const names = {
   arc: "Arc Spine",
   gun: "Bubble Machine Gun",
@@ -46,6 +57,49 @@ function wave(
     : routes;
   return { tower, tip, walkers, eels, lanes, eelLanes, hp, eelHp, speed };
 }
+const firstArrival = 1.2;
+const walkerInterval = 0.11;
+const eelInterval = 0.45;
+
+// The Descent briefing and portal previews read the same lane pattern as combat.
+function manifest(map: MapDocument, lesson: Lesson, index: number) {
+  const groups: WaveGroupDefinition[] = [];
+  function add(
+    enemyType: "stoneclaw" | "razoreel",
+    count: number,
+    lanes: number[],
+    hp: number,
+    interval: number,
+    speedMultiplier: number,
+  ) {
+    for (let slot = 0; slot < lanes.length && slot < count; slot++) {
+      const lane = lanes[slot];
+      groups.push({
+        enemyType,
+        count: Math.ceil((count - slot) / lanes.length),
+        spawnId: map.spawnPoints[lane].id,
+        pathId: map.paths[lane].id,
+        delay: firstArrival + slot * interval,
+        interval: interval * lanes.length,
+        hpMultiplier:
+          hp / (ENEMY_BASE_MAX_HP[enemyType] * ENEMY_GLOBAL_STRENGTH_MULT),
+        speedMultiplier,
+        armored: false,
+      });
+    }
+  }
+  add(
+    "stoneclaw",
+    lesson.walkers,
+    lesson.lanes,
+    lesson.hp,
+    walkerInterval,
+    lesson.speed / ENEMY_BASE_SPEED_TILES_PER_SEC.stoneclaw,
+  );
+  add("razoreel", lesson.eels, lesson.eelLanes, lesson.eelHp, eelInterval, 1);
+  return { wave: index + 1, prepTime: 25, isBoss: false, groups };
+}
+
 function mission(
   source: unknown,
   title: string,
@@ -56,6 +110,22 @@ function mission(
 ) {
   const map = source as MapDocument;
   const [x, z] = map.castle.position;
+  const objectives: TutorialObjective[] = [];
+  const tiers = blank();
+  for (const [index, { tower }] of lessons.entries()) {
+    if (tiers[tower] === 3) continue;
+    const level = ++tiers[tower];
+    const base = {
+      wave: index + 1,
+      defense: defenseTypes[tower],
+      position: sites[tower],
+    };
+    objectives.push(
+      level === 1
+        ? { ...base, action: "build" }
+        : { ...base, action: "upgrade", level: level === 2 ? 2 : 3 },
+    );
+  }
   // Keep each entrance and the original core. End the routes at the new outer wall.
   const doc: MapDocument = {
     ...map,
@@ -84,9 +154,10 @@ function mission(
         }),
       );
     }),
-    tutorialObjectives: undefined,
-    waves: [],
-    availableDefenses: undefined,
+    startingShells: 1,
+    tutorialObjectives: objectives,
+    waves: lessons.map((lesson, index) => manifest(map, lesson, index)),
+    availableDefenses: [...new Set(objectives.map((o) => o.defense))],
   };
   return { doc, sites, lessons, free };
 }
@@ -411,7 +482,9 @@ export function schedule(
       speed,
       scale: span / 40.6,
     });
-    arrivals.push(walkers ? Math.round(HZ * (1.2 + i * 0.11)) : Infinity);
+    arrivals.push(
+      walkers ? Math.round(HZ * (firstArrival + i * walkerInterval)) : Infinity,
+    );
   }
   const ground = {
     agents,
@@ -431,7 +504,9 @@ export function schedule(
       (e, j) => e.lane === lane && air.arrivals[j] === Infinity,
     );
     if (slot < 0) throw Error("Eel capacity exceeded");
-    air.arrivals[slot] = Math.round(WATER_HZ * (1.2 + i * 0.45));
+    air.arrivals[slot] = Math.round(
+      WATER_HZ * (firstArrival + i * eelInterval),
+    );
   }
   const last = Math.max(0, ...arrivals.filter(Number.isFinite)) / HZ;
   return {

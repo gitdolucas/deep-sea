@@ -64,14 +64,13 @@ async function shortenPhase(
   );
 }
 
-test("Play opens at the Citadel gate and a First Spark victory returns to Bubble Narrows", async ({ page }) => {
+test("Legacy preview opens at the Citadel gate and a First Spark victory returns to Bubble Narrows", async ({ page }) => {
   test.setTimeout(180_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await shortenPhase(page, "01-first-spark.json", firstSpark, 20, {
     objectives: [{ wave: 1, action: "build", defense: "arc_spine", position: [6, 3] }],
   });
-  await page.goto("/");
-  await page.getByRole("link", { name: "Play now" }).click();
+  await page.goto("/tutorial/?legacyTutorial=1&start=1");
 
   const mount = page.locator("#gameMount");
   await expect(mount).toHaveAttribute("data-citadel-opening", "", { timeout: 20_000 });
@@ -104,7 +103,7 @@ test("an overdue objective slows the wave and the highlighted controls advance t
       { wave: 1, action: "upgrade", defense: "arc_spine", position: [6, 3], level: 2 },
     ],
   });
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", "tutorial_01_first_spark");
   await expect(page.locator("#waveCameraToggle")).toHaveAttribute("aria-pressed", "true");
@@ -189,7 +188,7 @@ test("previously shown upgrade guidance keeps its highlight and arrow without te
       { wave: 1, action: "upgrade", defense: "arc_spine", position: [6, 3], level: 2 },
     ],
   });
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", firstSpark.id);
   await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
@@ -250,7 +249,7 @@ test("building remains available after the guided objectives are complete", asyn
     startingShells: 100,
     objectives: [{ wave: 1, action: "build", defense: "arc_spine", position: [6, 3] }],
   });
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", firstSpark.id);
   await page.locator('#defenseInventoryGrid [data-defense="arc_spine"]').click();
@@ -272,7 +271,7 @@ test("a shell shortfall keeps the guided build and upgrade available", async ({ 
       { wave: 1, action: "upgrade", defense: "arc_spine", position: [6, 3], level: 2 },
     ],
   });
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", "tutorial_01_first_spark");
   const objectives = page.getByRole("region", { name: "Tutorial objectives" });
@@ -289,7 +288,7 @@ test("a shell shortfall keeps the guided build and upgrade available", async ({ 
 });
 
 test("Send Wave is highlighted when only future tutorial objectives remain", async ({ page }) => {
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", firstSpark.id);
   const objectives = page.getByRole("region", { name: "Tutorial objectives" });
@@ -323,7 +322,7 @@ test("clearing the waves with a missing objective requires a retry", async ({ pa
   await shortenPhase(page, "01-first-spark.json", firstSpark, 20, {
     objectives: [{ wave: 1, action: "build", defense: "arc_spine", position: [6, 3] }],
   });
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", "tutorial_01_first_spark");
   await page.locator("#sendWave").click();
@@ -345,7 +344,7 @@ async function dive(page: Page, name: string, mapId: string): Promise<void> {
 
 test("the first armor break slows Bubble Narrows before pausing for Continue", async ({ page }) => {
   await seedTutorialProgress(page, [firstSpark.id]);
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await dive(page, bubbleNarrows.name, bubbleNarrows.id);
 
@@ -388,7 +387,7 @@ test("the first armor break slows Bubble Narrows before pausing for Continue", a
 
 test("clearing First Spark unlocks Bubble Narrows and Bubble Machine Gun after reload", async ({ page }) => {
   await shortenPhase(page, "01-first-spark.json", firstSpark, 20);
-  await page.goto("/play");
+  await page.goto("/play?legacyTutorial=1");
   const nav = page.getByRole("navigation", { name: "Campaign navigation" });
   await expect(nav.getByRole("link")).toHaveText(["Tutorial", "Normal", "Hard", "Nightmare"]);
   await expect(nav.getByRole("link", { name: "Tutorial" })).toHaveAttribute("aria-current", "page");
@@ -437,7 +436,7 @@ test("clearing First Spark unlocks Bubble Narrows and Bubble Machine Gun after r
 test("clearing Bubble Narrows unlocks Tideheart Reach, Vibration Zone, and Tideheart Laser", async ({ page }) => {
   await seedTutorialProgress(page, [firstSpark.id]);
   await shortenPhase(page, "03-bubble-narrows.json", bubbleNarrows, 20);
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   const third = page.locator(".descent-node").nth(2);
   await expect(third).toBeDisabled();
   await page.locator("#btnQuickDive").click();
@@ -465,7 +464,7 @@ test("a legacy save can replay Bubble Narrows and continue to Tideheart Reach", 
   await seedTutorialProgress(page, [
     firstSpark.id, "tutorial_02_split_current", bubbleNarrows.id, "tutorial_04_resonant_bend",
   ]);
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await expect(page.locator("#descentProgress")).toHaveText("2 / 4 cleared");
   await expect(page.locator("#btnQuickDive")).toContainText("03 · Tideheart Reach");
   await page.locator(".descent-node").nth(1).click();
@@ -477,7 +476,7 @@ test("a legacy save can replay Bubble Narrows and continue to Tideheart Reach", 
 
 test("mission briefing shows separate cards for armored and unarmored enemies", async ({ page }) => {
   await seedTutorialProgress(page, [firstSpark.id, bubbleNarrows.id]);
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
 
   const threats = page.locator("#descentBriefThreats").getByRole("listitem");
   await page.locator(".descent-node").nth(1).click();
@@ -505,7 +504,7 @@ test("mission briefing shows separate cards for armored and unarmored enemies", 
 
 test("the pillar laser teaches the first blind spot during real combat", async ({ page }) => {
   await seedTutorialProgress(page, [firstSpark.id, bubbleNarrows.id]);
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await dive(page, tideheartReach.name, tideheartReach.id);
 
@@ -536,7 +535,7 @@ test("Tideheart Reach requires a quarter turn before placing the wave four Arc S
     localStorage.setItem("deepSeaTutorialArmorLessonSeen", "1");
     localStorage.setItem("deepSeaTutorialBlindSpotSeen", "1");
   });
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await dive(page, tideheartReach.name, tideheartReach.id);
 
@@ -591,7 +590,7 @@ test("Tideheart Reach requires a quarter turn before placing the wave four Arc S
 test("clearing Tideheart Reach unlocks the ten-wave Citadel Crossroads", async ({ page }) => {
   await seedTutorialProgress(page, [firstSpark.id, bubbleNarrows.id]);
   await shortenPhase(page, "05-tideheart-reach.json", tideheartReach, 20);
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   const finale = page.locator(".descent-node").last();
   await expect(finale).toBeDisabled();
   await page.locator("#btnQuickDive").click();
@@ -612,7 +611,7 @@ test("clearing Tideheart Reach unlocks the ten-wave Citadel Crossroads", async (
 test("losing a tutorial phase keeps the next phase locked", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await shortenPhase(page, "01-first-spark.json", firstSpark, 1);
-  await page.goto("/tutorial/");
+  await page.goto("/tutorial/?legacyTutorial=1");
   await page.locator("#btnQuickDive").click();
   await dive(page, "First Spark", "tutorial_01_first_spark");
   await page.locator("#sendWave").click();
@@ -633,11 +632,11 @@ test("winning the tutorial finale opens its completion screen and unlocks Normal
   await shortenPhase(page, "06-citadel-crossroads.json", citadelCrossroads, 20, {
     objectives: [{ wave: 1, action: "build", defense: "arc_spine", position: [8, 5] }],
   });
-  await page.goto("/play?difficulty=normal");
+  await page.goto("/play?difficulty=normal&legacyTutorial=1");
   const missions = page.locator(".descent-node");
   await expect(page.locator(".descent-node:disabled")).toHaveCount(15);
   await page.locator("#btnQuickDive").click();
-  await expect(page).toHaveURL(/\/tutorial\/?$/);
+  await expect(page).toHaveURL(/\/tutorial\/\?legacyTutorial=1$/);
   await expect(page.locator("#btnQuickDive")).toContainText("04 · Citadel Crossroads");
   await page.locator("#btnQuickDive").click();
   await dive(page, "Citadel Crossroads", citadelCrossroads.id);
