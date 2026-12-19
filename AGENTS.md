@@ -14,6 +14,12 @@
 3. **Finish with a pull request.** Run the relevant checks, commit only the task's changes, and push the branch to `origin`. Open a pull request against `main`, attach it to the Codex chat, and share its link and the check results in the final reply.
 4. **Sync local main after merging a pull request.** Fetch `origin/main` and fast-forward the local `main` branch, including its checked-out worktree if present. Preserve all uncommitted work; never force an update or discard changes. If the update cannot be completed safely, report the blocker.
 
+## Required Leva UI controls
+
+- Always use Leva UI for tunable parameters of the scenery, defenses, and enemies, including angles, counts, intensities, speeds, ranges, and cooldowns. Whenever you add or change a parameter, add or update its control in the same task.
+- Reuse the relevant developer panel. Group controls by feature, label units where applicable, and set sensible numeric ranges and steps. Use the game's defaults when the panel is closed on startup.
+- In the live preview, adjust each affected control and verify that the scene or gameplay responds. For spawn settings, check the next spawn.
+
 ## Live game preview
 
 For every task that changes gameplay, mechanics, VFX, visuals, or UI, use the Codex in-app browser for the live view.
