@@ -12,8 +12,9 @@ import { arcCombat } from "./shoal-combat.js";
 const maxHp = ENEMY_BASE_MAX_HP.stoneclaw * ENEMY_GLOBAL_STRENGTH_MULT;
 export const HZ = 30;
 
+export const BUBBLE_DAMAGE = 2;
 export function applyBubbleDamage(target: { hp: number }) {
-  const dealt = Math.min(2, target.hp);
+  const dealt = Math.min(BUBBLE_DAMAGE, target.hp);
   target.hp -= dealt;
   return dealt;
 }
@@ -456,7 +457,8 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   // Resolve all three recipients before replacing anyone. A replacement
   // cannot be hit by the bubble that killed its previous occupant.
   const group: Walker[] = [];
-  function bubbleHit(primary: Walker, radius: number) {
+  // Borrowed scratch list, valid until the next query.
+  function bubbleGroup(primary: Walker, radius: number) {
     const { x, z } = primary;
     group.length = 0;
     group.push(primary);
@@ -466,6 +468,10 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       const third = nearestWorld(x, z, radius, primary, second);
       if (third) group.push(third);
     }
+    return group;
+  }
+  function bubbleHit(primary: Walker, radius: number) {
+    bubbleGroup(primary, radius);
     let damage = 0;
     for (const t of group) damage += applyBubbleDamage(t);
     let kills = 0;
@@ -489,6 +495,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     citadel,
     nearestWorld,
     bubbleHit,
+    bubbleGroup,
     targets,
     zone,
     combat,

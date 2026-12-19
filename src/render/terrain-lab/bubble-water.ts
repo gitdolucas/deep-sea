@@ -2,7 +2,11 @@ import * as T from "three";
 import { attackRangeTiles } from "../../game/combat-balance.js";
 import { terrainBlocksSight } from "../../game/defense-coverage.js";
 import type { MapDocument } from "../../game/map-types.js";
-import { applyBubbleDamage, type simulate } from "./shoal-simulation.js";
+import {
+  BUBBLE_DAMAGE,
+  applyBubbleDamage,
+  type simulate,
+} from "./shoal-simulation.js";
 import type { Height } from "./shoal-paths.js";
 import {
   GUN,
@@ -24,6 +28,8 @@ import {
 } from "./razor-school.js";
 
 type Crowd = ReturnType<typeof simulate>;
+type Walker = Crowd["targets"][number];
+type Target = Eel | Walker;
 const waveSeconds = 10;
 // Habitat motes reach y=6 + .22 of drift. Leave a clear column above.
 export const SURFACE_Y = 9;
@@ -153,6 +159,7 @@ export function bubbles(
     kills: 0,
     damage: 0,
     surfaced: 0,
+    earlySwitches: 0,
     groundShots: 0,
     groundHits: 0,
     splashHits: 0,
@@ -174,11 +181,19 @@ export function bubbles(
       lift: Infinity,
       active: false,
       surface: false,
+      intended: undefined as Target | undefined,
+      lifetime: 0,
+      pulse: 0,
+      due: 0,
+      delay: 0,
     }),
   );
   const mark = new T.Vector3(),
     goal = new T.Vector3(),
     point = new T.Vector3();
+  const pending = new Map<Target, number>();
+  const splash = new Map<Walker, number>();
+  const predicted = new T.Vector3();
   const centres = eels.map(() => new T.Vector3());
   let ceiling = 0;
   let previousTarget: Eel | number | undefined;
@@ -200,6 +215,9 @@ export function bubbles(
     aimedEel = undefined;
     walker = undefined;
     spawning = true;
+    pending.clear();
+    splash.clear();
+    stats.earlySwitches = 0;
     stats.stunnedHits =
       stats.splashHits =
       stats.groundShots =
@@ -210,6 +228,7 @@ export function bubbles(
     stats.shots = stats.hits = stats.kills = stats.damage = stats.surfaced = 0;
     resetSchool(eels);
     for (const b of pool) {
+      b.intended = undefined;
       b.active = false;
       b.born = b.ended = -Infinity;
     }
@@ -221,6 +240,105 @@ export function bubbles(
     tile[0] = t.x;
     tile[1] = t.z * gridZ;
     return !terrainBlocksSight(doc.terrain, origin, tile);
+  }
+  function intersectsEel(e: Eel, at: number, position: T.Vector3) {
+    for (let j = 0; j < 7; j++) {
+      const u = (j + 0.5) / 7;
+      swim(e, at, u, point);
+      if (
+        point.distanceToSquared(position) <=
+        (bubbleRadius + EEL_SCALE * 0.05 * (1 - 0.75 * u)) ** 2
+      )
+        return true;
+    }
+    return false;
+  }
+
+  // Same ballistic path for previews and live shots. Keep the projected
+  // seabed contact local, so it cannot change the real shot.
+  function advanceBubble(b: Flight, age: number, lift: number, p: T.Vector3) {
+    trajectory(b, age, p);
+    if (p.y < pivot.y || lift < Infinity) {
+      const floor = height(p.x, p.z) + bubbleRadius + 0.001;
+      if (lift === Infinity && p.y <= floor) lift = age;
+      if (lift < Infinity) {
+        const u = age - lift;
+        p.y = floor + rise * (u - advanceFactor(u));
+      }
+    }
+    return lift;
+  }
+  function rising(b: Flight, age: number) {
+    return rise + (b.velocity.y - rise) * Math.exp(-drag * age) > 0;
+  }
+
+  function walkerTravel(t: Walker, time: number, flight: number) {
+    return Math.max(0, flight - Math.max(0, t.daze.until - time)) * t.speed;
+  }
+
+  // Only project newly launched bubbles. Include spread, rotation while
+  // switching targets, and the rising part of the shot near interception.
+  function impactTick(b: Flight, target: Target, flight: number) {
+    let lift = Infinity;
+    const end = Math.ceil((flight + 0.14) * WATER_HZ);
+    for (let k = 0; k <= end; k++) {
+      const age = k / WATER_HZ;
+      lift = advanceBubble(b, age, lift, predicted);
+      if ("lap" in target) {
+        if (!rising(b, age)) continue;
+        const at = (tick + k) / WATER_HZ;
+        if (lap(target, at) !== target.lap) break;
+        swim(target, at, 0.5, point);
+        if (
+          point.distanceToSquared(predicted) <= eelBounds ** 2 &&
+          intersectsEel(target, at, predicted)
+        )
+          return tick + k;
+      } else {
+        if (
+          predicted.y >= pivot.y - 0.48 ||
+          !(lift < Infinity ? age > lift : rising(b, age))
+        )
+          continue;
+        const travel = walkerTravel(target, tick / WATER_HZ, age);
+        const x = target.x + target.guide.dx * travel,
+          z = target.z + target.guide.dz * travel;
+        if (
+          (x - predicted.x) ** 2 +
+            (z - predicted.z) ** 2 +
+            (height(x, z) + target.radius * 0.62 - predicted.y) ** 2 <=
+          (target.radius + bubbleRadius) ** 2
+        )
+          return tick + k;
+      }
+    }
+    return 0;
+  }
+  function covered(target: Target) {
+    return (pending.get(target) ?? 0) >= target.hp;
+  }
+  // Rebuild from live projectiles. Hits on other bodies, missed windows,
+  // new lives and seismic impulses all invalidate the old prediction.
+  function forecast(crowd?: Crowd) {
+    pending.clear();
+    splash.clear();
+    for (const b of pool) {
+      const t = b.intended;
+      if (!t || !b.active || b.due < tick || !t.hp || b.pulse !== t.daze.pulse)
+        continue;
+      if ("lap" in t) {
+        if (b.lifetime !== t.lap || Math.abs(t.delay - b.delay) > 0.03)
+          continue;
+        pending.set(t, (pending.get(t) ?? 0) + BUBBLE_DAMAGE);
+      } else if (t.id === b.lifetime && t.grounded) {
+        splash.set(t, (splash.get(t) ?? 0) + BUBBLE_DAMAGE);
+      }
+    }
+    if (crowd)
+      for (const [primary, damage] of splash) {
+        for (const t of crowd.bubbleGroup(primary, primary.radius * 4.6))
+          pending.set(t, (pending.get(t) ?? 0) + damage);
+      }
   }
   function track(time: number, crowd?: Crowd) {
     spawning = tick % (waveTicks * 2) < waveTicks;
@@ -261,7 +379,14 @@ export function bubbles(
         if (!e.hp) continue;
       }
       ceiling = Math.max(ceiling, centres[i].y + eelBounds);
-      if (distanceSq(centres[i]) > rangeSq) continue;
+    }
+    forecast(crowd);
+    const current = aimedEel ?? walker;
+    const switching = current && current.hp && covered(current);
+    for (let i = 0; i < eels.length; i++) {
+      const e = eels[i];
+      if (!e.hp || distanceSq(centres[i]) > rangeSq || covered(e)) continue;
+      const pass = e.lap;
       const displaced = time < e.daze.until + recovery;
       if (lap(e, time + lead) !== pass) continue;
       swim(e, time + lead, 0.32, mark);
@@ -291,6 +416,7 @@ export function bubbles(
     aimedEel = choice;
     if (choice) {
       walker = undefined;
+      if (switching) stats.earlySwitches++;
       fire(time, lead);
       return;
     }
@@ -299,6 +425,7 @@ export function bubbles(
       !walker ||
       !walker.hp ||
       !walker.grounded ||
+      covered(walker) ||
       walker.id !== walkerId ||
       distanceSq(walker) > rangeSq ||
       !visible(walker)
@@ -307,7 +434,7 @@ export function bubbles(
       if (!crowd) return;
       best = rangeSq;
       for (const t of crowd.targets) {
-        if (!t.hp || !t.grounded) continue;
+        if (!t.hp || !t.grounded || covered(t)) continue;
         const d = distanceSq(t);
         if (d <= best && visible(t)) {
           walker = t;
@@ -317,10 +444,9 @@ export function bubbles(
       walkerId = walker?.id ?? 0;
     }
     if (!walker) return;
+    if (switching) stats.earlySwitches++;
     const flight = 0.3;
-    const travel =
-      Math.max(0, flight - Math.max(0, walker.daze.until - time)) *
-      walker.speed;
+    const travel = walkerTravel(walker, time, flight);
     const x = walker.x + walker.guide.dx * travel;
     const z = walker.z + walker.guide.dz * travel;
     goal.set(x, height(x, z) + walker.radius * 0.62, z);
@@ -331,6 +457,7 @@ export function bubbles(
     const { scale } = pose;
     const s = firingSolution(pivot, goal, scale, flight);
     const shotDistance = goal.distanceTo(pivot);
+    const victim = aimedEel ?? walker!;
     const target = aimedEel ?? walkerId;
     drive.step(
       {
@@ -391,6 +518,15 @@ export function bubbles(
       b.surface = false;
       b.ended = -Infinity;
       stats.shots++;
+      b.due = impactTick(b, victim, flight);
+      b.intended = b.due ? victim : undefined;
+      if (b.due) {
+        b.pulse = victim.daze.pulse;
+        b.lifetime = "lap" in victim ? victim.lap : victim.id;
+        b.delay = "lap" in victim ? victim.delay : 0;
+        pending.set(victim, (pending.get(victim) ?? 0) + BUBBLE_DAMAGE);
+        if (covered(victim)) break;
+      }
     }
   }
   function step(crowd?: Crowd) {
@@ -409,24 +545,12 @@ export function bubbles(
     for (const b of pool) {
       if (!b.active) continue;
       const age = time - b.born;
-      trajectory(b, age, b.position);
-      // A low shot sheds its downward speed at the seabed and floats
-      // back up from contact. Horizontal drag continues uninterrupted.
       const p = b.position;
-      if (p.y < pivot.y || b.lift < Infinity) {
-        const floor = height(p.x, p.z) + bubbleRadius + 0.001;
-        if (b.lift === Infinity && p.y <= floor) b.lift = age;
-        if (b.lift < Infinity) {
-          const u = age - b.lift;
-          p.y = floor + rise * (u - advanceFactor(u));
-        }
-      }
+      b.lift = advanceBubble(b, age, b.lift, p);
       if (b.ground && crowd) {
         if (
           p.y < pivot.y - 0.48 &&
-          (b.lift < Infinity
-            ? age > b.lift
-            : rise + (b.velocity.y - rise) * Math.exp(-drag * age) > 0)
+          (b.lift < Infinity ? age > b.lift : rising(b, age))
         ) {
           const victim = crowd.nearestWorld(p.x, p.z, 0.16);
           if (
@@ -470,24 +594,12 @@ export function bubbles(
       }
       // Only rising bubbles can land a hit. Test the articulated length
       // rather than an oversized sphere around the eel's centre.
-      if (
-        b.ground ||
-        b.position.y > ceiling ||
-        rise + (b.velocity.y - rise) * Math.exp(-drag * age) <= 0
-      )
-        continue;
+      if (b.ground || b.position.y > ceiling || !rising(b, age)) continue;
       for (let i = 0; i < eels.length; i++) {
         const e = eels[i];
         if (!e.hp || centres[i].distanceToSquared(b.position) > eelBounds ** 2)
           continue;
-        for (let j = 0; j < 7; j++) {
-          const u = (j + 0.5) / 7;
-          swim(e, time, u, point);
-          if (
-            point.distanceToSquared(b.position) >
-            (bubbleRadius + EEL_SCALE * 0.05 * (1 - 0.75 * u)) ** 2
-          )
-            continue;
+        if (intersectsEel(e, time, p)) {
           if (time < e.daze.until) stats.stunnedHits++;
           stats.damage += applyBubbleDamage(e);
           e.hit = time;
@@ -497,7 +609,6 @@ export function bubbles(
           b.ended = time;
           break;
         }
-        if (!b.active) break;
       }
     }
   }
@@ -519,6 +630,12 @@ export function bubbles(
     },
     get remaining() {
       return Math.ceil((waveTicks - (tick % waveTicks)) / WATER_HZ);
+    },
+    get awaitingImpact() {
+      return !aimedEel && !walker && pending.size > 0;
+    },
+    get targetWalker() {
+      return walker;
     },
     get targetEel() {
       return aimedEel;

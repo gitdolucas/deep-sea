@@ -26,9 +26,17 @@ Os projéteis em voo conservam a trajetória e a categoria de alvo. A torre ante
 
 A curva cúbica começa até 1,1 célula antes da esquina e ocupa no máximo 49% de cada trecho vizinho. A tabela de distâncias leva em conta o relevo. A altura de nado segue a média local do fundo. Cada uma das 19 amostras do corpo percorre a mesma curva, com oscilação lateral crescente até a cauda. A mudança de direção entre os pontos à frente e atrás da enguia determina a inclinação para dentro da curva. O limite é 90° em cada sentido. O pico observado neste mapa foi 71°.
 
+## Troca antecipada
+
+A torre estima onde cada bolha vai passar na subida, considerando a dispersão dos tubos, o leito e o movimento previsto do alvo. Cada acerto previsto vale 2 PV. Para Stoneclaws, a estimativa inclui até dois vizinhos dentro da área de impacto. O dano real só ocorre na colisão.
+
+Assim que o dano em voo cobre os PV restantes, a torre interrompe a rajada daquele alvo. No próximo passo de 1/60 s, procura outra enguia e, na falta dela, um Stoneclaw. Se todos os alvos elegíveis já têm dano suficiente a caminho, o painel indica **Aguardando impacto**. O contador **Trocas antecipadas** registra mudanças de alvo antes do abate.
+
+Uma interceptação, um desvio ou uma onda da Vibration Zone pode invalidar a previsão. O alvo então volta a disputar a mira. Um novo inimigo na mesma vaga começa sem herdar os disparos atribuídos ao anterior.
+
 ## Rajadas
 
-A torre antecipa a posição da enguia em 0,55 s. O tambor distribui as bolhas por 52 passos a 60 Hz. A torre segue atirando enquanto gira e só para quando fica sem alvo. Nos três níveis, cada bolha causa 2 de dano por inimigo. O contador soma apenas os PV retirados. Uma colisão com enguia afeta apenas essa enguia. No chão, o impacto atinge o Stoneclaw e até dois vizinhos mais próximos dentro de 4,6 raios do alvo. Os três recebem dano antes de qualquer reposição. Uma rajada de nível III dispara 186 bolhas, com até 372 de dano direto.
+A torre antecipa a posição da enguia em 0,55 s. O tambor distribui as bolhas por 52 passos a 60 Hz. A torre segue atirando durante o giro enquanto houver um alvo que precise de mais dano. Nos três níveis, cada bolha causa 2 de dano por inimigo. O contador soma apenas os PV retirados. Uma colisão com enguia afeta apenas essa enguia. No chão, o impacto atinge o Stoneclaw e até dois vizinhos mais próximos dentro de 4,6 raios do alvo. Os três recebem dano antes de qualquer reposição. Uma rajada completa de nível III dispara 186 bolhas, com até 372 de dano direto.
 
 A cada troca de alvo, a torre interpola o giro pelo caminho mais curto, a inclinação, a velocidade de saída das bolhas e a força de sucção. A curva `smoothstep` acelera no início e freia no fim. O movimento dura no mínimo 0,16 s e se estende conforme a diferença de ângulo e de pressão. Se o alvo mudar durante o giro, a nova transição começa na posição e pressão atuais. A torre continua calculando o ponto de interceptação a cada passo e pode errar disparos durante a virada.
 

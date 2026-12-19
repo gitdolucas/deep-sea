@@ -123,6 +123,7 @@ try {
             if (count === 2000) {
               assert.equal(sample.bubble.groundShots, 0);
               assert.ok(sample.bubble.stunnedHits > 0);
+              assert.ok(sample.bubble.earlySwitches > 0);
               assert.ok(sample.bubble.hits > 0);
             }
             assert.ok(sample.bubble.kills > 0 && sample.bubble.surfaced > 0);

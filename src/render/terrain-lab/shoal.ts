@@ -629,8 +629,13 @@ async function start() {
           el("gunState").textContent = state;
       }
       const waveLabel = water.targetKind
-        ? "Mira · " + water.targetKind
-        : "Sem alvo";
+        ? "Mira · " +
+          water.targetKind +
+          " #" +
+          (water.targetEel ?? water.targetWalker)!.id
+        : water.awaitingImpact
+          ? "Aguardando impacto"
+          : "Sem alvo";
       if (el("wave").textContent !== waveLabel)
         el("wave").textContent = waveLabel;
       const { yaw, pitch, spin } = water.aim;
@@ -789,7 +794,8 @@ async function start() {
           kills +
           " abates\n" +
           surfaced +
-          " bolhas na superfície";
+          " bolhas na superfície\nTrocas antecipadas · " +
+          water.stats.earlySwitches;
       }
       el("fps").textContent = fmt(s.fps);
       el("p95").textContent = " P95 " + fmt(s.p95) + " ms";
