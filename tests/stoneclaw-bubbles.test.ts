@@ -13,6 +13,8 @@ import {
 } from "../src/render/terrain-lab/razor-school.js";
 import { BUBBLE_BURST_DIRECT_DAMAGE } from "../src/game/combat-balance.js";
 import { ENEMY_BASE_SPEED_TILES_PER_SEC } from "../src/game/enemy-stats.js";
+import { channels, distribute } from "../src/render/terrain-lab/shoal-paths.js";
+import { simulate } from "../src/render/terrain-lab/shoal-simulation.js";
 import { intakeTrail } from "../src/render/terrain-lab/bubble-intake.js";
 import {
   GUN,
@@ -38,6 +40,50 @@ const pivot = new Vector3(
   GUN.z * scale,
 );
 describe("Bubble Machine Gun on Drowned Terrace", () => {
+  it("switches every five seconds, sharing grounded victims with Arc Spine across frame schedules", () => {
+    const paths = channels(doc, ground.height);
+    const crowd = simulate(doc, distribute(paths, 2000, 0.1), true);
+    const eels = school(doc, ground.height);
+    const water = bubbles(eels, pivot, ground.height);
+    water.advance(5 - 1 / WATER_HZ, crowd);
+    expect(water.swimming).toBe(true);
+    expect(water.remaining).toBe(1);
+    expect(water.stats.groundShots).toBe(0);
+    const oldHealth = eels.map((e) => e.hp);
+    water.advance(5, crowd);
+    expect(water.swimming).toBe(false);
+    expect(water.remaining).toBe(5);
+    expect(water.target!.y).toBeLessThan(pivot.y - 0.5);
+    water.advance(10 - 1 / WATER_HZ, crowd);
+    expect(water.swimming).toBe(false);
+    expect(eels.map((e) => e.hp)).toEqual(oldHealth);
+    expect(water.stats.groundShots).toBeGreaterThan(0);
+    expect(water.stats.groundKills).toBeGreaterThan(0);
+    expect(crowd.targets.some((t) => t.id > 2000)).toBe(true);
+    const groundShots = water.stats.groundShots;
+    water.advance(10, crowd);
+    expect(water.swimming).toBe(true);
+    expect(water.remaining).toBe(5);
+    expect(eels.every((e) => e.hp === EEL_HP)).toBe(true);
+    water.advance(12, crowd);
+    expect(water.stats.groundShots).toBe(groundShots);
+    expect(water.stats.shots).toBe(
+      water.stats.hits +
+        water.stats.surfaced +
+        water.pool.filter((b) => b.active).length,
+    );
+    const stats = { ...water.stats };
+    const arc = { ...crowd.combat!.stats };
+    const victims = crowd.targets.map((t) => [t.id, t.hp]);
+    expect(victims.every(([, hp]) => hp > 0)).toBe(true);
+    water.reset();
+    crowd.reset();
+    for (let i = 0; i < 12000; i += 73) water.advance(i / 1000, crowd);
+    water.advance(12, crowd);
+    expect(water.stats).toEqual(stats);
+    expect(crowd.combat!.stats).toEqual(arc);
+    expect(crowd.targets.map((t) => [t.id, t.hp])).toEqual(victims);
+  });
   it("anchors suction at the rear, retains the old stream through a turn and settles", () => {
     const trail = intakeTrail(),
       head = new Group();

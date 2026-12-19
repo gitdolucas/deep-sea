@@ -102,6 +102,15 @@ try {
                 sample.bubble.shots > sample.bubble.hits,
             );
             assert.equal(sample.bubble.damage, sample.bubble.hits);
+            if (count === 2000) {
+              assert.ok(
+                sample.bubble.groundShots > 0 && sample.bubble.groundHits > 0,
+              );
+              assert.ok(
+                sample.bubble.groundKills > 0 &&
+                  sample.bubble.hits > sample.bubble.groundHits,
+              );
+            }
             assert.ok(sample.bubble.kills > 0 && sample.bubble.surfaced > 0);
             assert.ok(sample.combat.shots > 0 && sample.combat.damage > 0);
             if (count === 2000) {

@@ -77,7 +77,7 @@ async function start() {
   const eels = school(doc, ground.height);
   const swimmers = eelModel(eels);
   const gun = machineGun(w / h, ground.height);
-  const water = bubbles(eels, gun.pivot);
+  const water = bubbles(eels, gun.pivot, ground.height);
   const spray = bubbleFx(water, gun.head),
     surface = waterline();
   scene.add(tower.group, swimmers.mesh, gun.group, spray.mesh, surface);
@@ -255,7 +255,7 @@ async function start() {
     water.reset();
     for (const key of combatViews) el(key).hidden = !armed;
     swimmers.mesh.visible = gun.group.visible = armed;
-    el("swimmers").hidden = !armed;
+    el("wave").hidden = el("swimmers").hidden = !armed;
     el("gunLevels").hidden = el("levels").hidden = !armed;
     el("fx").setAttribute("aria-pressed", String(effects));
     size.max = String(simulate ? maxSpanPercent(count) : 20);
@@ -286,14 +286,15 @@ async function start() {
     scene.add(crowd.group);
     crowd.simulation?.combat?.reset(true);
     updateLevel();
-    if (view === "ramp") focus(view);
+    if (view === "ramp" || view === "eel") focus(view);
   }
   const target = new T.Vector3(),
     delta = new T.Vector3();
-  function focus(name: string) {
+  function focus(name: string, resetStats = true) {
     view = name;
     for (const key of views)
       el(key).setAttribute("aria-pressed", String(name === key));
+    if (name === "eel" && !water.swimming) name = "bubbles";
     const half = camera.top * Math.min(1, innerWidth / innerHeight);
     camera.zoom = Math.min(90, half / (framing[name] ?? span * 2.2));
     if (name === "surface") {
@@ -335,7 +336,7 @@ async function start() {
     orbit.zoomToCursor = name !== "ramp" && name !== "eel";
     camera.updateProjectionMatrix();
     orbit.update();
-    restartStats();
+    if (resetStats) restartStats();
   }
   function finish(message: string) {
     result.textContent = message;
@@ -441,21 +442,35 @@ async function start() {
     if (armed && startAt)
       time = Math.min(12, Math.max(0, 2 + (now - startAt) / 1000));
     const sim = crowd.simulation;
-    sim?.advance(time);
+    const previousWave = water.swimming;
+    if (armed) water.advance(time, sim);
+    else sim?.advance(time);
+    const waveChanged = previousWave !== water.swimming;
+    if (waveChanged) {
+      if (view === "eel") focus(view, false);
+      next = 0;
+    }
     updateLevel();
     ground.move(time * 0.47, swell);
     floor.material.uniforms.clock!.value = time;
     spray.mesh.visible = armed && effects;
     surface.visible = spray.mesh.visible && view === "surface";
     if (armed) {
-      water.advance(time);
+      const waveLabel =
+        (water.swimming ? "Razor Eel" : "Stoneclaw") +
+        " · " +
+        water.remaining +
+        " s";
+      if (el("wave").textContent !== waveLabel)
+        el("wave").textContent = waveLabel;
+      swimmers.mesh.visible = water.swimming;
       const { yaw, pitch, spin } = water.aim;
       gun.aim(yaw, pitch, spin);
-      swimmers.update(time, effects, camera);
+      if (water.swimming) swimmers.update(time, effects, camera);
       if (effects) spray.update(time);
       surface.material.uniforms.time.value = time;
     }
-    if (view === "ramp" || view === "eel") {
+    if (view === "ramp" || (view === "eel" && water.swimming)) {
       if (view === "eel") swim(eels[1], time, 0.48, target);
       else {
         crowd.follow(time, target, false);
@@ -576,8 +591,10 @@ async function start() {
       if (armed) {
         const { shots, hits, kills, surfaced, damage } = water.stats;
         el("swimmers").textContent =
-          swimmers.mesh.count +
-          " Razor Eels · " +
+          (water.swimming
+            ? swimmers.mesh.count + " enguias"
+            : water.stats.groundHits + " no solo") +
+          " · " +
           hits +
           "/" +
           shots +

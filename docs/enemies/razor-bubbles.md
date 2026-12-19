@@ -13,21 +13,25 @@ Rode `npm run dev` e abra `/stoneclaw-horde.html` em **Combate**. A demo usa o D
 
 ## Movimento e alvos
 
-O cardume começa com 54 Razor Eels de 84 PV a 2,2 células por segundo. A enguia abatida reaparece no início da volta seguinte. O contador da horda continua contando apenas os Stoneclaws. A Arc Spine exige contato com o solo na aquisição, a cada salto e ao aplicar queimadura. A Bubble Machine Gun mira as enguias na curva ao lado das torres.
+A cada 10 s, a demo inicia uma onda com 54 Razor Eels de 84 PV a 2,2 células por segundo. O cardume fica em cena por 5 s. Nos 5 s seguintes, as enguias saem da cena e da simulação de colisões. A Bubble Machine Gun baixa a mira e dispara nos Stoneclaws. A contagem à esquerda mostra o alvo e o tempo até a troca. A câmera **Razor Eel** mostra a torre no intervalo e volta a seguir a enguia na próxima onda.
+
+Os projéteis em voo conservam a trajetória e a categoria de alvo. A torre antecipa o movimento dos Stoneclaws em 0,3 s. Ao tocar o leito, a bolha perde a velocidade vertical e sobe. As duas defesas descontam os mesmos PV. A reposição dos Stoneclaws usa o mesmo mecanismo de separação da Arc Spine. O contador da horda continua contando apenas os Stoneclaws. A Arc Spine exige contato com o solo na aquisição, a cada salto e ao aplicar queimadura. A Bubble Machine Gun mira as enguias na curva ao lado das torres.
 
 A curva cúbica começa até 1,1 célula antes da esquina e ocupa no máximo 49% de cada trecho vizinho. A tabela de distâncias leva em conta o relevo. A altura de nado segue a média local do fundo. Cada uma das 19 amostras do corpo percorre a mesma curva, com oscilação lateral crescente até a cauda. A mudança de direção entre os pontos à frente e atrás da enguia determina a inclinação para dentro da curva. O limite é 90° em cada sentido. O pico observado neste mapa foi 71°.
 
 ## Rajadas
 
-A torre antecipa a posição da enguia em 0,55 s. O laser verde marca o ponto de interceptação previsto. O tambor dispara por 48 passos a 60 Hz e descansa quatro. Correções grandes de inclinação suspendem o disparo até a mira se estabilizar. Cada bolha vale 1 de dano. No nível III a rajada mantém o dano bruto de seis tiros de 31. Os dois primeiros níveis acompanham o alvo por um trecho maior da curva para concentrar o dano.
+Durante a onda, a torre antecipa a posição da enguia em 0,55 s. O laser verde marca o ponto de interceptação previsto. O tambor dispara por 48 passos a 60 Hz e descansa quatro. Correções grandes de inclinação suspendem o disparo até a mira se estabilizar. Cada bolha vale 1 de dano. No nível III a rajada mantém o dano bruto de seis tiros de 31. Os dois primeiros níveis acompanham o alvo por um trecho maior da curva para concentrar o dano.
 
 O seletor à esquerda muda o canhão imediatamente, inclusive em pausa. Ele preserva os disparos em voo, os contadores e o nível da Arc Spine. O canhão inicia no nível III. **Reiniciar** mantém o nível escolhido. Resultados dos primeiros 12 s no mesmo mapa com 54 vagas de enguias e 2.000 Stoneclaws.
 
 | Nível | Montagem | Tubos | Bolhas por rajada | Disparos | Acertos | Abates |
 |---|---|---:|---:|---:|---:|---:|
-| I | Compacta | 2 | 96 | 1.332 | 922 | 4 |
-| II | Dois cilindros de pressão | 4 | 132 | 1.831 | 1.007 | 11 |
-| III | Blindagem e aletas luminosas | 6 | 186 | 2.569 | 1.807 | 14 |
+| I | Compacta | 2 | 96 | 1.328 | 1.005 | 15 |
+| II | Dois cilindros de pressão | 4 | 132 | 1.828 | 1.221 | 20 |
+| III | Blindagem e aletas luminosas | 6 | 186 | 2.576 | 1.799 | 23 |
+
+Dos 1.799 acertos no nível III, 862 atingiram Stoneclaws e 937 atingiram Razor Eels. As bolhas abateram 14 Stoneclaws e 9 enguias.
 
 ## Sucção e flutuação
 
@@ -45,7 +49,7 @@ Chrome 159 no Apple M4 Pro, 1280 × 720, DPR 1. Com o mapa inteiro, ambas as tor
 
 ```sh
 npm test -- tests/stoneclaw-bubbles.test.ts tests/stoneclaw-combat.test.ts
-ARC=1 REPORT=laser node scripts/profile-shoal.mjs
+ARC=1 REPORT=waves node scripts/profile-shoal.mjs
 ```
 
-O perfil usa a porta 3196. A variável `DEEP_SEA_AUDIT_CHROME` permite indicar o Chrome local. Os resultados ficam em `test-results/shoal/laser.json`.
+O perfil usa a porta 3196. A variável `DEEP_SEA_AUDIT_CHROME` permite indicar o Chrome local. Os resultados ficam em `test-results/shoal/waves.json`.

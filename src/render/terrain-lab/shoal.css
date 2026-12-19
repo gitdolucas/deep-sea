@@ -300,6 +300,11 @@ output:not(:empty) {
   }
 }
 
+#wave {
+  font: bold 13px system-ui;
+  color: #fff;
+  margin-bottom: 2px;
+}
 #swimmers {
   white-space: pre-line;
   color: #93ffed;

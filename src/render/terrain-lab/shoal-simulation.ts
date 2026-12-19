@@ -52,6 +52,8 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     return {
       id: i + 1,
       grounded: true,
+      slot: i,
+      speed: a.speed,
       path: a.path,
       hp: maxHp,
       x: p.x,
@@ -380,7 +382,23 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       }
     return found;
   }
+  // Both weapons damage the same slot. Retire a lethal bubble impact
+  // before the next shot queries the spatial index, just like an arc kill.
+  function bubbleHit(t: (typeof targets)[number]) {
+    if (--t.hp > 0) return false;
+    replace(t.slot);
+    settle(false);
+    t.prevX = t.x;
+    t.prevZ = t.z;
+    replacements.length = 0;
+    return true;
+  }
+  function nearestWorld(x: number, z: number, radius: number) {
+    return nearest(x, z / scaleZ, radius);
+  }
   return {
+    nearestWorld,
+    bubbleHit,
     targets,
     combat,
     advance,
