@@ -1,0 +1,157 @@
+import { chromium } from "playwright";
+import { createServer } from "vite";
+import { mkdir, writeFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+
+const server = await createServer({
+  server: { port: 3196, strictPort: true, hmr: false, watch: null },
+});
+const url = "http://127.0.0.1:3196/stoneclaw-horde.html";
+const dir = "test-results/shoal";
+await mkdir(dir, { recursive: true });
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch({
+    executablePath: process.env.DEEP_SEA_AUDIT_CHROME,
+    args: ["--enable-precise-memory-info"],
+  });
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: 1,
+  });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  await page.goto(url);
+  await page.waitForSelector("#measure:enabled");
+  const gpu = await page.evaluate(() => {
+    const gl = document.querySelector("canvas").getContext("webgl2");
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "indisponível";
+  });
+  const report = { browser: browser.version(), gpu, samples: [], memory: [] };
+  const save = () =>
+    writeFile(
+      dir + "/" + (process.env.REPORT ?? "profile") + ".json",
+      JSON.stringify(report, null, 2),
+    );
+  const pickCount = (count) =>
+    page
+      .getByRole("button", { name: count.toLocaleString("pt-BR"), exact: true })
+      .click();
+  console.log(report.browser, gpu);
+  const modes = process.env.MODES?.split(",") ?? ["ik", "baked", "skeleton"];
+  const counts = (process.env.COUNTS ?? "500,50,200,1000,2000")
+    .split(",")
+    .map(Number);
+  const rounds = Number(process.env.ROUNDS ?? 3);
+  for (let round = 1; round <= rounds; round++) {
+    for (const mode of modes) {
+      // Start each series at the default camera and simulation state.
+      await page.goto(url);
+      await page.waitForSelector("#measure:enabled");
+      await page.selectOption("#mode", mode);
+      for (const count of counts) {
+        await pickCount(count);
+        await page.click("#measure");
+        await page.waitForSelector("#measure:enabled", { timeout: 60000 });
+        assert.deepEqual(errors, []);
+        const sample = await page
+          .locator("#result")
+          .evaluate((e) => JSON.parse(e.dataset.sample));
+        assert.equal(sample.width, 1280);
+        assert.equal(sample.height, 720);
+        assert.equal(sample.mode, mode);
+        assert.equal(sample.visible, count);
+        assert.equal(sample.count, count);
+        assert.equal(sample.swell, true);
+        assert.equal(sample.grid, false);
+        assert.equal(sample.span, 0.17);
+        assert.ok(sample.calls > 0 && sample.triangles > 0);
+        report.samples.push({ round, ...sample });
+        console.log(
+          round,
+          mode,
+          count,
+          sample.fps.toFixed(1),
+          sample.p95.toFixed(1),
+          sample.cpuP50.toFixed(2),
+          sample.calls,
+          sample.slow,
+        );
+        await save();
+      }
+    }
+  }
+  // A reading immediately after a run may still count discarded skeletons.
+  // Measure retained heap in a separate pass, outside the timing windows.
+  const cdp = await page.context().newCDPSession(page);
+  for (const mode of modes) {
+    await page.goto(url);
+    await page.waitForSelector("#measure:enabled");
+    await page.selectOption("#mode", mode);
+    for (const count of counts) {
+      await pickCount(count);
+      await page.waitForFunction(
+        (n) =>
+          document.querySelector("#info").textContent.startsWith(n + " ativos"),
+        count,
+      );
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      await cdp.send("HeapProfiler.collectGarbage");
+      const { usedSize, backingStorageSize } = await cdp.send(
+        "Runtime.getHeapUsage",
+      );
+      report.memory.push({ mode, count, usedSize, backingStorageSize });
+      console.log(mode, count, "heap MiB", (usedSize / 1048576).toFixed(1));
+    }
+  }
+  await cdp.detach();
+  await save();
+  await page.selectOption("#mode", "ik");
+  await pickCount(500);
+  for (const key of ["map", "channel", "ramp"]) {
+    await page.click("#" + key);
+    await page.screenshot({ path: dir + "/" + key + ".png" });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click("#grid");
+  await page.click("#pause");
+  assert.equal(await page.innerText("#pause"), "Retomar");
+  await page.locator("#size").press("ArrowLeft");
+  assert.equal(await page.innerText("#span"), "16%");
+  await page.click("#swell");
+  await page.click("#pause");
+  await page.click("#channel");
+  await page.screenshot({ path: dir + "/mobile.png" });
+  assert.ok(
+    await page.evaluate(() =>
+      [...document.querySelectorAll("select,input,button")].every((el) => {
+        const b = el.getBoundingClientRect();
+        return (
+          b.x >= 0 &&
+          b.y >= 0 &&
+          b.right <= innerWidth &&
+          b.bottom <= innerHeight
+        );
+      }),
+    ),
+  );
+  await page.click("#measure");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForSelector("#measure:enabled");
+  assert.match(await page.innerText("#result"), /cancelada/);
+  assert.deepEqual(errors, []);
+  console.log("Câmeras, controles e layout 390×844 OK");
+} finally {
+  await browser?.close();
+  await server.close();
+}
