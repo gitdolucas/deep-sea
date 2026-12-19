@@ -1,3 +1,4 @@
+import { relics } from "./relics.js";
 import * as T from "three";
 import type { MapDocument } from "../../game/map-types.js";
 import { randomSequence, type Field } from "./surface.js";
@@ -687,7 +688,8 @@ export function habitat(
     [turtle, needle],
     doc.terrain,
   );
-  group.add(points, mesh, distant);
+  const debris = relics(field, seed, height, shade);
+  group.add(points, mesh, distant, ...debris.meshes);
   const colonies = [kelp, anemones].map((plants) => ({
     plants,
     pulse: bindPulse(
@@ -710,6 +712,7 @@ export function habitat(
     updateMeadow(camera, time, age, tier);
     material.uniforms.time.value = time;
     const lifted = floorVersion !== sampler.pos.version;
+    debris.update(camera, time, lifted);
     const previous = pressure.version;
     for (const { plants, pulse } of colonies) {
       plants.material.uniforms.time.value = time;

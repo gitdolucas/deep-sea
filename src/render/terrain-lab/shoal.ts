@@ -1,3 +1,4 @@
+import { sites } from "./relics.js";
 import { CRAB_SIZE, mutations, type Mutation } from "./mob-mutations.js";
 import { industrialCitadel } from "./industrial-citadel.js";
 import { siegeTerrace, siege } from "./citadel-siege.js";
@@ -37,9 +38,6 @@ const doc = siegeTerrace(source as unknown as MapDocument);
 const canvas = document.querySelector("canvas")!;
 const mode = el("mode") as HTMLSelectElement,
   size = el("size") as HTMLInputElement;
-const controls = document.querySelectorAll<
-  HTMLButtonElement | HTMLInputElement | HTMLSelectElement
->("button,select,input");
 const result = el("result");
 const measure = el("measure") as HTMLButtonElement;
 function stats(samples: number[]) {
@@ -124,7 +122,7 @@ async function start() {
     "surface",
     "eel",
   ];
-  const views = [...combatViews, "map", "channel", "ramp"];
+  const views = [...combatViews, "map", "channel", "ramp", "wrecks"];
   el("mutationRows").innerHTML = mutations
     .map(
       (m) =>
@@ -145,7 +143,10 @@ async function start() {
     effects = true,
     peakCalls = 0,
     peakTriangles = 0,
-    count = simulate && !params.has("mutations") ? 2000 : 500,
+    count =
+      simulate && !params.has("mutations") && !params.has("wrecks")
+        ? 2000
+        : 500,
     requestedSize = 10,
     span = 0.1,
     paused = false,
@@ -359,6 +360,20 @@ async function start() {
   const target = new T.Vector3(),
     delta = new T.Vector3();
   let followedEel: (typeof eels)[number] | undefined;
+  let site = sites[0];
+  const relicButtons = sites.map((s) => {
+    const button = document.createElement("button");
+    button.textContent = s.label;
+    button.onclick = () => {
+      site = s;
+      focus("wrecks");
+    };
+    el("relics").append(button);
+    return button;
+  });
+  const controls = document.querySelectorAll<
+    HTMLButtonElement | HTMLInputElement | HTMLSelectElement
+  >("button,select,input");
   let specimen: Mutation = mutations[2];
   const inspect =
     document.querySelectorAll<HTMLButtonElement>("#specimen button");
@@ -370,6 +385,11 @@ async function start() {
       }),
   );
   function showDefense() {
+    const wrecks = view === "wrecks";
+    el("relics").hidden = !wrecks;
+    relicButtons.forEach((b, i) =>
+      b.setAttribute("aria-pressed", String(sites[i] === site)),
+    );
     const following = view === "eel" || view === "ramp";
     el("specimen").hidden = !following;
     if (following) {
@@ -391,23 +411,25 @@ async function start() {
     const fortress = armed && view === "citadel";
     el("siege").hidden = !fortress;
     const impact = armed && view === "impact";
-    document.querySelector("h1")!.textContent = following
-      ? view === "eel"
-        ? "Razor Eel"
-        : "Stoneclaw"
-      : comparing
-        ? "Mutações"
-        : fortress
-          ? "Cidadela"
-          : impact
-            ? "Vibration Zone"
-            : armed
-              ? "Bubble Machine Gun"
-              : "Stoneclaws";
+    document.querySelector("h1")!.textContent = wrecks
+      ? "Destroços"
+      : following
+        ? view === "eel"
+          ? "Razor Eel"
+          : "Stoneclaw"
+        : comparing
+          ? "Mutações"
+          : fortress
+            ? "Cidadela"
+            : impact
+              ? "Vibration Zone"
+              : armed
+                ? "Bubble Machine Gun"
+                : "Stoneclaws";
     el("wave").hidden = el("swimmers").hidden =
-      !armed || impact || fortress || comparing || following;
+      !armed || impact || fortress || comparing || following || wrecks;
     el("gunLevels").hidden = el("levels").hidden =
-      !armed || impact || fortress || comparing || following;
+      !armed || impact || fortress || comparing || following || wrecks;
     el("pressLevels").hidden =
       el("strike").hidden =
       el("shockStats").hidden =
@@ -429,7 +451,20 @@ async function start() {
     if (name === "eel") camera.zoom /= followedEel!.mutation.size;
     if (name === "ramp")
       camera.zoom = Math.min(90, half / (span * 1.28 * specimen.size));
-    if (name === "channel" && armed) {
+    if (name === "wrecks") {
+      const z = (site.z * w) / h;
+      const size = site.half;
+      camera.zoom = half / size;
+      const skull = site.kind === "whale";
+      orbit.target.set(
+        site.x - (skull ? 0.217 : 0),
+        ground.height(site.x, z) + size * (skull ? 0.074 : 0.235),
+        z + (skull ? 0.108 : 0),
+      );
+      camera.position
+        .copy(orbit.target)
+        .add(new T.Vector3(site.side, site.tilt, 1).multiplyScalar(18));
+    } else if (name === "channel" && armed) {
       orbit.target.set(3.65, ground.height(4, (6 * w) / h) + 0.4, (6 * w) / h);
       camera.position.copy(orbit.target).add(new T.Vector3(18, 21, 7));
     } else if (name === "surface") {
@@ -490,6 +525,7 @@ async function start() {
     startAt = 0;
     orbit.enabled = true;
     controls.forEach((c) => (c.disabled = false));
+
     measure.textContent = "Medir 10 s";
   }
   function resize() {
@@ -569,6 +605,7 @@ async function start() {
     focus("map");
     orbit.enabled = false;
     controls.forEach((c) => (c.disabled = true));
+
     crowd.simulation?.combat?.reset();
     updateLevel();
     peakCalls = peakTriangles = 0;
@@ -579,15 +616,17 @@ async function start() {
   resize();
   rebuild();
   focus(
-    armed
-      ? params.has("mutations")
-        ? "channel"
-        : params.has("citadel")
-          ? "citadel"
-          : params.has("impact")
-            ? "impact"
-            : "tower"
-      : "map",
+    params.has("wrecks")
+      ? "wrecks"
+      : armed
+        ? params.has("mutations")
+          ? "channel"
+          : params.has("citadel")
+            ? "citadel"
+            : params.has("impact")
+              ? "impact"
+              : "tower"
+        : "map",
   );
   measure.disabled = false;
   let shownPose: typeof water.pose | undefined;

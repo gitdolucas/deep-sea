@@ -2,6 +2,14 @@
 
 Abra `/terrain-lab.html` em 4×, semente 42. Use as nove câmeras abaixo para comparar as zonas do mapa. **Habitat** oculta malhas, partículas e sombras de contato. A textura continua visível. **Câmera inicial** volta ao mapa inteiro. As vistas usam coordenadas fixas para comparar sementes.
 
+## Destroços
+
+Na demo v2, abra `/stoneclaw-horde.html?wrecks` ou selecione **Destroços**. Escolha **Pesqueiro**, **Carga**, **Ossada**, **Bicicleta**, **Bote** ou **Sucata**. Arraste para girar e use a roda para ver os detalhes. As peças também aparecem no laboratório de terreno com **Habitat** ativo.
+
+Os [naufrágios de Gili](https://www.divecentralgili.com/blog/2632016) e a [carcaça de baleia registrada em Monterey Bay](https://sanctuaries.noaa.gov/earthisblue/wk256-whale-fall.html) serviram como referências visuais. As peças têm escala ajustada para leitura na demo. Algas, cracas e esponjas crescem sobre as malhas. As pontas das algas acompanham a corrente. Os objetos ficam fora dos canais e não alteram a simulação.
+
+As seis cenas compartilham um material. Quando a câmera se afasta, uma única malha com 1.082 triângulos representa o conjunto. De perto, cada local tem uma malha própria para descartar os grupos fora da câmera.
+
 ## Referências fotográficas e decisões
 
 | Referência | O que observar | Aplicação na demo |
