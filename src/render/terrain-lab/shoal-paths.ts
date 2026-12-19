@@ -53,6 +53,10 @@ export function channel(
       for (let j = 0; j < 24; j++) samples.push(curve.getPoint(j / 24));
     } else samples.push(corner);
   }
+  return sampleRoute(samples,height);
+}
+
+export function sampleRoute(samples:T.Vector2[],height:Height){
   // Parameterise by 3D arc length on the original relief. Equal spacing
   // gives constant-time lookup for the torso and the next eight footholds.
   const arc = [0];

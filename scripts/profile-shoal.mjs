@@ -94,8 +94,15 @@ try {
           assert.equal(sample.simulation, sim);
           if (combat) {
             assert.equal(sample.level, 3);
+            assert.equal(sample.gunLevel, 3);
             assert.equal(sample.effects, active);
             assert.equal(sample.tick, 360);
+            assert.ok(
+              sample.bubble.shots > 2000 &&
+                sample.bubble.shots > sample.bubble.hits,
+            );
+            assert.equal(sample.bubble.damage, sample.bubble.hits);
+            assert.ok(sample.bubble.kills > 0 && sample.bubble.surfaced > 0);
             assert.ok(sample.combat.shots > 0 && sample.combat.damage > 0);
             if (count === 2000) {
               assert.equal(sample.combat.hits, 6 * sample.combat.shots);
@@ -106,6 +113,7 @@ try {
             if (!active) {
               const other = report.samples.at(-1);
               assert.deepEqual(sample.combat, other.combat);
+              assert.deepEqual(sample.bubble, other.bubble);
               assert.deepEqual(sample.exits, other.exits);
               assert.ok(other.peakCalls > sample.peakCalls);
             }
@@ -169,6 +177,26 @@ try {
   await page.selectOption("#mode", "ik");
   if (traffic) {
     if (combat) {
+      for (const key of ["eel", "bubbles", "surface"]) {
+        await page.click("#" + key);
+        await page.screenshot({ path: dir + "/" + key + ".png" });
+      }
+      await page.click("#intake");
+      const arcLevel = page.locator("#levels [aria-pressed=true]");
+      await page.click("#pause");
+      const arcText = await arcLevel.innerText();
+      for (const [i, shots] of [96, 132, 186].entries()) {
+        const button = page.locator("#gunLevels button").nth(i);
+        await button.click();
+        assert.equal(await button.getAttribute("aria-pressed"), "true");
+        assert.equal(await arcLevel.innerText(), arcText);
+        assert.match(
+          await page.innerText("#gunState"),
+          new RegExp(shots + " bolhas"),
+        );
+        await page.screenshot({ path: dir + "/intake-" + (i + 1) + ".png" });
+      }
+      await page.click("#pause");
       await page.click("#tower");
       await page.click("#reset");
       for (const tier of [1, 2, 3]) {

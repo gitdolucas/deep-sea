@@ -8,6 +8,11 @@ import { makeMaps, seabed } from "./seabed.js";
 import { habitat } from "./habitat.js";
 import { walkingSurface } from "./stoneclaw-ground.js";
 import { channels } from "./shoal-paths.js";
+import { bubbles, SURFACE_Y } from "./bubble-water.js";
+import { bubbleFx, waterline } from "./bubble-fx.js";
+import { machineGun, gunTiers } from "./bubble-gun.js";
+import { eelModel } from "./razor-model.js";
+import { swim, school } from "./razor-school.js";
 import { arcVisual } from "./shoal-arc.js";
 import { maxSpanPercent } from "./shoal-simulation.js";
 import { shoalSource, type Mode } from "./shoal-render.js";
@@ -69,7 +74,22 @@ async function start() {
   const source = shoalSource(gltf);
   const params = new URLSearchParams(location.search);
   const tower = arcVisual(w / h, ground.height);
-  scene.add(tower.group);
+  const eels = school(doc, ground.height);
+  const swimmers = eelModel(eels);
+  const gun = machineGun(w / h, ground.height);
+  const water = bubbles(eels, gun.pivot);
+  const spray = bubbleFx(water, gun.head),
+    surface = waterline();
+  scene.add(tower.group, swimmers.mesh, gun.group, spray.mesh, surface);
+  const combatViews = ["tower", "bubbles", "intake", "surface", "eel"];
+  const views = [...combatViews, "map", "channel", "ramp"];
+  const framing: Record<string, number> = {
+    tower: 1.65,
+    bubbles: 1.84,
+    intake: 0.98,
+    eel: 0.44,
+    channel: 2.55,
+  };
   let simulate = !params.has("load"),
     armed = simulate && !params.has("traffic"),
     effects = true,
@@ -173,6 +193,21 @@ async function start() {
       : "";
     if (el("selected").textContent !== text) el("selected").textContent = text;
   }
+  const gunButtons =
+    document.querySelectorAll<HTMLButtonElement>("#gunLevels button");
+  function selectGun(i: number) {
+    const tier = gunTiers[i];
+    water.select(tier);
+    gun.configure(tier);
+    gunButtons.forEach((b, j) =>
+      b.setAttribute("aria-pressed", String(j === i)),
+    );
+    el("gunState").textContent =
+      tier.barrels + " tubos · " + tier.burst + " bolhas por rajada";
+    restartStats();
+  }
+  gunButtons.forEach((b, i) => (b.onclick = () => selectGun(i)));
+  selectGun(2);
   const tiers = Array.from(
     document.querySelectorAll<HTMLButtonElement>("#levels button"),
   );
@@ -212,13 +247,16 @@ async function start() {
     selected = undefined;
     el("combat").textContent = "";
     document.querySelector("h1")!.textContent = armed
-      ? "Arc Spine"
+      ? "Bubble Machine Gun"
       : "Stoneclaws";
     el("arc").setAttribute("aria-pressed", String(armed));
     el("fx").hidden = !armed;
     el("salvo").hidden = !armed;
-    el("tower").hidden = !armed;
-    el("levels").hidden = !armed;
+    water.reset();
+    for (const key of combatViews) el(key).hidden = !armed;
+    swimmers.mesh.visible = gun.group.visible = armed;
+    el("swimmers").hidden = !armed;
+    el("gunLevels").hidden = el("levels").hidden = !armed;
     el("fx").setAttribute("aria-pressed", String(effects));
     size.max = String(simulate ? maxSpanPercent(count) : 20);
     size.value = String(Math.min(requestedSize, Number(size.max)));
@@ -254,27 +292,30 @@ async function start() {
     delta = new T.Vector3();
   function focus(name: string) {
     view = name;
-    for (const key of ["tower", "map", "channel", "ramp"])
+    for (const key of views)
       el(key).setAttribute("aria-pressed", String(name === key));
     const half = camera.top * Math.min(1, innerWidth / innerHeight);
-    camera.zoom =
-      name === "map"
-        ? 1
-        : Math.min(
-            90,
-            half /
-              (name === "tower"
-                ? 1.44
-                : name === "channel"
-                  ? 2.55
-                  : span * 2.2),
-          );
-    if (name === "map") {
+    camera.zoom = Math.min(90, half / (framing[name] ?? span * 2.2));
+    if (name === "surface") {
+      camera.zoom = camera.top / (innerWidth < 540 ? 7 : 5.6);
+      orbit.target.set(9.25, (SURFACE_Y + 1.5) * 0.5 - 0.48, 4.25);
+      camera.position.copy(orbit.target).add(new T.Vector3(-8, 5, 24));
+    } else if (name === "map") {
+      camera.zoom = 1;
       orbit.target.set((w - 1) / 2, 0.35, (8.05 * w) / h);
       camera.position.copy(orbit.target).add(new T.Vector3(0, 35, 16));
+    } else if (name === "eel") {
+      swim(eels[1], time, 0.48, orbit.target);
+      camera.position.copy(orbit.target).add(new T.Vector3(11, 6, 16));
+    } else if (name === "intake") {
+      orbit.target.copy(gun.pivot).add(new T.Vector3(-0.12, 0.06, -0.1));
+      camera.position.copy(orbit.target).add(new T.Vector3(4, 8, -21));
+    } else if (name === "bubbles") {
+      orbit.target.set(8.62, 2.42, 4.17);
+      camera.position.copy(orbit.target).add(new T.Vector3(-11, 5, 22));
     } else if (name === "tower") {
-      orbit.target.copy(tower.position).add(new T.Vector3(0.36, 0.41, 0.21));
-      camera.position.copy(orbit.target).add(new T.Vector3(-12, 16, 16));
+      orbit.target.copy(tower.position).add(new T.Vector3(-0.26, 0.41, 0.38));
+      camera.position.copy(orbit.target).add(new T.Vector3(-9, 14, 21));
     } else {
       if (name === "channel") orbit.target.set(9.45, 1, 3.14);
       else crowd.follow(time, target, true);
@@ -290,8 +331,8 @@ async function start() {
             : new T.Vector3(-18, 15, -7),
         );
     }
-    orbit.enablePan = name !== "ramp";
-    orbit.zoomToCursor = name !== "ramp";
+    orbit.enablePan = name !== "ramp" && name !== "eel";
+    orbit.zoomToCursor = name !== "ramp" && name !== "eel";
     camera.updateProjectionMatrix();
     orbit.update();
     restartStats();
@@ -318,8 +359,7 @@ async function start() {
     if (startAt && document.hidden) finish("Medição cancelada · aba oculta");
     last = 0;
   });
-  for (const key of ["tower", "map", "channel", "ramp"])
-    el(key).onclick = () => focus(key);
+  for (const key of views) el(key).onclick = () => focus(key);
   const buttons =
     document.querySelectorAll<HTMLButtonElement>("#counts button");
   el("arc").onclick = () => {
@@ -336,13 +376,13 @@ async function start() {
     armed = false;
     simulate = true;
     rebuild();
-    if (view === "tower") focus("map");
+    if (combatViews.includes(view)) focus("map");
   };
   el("load").onclick = () => {
     requestedSize = Number(size.value);
     armed = simulate = false;
     rebuild();
-    if (view === "tower") focus("map");
+    if (combatViews.includes(view)) focus("map");
   };
   el("reset").onclick = rebuild;
   buttons.forEach(
@@ -405,9 +445,22 @@ async function start() {
     updateLevel();
     ground.move(time * 0.47, swell);
     floor.material.uniforms.clock!.value = time;
-    if (view === "ramp") {
-      crowd.follow(time, target, false);
-      target.y = ground.height(target.x, target.z) + span * 0.13;
+    spray.mesh.visible = armed && effects;
+    surface.visible = spray.mesh.visible && view === "surface";
+    if (armed) {
+      water.advance(time);
+      const { yaw, pitch, spin } = water.aim;
+      gun.aim(yaw, pitch, spin);
+      swimmers.update(time, effects, camera);
+      if (effects) spray.update(time);
+      surface.material.uniforms.time.value = time;
+    }
+    if (view === "ramp" || view === "eel") {
+      if (view === "eel") swim(eels[1], time, 0.48, target);
+      else {
+        crowd.follow(time, target, false);
+        target.y = ground.height(target.x, target.z) + span * 0.13;
+      }
       delta.subVectors(target, orbit.target);
       camera.position.add(delta);
       orbit.target.copy(target);
@@ -451,6 +504,8 @@ async function start() {
           mode: mode.value,
           simulation: !!sim,
           combat: sim?.combat?.stats,
+          bubble: armed ? water.stats : undefined,
+          gunLevel: armed ? water.tier.level : undefined,
           level: sim?.combat?.stage.active,
           effects: armed && effects,
           peakCalls,
@@ -478,8 +533,8 @@ async function start() {
         finish(
           (armed
             ? effects
-              ? "Arc + FX · "
-              : "Arc · "
+              ? "Torres + FX · "
+              : "Torres · "
             : sim
               ? "Desvio · "
               : "Carga · ") +
@@ -495,7 +550,9 @@ async function start() {
             " ms · " +
             sample.slow +
             " quadros > 25 ms" +
-            (sim?.combat ? " · " + sim.combat.stats.damage + " dano" : ""),
+            (sim?.combat
+              ? " · " + (sim.combat.stats.damage + water.stats.damage) + " dano"
+              : ""),
         );
       }
     }
@@ -504,10 +561,8 @@ async function start() {
       (lastDamage !== sim.combat.stats.damage || !el("combat").textContent)
     ) {
       lastDamage = sim.combat.stats.damage;
-      const { shots, hits, damage, kills } = sim.combat.stats;
+      const { hits, damage, kills } = sim.combat.stats;
       el("combat").textContent =
-        shots +
-        (shots === 1 ? " descarga · " : " descargas · ") +
         hits +
         " acertos\n" +
         damage +
@@ -518,6 +573,22 @@ async function start() {
 
     if (now >= next && live.length) {
       const s = stats(live);
+      if (armed) {
+        const { shots, hits, kills, surfaced, damage } = water.stats;
+        el("swimmers").textContent =
+          swimmers.mesh.count +
+          " Razor Eels · " +
+          hits +
+          "/" +
+          shots +
+          " acertos\n" +
+          surfaced +
+          " bolhas na superfície\n" +
+          damage +
+          " dano · " +
+          kills +
+          " abates";
+      }
       el("fps").textContent = fmt(s.fps);
       el("p95").textContent = " P95 " + fmt(s.p95) + " ms";
       el("draw").textContent =

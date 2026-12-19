@@ -1,6 +1,8 @@
 # Arc Spine • combate do dia 10
 
-Rode `npm run dev` e abra `/stoneclaw-horde.html`. A câmera **Torre** enquadra a bobina na célula (9, 3) do Drowned Terrace. Os 2.000 Stoneclaws continuam ativos nas três rotas. **Mapa** mostra a população inteira.
+Rode `npm run dev` e abra `/stoneclaw-horde.html`. A câmera **Torres** enquadra a bobina na célula (9, 3) do Drowned Terrace. Os 2.000 Stoneclaws continuam ativos nas três rotas. **Mapa** mostra a população inteira.
+
+Na versão com [Razor Eel e Bubble Machine Gun](razor-bubbles.md), a bobina só atinge inimigos no solo. Os níveis da Arc Spine ficam à direita. As medições abaixo registram o ensaio original do dia 10.
 
 ## Níveis da bobina
 

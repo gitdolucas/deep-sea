@@ -51,6 +51,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     const p = a.route.at(start, point());
     return {
       id: i + 1,
+      grounded: true,
       path: a.path,
       hp: maxHp,
       x: p.x,

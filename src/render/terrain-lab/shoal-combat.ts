@@ -23,8 +23,18 @@ export const SPINE = {
 } as const;
 export const COOLDOWN = FIRE_COOLDOWN_SEC.arc_spine[3];
 const range = attackRangeTiles("arc_spine", 3);
-type Target = { id: number; x: number; z: number; hp: number; radius: number };
-export type Impact = Target & { damage: number; slot: number };
+type Target = {
+  grounded: boolean;
+  id: number;
+  x: number;
+  z: number;
+  hp: number;
+  radius: number;
+};
+export type Impact = Omit<Target, "grounded"> & {
+  damage: number;
+  slot: number;
+};
 
 // The simulation owns damage. Renderers may skip any or all discharges.
 export function arcCombat(
@@ -122,7 +132,7 @@ export function arcCombat(
       choice = -1;
     for (let i = 0; i < targets.length; i++) {
       const t = targets[i];
-      if (used[i] || !t.hp) continue;
+      if (!t.grounded || used[i] || !t.hp) continue;
       const d = (t.x - origin[0]) ** 2 + (t.z * scale - origin[1]) ** 2;
       if (
         d > best ||
@@ -195,7 +205,8 @@ export function arcCombat(
   function update(tick: number) {
     animate(tick);
     for (const [slot, b] of burns) {
-      if (targets[slot].id !== b.id) burns.delete(slot);
+      if (!targets[slot].grounded || targets[slot].id !== b.id)
+        burns.delete(slot);
       else if (tick >= b.next) {
         stats.burn += hurt(slot, ARC_BURN_DAMAGE_PER_TICK);
         b.next += ARC_BURN_TICK_INTERVAL * hz;

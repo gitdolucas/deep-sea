@@ -203,7 +203,7 @@ output:not(:empty) {
 }
 
 #combat:not(:empty) {
-  margin-top: 10px;
+  margin-top: 3px;
   white-space: pre-line;
   color: #93ffed;
   font:
@@ -259,7 +259,7 @@ output:not(:empty) {
 #levels {
   margin-top: 10px;
 }
-#levels button {
+:is(#levels, #gunLevels) button {
   min-height: 34px;
   font:
     bold 14px Georgia,
@@ -267,16 +267,16 @@ output:not(:empty) {
   border-bottom: 2px solid var(--tier);
   color: var(--tier);
 }
-#levels button:nth-child(1) {
+:is(#levels, #gunLevels) button:nth-child(1) {
   --tier: #64baff;
 }
-#levels button:nth-child(2) {
+:is(#levels, #gunLevels) button:nth-child(2) {
   --tier: #ffdf49;
 }
-#levels button:nth-child(3) {
+:is(#levels, #gunLevels) button:nth-child(3) {
   --tier: #ff584e;
 }
-#levels button[aria-pressed="true"] {
+:is(#levels, #gunLevels) button[aria-pressed="true"] {
   color: #021321;
   background: var(--tier);
   box-shadow: 0 0 12px color-mix(in srgb, var(--tier) 38%, transparent);
@@ -286,7 +286,7 @@ output:not(:empty) {
   font-weight: 700;
 }
 @media (max-width: 540px) {
-  #levels button {
+  :is(#levels, #gunLevels) button {
     min-width: 38px;
     min-height: 30px;
   }
@@ -295,7 +295,106 @@ output:not(:empty) {
   #levels {
     margin-top: 1px;
   }
-  #levels button {
+  :is(#levels, #gunLevels) button {
     min-height: 22px;
+  }
+}
+
+#swimmers {
+  white-space: pre-line;
+  color: #93ffed;
+  font:
+    bold 12px/1.55 ui-monospace,
+    monospace;
+  margin-bottom: 6px;
+}
+#levels b {
+  display: block;
+  font:
+    normal 21px Georgia,
+    serif;
+  color: white;
+  margin-bottom: 6px;
+}
+@media (min-width: 651px) and (max-width: 900px) {
+  footer nav {
+    max-width: 98vw;
+    gap: 1px;
+  }
+  footer button {
+    padding: 0 6px;
+    min-width: 37px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 650px) {
+  #swimmers,
+  #salvo {
+    font-size: 10px;
+  }
+  #levels b {
+    font-size: 16px;
+  }
+  #swimmers {
+    max-width: 48vw;
+  }
+}
+@media (max-width: 540px) {
+  h1 {
+    max-width: 48vw;
+    font-size: 18px;
+  }
+  footer nav:first-of-type {
+    display: flex;
+  }
+  footer nav:first-of-type button {
+    padding: 0 4px;
+  }
+}
+@media (max-height: 600px) {
+  #draw,
+  #cost,
+  #routes,
+  #movement,
+  #combat:not(:empty),
+  .help {
+    display: none;
+  }
+  #levels b {
+    font-size: 14px;
+    margin-bottom: 1px;
+  }
+  #swimmers {
+    font-size: 10px;
+  }
+}
+
+#gunState {
+  margin: 4px 0;
+  font: bold 12px system-ui;
+  color: #ffcb96;
+}
+header:has(#gunLevels:not([hidden])) #routes {
+  display: none;
+}
+@media (min-width: 651px) and (max-width: 780px) {
+  footer nav button {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 650px) {
+  #gunState {
+    font-size: 10px;
+    max-width: 48vw;
+  }
+}
+@media (max-height: 600px) {
+  #gunState {
+    margin: 0;
+  }
+  #swimmers,
+  #info {
+    display: none;
   }
 }

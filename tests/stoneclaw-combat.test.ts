@@ -12,6 +12,7 @@ const target = (id: number, x: number, z = 3) => ({
   z: (z * 22) / 19,
   radius: 0.06,
   hp: 36,
+  grounded: true,
 });
 
 describe("Arc Spine on Drowned Terrace", () => {
@@ -54,6 +55,19 @@ describe("Arc Spine on Drowned Terrace", () => {
     arc.select(1);
     for (let tick = 1; tick <= 9 * HZ; tick++) arc.update(tick);
     expect(arc.stage).toMatchObject({ active: 1, to: 1, auto: false });
+  });
+  it("skips swimmers on the first strike, chain jumps and lingering burn", () => {
+    const swimmer = { ...target(1, 9.05), grounded: false };
+    const diver = { ...target(2, 9.12), hp: 100 };
+    const arc = arcCombat(flat, [swimmer, diver, target(3, 10)], HZ, () => {});
+    arc.update(1);
+    expect(arc.bursts[0].hits.map((h) => h.id)).toEqual([2, 3]);
+    diver.grounded = false;
+    for (let tick = 2; tick <= 32; tick++) arc.update(tick);
+    expect(swimmer.hp).toBe(36);
+    expect(diver.hp).toBe(54);
+    expect(arc.stats.burn).toBe(0);
+    expect(arc.stats.shots).toBe(1);
   });
   it("chains once per enemy to six neighbours with armor and falloff", () => {
     const units = [1, 4, 2, 7, 6, 3, 5].map((id) => target(id, 9 + 0.2 * id));
