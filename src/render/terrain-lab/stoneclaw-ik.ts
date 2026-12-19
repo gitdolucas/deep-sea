@@ -1,6 +1,14 @@
 import * as T from "three";
 
 type Floor = (x: number, z: number) => number;
+export type FootTargets = (
+  index: number,
+  cycle: number,
+  offset: number,
+  toe: T.Vector3,
+  height: Floor,
+  target: T.Vector3,
+) => void;
 const up = new T.Vector3(0, 1, 0);
 
 // Rest data is read before the model is scaled to board units or parented.
@@ -27,6 +35,7 @@ export function createWalker(
     const femur = knee.clone().sub(hip),
       shank = toe.clone().sub(knee);
     return {
+      index: i,
       upper,
       lower,
       toe,
@@ -66,7 +75,7 @@ export function createWalker(
     lowerAim = new T.Quaternion();
 
   let previousOffset = 0;
-  function update(cycle: number, height: Floor) {
+  function update(cycle: number, height: Floor, place?: FootTargets) {
     thorax.position.y -= previousOffset;
     mixer.setTime((cycle % 1) * walk.duration);
     actor.updateWorldMatrix(true, false);
@@ -76,6 +85,15 @@ export function createWalker(
     let support = 0;
     for (const leg of legs) {
       const phase = (cycle + leg.offset) % 1;
+      if (place) {
+        leg.planted = phase <= 0.6;
+        place(leg.index, cycle, leg.offset, leg.toe, height, leg.target);
+        leg.target.applyMatrix4(inv);
+        support +=
+          leg.target.y -
+          1.68 * Math.sin(Math.PI * Math.max(0, (phase - 0.6) / 0.4)) ** 2;
+        continue;
+      }
       const swing = Math.max(0, (phase - 0.6) / 0.4);
       const step = swing * swing * (3 - 2 * swing);
       leg.planted = swing === 0;

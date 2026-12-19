@@ -13,7 +13,7 @@ Parte do [roadmap v2](realistic-roadmap.md). Uma pessoa, doze dias úteis. O pri
 | 5 | Distribuir habitat e bioluminescência por semente. Reaproveitar malhas e buffers. | Três entradas e destino legíveis. Regenerar dez vezes sem crescimento persistente de recursos. |
 | 6 | Medir cena isolada, variar subdivisão e efeitos. Rever em tela estreita e desktop. | Tabela de custo, limites da medição e escolha de qualidade. Corrigir terreno antes de adensar cena. |
 | 7 | Preparar um [Stoneclaw detalhado](enemies/stoneclaw-v2.md) com carapaça, garras e caminhada. Definir pivô e escala em rampa. | Silhueta reconhecível no zoom de jogo. Captura de um ciclo completo. |
-| 8 | Comparar instâncias, animação pré-calculada e referência com esqueleto. | Mesmo percurso com 50, 200, 500, 1.000 e 2.000 atores. Registrar memória e teto estável. |
+| 8 | [Comparar instâncias, animação pré-calculada e referência com esqueleto](enemies/stoneclaw-horde.md). | Mesmo percurso com 50, 200, 500, 1.000 e 2.000 atores. Registrar memória e teto estável. |
 | 9 | Ligar deslocamento às três rotas. Separar teste visual de carga e simulação com alvos reais. | Contagem de vivos e saídas por rota, passo fixo e replay repetível. |
 | 10 | Adicionar uma Arc Spine e dano encadeado. Limitar faíscas, manter todos os acertos. | Grupos atingidos visíveis. Mesmo dano com efeitos ligados e desligados. |
 | 11 | Executar matriz de carga em notebook e celular real. Ajustar qualidade e testar toque, retomada e reinício. | P95, quadros lentos, erros, memória, aquecimento e gargalo por aparelho. |

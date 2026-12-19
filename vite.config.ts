@@ -58,6 +58,7 @@ export default defineConfig({
         visualShowcase: path.join(rootDir, "visual-showcase.html"),
         bubbleBurstLab: path.join(rootDir, "bubble-burst-lab.html"),
         terrainLab: path.join(rootDir, "terrain-lab.html"),
+        shoalLab: path.join(rootDir, "stoneclaw-horde.html"),
         stoneclawLab: path.join(rootDir, "stoneclaw-lab.html"),
       },
     },

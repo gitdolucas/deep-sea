@@ -10,7 +10,7 @@ O pivô fica no chão sob o centro da carapaça. A marcha lateral avança 6,39 m
 
 O GLB guarda um ciclo plano de um segundo. Na demo, só o tórax e as pinças usam as trilhas gravadas. Cada uma das oito patas tem um encaixe fixo e dois segmentos de comprimento constante. A cinemática inversa muda somente suas rotações. Durante 60% da passada, a ponta compensa o deslocamento do corpo. Nos outros 40%, ela levanta e avança. O tórax acompanha o desnível médio.
 
-Cada ponta consulta a altura no triângulo renderizado, inclusive quando a ondulação altera os vértices. A busca usa as linhas e colunas da malha e a diagonal de cada quadrilátero. A ondulação só deforma uma faixa da demo. O mapa lógico e a campanha permanecem intactos. O custo com hordas fica para a comparação do dia 8.
+Cada ponta consulta a altura no triângulo renderizado, inclusive quando a ondulação altera os vértices. A busca usa as linhas e colunas da malha e a diagonal de cada quadrilátero. A ondulação só deforma uma faixa da demo. O mapa lógico e a campanha permanecem intactos. Veja a [comparação com hordas do dia 8](stoneclaw-horde.md).
 
 ## Reprodução
 
