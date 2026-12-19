@@ -86,6 +86,10 @@ function withShopShells(href: string): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+function completedTrail(trail: (typeof trails)[number], cleared: ReadonlySet<string>) {
+  return trail.difficulty === "tutorial" ? hasCompletedTutorial(cleared) : hasClearedTrail(trail.levels, cleared);
+}
+
 function trailPrerequisites(cleared: ReadonlySet<string>) {
   const prerequisites = new Map<string, NonNullable<DescentMenuOptions["prerequisite"]>>();
   let firstIncomplete: (typeof trails)[number] | undefined;
@@ -97,7 +101,7 @@ function trailPrerequisites(cleared: ReadonlySet<string>) {
         label: firstIncomplete.label,
         message: tr(`Complete ${previousTrail.label} to unlock.`, `Conclua ${previousTrail.label} para desbloquear.`),
       });
-    } else if (!hasClearedTrail(trail.levels, cleared)) {
+    } else if (!completedTrail(trail, cleared)) {
       firstIncomplete = trail;
     }
     previousTrail = trail;
@@ -147,6 +151,13 @@ const skipToContent = document.getElementById(
 ) as HTMLAnchorElement | null;
 
 mainMenu?.setAttribute("data-trail", activeTrail);
+if (tutorial && !standalone) {
+  const link = document.createElement("a");
+  link.href = "/tutorial-v2.html";
+  link.textContent = tr("Play tutorial V2", "Jogar tutorial V2");
+  link.style.cssText = "display:inline-block;pointer-events:auto;margin-top:8px;color:#74f6e4;font-weight:750";
+  mainMenu?.querySelector(".descent__hero")?.append(link);
+}
 const trailTitle = tutorial ? "Tutorial" : selectedCampaign.label;
 document.title = `${pilotMap?.name ?? trailTitle} · Deep Abyss`;
 for (const [id, copy] of Object.entries({
@@ -161,11 +172,12 @@ for (const [id, copy] of Object.entries({
 
 function updateTrailLinks(cleared: ReadonlySet<string>): void {
   const prerequisites = trailPrerequisites(cleared);
-  for (const { difficulty, href, levels } of trails) {
+  for (const trail of trails) {
+    const { difficulty, href } = trail;
     const link = mainMenu?.querySelector<HTMLAnchorElement>(`[data-trail-link="${difficulty}"]`);
     if (!link) continue;
     const lock = prerequisites.get(difficulty);
-    const completed = hasClearedTrail(levels, cleared);
+    const completed = completedTrail(trail, cleared);
     if (difficulty === activeTrail) link.setAttribute("aria-current", "page");
     const icon = link.querySelector(".descent__trail-badge use");
     if (lock) {

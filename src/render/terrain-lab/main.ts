@@ -2,7 +2,7 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import source from "../../../data/campaign/normal/map-10-drowned-terrace.json" with { type: "json" };
 import type { MapDocument } from "../../game/map-types.js";
-import { createField, makeSurface } from "./surface.js";
+import { createField, makeSurface, MAP_METRES } from "./surface.js";
 import { makeMaps, seabed } from "./seabed.js";
 import { habitat } from "./habitat.js";
 
@@ -12,16 +12,21 @@ const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 const scene = new T.Scene();
 scene.background = new T.Color(0x061e35);
+const [width, depth] = doc.gridSize;
+const landscape = new T.Group();
+landscape.scale.z = width / depth;
+scene.add(landscape);
 const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
 const controls = new OrbitControls(camera, canvas);
 controls.minZoom = 0.7;
-controls.maxZoom = 5;
+controls.maxZoom = 24;
 controls.maxPolarAngle = Math.PI * 0.44;
-controls.enablePan = false;
+controls.screenSpacePanning = false;
+controls.zoomToCursor = true;
 const center = new T.Vector3(
   (doc.gridSize[0] - 1) / 2,
   0.2,
-  (doc.gridSize[1] - 1) / 2,
+  ((depth - 1) * landscape.scale.z) / 2,
 );
 function reset() {
   camera.zoom = 1;
@@ -46,12 +51,18 @@ function generate() {
   const start = performance.now();
   const field = createField(doc, seed);
   const maps = makeMaps(field, seed);
+  for (const id of ["bump", "normal"] as const) {
+    maps.relief[`${id}Strength`].value = Number(
+      element(id).getAttribute("aria-pressed") === "true",
+    );
+  }
   const floor = new T.Mesh(makeSurface(field, steps), seabed(field, maps));
-  const reef = habitat(doc, field, seed, maps.shade);
+  const reef = habitat(doc, field, seed, maps, floor.geometry);
   floor.material.uniforms.grid!.value = grid;
   reef.visible = life;
+  floor.material.uniforms.habitatOn.value = life;
   floor.material.uniforms.coverage!.value = life ? maps.coverage : maps.bare;
-  scene.add(floor, reef);
+  landscape.add(floor, reef);
   element("build").textContent =
     "Geração " + (performance.now() - start).toFixed(1) + " ms";
   return {
@@ -59,12 +70,16 @@ function generate() {
     reef,
     maps,
     dispose() {
-      scene.remove(floor, reef);
+      landscape.remove(floor, reef);
       floor.geometry.dispose();
       floor.material.dispose();
       maps.bare.dispose();
       maps.coverage.dispose();
       maps.detail.dispose();
+      maps.materials.dispose();
+      maps.algae.dispose();
+      maps.relief.rockRelief.value.dispose();
+      maps.relief.grassRelief.value.dispose();
       reef.traverse((obj) => {
         if (obj instanceof T.InstancedMesh) obj.dispose();
         if (obj instanceof T.Mesh || obj instanceof T.Points) {
@@ -90,6 +105,50 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-n]")) {
     rebuild();
   };
 }
+// Repeatable close views of the habitat for material comparisons.
+function focus(
+  x: number,
+  y: number,
+  z: number,
+  zoom: number,
+  offset: T.Vector3,
+) {
+  controls.target.set(x, y, z * landscape.scale.z);
+  camera.position.copy(controls.target).add(offset);
+  camera.zoom = zoom;
+  camera.updateProjectionMatrix();
+  controls.update();
+}
+element("grass").onclick = () =>
+  focus(15.12, 0.05, 9.34, 24, new T.Vector3(12, 20, 29));
+element("panorama").onclick = () =>
+  focus(15, 0.36, 10.3, camera.top * 0.205, new T.Vector3(7, 20, 27));
+function showLinkedView() {
+  if (location.hash === "#panorama") element("panorama").click();
+  if (location.hash === "#grama") element("grass").click();
+}
+window.addEventListener("hashchange", showLinkedView);
+element("rocks").onclick = () =>
+  focus(15, 0.165, 8, 21, new T.Vector3(10, 21, 25));
+for (const id of ["bump", "normal"] as const) {
+  element(id).onclick = () => {
+    const strength = world.maps.relief[`${id}Strength`];
+    strength.value = 1 - strength.value;
+    element(id).setAttribute("aria-pressed", String(Boolean(strength.value)));
+  };
+}
+element("garden").onclick = () =>
+  focus(15, 2.15, 4, 11.7, new T.Vector3(-15, 21, 30));
+element("forest").onclick = () =>
+  focus(12, 1.12, 17.52, 7.3, new T.Vector3(-16, 9, 28));
+element("white").onclick = () =>
+  focus(0, 1.08, 11, 10, new T.Vector3(12, 13, 26));
+element("reef").onclick = () =>
+  focus(15.05, 1.1, 5.57, 7.8, new T.Vector3(13, 13, 29));
+element("meadow").onclick = () =>
+  focus(17.1, 0.25, 15.98, 11.6, new T.Vector3(6, 12, 29));
+element("vent").onclick = () =>
+  focus(15, 0.84, 9, 11.5, new T.Vector3(15, 10, 29));
 element("reset").onclick = reset;
 element("grid").onclick = () => {
   grid = !grid;
@@ -100,6 +159,7 @@ element("life").onclick = () => {
   life = !life;
   element("life").setAttribute("aria-pressed", String(life));
   world.reef.visible = life;
+  world.floor.material.uniforms.habitatOn.value = life;
   world.floor.material.uniforms.coverage!.value = life
     ? world.maps.coverage
     : world.maps.bare;
@@ -142,15 +202,28 @@ element("measure").onclick = () => {
 function resize() {
   if (start) finish("Medição cancelada · tamanho mudou");
   const aspect = innerWidth / innerHeight;
-  const half = Math.max(12.6, 14 / aspect);
+  const half = Math.max(13.8, 14.6 / aspect);
   camera.left = -half * aspect;
   camera.right = half * aspect;
   camera.top = half;
   camera.bottom = -half;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight, false);
+  scaleBar();
 }
+function scaleBar() {
+  const pixelsPerMetre =
+    (innerHeight * camera.zoom * width) /
+    ((camera.top - camera.bottom) * MAP_METRES);
+  const metres =
+    [200, 100, 50, 20, 10, 5].find((m) => m * pixelsPerMetre <= 116) ?? 5;
+  const bar = element("scale");
+  bar.textContent = metres + " m";
+  bar.style.width = metres * pixelsPerMetre + "px";
+}
+controls.addEventListener("change", scaleBar);
 resize();
+showLinkedView();
 window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => {
   if (start && document.hidden) finish("Medição cancelada · aba oculta");
@@ -158,6 +231,7 @@ document.addEventListener("visibilitychange", () => {
 });
 renderer.setAnimationLoop((now) => {
   world.floor.material.uniforms.clock!.value = now * 0.001;
+  if (life) world.reef.updateMeadow(camera);
   renderer.render(scene, camera);
   const { calls, triangles } = renderer.info.render;
   if (last) frames.push(now - last);

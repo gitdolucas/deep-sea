@@ -11,8 +11,40 @@
     <canvas aria-label="Terreno tridimensional de Drowned Terrace"></canvas>
     <header>
       <div>
-        <small>DEEP ABYSS &nbsp; / &nbsp; LAB 01</small>
+        <small>DEEP ABYSS &nbsp; / &nbsp; 1 km × 1 km</small>
         <h1>Drowned Terrace</h1>
+        <div id="scale"></div>
+        <a
+          href="/stoneclaw-lab.html"
+          style="
+            display: inline-block;
+            pointer-events: auto;
+            color: #ffbf89;
+            padding: 12px 0;
+          "
+          >Stoneclaw ↗</a
+        >
+        <div class="locations" aria-label="Vistas do habitat" role="group">
+          <button id="garden">Corais</button>
+          <button id="reef">Recife</button>
+          <button id="forest">Kelps</button>
+          <button id="meadow">Prado</button>
+          <button id="vent" title="Fumarola negra">Gêiser</button>
+          <button id="white" title="Fumarola branca">Fonte clara</button>
+          <button id="rocks">Rochas</button>
+          <button id="grass" title="Cobertura rasteira junto à fumarola">
+            Grama
+          </button>
+          <button id="panorama" title="Pradarias vistas de longe">
+            Panorama
+          </button>
+          <button id="bump" title="Mapa de altura" aria-pressed="true">
+            Bump
+          </button>
+          <button id="normal" title="Mapa de normais" aria-pressed="true">
+            Normal
+          </button>
+        </div>
       </div>
       <aside>
         <strong id="fps">—</strong> FPS <span id="p95"></span><br /><span
@@ -23,7 +55,8 @@
     </header>
     <footer>
       <div class="help">
-        Arraste para girar · Pinça ou scroll para aproximar
+        Arraste para girar · Botão direito para mover · Pinça ou scroll para
+        aproximar
       </div>
       <nav aria-label="Terreno">
         <div class="group">

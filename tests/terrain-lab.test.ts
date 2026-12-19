@@ -1,7 +1,16 @@
+import * as T from "three";
+import { meadowMask } from "../src/render/terrain-lab/meadow.js";
+import { habitat } from "../src/render/terrain-lab/habitat.js";
+import { surfaceSampler } from "../src/render/terrain-lab/stoneclaw-ground.js";
 import { describe, expect, it } from "vitest";
 import source from "../data/campaign/normal/map-10-drowned-terrace.json" with { type: "json" };
 import type { MapDocument } from "../src/game/map-types.js";
-import { terrainHeightAt, regionHeightAt } from "../src/game/map-terrain.js";
+import { terrainHeightAt } from "../src/game/map-terrain.js";
+import {
+  reliefUniforms,
+  reliefTile,
+} from "../src/render/terrain-lab/surface-relief.js";
+import { makeMaps } from "../src/render/terrain-lab/seabed.js";
 import { createField, makeSurface } from "../src/render/terrain-lab/surface.js";
 
 const doc = source as unknown as MapDocument;
@@ -28,21 +37,49 @@ describe("Drowned Terrace visual surface", () => {
     }
   });
 
-  it("shares edge displacement without smoothing out cliffs", () => {
-    for (const { x, z, region } of field.cells) {
-      for (const [dx, dz] of [[1, 0], [0, 1]]) {
-        if (x + dx >= field.w || z + dz >= field.h) continue;
-        const other = field.cells[(z + dz) * field.w + x + dx]!.region;
-        for (let t = -0.5; t <= 0.5; t += 0.125) {
-          const u = x + dx * 0.5 + dz * t;
-          const v = z + dz * 0.5 + dx * t;
-          const gap = field.height(u, v, x, z) - field.height(u, v, x + dx, z + dz);
-          const left = region ? regionHeightAt(region, u, v) : 0;
-          const right = other ? regionHeightAt(other, u, v) : 0;
-          expect(gap).toBeCloseTo(left - right, 7);
+  it("keeps build pads flat even beside a cliff", () => {
+    for (const { x, z, kind, region } of field.cells) {
+      if (kind !== "sand" || region?.slope) continue;
+      for (const dx of [-0.125, 0.125])
+        for (const dz of [-0.125, 0.125]) {
+          expect(field.height(x + dx, z + dz)).toBe(
+            terrainHeightAt(doc.terrain, [x, z]),
+          );
         }
-      }
     }
+  });
+
+  it("erodes the vertical step continuously without moving either pad", () => {
+    // Plateau at (16,4), sand at (17,4).
+    const section = Array.from({ length: 101 }, (_, i) =>
+      field.height(16 + i / 100, 4),
+    );
+    expect(section[0]).toBe(2);
+    expect(section[100]).toBe(0);
+    expect(section.filter((y) => y > 0.05 && y < 1.95).length).toBeGreaterThan(
+      10,
+    );
+    expect(
+      section.slice(1).every((y, i) => Math.abs(y - section[i]!) < 0.35),
+    ).toBe(true);
+  });
+
+  it("has one shared mesh vertex at every grid corner and cell center", () => {
+    const mesh = makeSurface(field, 4);
+    const pos = mesh.getAttribute("position");
+    const nodes = new Map<string, number>();
+    for (let i = 0; i < pos.count; i++)
+      nodes.set(pos.getX(i) + "," + pos.getZ(i), pos.getY(i));
+    expect(nodes.size).toBe(pos.count);
+    for (const { x, z } of field.cells) {
+      expect(nodes.get(x + "," + z)).toBeCloseTo(
+        terrainHeightAt(doc.terrain, [x, z]),
+      );
+      for (const dx of [-0.5, 0.5])
+        for (const dz of [-0.5, 0.5])
+          expect(nodes.has(x + dx + "," + (z + dz))).toBe(true);
+    }
+    mesh.dispose();
   });
 
   it("varies the relief by seed while preserving the map", () => {
@@ -54,6 +91,58 @@ describe("Drowned Terrace visual surface", () => {
     expect(sample(43)).not.toEqual(sample(42));
   });
 
+  it("keeps the baked channel inside route cells", () => {
+    const { bare, coverage, detail, materials, algae, relief } = makeMaps(
+      field,
+      42,
+    );
+    const { data, width } = bare.image;
+    let painted = 0,
+      overflow = 0;
+    for (let j = 0; j < width; j++)
+      for (let i = 0; i < width; i++) {
+        if (!data![(i + j * width) * 4]) continue;
+        const x = ((i + 0.5) / width - 0.5) * 36 + (field.w - 1) / 2;
+        const z = ((j + 0.5) / width - 0.5) * 36 + (field.h - 1) / 2;
+        painted++;
+        if (field.distance(x, z) > 0.5) overflow++;
+      }
+    expect(painted).toBeGreaterThan(0);
+    expect(overflow).toBe(0);
+    bare.dispose();
+    coverage.dispose();
+    detail.dispose();
+    materials.dispose();
+    algae.dispose();
+    relief.rockRelief.value.dispose();
+    relief.grassRelief.value.dispose();
+  });
+
+  it.each([2, 4, 8])(
+    "never spans two logical cells with one triangle at %i×",
+    (steps) => {
+      const mesh = makeSurface(field, steps);
+      const vertices = mesh.getAttribute("position");
+      const ids = mesh.getIndex()!.array;
+      let crossings = 0;
+      for (let i = 0; i < ids.length; i += 3) {
+        const a = ids[i]!,
+          b = ids[i + 1]!,
+          c = ids[i + 2]!;
+        for (const axis of [0, 2]) {
+          const u = vertices.getComponent(a, axis),
+            v = vertices.getComponent(b, axis),
+            w = vertices.getComponent(c, axis);
+          const min = Math.min(u, v, w),
+            max = Math.max(u, v, w);
+          if (Math.floor(min + 0.5) + 0.5 < max) crossings++;
+        }
+      }
+      expect(crossings).toBe(0);
+      mesh.dispose();
+    },
+  );
+
   it.each([2, 4, 8])("builds a valid indexed mesh at %i subdivisions", (n) => {
     const mesh = makeSurface(field, n);
     const vertices = mesh.getAttribute("position");
@@ -63,5 +152,363 @@ describe("Drowned Terrace visual surface", () => {
     expect(vertices.array.every(Number.isFinite)).toBe(true);
     expect(mesh.getAttribute("normal").array.every(Number.isFinite)).toBe(true);
     mesh.dispose();
+  });
+});
+
+describe("surface relief", () => {
+  it("wraps normal derivatives across edges and preserves the independent bump channel", () => {
+    const values = new Float32Array(16);
+    values[3] = 0.5;
+    values[12] = 0.25;
+    const tile = reliefTile(4, new Float32Array(16).fill(0.75), values, 2);
+    const { data } = tile.image;
+    const normal = new T.Vector3(1, 0.5, 1).normalize();
+    for (const [i, v] of normal.toArray().entries()) {
+      expect(data![i] / 127.5 - 1).toBeCloseTo(v, 2);
+    }
+    expect(data![3]).toBe(191);
+    expect(tile.wrapS).toBe(T.RepeatWrapping);
+    expect(tile.wrapT).toBe(T.RepeatWrapping);
+    expect(tile.colorSpace).toBe(T.NoColorSpace);
+    tile.dispose();
+  });
+});
+
+describe("Drowned Terrace habitat", () => {
+  function build(steps: number) {
+    const geometry = makeSurface(field, steps);
+    const reef = habitat(
+      doc,
+      field,
+      42,
+      {
+        shade: () => {},
+        encrust: () => {},
+        detail: new T.DataTexture(),
+        relief: reliefUniforms(new T.DataTexture(), new T.DataTexture()),
+      },
+      geometry,
+    );
+    const roots = (name: string) => {
+      const mesh = reef.getObjectByName(name) as T.InstancedMesh;
+      return Array.from({ length: mesh.count }, (_, i) => {
+        const matrix = new T.Matrix4();
+        mesh.getMatrixAt(i, matrix);
+        return new T.Vector3().setFromMatrixPosition(matrix);
+      });
+    };
+    return { geometry, reef, roots };
+  }
+
+  it("keeps seeded colonies off routes and on the rendered triangles at all detail levels", () => {
+    const reference = build(4);
+    for (const { roots, geometry } of [reference, build(2), build(8)]) {
+      const { height } = surfaceSampler(geometry, 1);
+      for (const kind of [
+        "seagrass",
+        "needle-grass",
+        "giant-kelp",
+        "rhodoliths",
+        "brain-coral",
+        "staghorn",
+        "fire-coral",
+        "plate-corals",
+        "tube-sponges",
+        "anemones",
+        "tube-worms",
+        "vent-chimneys",
+      ]) {
+        const plants = roots(kind);
+        expect(plants.length).toBeGreaterThan(0);
+        expect(plants.map((p) => [p.x, p.z])).toEqual(
+          reference.roots(kind).map((p) => [p.x, p.z]),
+        );
+        for (const { x, y, z } of plants) {
+          expect(field.distance(x, z)).toBeGreaterThan(0.7);
+          expect(y).toBeCloseTo(height(x, z), 4);
+        }
+      }
+    }
+  });
+
+  it("tiles each material without a jump at the texture boundary", () => {
+    const maps = makeMaps(field, 42);
+    for (const tile of [
+      maps.relief.rockRelief.value,
+      maps.relief.grassRelief.value,
+    ]) {
+      const pixels = tile.image.data!;
+      let min = 255,
+        max = 0,
+        maxLengthError = 0,
+        slopes = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const x = pixels[i] / 127.5 - 1,
+          y = pixels[i + 1] / 127.5 - 1,
+          z = pixels[i + 2] / 127.5 - 1;
+        maxLengthError = Math.max(
+          maxLengthError,
+          Math.abs(Math.sqrt(x * x + y * y + z * z) - 1),
+        );
+        if (x * x + y * y > 0.04) slopes++;
+        min = Math.min(min, pixels[i + 3]);
+        max = Math.max(max, pixels[i + 3]);
+      }
+      expect(maxLengthError).toBeLessThan(0.007);
+      expect(slopes).toBeGreaterThan(pixels.length / 32);
+      expect(max - min).toBeGreaterThan(130);
+    }
+    const { width: n, data } = maps.materials.image;
+    for (let c = 0; c < 4; c++) {
+      for (const stride of [1, n]) {
+        // Compare mean adjacent differences at the wrap with interior samples.
+        const delta = (offset: number) => {
+          let total = 0;
+          for (let i = 0; i < n; i++) {
+            const start = i * (stride === 1 ? n : 1);
+            const at = (j: number) => data![(start + (j % n) * stride) * 4 + c];
+            total += Math.abs(at(offset) - at(offset + 1));
+          }
+          return total / n;
+        };
+        const interior = (delta(41) + delta(107) + delta(289)) / 3;
+        expect(interior).toBeGreaterThan(0);
+        expect(delta(n - 1)).toBeLessThan(interior * 1.75);
+      }
+    }
+    for (const map of [
+      maps.bare,
+      maps.coverage,
+      maps.detail,
+      maps.materials,
+      maps.algae,
+      maps.relief.rockRelief.value,
+      maps.relief.grassRelief.value,
+    ])
+      map.dispose();
+  });
+
+  it("aligns every bubble burst with an authored vent", () => {
+    const { reef, roots } = build(4);
+    const mouths = roots("vent-chimneys").filter((_, i) => i % 4 === 0);
+    const anchors = doc.decorations
+      .filter((d) => d.type === "vent_bubble")
+      .map(({ position: [x, , z] }) => [Math.floor(x), Math.floor(z)]);
+    expect(mouths.map(({ x, z }) => [x, z]).sort()).toEqual(anchors.sort());
+    const bubbles = reef.children.find(
+      (o) => o instanceof T.Points && o.geometry.hasAttribute("jet"),
+    ) as T.Points;
+    const sources = bubbles.geometry.getAttribute("position");
+    expect(sources.count).toBe(mouths.length * 48);
+    for (let i = 0; i < sources.count; i++) {
+      const p = mouths[Math.floor(i / 48)];
+      expect(sources.getX(i)).toBe(p.x);
+      expect(sources.getZ(i)).toBe(p.z);
+      expect(sources.getY(i)).toBeCloseTo(p.y + 0.39);
+    }
+  });
+
+  it("emits both mineral plume colors at the mouths and anchors tube worms around each vent", () => {
+    const { reef, roots } = build(4);
+    const plumes = reef.getObjectByName("mineral-plumes") as T.Points;
+    const source = plumes.geometry.getAttribute("position");
+    const puffs = plumes.geometry.getAttribute("puff");
+    const worms = roots("tube-worms");
+    const mouths = roots("vent-chimneys").filter((_, i) => i % 4 === 0);
+    const colors = new Set<number>();
+    for (const [i, mouth] of mouths.entries()) {
+      expect(source.getX(i * 38)).toBe(mouth.x);
+      expect(source.getZ(i * 38)).toBe(mouth.z);
+      expect(source.getY(i * 38)).toBeCloseTo(mouth.y + 0.39);
+      colors.add(puffs.getW(i * 38));
+      expect(
+        worms.filter((p) => Math.hypot(p.x - mouth.x, p.z - mouth.z) < 0.33),
+      ).toHaveLength(8);
+    }
+    expect(colors).toEqual(new Set([0, 1]));
+  });
+
+  it("shares relief controls across both grasses and the red and grey outcrops", () => {
+    const { reef, roots } = build(4);
+    const rocks = reef.getObjectByName("outcrops") as T.InstancedMesh<
+      T.BufferGeometry,
+      T.ShaderMaterial
+    >;
+    const tints = new Set<number>();
+    const color = new T.Color();
+    for (let i = 0; i < rocks.count; i++) {
+      rocks.getColorAt(i, color);
+      tints.add(color.getHex());
+    }
+    expect(tints.size).toBe(2);
+    const short = reef.getObjectByName("short-seagrass") as T.Mesh<
+      T.InstancedBufferGeometry,
+      T.ShaderMaterial
+    >;
+    expect(short.material.uniforms.grassRelief).toBe(
+      rocks.material.uniforms.grassRelief,
+    );
+    for (const name of ["needle-grass", "seagrass"]) {
+      const grass = reef.getObjectByName(name) as T.InstancedMesh<
+        T.BufferGeometry,
+        T.ShaderMaterial
+      >;
+      for (const control of ["bumpStrength", "normalStrength"]) {
+        expect(short.material.uniforms[control]).toBe(
+          rocks.material.uniforms[control],
+        );
+        expect(grass.material.uniforms[control]).toBe(
+          rocks.material.uniforms[control],
+        );
+      }
+      for (const rock of roots("outcrops")) {
+        const overlap = roots(name).some(
+          (p) => Math.hypot(p.x - rock.x, p.z - rock.z) < 0.395,
+        );
+        expect(overlap).toBe(false);
+      }
+    }
+  });
+
+  it("roots close-up grass in green patches beside the vent and follows moving triangles", () => {
+    const { geometry, reef } = build(4);
+    const grass = reef.getObjectByName(
+      "short-seagrass",
+    ) as T.Mesh<T.InstancedBufferGeometry>;
+    const camera = new T.OrthographicCamera(-0.8, 0.8, 1, -1, 0.1, 120);
+    camera.position.set(15, 9, 9.5);
+    camera.lookAt(15, 0, 9);
+    reef.updateMeadow(camera);
+    const { instanceCount } = grass.geometry;
+    const roots = grass.geometry.getAttribute("root");
+    expect(grass.visible).toBe(true);
+    expect(instanceCount).toBeGreaterThan(100);
+    expect(instanceCount).toBeLessThanOrEqual(roots.count);
+    const { height, pos } = surfaceSampler(geometry, 1);
+    let nearby = 0,
+      invalid = 0;
+    for (let i = 0; i < instanceCount; i++) {
+      const x = roots.getX(i),
+        z = roots.getZ(i);
+      if (Math.hypot(x - 15, z - 9) < 0.65) nearby++;
+      if (
+        field.distance(x, z) < 0.5499 ||
+        meadowMask(field.noise, x, z) < 0.3999 ||
+        Math.abs(roots.getY(i) - height(x, z)) > 1e-5
+      )
+        invalid++;
+    }
+    expect(nearby).toBeGreaterThan(60);
+    expect(invalid).toBe(0);
+    const y = roots.getY(0);
+    for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + 0.1);
+    pos.needsUpdate = true;
+    reef.updateMeadow(camera);
+    expect(roots.getY(0)).toBeCloseTo(y + 0.1, 5);
+    camera.zoom = 0.1;
+    camera.updateProjectionMatrix();
+    reef.updateMeadow(camera);
+    expect(grass.visible).toBe(false);
+  });
+
+  it("keeps tall and short stands legible at map scale and out of the lanes", () => {
+    const { reef, geometry, roots } = build(4);
+    const canopy = reef.getObjectByName("meadow-canopy") as T.Points;
+    const positions = canopy.geometry.getAttribute("position");
+    const sizes = canopy.geometry.getAttribute("size");
+    const { height } = surfaceSampler(geometry, 1);
+    const shortCount =
+      positions.count - roots("seagrass").length - roots("needle-grass").length;
+    let high = 0,
+      low = 0,
+      invalid = 0;
+    const perCell = new Uint16Array(field.cells.length);
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i),
+        z = positions.getZ(i),
+        size = sizes.getX(i);
+      if (
+        field.distance(x, z) < 0.5499 ||
+        Math.abs(positions.getY(i) - height(x, z)) > 1e-5
+      )
+        invalid++;
+      if (i >= shortCount) continue;
+      const mask = meadowMask(field.noise, x, z);
+      if (mask < 0.3999 || (size > 0.1 && mask < 0.58)) invalid++;
+      if (size > 0.15) high++;
+      if (size < 0.05) low++;
+      perCell[Math.round(x) + Math.round(z) * field.w]++;
+    }
+    expect(invalid).toBe(0);
+    expect(high).toBeGreaterThan(200);
+    expect(low).toBeGreaterThan(200);
+    expect(perCell.filter((n) => n > 80).length).toBeGreaterThan(4);
+    expect(perCell.filter((n) => n > 0 && n < 20).length).toBeGreaterThan(4);
+  });
+
+  it("overlaps zoom levels and keeps the same roots as the ground moves", () => {
+    const { reef, geometry } = build(4);
+    const canopy = reef.getObjectByName("meadow-canopy") as T.Points<
+      T.BufferGeometry,
+      T.ShaderMaterial
+    >;
+    const grass = reef.getObjectByName("short-seagrass") as T.Mesh<
+      T.InstancedBufferGeometry,
+      T.ShaderMaterial
+    >;
+    const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
+    camera.position.set(15, 9, 9.5);
+    camera.lookAt(15, 0, 9);
+    const zoom = (scale: number) => {
+      camera.zoom = scale;
+      camera.updateProjectionMatrix();
+      reef.updateMeadow(camera);
+    };
+    zoom(0.06);
+    expect(canopy.visible).toBe(true);
+    expect(grass.visible).toBe(false);
+    const bases = canopy.geometry.getAttribute("position");
+    const before = bases.getY(0);
+    zoom(0.205);
+    expect(canopy.visible && grass.visible).toBe(true);
+    expect(canopy.material.uniforms.fade.value).toBeGreaterThan(0.5);
+    expect(grass.material.uniforms.growth.value).toBeGreaterThan(0.5);
+    zoom(1);
+    expect(canopy.visible).toBe(false);
+    expect(grass.visible).toBe(true);
+    const near = grass.geometry.getAttribute("root");
+    const sameRoot = Array.from({ length: bases.count }, (_, i) => i).some(
+      (i) => bases.getX(i) === near.getX(0) && bases.getZ(i) === near.getZ(0),
+    );
+    expect(sameRoot).toBe(true);
+    const { pos } = surfaceSampler(geometry, 1);
+    for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + 0.08);
+    pos.needsUpdate = true;
+    zoom(0.06);
+    expect(bases.getY(0)).toBeCloseTo(before + 0.08, 5);
+  });
+
+  it("stays inside the 4x overview draw and triangle budgets for seed 42", () => {
+    const { geometry, reef } = build(4);
+    reef.updateMeadow(new T.OrthographicCamera(-14, 14, 14, -14));
+    let triangles = geometry.index!.count / 3;
+    for (const mesh of reef.children) {
+      if (!mesh.visible || !(mesh instanceof T.Mesh)) continue;
+      const count =
+        mesh instanceof T.InstancedMesh
+          ? mesh.count
+          : mesh.geometry instanceof T.InstancedBufferGeometry
+            ? mesh.geometry.instanceCount
+            : 1;
+      triangles +=
+        (count *
+          (mesh.geometry.index?.count ??
+            mesh.geometry.getAttribute("position").count)) /
+        3;
+    }
+    expect(
+      reef.children.filter((mesh) => mesh.visible).length + 1,
+    ).toBeLessThanOrEqual(20);
+    expect(triangles).toBeLessThanOrEqual(100000);
   });
 });

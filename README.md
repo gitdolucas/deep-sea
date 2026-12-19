@@ -79,6 +79,8 @@ npm run dev
 npm run build
 ```
 
+Local Vite servers stop after five minutes of inactivity. HTTP requests reset the timer for `npm run dev`, `npm run dev:lan`, and `npm run preview`. In development, pointer presses and keystrokes also reset it. To resume, run the same command and reload the page.
+
 ## Game Design Docs
 
 | Doc | What It Covers |

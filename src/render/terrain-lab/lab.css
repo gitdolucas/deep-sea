@@ -135,3 +135,52 @@ output:not(:empty) {
     display: none;
   }
 }
+
+#scale {
+  color: #d4ebef;
+  font: 11px monospace;
+  text-align: center;
+  white-space: nowrap;
+}
+#scale::after {
+  content: "";
+  display: block;
+  height: 4px;
+  border: 1px solid currentColor;
+  border-top: none;
+}
+
+.locations {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  pointer-events: auto;
+  width: fit-content;
+  border-radius: 11px;
+  background: #041928cc;
+  border: 1px solid #89d9e54d;
+}
+.locations button {
+  color: #90f1de;
+}
+
+@media (max-width: 480px) {
+  .locations {
+    position: absolute;
+    top: 122px;
+    left: 14px;
+  }
+}
+
+.locations button[aria-pressed="true"] {
+  color: #08262e;
+  background: #8decd8;
+  box-shadow: inset 0 0 0 2px #12404b;
+}
+.locations button[aria-pressed="false"] {
+  color: #bcccd4;
+  box-shadow: inset 0 0 0 1px #689194;
+}
+
+#bump {
+  grid-column: span 2;
+}
