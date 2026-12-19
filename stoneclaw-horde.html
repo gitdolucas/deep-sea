@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Horda de Stoneclaws • Deep Abyss</title>
+    <link rel="stylesheet" href="/src/render/terrain-lab/shoal.css" />
+  </head>
+  <body>
+    <canvas
+      aria-label="Horda de Stoneclaws nas três rotas do Drowned Terrace"
+    ></canvas>
+    <header>
+      <div>
+        <small>DEEP ABYSS &nbsp; / &nbsp; FAUNA 03</small>
+        <h1>Horda de Stoneclaws</h1>
+        <div id="info">Carregando…</div>
+        <nav aria-label="Movimento" class="simulation">
+          <button id="sim" aria-pressed="true">Desvio</button>
+          <button id="load" aria-pressed="false">Só carga</button>
+          <button id="reset">Reiniciar</button>
+        </nav>
+        <div id="routes"></div>
+        <div id="selected"></div>
+      </div>
+      <aside>
+        <strong id="fps">—</strong> FPS <span id="p95"></span>
+        <div id="draw"></div>
+        <div id="cost"></div>
+        <div id="movement"></div>
+      </aside>
+    </header>
+    <footer>
+      <output id="result"></output>
+      <div class="help">
+        Clique para selecionar · Roda para aproximar · Arraste para girar
+      </div>
+      <nav aria-label="Câmera e terreno">
+        <button id="map" aria-pressed="true">Mapa</button>
+        <button id="channel">Canal</button>
+        <button id="ramp">Patas</button>
+        <button id="grid" aria-pressed="false">Grade</button>
+        <button id="swell" aria-pressed="true">Ondulação</button>
+        <button id="pause">Pausar</button>
+      </nav>
+      <nav aria-label="População e animação">
+        <div class="group" id="counts">
+          <button>50</button><button>200</button
+          ><button aria-pressed="true">500</button><button>1.000</button
+          ><button>2.000</button>
+        </div>
+        <select id="mode" aria-label="Animação">
+          <option value="ik">Instâncias + IK</option>
+          <option value="baked">Ciclo gravado</option>
+          <option value="skeleton">Esqueleto + IK</option>
+        </select>
+        <label
+          >Tamanho
+          <input
+            aria-label="Tamanho"
+            id="size"
+            type="range"
+            min="9"
+            max="20"
+            value="17"
+          /><span id="span">17%</span></label
+        >
+        <button id="measure" disabled>Medir 10 s</button>
+      </nav>
+    </footer>
+    <script type="module" src="/src/render/terrain-lab/shoal.ts"></script>
+  </body>
+</html>
