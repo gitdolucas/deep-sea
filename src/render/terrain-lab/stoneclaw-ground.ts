@@ -26,16 +26,21 @@ export function walkingSurface(
     }
     return low;
   }
-  function height(x: number, z: number) {
+  // Ballistics step on a fixed clock and must not read the previous rendered
+  // frame's transient displacement. Foot contacts always sample the live mesh.
+  const resting = Float32Array.from({ length: pos.count }, (_, i) =>
+    pos.getY(i),
+  );
+  function height(x: number, z: number, rest = false) {
     const i = interval(xs, x),
       j = interval(zs, z);
     const u = (x - xs[i]) / (xs[i + 1] - xs[i]);
     const v = (z - zs[j]) / (zs[j + 1] - zs[j]);
     const k = j * columns + i;
-    const a = pos.getY(k),
-      b = pos.getY(k + 1),
-      c = pos.getY(k + columns),
-      d = pos.getY(k + columns + 1);
+    const a = rest ? resting[k] : pos.getY(k),
+      b = rest ? resting[k + 1] : pos.getY(k + 1),
+      c = rest ? resting[k + columns] : pos.getY(k + columns),
+      d = rest ? resting[k + columns + 1] : pos.getY(k + columns + 1);
     // Same alternating diagonals as makeSurface.
     if ((i + j) % 2)
       return u + v <= 1
@@ -93,5 +98,9 @@ export function walkingSurface(
       attribute.needsUpdate = true;
     }
   }
-  return { height, move };
+  return {
+    height,
+    move,
+    restingHeight: (x: number, z: number) => height(x, z, true),
+  };
 }

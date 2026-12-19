@@ -13,6 +13,9 @@ import { bubbleFx, waterline } from "./bubble-fx.js";
 import { machineGun, gunTiers } from "./bubble-gun.js";
 import { eelModel } from "./razor-model.js";
 import { swim, school } from "./razor-school.js";
+import { foot, seismicBed, radius } from "./seismic-bed.js";
+import { vibrationZone } from "./vibration-zone.js";
+import { VIBRATION_PULSE } from "../../game/combat-balance.js";
 import { arcVisual } from "./shoal-arc.js";
 import { maxSpanPercent } from "./shoal-simulation.js";
 import { shoalSource, type Mode } from "./shoal-render.js";
@@ -54,7 +57,8 @@ async function start() {
   const [w, h] = doc.gridSize;
   const field = createField(doc, 42),
     maps = makeMaps(field, 42);
-  const floor = new T.Mesh(makeSurface(field, 4), seabed(field, maps));
+  maps.shade(foot[0], foot[1], 0.64);
+  const floor = new T.Mesh(makeSurface(field, 4), seabed(field, maps, true));
   const terrain = new T.Group();
   terrain.scale.z = w / h;
   terrain.add(floor, habitat(doc, field, 42, maps.shade));
@@ -64,6 +68,9 @@ async function start() {
     w / h,
     doc.paths[1].waypoints[0][0],
   );
+  const bed = seismicBed(floor.geometry, doc);
+  const pressTower = vibrationZone(doc, ground.restingHeight);
+  scene.add(pressTower.scene);
   const paths = channels(doc, ground.height);
   const gltf = await new GLTFLoader().loadAsync(
     new URL(
@@ -77,14 +84,22 @@ async function start() {
   const eels = school(doc, ground.height);
   const swimmers = eelModel(eels);
   const gun = machineGun(w / h, ground.height);
-  const water = bubbles(eels, gun.pivot, doc, ground.height);
+  const water = bubbles(eels, gun.pivot, doc, ground.restingHeight);
   const spray = bubbleFx(water, gun.head),
     surface = waterline();
   scene.add(tower.group, swimmers.mesh, gun.group, spray.mesh, surface);
-  const combatViews = ["tower", "bubbles", "intake", "surface", "eel"];
+  const combatViews = [
+    "tower",
+    "impact",
+    "bubbles",
+    "intake",
+    "surface",
+    "eel",
+  ];
   const views = [...combatViews, "map", "channel", "ramp"];
   const framing: Record<string, number> = {
     tower: 1.65,
+    impact: 1.59,
     bubbles: 1.14,
     intake: 1.22,
     eel: 0.44,
@@ -245,17 +260,14 @@ async function start() {
     time = 0;
     selected = undefined;
     el("combat").textContent = "";
-    document.querySelector("h1")!.textContent = armed
-      ? "Bubble Machine Gun"
-      : "Stoneclaws";
+    showDefense();
     el("arc").setAttribute("aria-pressed", String(armed));
     el("fx").hidden = !armed;
     el("salvo").hidden = !armed;
     water.reset();
     for (const key of combatViews) el(key).hidden = !armed;
     swimmers.mesh.visible = gun.group.visible = armed;
-    el("wave").hidden = el("swimmers").hidden = !armed;
-    el("gunLevels").hidden = el("levels").hidden = !armed;
+
     el("fx").setAttribute("aria-pressed", String(effects));
     size.max = String(simulate ? maxSpanPercent(count) : 20);
     size.value = String(Math.min(requestedSize, Number(size.max)));
@@ -290,8 +302,22 @@ async function start() {
   const target = new T.Vector3(),
     delta = new T.Vector3();
   let followedEel: (typeof eels)[number] | undefined;
+  function showDefense() {
+    const impact = armed && view === "impact";
+    document.querySelector("h1")!.textContent = impact
+      ? "Vibration Zone"
+      : armed
+        ? "Bubble Machine Gun"
+        : "Stoneclaws";
+    el("wave").hidden = el("swimmers").hidden = !armed || impact;
+    el("gunLevels").hidden = el("levels").hidden = !armed || impact;
+    el("strike").hidden = !impact;
+    document.title =
+      document.querySelector("h1")!.textContent + " • Deep Abyss";
+  }
   function focus(name: string, resetStats = true) {
     view = name;
+    showDefense();
     for (const key of views)
       el(key).setAttribute("aria-pressed", String(name === key));
     if (name === "eel") {
@@ -317,6 +343,9 @@ async function start() {
     } else if (name === "bubbles") {
       orbit.target.copy(gun.pivot).add(new T.Vector3(0.26, 0.025, 0.17));
       camera.position.copy(orbit.target).add(new T.Vector3(-7, 8, 22));
+    } else if (name === "impact") {
+      orbit.target.copy(pressTower.position).add(new T.Vector3(0, 0.44, 0));
+      camera.position.copy(orbit.target).add(new T.Vector3(-6, 12, 23));
     } else if (name === "tower") {
       orbit.target.copy(tower.position).add(new T.Vector3(-0.26, 0.41, 0.38));
       camera.position.copy(orbit.target).add(new T.Vector3(-9, 14, 21));
@@ -434,7 +463,7 @@ async function start() {
   };
   resize();
   rebuild();
-  focus(armed ? "tower" : "map");
+  focus(armed ? (params.has("impact") ? "impact" : "tower") : "map");
   measure.disabled = false;
   let shownPose: typeof water.pose | undefined;
   let shownSelection: typeof water.selected | undefined;
@@ -456,6 +485,22 @@ async function start() {
     }
     updateLevel();
     ground.move(time * 0.47, swell);
+    const strike = pressTower.update(time, armed, effects);
+    bed.update(strike.age, armed);
+    if (view === "impact") {
+      const { cycleSec, echoDelaySec, travelSec } = VIBRATION_PULSE;
+      const phase =
+        strike.age < 0
+          ? "Carregando"
+          : strike.age < echoDelaySec
+            ? "Impacto"
+            : strike.age < echoDelaySec + travelSec
+              ? "Eco"
+              : "Recuperando";
+      const label =
+        phase + " · " + radius + " células · " + cycleSec + " s por ciclo";
+      if (el("strike").textContent !== label) el("strike").textContent = label;
+    }
     floor.material.uniforms.clock!.value = time;
     spray.mesh.visible = armed && effects;
     surface.visible = spray.mesh.visible && view === "surface";

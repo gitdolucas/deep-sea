@@ -193,15 +193,29 @@ try {
     if (combat) {
       if ((await page.getAttribute("#fx", "aria-pressed")) !== "true")
         await page.click("#fx");
-      // Let the independent Arc Spine showcase finish before changing guns.
-      await page.waitForFunction(
-        () => document.getElementById("levelState").textContent === "Nível 3",
-      );
+      await page.click("#impact");
+      await page.getByRole("heading", { name: "Vibration Zone" }).waitFor();
+      await page.click("#reset");
+      for (const [phase, file] of [
+        ["Carregando", "lift"],
+        ["Impacto", "strike"],
+        ["Eco", "echo"],
+      ]) {
+        await page
+          .locator("#strike")
+          .filter({ hasText: phase })
+          .waitFor({ timeout: 9500 });
+        await page.screenshot({ path: dir + "/" + file + ".png" });
+      }
       for (const key of ["eel", "bubbles", "surface"]) {
         await page.click("#" + key);
         await page.screenshot({ path: dir + "/" + key + ".png" });
       }
       await page.click("#intake");
+      // Let the independent Arc Spine showcase finish before changing guns.
+      await page.waitForFunction(
+        () => document.getElementById("levelState").textContent === "Nível 3",
+      );
       const arcLevel = page.locator("#levels [aria-pressed=true]");
       const arcText = await arcLevel.innerText();
       for (const [i, shots] of [96, 132, 186].entries()) {

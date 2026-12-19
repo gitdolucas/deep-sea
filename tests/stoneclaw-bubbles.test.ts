@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { Group, Vector3 } from "three";
+import { Color, Group, Vector3 } from "three";
 import source from "../data/campaign/normal/map-10-drowned-terrace.json" with { type: "json" };
 import type { MapDocument } from "../src/game/map-types.js";
 import { createField, makeSurface } from "../src/render/terrain-lab/surface.js";
@@ -383,7 +383,7 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(flow.phase).toBe(0);
     expect(flow.strength).toBe(0);
   });
-  it("lights the gun for the firing level throughout the upgrade", () => {
+  it("blends the neon with each mechanical stroke and retraces it on reversal", () => {
     const gun = machineGun(scale, ground.height);
     const water = bubbles(
       school(doc, ground.height),
@@ -394,17 +394,23 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     water.select(gunTiers[0]);
     water.reset();
     water.select(gunTiers[2]);
-    for (const [time, hex] of [
-      [0, 0x248aff],
-      [0.95, 0x248aff],
-      [1, 0xffd214],
-      [1.95, 0xffd214],
-      [2, 0xff2518],
-    ]) {
+    const [blue, yellow, red] = gunTiers.map((t) => new Color(t.neon));
+    const sample = (time: number) => {
       water.advance(time);
       gun.configure(water.pose);
-      expect(gun.pairs[0].material.emissive.getHex()).toBe(hex);
-    }
+      return gun.pairs[0].material.emissive.clone();
+    };
+    expect(sample(0)).toEqual(blue);
+    expect(sample(0.5)).toEqual(blue.clone().lerp(yellow, 0.5));
+    expect(sample(1).getHex()).toBe(yellow.getHex());
+    const mid = sample(1.5);
+    expect(mid.getHex()).toBe(yellow.clone().lerp(red, 0.5).getHex());
+    expect(sample(2).getHex()).toBe(red.getHex());
+    water.select(gunTiers[0]);
+    expect(sample(2.5)).toEqual(mid);
+    water.select(gunTiers[2]);
+    expect(sample(2.5)).toEqual(mid);
+    expect(sample(3).getHex()).toBe(red.getHex());
     const mask = gun.pairs[0].geometry.getAttribute("neon").array;
     expect(mask).toContain(0);
     expect(mask).toContain(1);

@@ -161,9 +161,14 @@ export function makeMaps(field: Field, seed: number) {
   return { bare, coverage: texture(mask, n), detail, shade };
 }
 
-export function seabed(field: Field, maps: ReturnType<typeof makeMaps>) {
+export function seabed(
+  field: Field,
+  maps: ReturnType<typeof makeMaps>,
+  seismic = false,
+) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
+    defines: seismic ? { SEISMIC: 1 } : {},
     uniforms: {
       coverage: { value: maps.coverage },
       detail: { value: maps.detail },
@@ -174,7 +179,14 @@ export function seabed(field: Field, maps: ReturnType<typeof makeMaps>) {
     },
     vertexShader: `
       varying vec3 p, norm;
+      #ifdef SEISMIC
+      attribute float wake;
+      varying float tremor;
+      #endif
       void main(){
+        #ifdef SEISMIC
+        tremor=wake;
+        #endif
         p=position; norm=normal / vec3(1.,1.,modelMatrix[2][2]);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
@@ -184,6 +196,9 @@ export function seabed(field: Field, maps: ReturnType<typeof makeMaps>) {
       uniform float clock;
       uniform bool grid;
       varying vec3 p,norm;
+      #ifdef SEISMIC
+      varying float tremor;
+      #endif
       void main(){
         vec2 q=p.xz;
         vec4 m=texture2D(coverage,(q-center)/36.+.5);
@@ -223,6 +238,12 @@ export function seabed(field: Field, maps: ReturnType<typeof makeMaps>) {
         col+=vec3(.011,.062,.071)*shaft*(.4+.6*mass.r);
         col+=vec3(.001,.011,.024)*(1.-route);
         col=mix(vec3(.002,.014,.036),col,m.a);
+        #ifdef SEISMIC
+        // Expose amber mineral flecks on the lifted crest, darken the trough.
+        float pulse=max(0.,tremor);
+        col*=1.+min(0.,tremor)*1.4;
+        col+=vec3(1.,.39,.065)*pulse*pulse*(.24+.65*grain.a+.7*fleck);
+        #endif
         if(grid && all(lessThanEqual(abs(q-center),halfSize)) && slope<.94){
           vec2 cell=abs(fract(q+.5)-.5);
           vec2 g=(.5-cell)/max(fwidth(q),vec2(.001));

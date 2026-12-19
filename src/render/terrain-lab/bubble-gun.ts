@@ -465,9 +465,10 @@ export function machineGun(scaleZ: number, height: Height) {
     }
     return bake(rotor);
   });
+  const neon = gunTiers.map((tier) => new T.Color(tier.neon));
   function configure(pose: Deployment) {
     const { scale, cells: lift, armor: open, stage } = pose;
-    material.emissive.setHex(pose.tier.neon);
+    material.emissive.copy(neon[0]).lerp(neon[1], lift).lerp(neon[2], open);
     yoke.scale.setScalar(scale);
     head.scale.setScalar(scale);
     base.scale.set(scale, 1, scale);

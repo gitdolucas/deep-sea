@@ -374,17 +374,18 @@ output:not(:empty) {
   }
 }
 
+#strike,
 #gunState {
   margin: 4px 0;
   font: bold 12px system-ui;
   color: #ffcb96;
 }
-header:has(#gunLevels:not([hidden])) #routes {
+header:has(#gunLevels:not([hidden]), #strike:not([hidden])) #routes {
   display: none;
 }
 @media (min-width: 651px) and (max-width: 780px) {
   footer nav button {
-    padding: 0 4px;
+    padding: 0 3px;
     font-size: 11px;
   }
 }
