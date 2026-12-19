@@ -27,6 +27,7 @@ import {
 } from "../src/render/terrain-lab/bubble-gun.js";
 import {
   bubbles,
+  gunDrive,
   bubbleRadius,
   SURFACE_Y,
   trajectory,
@@ -223,20 +224,76 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     trail.update(0, head, 1);
     expect(at(1).x).toBeCloseTo(0);
   });
+  it("eases pressure, yaw and pitch in both directions and takes the short turn across pi", () => {
+    const drive = gunDrive();
+    const near = { yaw: 3.1, pitch: 0.55, speed: 5, load: 0.2 };
+    const far = { yaw: -3.1, pitch: 0.18, speed: 20, load: 0.9 };
+    for (let i = 0; i < WATER_HZ; i++) drive.step(near, i === 0);
+    for (const next of [far, near]) {
+      const frames = [{ ...drive.state }];
+      for (let i = 0; i < WATER_HZ / 2; i++)
+        frames.push({ ...drive.step(next, i === 0) });
+      for (const key of ["speed", "yaw", "pitch", "load"] as const) {
+        const delta = frames.slice(1).map((f, i) => f[key] - frames[i][key]);
+        expect(Math.abs(delta[0])).toBeLessThan(Math.abs(delta[14]));
+        expect(Math.abs(delta[29])).toBeLessThan(Math.abs(delta[14]));
+        expect(delta.every((d) => d * delta[14] >= 0)).toBe(true);
+      }
+      expect(Math.abs(drive.state.yaw - frames[0].yaw)).toBeLessThan(0.1);
+      expect(drive.state.speed).toBeCloseTo(next.speed);
+      expect(drive.state.pitch).toBeCloseTo(next.pitch);
+      expect(drive.state.load).toBeCloseTo(next.load);
+    }
+  });
+  it("keeps the barrel and launch speed continuous through real target changes", () => {
+    const paths = channels(doc, ground.height);
+    const crowd = simulate(doc, distribute(paths, 2000, 0.1), true);
+    const water = bubbles(
+      school(doc, ground.height),
+      pivot,
+      doc,
+      ground.height,
+    );
+    let maxSpeedStep = 0,
+      maxYawStep = 0,
+      maxPitchStep = 0;
+    for (let tick = 1; tick <= 12 * WATER_HZ; tick++) {
+      const { yaw, pitch, speed } = water.aim;
+      const index = water.stats.shots % water.pool.length;
+      water.advance(tick / WATER_HZ, crowd);
+      maxSpeedStep = Math.max(maxSpeedStep, Math.abs(water.aim.speed - speed));
+      maxYawStep = Math.max(maxYawStep, Math.abs(water.aim.yaw - yaw));
+      maxPitchStep = Math.max(maxPitchStep, Math.abs(water.aim.pitch - pitch));
+      // Each bore adds up to 4.5% dispersion to the current outlet speed.
+      expect(
+        Math.abs(water.pool[index].velocity.length() - water.aim.speed),
+      ).toBeLessThanOrEqual(water.aim.speed * 0.045);
+    }
+    expect(maxSpeedStep).toBeLessThan(1);
+    expect(maxYawStep).toBeLessThan(0.1);
+    expect(maxPitchStep).toBeLessThan(0.05);
+    const paused = { ...water.aim };
+    water.advance(12, crowd);
+    expect(water.aim).toEqual(paused);
+    water.reset();
+    expect(water.aim.speed).toBe(0);
+  });
   it("drives intake from the predicted shot distance and idles without a shot", () => {
     const eels = school(doc, ground.height);
     const water = bubbles(eels, pivot, doc, ground.height);
     water.advance(1 / WATER_HZ);
+    const startup = water.intakeLoad;
+    water.advance(0.5);
     const point = new Vector3();
     const load = water.intakeLoad;
+    expect(load).toBeGreaterThan(startup);
     expect(load).toBeGreaterThan(0);
     expect(load).toBeLessThan(1);
     expect(
       eels.some(
         (e) =>
           Math.abs(
-            swim(e, 1 / WATER_HZ + 0.55, 0.32, point).distanceTo(pivot) / 6 -
-              load,
+            swim(e, 0.5 + 0.55, 0.32, point).distanceTo(pivot) / 6 - load,
           ) < 1e-6,
       ),
     ).toBe(true);

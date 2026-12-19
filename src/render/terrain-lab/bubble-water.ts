@@ -47,6 +47,52 @@ function firingSolution(
   };
 }
 
+// Blend target changes at simulation frequency. The destination keeps
+// moving with the intercept so tracking a swimming eel adds no steady lag.
+export function gunDrive() {
+  const initial = { yaw: 0.92, pitch: 0.42, speed: 0, load: 0 };
+  const from = { ...initial };
+  const state = { ...initial, spin: 0 };
+  let elapsed = 0,
+    duration = 0,
+    heading = initial.yaw;
+  function shortest(turn: number) {
+    return Math.atan2(Math.sin(turn), Math.cos(turn));
+  }
+  function reset() {
+    Object.assign(state, initial);
+    state.spin = 0;
+    elapsed = duration = 0;
+    heading = initial.yaw;
+  }
+  function step(next: typeof initial, changed: boolean) {
+    if (changed) {
+      Object.assign(from, state);
+      elapsed = 0;
+      heading = state.yaw;
+      // Longer travel needs more time. Use a shared interval for swivel,
+      // elevation, outlet speed and intake so they settle together.
+      duration = Math.max(
+        0.16,
+        Math.abs(shortest(next.yaw - heading)) / 3.6,
+        Math.abs(next.pitch - state.pitch) / 2.2,
+        Math.abs(next.speed - state.speed) / 30,
+      );
+    }
+    elapsed += 1 / WATER_HZ;
+    const t =
+      elapsed >= duration ? 1 : T.MathUtils.smoothstep(elapsed, 0, duration);
+    // Unwrap the moving destination so crossing ±π cannot flip a turn.
+    heading += shortest(next.yaw - heading);
+    state.yaw = T.MathUtils.lerp(from.yaw, heading, t);
+    state.pitch = T.MathUtils.lerp(from.pitch, next.pitch, t);
+    state.speed = T.MathUtils.lerp(from.speed, next.speed, t);
+    state.load = T.MathUtils.lerp(from.load, next.load, t);
+    return state;
+  }
+  return { reset, step, state };
+}
+
 export function bubbles(
   eels: Eel[],
   pivot: T.Vector3,
@@ -57,7 +103,8 @@ export function bubbles(
   const origin: [number, number] = [pivot.x, pivot.z * gridZ];
   const tile: [number, number] = [0, 0];
   let tier: GunTier = gunTiers[2];
-  const aim = { yaw: 0.92, pitch: 0.42, spin: 0 };
+  const drive = gunDrive();
+  const aim = drive.state;
   const stats = {
     shots: 0,
     hits: 0,
@@ -91,8 +138,8 @@ export function bubbles(
     goal = new T.Vector3(),
     point = new T.Vector3();
   const centres = eels.map(() => new T.Vector3());
-  let ceiling = 0,
-    shotDistance = 0;
+  let ceiling = 0;
+  let previousTarget: Eel | number | undefined;
   const forward = new T.Vector3(),
     up = new T.Vector3();
   const waveTicks = WATER_HZ * waveSeconds;
@@ -104,7 +151,8 @@ export function bubbles(
     phase = 0;
   function reset() {
     tick = 0;
-    shotDistance = 0;
+    drive.reset();
+    previousTarget = undefined;
     phase = 0;
     aimedEel = undefined;
     walker = undefined;
@@ -115,7 +163,6 @@ export function bubbles(
       stats.groundKills =
         0;
 
-    Object.assign(aim, { yaw: 0.92, pitch: 0.42, spin: 0 });
     stats.shots = stats.hits = stats.kills = stats.damage = stats.surfaced = 0;
     resetSchool(eels);
     for (const b of pool) {
@@ -134,7 +181,6 @@ export function bubbles(
   function track(time: number, crowd?: Crowd) {
     spawning = tick % (waveTicks * 2) < waveTicks;
     ceiling = 0;
-    shotDistance = 0;
     const rangeSq = attackRangeTiles("bubble_shotgun", tier.level) ** 2;
     let best = Infinity,
       choice: Eel | undefined;
@@ -200,13 +246,19 @@ export function bubbles(
   function fire(time: number, flight: number) {
     const { barrels, burst, scale } = tier;
     const s = firingSolution(pivot, goal, scale, flight);
-    const turn = s.yaw - aim.yaw;
-    aim.yaw += T.MathUtils.clamp(
-      Math.atan2(Math.sin(turn), Math.cos(turn)),
-      -0.18,
-      0.18,
+    const shotDistance = goal.distanceTo(pivot);
+    const target = aimedEel ?? walkerId;
+    drive.step(
+      {
+        ...s,
+        load: Math.min(
+          1,
+          shotDistance / attackRangeTiles("bubble_shotgun", tier.level),
+        ),
+      },
+      previousTarget !== target,
     );
-    aim.pitch += T.MathUtils.clamp(s.pitch - aim.pitch, -0.09, 0.09);
+    previousTarget = target;
     const index = phase;
     phase = (phase + 1) % cycleTicks;
     aim.spin = (phase * 2 * Math.PI) / cycleTicks;
@@ -214,7 +266,6 @@ export function bubbles(
       Math.floor(((index + 1) * burst) / cycleTicks) -
       Math.floor((index * burst) / cycleTicks);
     // Cap dispersion at range so a distant target stays inside the stream.
-    shotDistance = goal.distanceTo(pivot);
     const spread = scale * Math.min(1, 1.6 / shotDistance);
     const sin = Math.sin(aim.yaw),
       cos = Math.cos(aim.yaw);
@@ -241,7 +292,7 @@ export function bubbles(
       const yaw = aim.yaw + 0.06 * spread * Math.sin(stats.shots * 4.61);
       const pitch = aim.pitch + 0.039 * spread * Math.cos(stats.shots * 2.33);
       const speed =
-        s.speed * (1 + 0.045 * spread * Math.sin(stats.shots * 1.73));
+        aim.speed * (1 + 0.045 * spread * Math.sin(stats.shots * 1.73));
       b.velocity
         .set(
           Math.sin(yaw) * Math.cos(pitch),
@@ -264,6 +315,13 @@ export function bubbles(
     const time = ++tick / WATER_HZ;
     crowd?.advance(time);
     track(time, crowd);
+    if (!walker && !aimedEel) {
+      drive.step(
+        { yaw: aim.yaw, pitch: aim.pitch, speed: 0, load: 0 },
+        previousTarget !== undefined,
+      );
+      previousTarget = undefined;
+    }
     for (const b of pool) {
       if (!b.active) continue;
       const age = time - b.born;
@@ -379,15 +437,13 @@ export function bubbles(
       return targetKind();
     },
     get intakeLoad() {
-      return Math.min(
-        1,
-        shotDistance / attackRangeTiles("bubble_shotgun", tier.level),
-      );
+      return aim.load;
     },
     get tier() {
       return tier;
     },
     select(next: GunTier) {
+      if (next !== tier) previousTarget = undefined;
       tier = next;
     },
     advance,

@@ -27,15 +27,17 @@ A curva cúbica começa até 1,1 célula antes da esquina e ocupa no máximo 49%
 
 A torre antecipa a posição da enguia em 0,55 s. O tambor distribui as bolhas por 52 passos a 60 Hz. A torre segue atirando enquanto gira e só para quando fica sem alvo. Cada bolha causa 1 de dano por inimigo. Uma colisão com enguia afeta apenas essa enguia. No chão, o impacto atinge o Stoneclaw e até dois vizinhos mais próximos dentro de 4,6 raios do alvo. Os três recebem dano antes de qualquer reposição. No nível III a rajada mantém o dano bruto de seis tiros de 31.
 
+A cada troca de alvo, a torre interpola o giro pelo caminho mais curto, a inclinação, a velocidade de saída das bolhas e a força de sucção. A curva `smoothstep` acelera no início e freia no fim. O movimento dura no mínimo 0,16 s e se estende conforme a diferença de ângulo e de pressão. Se o alvo mudar durante o giro, a nova transição começa na posição e pressão atuais. A torre continua calculando o ponto de interceptação a cada passo e pode errar disparos durante a virada.
+
 O seletor à esquerda muda o canhão imediatamente, inclusive em pausa. Ele preserva os disparos em voo, os contadores e o nível da Arc Spine. O canhão inicia no nível III. **Reiniciar** mantém o nível escolhido. Resultados dos primeiros 12 s no mesmo mapa com 54 vagas de enguias e 2.000 vagas de Stoneclaws.
 
 | Nível | Montagem | Tubos | Bolhas por rajada | Disparos | Acertos diretos | Acertos em área adicionais | Dano | Abates |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| I | Compacta | 2 | 96 | 1.329 | 932 | 248 | 1.180 | 12 |
-| II | Dois cilindros de pressão | 4 | 132 | 1.827 | 1.109 | 220 | 1.329 | 10 |
-| III | Blindagem e aletas luminosas | 6 | 186 | 2.575 | 1.391 | 389 | 1.780 | 27 |
+| I | Compacta | 2 | 96 | 1.329 | 848 | 185 | 1.033 | 8 |
+| II | Dois cilindros de pressão | 4 | 132 | 1.827 | 1.055 | 191 | 1.246 | 10 |
+| III | Blindagem e aletas luminosas | 6 | 186 | 2.575 | 1.289 | 261 | 1.550 | 15 |
 
-No nível III, os Stoneclaws receberam 198 impactos diretos e 389 em área. As Razor Eels receberam 1.193 impactos diretos. As bolhas abateram 17 Stoneclaws e 10 enguias.
+No nível III, os Stoneclaws receberam 150 impactos diretos e 261 em área. As Razor Eels receberam 1.139 impactos diretos. As bolhas abateram 8 Stoneclaws e 7 enguias.
 
 ## Sucção e flutuação
 
@@ -47,14 +49,14 @@ O cardume usa uma chamada de desenho com duas opções de detalhe. A sucção, a
 
 ## Medição local
 
-Chrome 159 no Apple M4 Pro, 1280 × 720, DPR 1. Com o mapa inteiro, ambas as torres no nível III, efeitos ativos e 2.000 vagas de Stoneclaws com desvio e oito patas procedurais, a medição final registrou 60,0 FPS, P95 de 16,7 ms, CPU P50 de 5,5 ms e pico de 18 chamadas. Nenhum quadro passou de 25 ms. A janela de 10 s vem após 2 s de aquecimento. Ao final dos 12 s havia 1.850 Stoneclaws ativos e 150 na fila. Esse teste de desktop não mede desempenho em celular.
+Chrome 159 no Apple M4 Pro, 1280 × 720, DPR 1. Com o mapa inteiro, ambas as torres no nível III, efeitos ativos e 2.000 vagas de Stoneclaws com desvio e oito patas procedurais, a medição final registrou 60,0 FPS, P95 de 16,7 ms, CPU P50 de 5,7 ms e pico de 18 chamadas. Nenhum quadro passou de 25 ms. A janela de 10 s vem após 2 s de aquecimento. Ao final dos 12 s havia 1.859 Stoneclaws ativos e 141 na fila. Esse teste de desktop não mede desempenho em celular.
 
 ## Reprodução
 
 ```sh
 npm test -- tests/stoneclaw-bubbles.test.ts tests/stoneclaw-combat.test.ts
 SECONDS_TO_TEST=16 ARC=1 node --import tsx scripts/verify-traffic.mjs
-ARC=1 ROUNDS=1 REPORT=vortex node scripts/profile-shoal.mjs
+ARC=1 ROUNDS=1 REPORT=lerp node scripts/profile-shoal.mjs
 ```
 
-O perfil usa a porta 3196. A variável `DEEP_SEA_AUDIT_CHROME` permite indicar o Chrome local. Os resultados ficam em `test-results/shoal/vortex.json`.
+O perfil usa a porta 3196. A variável `DEEP_SEA_AUDIT_CHROME` permite indicar o Chrome local. Os resultados ficam em `test-results/shoal/lerp.json`.
