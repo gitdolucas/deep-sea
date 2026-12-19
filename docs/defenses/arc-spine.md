@@ -57,3 +57,7 @@ Initial targeting range is 3.75 / 5 / 5 tiles; jump radius is 2.5 / 4.0625 / 5 t
 - Less effective against lone targets (Razoreel, Colossus)
 - Place where paths converge to maximize chain potential
 - Terrain can block the first target and each jump. The chain picks the nearest visible enemy from the last hit.
+
+## V2 tutorial
+
+The first mission sends 18, 36 and 68 Stoneclaws. The coil targets grounded walkers. At level three it fires three discharges per cycle, each reaching up to six targets. Razor Eels bypass the coil. [Wave schedule](../../src/render/terrain-lab/academy-plan.ts)

@@ -64,3 +64,7 @@ These are standard costs; tutorial objectives and cards can alter the amount pai
 - [Balance, radius and pulse timing](../../src/game/combat-balance.ts)
 - [Aura and overlap rules](../../src/game/aura-system.ts) · [Wave contacts and terrain reach](../../src/game/vibration-pulses.ts) · [Enemy effects](../../src/game/enemy-controller.ts)
 - [Build costs](../../src/game/defense-build-costs.ts) · [Upgrade costs](../../src/game/defense-controller.ts)
+
+## V2 tutorial
+
+Resonant Bend opens with eight Stoneclaws. During wave six of the final siege, watch the last Razor Eel enter from the west. The expanding pulse pushes it away from the press and stuns nearby walkers. [Wave schedule](../../src/render/terrain-lab/academy-plan.ts)
