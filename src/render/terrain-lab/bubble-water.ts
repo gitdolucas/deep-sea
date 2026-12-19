@@ -220,6 +220,10 @@ export function bubbles(
       // A stun delays the next pass. Skip only
       // entries during the pause, never reset a surviving eel mid-route.
       if (e.lap !== pass) {
+        if (e.hp && crowd?.citadel && crowd.zone) {
+          swim(e, time, 0, point);
+          crowd.citadel.strike(e.lane, "razoreel", time, point.x, point.z);
+        }
         e.lap = pass;
         e.hp = spawning ? EEL_HP : 0;
         e.hit = -Infinity;

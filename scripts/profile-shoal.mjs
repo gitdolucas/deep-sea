@@ -96,6 +96,13 @@ try {
             assert.equal(sample.level, 3);
             assert.equal(sample.gunLevel, 3);
             assert.equal(sample.pressLevel, 3);
+            if (count === 2000) {
+              assert.equal(sample.sectors.length, 8);
+              assert.ok(sample.sectors.every((n) => n > 0));
+              assert.ok(
+                sample.siege.stoneclaw > 0 && sample.siege.razoreel > 0,
+              );
+            }
             assert.ok(
               sample.vibration.walkers > 0 && sample.vibration.eels > 0,
             );
@@ -130,6 +137,8 @@ try {
               assert.deepEqual(sample.combat, other.combat);
               assert.deepEqual(sample.bubble, other.bubble);
               assert.deepEqual(sample.vibration, other.vibration);
+              assert.deepEqual(sample.siege, other.siege);
+              assert.deepEqual(sample.sectors, other.sectors);
               assert.deepEqual(sample.exits, other.exits);
               assert.equal(sample.waiting, other.waiting);
               assert.ok(other.peakCalls > sample.peakCalls);
@@ -199,6 +208,13 @@ try {
     if (combat) {
       if ((await page.getAttribute("#fx", "aria-pressed")) !== "true")
         await page.click("#fx");
+      await pickCount(2000);
+      await page.click("#citadel");
+      await page.click("#reset");
+      await page
+        .getByText("8 / 8 setores atingidos")
+        .waitFor({ timeout: 15000 });
+      await page.screenshot({ path: dir + "/citadel.png" });
       await page.click("#impact");
       await page.getByRole("heading", { name: "Vibration Zone" }).waitFor();
       for (const level of [1, 2, 3]) {

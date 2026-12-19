@@ -1,3 +1,4 @@
+import { siege } from "./citadel-siege.js";
 import * as T from "three";
 import {
   dazeState,
@@ -82,16 +83,24 @@ function swimRoute(nodes: T.Vector2[], height: Height) {
 export function school(doc: MapDocument, height: Height) {
   const scale = doc.gridSize[0] / doc.gridSize[1];
   let serial = 0;
+  const citadel = siege(doc);
   return doc.paths
     .map((p) => p.waypoints.map(([x, z]) => new T.Vector2(x, z * scale)))
     .flatMap((nodes, lane) => {
       const route = swimRoute(nodes, height);
       // Preserve lap duration while doubling the arrival rate on each route.
-      const length = route.length - baseLength - 0.4;
-      const count = Math.floor(length / 1.04) * density;
+      const cell = citadel?.cells[lane];
+      const length =
+        route.length -
+        (cell ? cell.stop + EEL_LENGTH + 0.04 : baseLength + 0.4);
+      // Partition the existing 42 / 34 / 32 swimmers among their exits.
+      const count = cell
+        ? [14, 14, 14, 12, 11, 11, 16, 16][lane]
+        : Math.floor(length / 1.04) * density;
       return Array.from({ length: count }, (_, i) => ({
         id: ++serial,
         lane,
+        offset: cell ? [-0.18, 0, 0.18, 0.18, 0, -0.18, -0.12, 0.12][lane] : 0,
         route,
         length,
         start: (length * (i + 0.38)) / count,
@@ -296,6 +305,7 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
   const clock = time;
   const phase = e.phase + clock * 3.8;
   const lateral =
+    e.offset +
     0.074 * Math.sin(d * 1.8 + e.phase) +
     EEL_SCALE *
       (0.012 + 0.085 * u * u) *
@@ -350,7 +360,7 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
     sine = Math.sin(yaw);
   const fx = c.dx * cosine - c.dz * sine,
     fz = c.dz * cosine + c.dx * sine;
-  const side = 0.074 * Math.sin(mid * 1.8 + e.phase);
+  const side = e.offset + 0.074 * Math.sin(mid * 1.8 + e.phase);
   const arc = u * (1 - u) * Math.sin(elapsed * 4 - u * 2 + e.phase);
   const reach = EEL_LENGTH * (0.5 - u);
   const curl =
