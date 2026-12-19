@@ -8,15 +8,23 @@ O martelo hidráulico fica na célula (9, 7), dentro da curva da segunda rota. A
 
 Cada vértice afetado recebe uma elevação seguida de uma depressão menor. A malha mantém as coordenadas horizontais e recupera as alturas e normais originais depois do eco. As patas procedurais leem essa mesma superfície. O botão **Efeitos** desliga as partículas de sedimento sem interromper o movimento do chão. **Ondulação** continua controlando a rampa de teste.
 
-Nesta demonstração, a Vibration Zone só altera a superfície e o apoio das patas. Dano, atordoamento e redução de velocidade da campanha ficam fora do teste. A balística das bolhas usa o relevo em repouso para manter o resultado independente da taxa de quadros.
+## Contato e recuperação
+
+Cada frente varre o deslocamento do inimigo entre dois passos da simulação. A onda e o eco atingem cada inimigo uma vez por passagem. Como a demo não separa armadura e vida, os 8 pontos de dano à armadura do nível III saem diretamente dos PV. Um inimigo que permanece ao alcance pode perder até 16 PV por ciclo. O painel conta impactos, dano efetivo e abates da Vibration Zone.
+
+Os Stoneclaws sobem em arco, caem no mesmo ponto e cambaleiam com estrelas sobre a cabeça. Enquanto estão no ar, a Arc Spine não os seleciona. Durante o atordoamento, os vizinhos desviam do ponto de queda.
+
+As Razor Eels recebem um impulso radial de 0,76 unidade e mais 0,28 se o eco as alcançar. Uma spline cúbica preserva o movimento de entrada. O corpo amolece, a cauda afunda e algumas enguias viram de barriga para cima. Ao acordar, cada uma recupera a inclinação e retorna à rota em 0,86 s. A cabeça conduz a curva e a cauda acompanha com até 0,12 s de atraso. As enguias atrás cedem espaço e continuam ondulando. A mira, as colisões e o modelo usam a mesma curva.
+
+A recuperação começa entre 3,22 e 4,22 s após o início de cada ciclo. A variação depende do inimigo e do ciclo. O eco preserva o horário de despertar. **Efeitos** controla as estrelas e o sedimento. A balística das bolhas usa o relevo em repouso para manter o resultado independente da taxa de quadros.
 
 ## Desempenho local
 
 A malha reaproveita os vértices existentes. Alcance e atraso são calculados uma vez por vértice. O modelo usa quatro chamadas de desenho e o sedimento acrescenta uma durante o impacto.
 
-Chrome 159, Apple M4 Pro, mapa inteiro em 1280 × 720, DPR 1, efeitos ativos, 2.000 vagas de Stoneclaws e 108 Razor Eels iniciais. Após 2 s de aquecimento e 10 s de medição, o perfil registrou 60 FPS, P95 de 16,8 ms, pico de 27 chamadas e nenhum quadro acima de 25 ms. Ao final havia 1.868 Stoneclaws ativos e 132 na fila. O teste de layout móvel não mede desempenho em hardware móvel.
+Chrome 159, Apple M4 Pro, mapa inteiro em 1280 × 720, DPR 1, efeitos ativos, 2.000 vagas de Stoneclaws e 108 Razor Eels iniciais. Após 2 s de aquecimento e 10 s de medição, o perfil registrou 60 FPS, P95 de 16,7 ms, pico de 28 chamadas e nenhum quadro acima de 25 ms. Ao final havia 1.836 Stoneclaws ativos e 164 na fila. A torre registrou 1.392 impactos em Stoneclaws e 45 em enguias, com 11.376 de dano e 26 abates. Desligar os efeitos preservou os resultados de combate. O teste de layout móvel não mede desempenho em hardware móvel.
 
 ```sh
 npm test -- tests/stoneclaw-vibration.test.ts tests/stoneclaw-bubbles.test.ts
-ARC=1 ROUNDS=1 REPORT=impact node scripts/profile-shoal.mjs
+ARC=1 ROUNDS=1 REPORT=stun node scripts/profile-shoal.mjs
 ```

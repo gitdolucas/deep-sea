@@ -1,5 +1,7 @@
 import * as T from "three";
 import type { MapDocument } from "../../game/map-types.js";
+import type { EnemyDazeFx } from "../enemy-daze-fx.js";
+import { airHeight, stunWeight } from "./seismic-combat.js";
 import { simulate } from "./shoal-simulation.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
@@ -139,12 +141,15 @@ export function shoalSource(gltf: GLTF) {
       projection = new T.Matrix4(),
       frustum = new T.Frustum(),
       bounds = new T.Sphere();
+    const tilt = new T.Matrix4(),
+      anchor = new T.Vector3();
     let lod = -1;
     function update(
       time: number,
       height: Height,
       camera: T.OrthographicCamera,
       pixels: number,
+      stars?: EnemyDazeFx,
     ) {
       const level = Number(pixels * span > 57);
       if (level !== lod) {
@@ -172,22 +177,50 @@ export function shoalSource(gltf: GLTF) {
         }
         const distance = distanceAt(i, time);
         frame(a.route, distance, a.scale, height, root, a.shift);
+        const t = simulation?.targets[i];
+        const daze = t ? stunWeight(t.daze, time) : 0;
+        const lift = t ? airHeight(t.daze, time) : 0;
         bounds.center.setFromMatrixPosition(root);
+        bounds.center.y += lift;
         bounds.radius = a.scale * 28;
         const show = frustum.intersectsSphere(bounds);
         if (skeleton) individuals[i].model.visible = show;
         if (!show) continue;
         const cycle = distance / (rig.stride * a.scale) + a.phase;
+        shadow.setMatrixAt(visible, root);
+        if (daze && t) {
+          // The campaign stagger, remapped to this rig's local +X heading.
+          // Rotate before solving planted feet, lift the entire rig afterwards.
+          const elapsed = time - t.daze.start;
+          const phase = elapsed * 2.2 * Math.PI * 2 + a.phase * Math.PI * 2;
+          root.multiply(tilt.makeRotationX(daze * 0.48 * Math.cos(phase)));
+          root.multiply(
+            tilt.makeRotationZ(daze * (-0.2 + 0.12 * Math.sin(phase * 2))),
+          );
+          if (stars) {
+            anchor.copy(bounds.center);
+            anchor.y += a.scale * 23;
+            stars.recordAt(
+              anchor,
+              "stoneclaw",
+              elapsed,
+              a.scale * 49,
+              t.id,
+              daze,
+            );
+          }
+        }
         if (skeleton) {
           const { model, walker } = individuals[i];
           root.decompose(model.position, model.quaternion, model.scale);
           walker.update(cycle, height, a.place);
+          model.position.y += lift;
         } else {
           if (!baked) rig.solve(data, visible, root, cycle, height, a.place);
           rows.setX(visible, baked ? Math.floor((cycle % 1) * POSES) : visible);
+          root.elements[13] += lift;
           batch.setMatrixAt(visible, root);
         }
-        shadow.setMatrixAt(visible, root);
         visible++;
       }
       shadow.count = visible;

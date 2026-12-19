@@ -5,6 +5,7 @@ import {
 } from "../../game/enemy-stats.js";
 import { point, type Agent } from "./shoal-paths.js";
 
+import { seismicCombat, dazeState } from "./seismic-combat.js";
 import { arcCombat } from "./shoal-combat.js";
 
 const maxHp = ENEMY_BASE_MAX_HP.stoneclaw * ENEMY_GLOBAL_STRENGTH_MULT;
@@ -51,6 +52,8 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     return {
       id: i + 1,
       grounded: true,
+      daze: dazeState(),
+      previousDistance: start,
       slot: i,
       speed: a.speed,
       path: a.path,
@@ -136,6 +139,9 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
             const d2 = x * x + z * z;
             const min = a.radius + b.radius;
             if (d2 >= min * min * (steer ? 1.21 ** 2 : 1.035 ** 2)) continue;
+            const fixedA = a.daze.until > tick / HZ,
+              fixedB = b.daze.until > tick / HZ;
+            if (fixedA && fixedB) continue;
             const d = Math.sqrt(d2);
             if (d < min * 1.006) unresolved++;
             // Soft repulsion starts before contact. Project both centres
@@ -145,12 +151,18 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
               Math.max(min * 1.035 - d, steer ? (min * 1.21 - d) * 0.055 : 0);
             const dx = d > 1e-10 ? (push * x) / d : -push * a.guide.dz;
             const dz = d > 1e-10 ? (push * z) / d : push * a.guide.dx;
-            a.x += dx;
-            a.z += dz;
-            b.x -= dx;
-            b.z -= dz;
-            constrain(i);
-            constrain(j);
+            // Preserve the landing spot. Only walkers still on the move
+            // can sidestep a stunned neighbour.
+            if (!fixedA) {
+              a.x += fixedB ? 2 * dx : dx;
+              a.z += fixedB ? 2 * dz : dz;
+              constrain(i);
+            }
+            if (!fixedB) {
+              b.x -= fixedA ? 2 * dx : dx;
+              b.z -= fixedA ? 2 * dz : dz;
+              constrain(j);
+            }
             moved[i] = moved[j] = 1;
           }
         }
@@ -226,6 +238,10 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     return true;
   }
   function requestSpawn(i: number) {
+    const t = targets[i];
+    t.daze = dazeState();
+    t.grounded = true;
+    t.previousDistance = t.distance;
     const queue = queues[targets[i].path];
     if (queue.length || !enterAt(i)) queue.push(i);
   }
@@ -240,9 +256,11 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     agents[i].route.at(0, t.guide);
     requestSpawn(i);
   }
+  const zone = armed ? seismicCombat(doc) : undefined;
   const combat = armed ? arcCombat(doc, targets, HZ, replace) : undefined;
   function step() {
     tick++;
+    const time = tick / HZ;
     arrivals.length = 0;
     for (let i = 0; i < count; i++) {
       const a = agents[i],
@@ -250,6 +268,9 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       if (!t.hp) continue;
       t.prevX = t.x;
       t.prevZ = t.z;
+      t.previousDistance = t.distance;
+      t.grounded = time >= t.daze.launch + t.daze.flight;
+      if (t.daze.until > time) continue;
       const dx = t.x - t.guide.x,
         dz = t.z - t.guide.z;
       t.distance += a.speed / HZ;
@@ -284,6 +305,28 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     }
     settle(false);
     arrivals.length = 0;
+    const waves = zone?.fronts(time, 1 / HZ);
+    if (zone && waves?.length) {
+      for (const t of targets) {
+        if (
+          !zone.hit(
+            t,
+            "walkers",
+            waves,
+            time,
+            1 / HZ,
+            t.prevX,
+            t.prevZ,
+            t.x,
+            t.z,
+          )
+        )
+          continue;
+        if (!t.hp) replace(t.slot);
+        else t.grounded = false;
+      }
+      if (arrivals.length) settle(false);
+    }
     if (combat?.update(tick)) settle(false);
     arrivals.length = 0;
     for (let i = 0; i < count; i++) {
@@ -302,11 +345,14 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     arrivals.length = 0;
     exits.fill(0);
     combat?.reset();
+    zone?.reset();
     for (let i = 0; i < count; i++) {
       const a = agents[i],
         t = targets[i];
       alive[t.path]++;
-      t.distance = t.start;
+      t.previousDistance = t.distance = t.start;
+      t.daze = dazeState();
+      t.grounded = true;
       t.id = i + 1;
       t.hp = maxHp;
       a.route.at(t.start, t.guide);
@@ -331,10 +377,8 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   function pose(i: number, shift: { x: number; z: number; id?: number }) {
     const t = targets[i],
       a = agents[i];
-    const distance = Math.max(
-      0,
-      t.distance - (tick === 0 ? 0 : ((1 - alpha) * a.speed) / HZ),
-    );
+    const distance =
+      t.previousDistance + (t.distance - t.previousDistance) * alpha;
     a.route.at(distance, sample);
     shift.id = t.id;
     shift.x = t.prevX + (t.x - t.prevX) * alpha - sample.x;
@@ -364,7 +408,13 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
         if (k < 0 || k >= heads.length) continue;
         for (let i = heads[k]; i !== -1; i = links[i]) {
           const t = targets[i];
-          if (!t.hp || t === exclude || t === second) continue;
+          if (
+            !t.hp ||
+            (exclude && !t.grounded) ||
+            t === exclude ||
+            t === second
+          )
+            continue;
           const d = (t.x - x) ** 2 + (t.z - z) ** 2;
           if (d < best || (d === best && (!found || t.id < found.id))) {
             found = t;
@@ -409,6 +459,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     nearestWorld,
     bubbleHit,
     targets,
+    zone,
     combat,
     advance,
     pose,

@@ -1,3 +1,5 @@
+import type { EnemyDazeFx } from "../enemy-daze-fx.js";
+import { stunWeight } from "./seismic-combat.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { bank, swim, EEL_SCALE, type Eel } from "./razor-school.js";
@@ -251,12 +253,30 @@ export function eelModel(eels: Eel[]) {
   const mesh = new T.InstancedMesh(near, material, eels.length);
   mesh.frustumCulled = false;
   const p = new T.Vector3();
-  function update(time: number, fx: boolean, camera: T.OrthographicCamera) {
+  function update(
+    time: number,
+    fx: boolean,
+    camera: T.OrthographicCamera,
+    stars?: EnemyDazeFx,
+  ) {
     mesh.geometry = camera.zoom > 3 ? near : far;
     let row = 0;
     for (const e of eels) {
       if (!e.hp) continue;
       const angle = bank(e, time);
+      const weight = stunWeight(e.daze, time);
+      if (stars && weight) {
+        swim(e, time, 0.14, p);
+        p.y += 0.076;
+        stars.recordAt(
+          p,
+          "razoreel",
+          time - e.daze.start,
+          0.2,
+          e.phase,
+          weight,
+        );
+      }
       roll.setXY(row, Math.cos(angle), Math.sin(angle));
       for (let i = 0; i < segments; i++) {
         swim(e, time, i / (segments - 1), p);

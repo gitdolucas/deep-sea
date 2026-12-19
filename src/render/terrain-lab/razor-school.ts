@@ -1,4 +1,7 @@
 import * as T from "three";
+import { dazeState, type seismicCombat } from "./seismic-combat.js";
+import { foot } from "./seismic-bed.js";
+import type { VibrationWave } from "../../game/vibration-pulses.js";
 import {
   ENEMY_BASE_MAX_HP,
   ENEMY_GLOBAL_STRENGTH_MULT,
@@ -75,6 +78,7 @@ function swimRoute(nodes: T.Vector2[], height: Height) {
 
 export function school(doc: MapDocument, height: Height) {
   const scale = doc.gridSize[0] / doc.gridSize[1];
+  let serial = 0;
   return doc.paths
     .map((p) => p.waypoints.map(([x, z]) => new T.Vector2(x, z * scale)))
     .flatMap((nodes, lane) => {
@@ -83,11 +87,26 @@ export function school(doc: MapDocument, height: Height) {
       const length = route.length - baseLength - 0.4;
       const count = Math.floor(length / 1.04) * density;
       return Array.from({ length: count }, (_, i) => ({
+        id: ++serial,
         lane,
         route,
         length,
         start: (length * (i + 0.38)) / count,
         phase: i * 2.39 + lane,
+        daze: dazeState(),
+        delay: 0,
+        held: 0,
+        tickTime: 0,
+        rate: 1,
+        carryX: 0,
+        carryZ: 0,
+        turn: 0,
+        dx: 0,
+        dz: 0,
+        priorX: 0,
+        priorZ: 0,
+        priorY: 0,
+        clearance: 0,
         hp: EEL_HP,
         grounded: false as const,
         lap: 0,
@@ -98,18 +117,151 @@ export function school(doc: MapDocument, height: Height) {
 export type Eel = ReturnType<typeof school>[number];
 export function resetSchool(eels: Eel[]) {
   for (const e of eels) {
+    e.tickTime = 0;
+    e.rate = 1;
     e.lap = 0;
+    e.delay = e.held = 0;
+    clearKick(e);
     e.hp = EEL_HP;
     e.hit = -Infinity;
   }
 }
+export const recovery = 0.86;
+function clearKick(e: Eel) {
+  e.daze = dazeState();
+  e.dx = e.dz = e.priorX = e.priorZ = e.priorY = e.clearance = 0;
+}
+// Freeze the path clock at contact. Integrate a smoothstep velocity ramp
+// during recovery so the head cannot skip ahead or snap back after a hit.
+export function swimTime(e: Eel, time: number) {
+  const { start, until } = e.daze;
+  if (time <= start || start === -Infinity) return time - e.delay;
+  const t = T.MathUtils.clamp((time - until) / recovery, 0, 1);
+  return (
+    start -
+    e.delay +
+    recovery * t * t * t * (1 - 0.5 * t) +
+    Math.max(0, time - until - recovery)
+  );
+}
+// A pushed swimmer reserves room to rejoin its lane. Each route is already
+// in cyclic order, so following slots only need to yield to their leader.
+// Two backwards sweeps also propagate a queue across the lap seam.
+export function spaceSchool(eels: Eel[], time: number, dt: number) {
+  let first = 0;
+  while (first < eels.length) {
+    let end = first + 1;
+    while (end < eels.length && eels[end].lane === eels[first].lane) end++;
+    for (let pass = 0; pass < 2; pass++) {
+      const leader = eels[first];
+      let front = leader.start + swimTime(leader, time) * speed + leader.length;
+      for (let i = end - 1; i >= first; i--) {
+        const e = eels[i];
+        if (!pass) {
+          e.tickTime = time;
+          e.held = 0;
+          e.rate = Math.min(1, e.rate + dt * 4);
+        }
+        let position = e.start + swimTime(e, time) * speed;
+        const excess = position + EEL_LENGTH + 0.04 - front;
+        if ((excess > 0 || e.rate < 1) && e.daze.until < time) {
+          const progress = Math.max(
+            0,
+            swimTime(e, time) - swimTime(e, time - dt) - e.held,
+          );
+          const wait = Math.min(
+            progress,
+            Math.max(excess / speed, dt * (1 - e.rate) - e.held),
+          );
+          e.held += wait;
+          e.rate = Math.min(e.rate, Math.max(0, 1 - e.held / dt));
+          e.delay += wait;
+          position -= wait * speed;
+        }
+        front = position;
+      }
+    }
+    first = end;
+  }
+}
+
+const before = new T.Vector3();
+export function pushEel(
+  e: Eel,
+  zone: ReturnType<typeof seismicCombat>,
+  waves: VibrationWave[],
+  time: number,
+  dt: number,
+  center: T.Vector3,
+  scaleZ: number,
+  height: Height,
+) {
+  if (e.daze.start !== -Infinity && time - dt >= e.daze.until + recovery) {
+    e.delay = time - swimTime(e, time);
+    clearKick(e);
+  }
+  swim(e, time - dt + e.held, 0.5, before);
+  if (
+    !zone.hit(
+      e,
+      "eels",
+      waves,
+      time,
+      dt,
+      before.x,
+      before.z,
+      center.x,
+      center.z,
+    )
+  )
+    return;
+  // Only the fraction of this tick preceding contact could have been spent
+  // yielding. Freeze at the interpolated position, never back up in the lane.
+  if (e.daze.start === e.daze.launch)
+    e.delay -= (e.held * (time - e.daze.start)) / dt;
+  e.hit = e.daze.launch;
+  if (!e.hp) return;
+  const fraction = (e.daze.launch - time + dt) / dt;
+  const x = T.MathUtils.lerp(before.x, center.x, fraction) - foot[0],
+    z = T.MathUtils.lerp(before.z, center.z, fraction) - foot[1] * scaleZ;
+  const len = Math.hypot(x, z) || 1;
+  const initial = e.daze.start === e.daze.launch;
+  if (initial) {
+    // The first Hermite handle carries the incoming velocity. Turn towards
+    // the lane by the short arc while the body is still drifting.
+    e.carryX = (center.x - before.x) / dt;
+    e.carryZ = (center.z - before.z) / dt;
+    const p = e.route.at(distance(e, e.daze.start) + EEL_LENGTH * 0.5, sample);
+    e.turn = Math.atan2(p.dz * x - p.dx * z, -p.dx * x - p.dz * z);
+  }
+  const force = initial ? 0.76 : 0.28;
+  e.priorY += e.clearance;
+  e.clearance = 0;
+  e.priorX += e.dx;
+  e.priorZ += e.dz;
+  e.dx = (x / len) * force;
+  e.dz = (z / len) * force;
+  // Clear terrace lips on the way out and on the return curve.
+  for (let j = 1; j <= 6; j++) {
+    const floor = height(center.x + (e.dx * j) / 6, center.z + (e.dz * j) / 6);
+    e.clearance = Math.max(e.clearance, floor + 0.32 - center.y);
+  }
+  swim(e, time, 0.5, center);
+}
 export function lap(e: Eel, time: number) {
-  return Math.floor((e.start + time * speed) / e.length);
+  return Math.floor((e.start + swimTime(e, time) * speed) / e.length);
 }
 // Rendering may run between simulation ticks. Hold the end of the route
 // until the simulation decides whether the next pass is allowed to spawn.
 function distance(e: Eel, time: number) {
-  return Math.min(e.length, e.start + time * speed - e.lap * e.length);
+  // Between fixed ticks, extrapolate only at the allowed lane speed.
+  const extra = Math.min(1 / 60, Math.max(0, time - e.tickTime));
+  return Math.min(
+    e.length,
+    e.start +
+      swimTime(e, time - extra * (1 - e.rate)) * speed -
+      e.lap * e.length,
+  );
 }
 const behind = point(),
   ahead = point();
@@ -119,28 +271,104 @@ export function bank(e: Eel, time: number) {
   const a = e.route.at(d - 0.55, behind),
     b = e.route.at(d + 0.55, ahead);
   const turn = Math.atan2(a.dz * b.dx - a.dx * b.dz, a.dx * b.dx + a.dz * b.dz);
-  return T.MathUtils.clamp(0.8 * turn, -Math.PI / 2, Math.PI / 2);
+  const normal = T.MathUtils.clamp(0.8 * turn, -Math.PI / 2, Math.PI / 2);
+  const age = time - e.daze.start;
+  const weight =
+    T.MathUtils.smoothstep(age, 0, 0.5) *
+    (1 - T.MathUtils.smoothstep(time - e.daze.until, 0, 0.55));
+  if (!weight) return normal;
+  return T.MathUtils.lerp(
+    normal,
+    (e.turn < 0 ? -1 : 1) *
+      (2.35 + 0.58 * Math.sin(e.phase) + 0.2 * Math.sin(age * 4 + e.phase)),
+    weight,
+  );
 }
 const sample = point();
 // u runs from snout to tail. The tail traces the previous path through bends.
 export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
   const d = distance(e, time) + EEL_LENGTH * (1 - u);
   const p = e.route.at(d, sample);
-  const phase = e.phase + time * 3.8;
+  // Tail beats continue even when another swimmer holds the lane.
+  const clock = time;
+  const phase = e.phase + clock * 3.8;
   const lateral =
     0.074 * Math.sin(d * 1.8 + e.phase) +
     EEL_SCALE *
       (0.012 + 0.085 * u * u) *
-      Math.sin(u * 8.4 - time * 14 + e.phase);
+      Math.sin(u * 8.4 - clock * 14 + e.phase);
   const x = p.x + p.dz * lateral,
     z = p.z - p.dx * lateral;
-  return out.set(
+  out.set(
     x,
     e.route.elevation(d) +
       0.57 +
       EEL_SCALE *
         (0.069 * Math.sin(phase - u * 1.8) +
-          0.022 * Math.cos(u * 9 - time * 9)),
+          0.022 * Math.cos(u * 9 - clock * 9)),
     z,
   );
+  if (time <= e.daze.start || time >= e.daze.until + recovery) return out;
+  const elapsed = time - e.daze.start;
+  const age = time - e.daze.launch;
+  const wake = time - e.daze.until;
+  const smooth = T.MathUtils.smoothstep;
+  // Cubic Hermite spline in the moving lane frame. Both the displacement
+  // and its derivative vanish at re-entry. The echo adds its own segment.
+  const t = Math.min(1, elapsed / 0.36);
+  const carry = 0.36 * t * (1 - t) * (1 - t);
+  const kick = smooth(age, 0, 0.36);
+  const back = 1 - smooth(wake, 0, recovery);
+  const drift = smooth(elapsed, 0, 0.5) * back;
+  const sway = 0.065 * Math.sin(elapsed * 3 + e.phase) * drift;
+  const dx = e.priorX + e.dx * kick;
+  const dz = e.priorZ + e.dz * kick;
+  const bend = 0.24 * Math.sin(Math.PI * (1 - back)) ** 2 * Math.sign(e.turn);
+  const offsetX = dx * back + e.carryX * carry - dz * bend - p.dz * sway;
+  const offsetZ = dz * back + e.carryZ * carry + dx * bend + p.dx * sway;
+  const lift =
+    back * (e.priorY + e.clearance * smooth(age, 0, 0.23)) +
+    drift * (0.14 + 0.05 * Math.sin(elapsed * 4 + e.phase));
+  // Relax around the midline, then steer the snout first. A bounded lag
+  // along the spine lets the tail trail the head without folding in half.
+  const loose = smooth(elapsed, 0, 0.28) * (1 - smooth(wake, 0.55, recovery));
+  const mid = distance(e, time) + EEL_LENGTH * 0.5;
+  const c = e.route.at(mid, ahead);
+  const lag = u * 0.12;
+  const yaw =
+    e.turn *
+    smooth(
+      time - lag,
+      Math.max(e.daze.start + 0.16, e.daze.until - 0.72),
+      e.daze.until + 0.12,
+    ) *
+    (1 - smooth(wake - lag, 0.12, recovery - 0.12));
+  const cosine = Math.cos(yaw),
+    sine = Math.sin(yaw);
+  const fx = c.dx * cosine - c.dz * sine,
+    fz = c.dz * cosine + c.dx * sine;
+  const side = 0.074 * Math.sin(mid * 1.8 + e.phase);
+  const arc = u * (1 - u) * Math.sin(elapsed * 4 - u * 2 + e.phase);
+  const reach = EEL_LENGTH * (0.5 - u);
+  const curl =
+    0.17 * arc + 0.065 * u * u * Math.sin(elapsed * 3 - u * 3 + e.phase);
+  out.x = T.MathUtils.lerp(
+    out.x,
+    c.x + c.dz * side + fx * reach + fz * curl,
+    loose,
+  );
+  out.z = T.MathUtils.lerp(
+    out.z,
+    c.z - c.dx * side + fz * reach - fx * curl,
+    loose,
+  );
+  out.y = T.MathUtils.lerp(
+    out.y,
+    e.route.elevation(mid) + 0.57 - 0.105 * u * u + 0.11 * arc,
+    loose,
+  );
+  out.x += offsetX;
+  out.z += offsetZ;
+  out.y += lift;
+  return out;
 }

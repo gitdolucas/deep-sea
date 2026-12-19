@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { Box3 } from "three";
+import { Box3, Vector3 } from "three";
 import source from "../data/campaign/normal/map-10-drowned-terrace.json" with { type: "json" };
 import type { MapDocument } from "../src/game/map-types.js";
 import { VIBRATION_PULSE } from "../src/game/combat-balance.js";
@@ -13,6 +13,24 @@ import {
   stroke,
 } from "../src/render/terrain-lab/seismic-bed.js";
 import { vibrationZone } from "../src/render/terrain-lab/vibration-zone.js";
+
+import { simulate } from "../src/render/terrain-lab/shoal-simulation.js";
+import { channels, distribute } from "../src/render/terrain-lab/shoal-paths.js";
+import { bubbles, WATER_HZ } from "../src/render/terrain-lab/bubble-water.js";
+import {
+  bank,
+  school,
+  swim,
+  swimTime,
+  EEL_HP,
+  recovery,
+} from "../src/render/terrain-lab/razor-school.js";
+import {
+  airHeight,
+  dazeState,
+  seismicCombat,
+  stunWeight,
+} from "../src/render/terrain-lab/seismic-combat.js";
 
 const doc = source as unknown as MapDocument;
 const scale = doc.gridSize[0] / doc.gridSize[1];
@@ -88,5 +106,123 @@ describe("Vibration Zone on Drowned Terrace", () => {
     bed.update(0.33, true);
     bed.update(0.33, false);
     expect(ground.height(10, 1.5 * scale)).toBe(before);
+  });
+
+  it("damages only at contact and counts each ring once, even on lethal damage", () => {
+    const zone = seismicCombat(doc);
+    const mob = { id: 1, hp: 11, daze: dazeState() };
+    const x = foot[0] - 1,
+      z = foot[1] * scale;
+    const dt = 1 / 30;
+    const hit = (t: number) =>
+      zone.hit(mob, "walkers", zone.fronts(t, dt), t, dt, x, z, x, z);
+    const arrive = stompSec + vibrationArrivalSec(1, radius);
+    expect(hit(arrive - 0.001)).toBe(false);
+    expect(hit(arrive + 0.001)).toBe(true);
+    expect(mob.hp).toBe(3);
+    expect(hit(arrive + 0.002)).toBe(false);
+    expect(hit(arrive + echoDelaySec + 0.001)).toBe(true);
+    expect(zone.stats).toEqual({ walkers: 2, eels: 0, damage: 11, kills: 1 });
+  });
+  it("launches the whole walker, holds its landing through the echo and staggers waking by at most one second", () => {
+    const { ground } = setup();
+    const sim = simulate(
+      doc,
+      distribute(channels(doc, ground.height), 200, 0.1),
+      true,
+    );
+    // Isolate the two seismic hits from the coil and its burn ticks.
+    sim.combat!.update = () => false;
+    sim.advance(1.4);
+    const hit = sim.targets.filter(
+      (t) => !t.grounded && t.z > foot[1] * scale && t.daze.start < 1.34,
+    );
+    expect(hit.length).toBeGreaterThan(1);
+    const wakes = hit.map((t) => t.daze.until);
+    expect(Math.max(...wakes) - Math.min(...wakes)).toBeGreaterThan(0.2);
+    expect(Math.max(...wakes) - Math.min(...wakes)).toBeLessThanOrEqual(1);
+    const t = hit[0],
+      { x, z, distance, hp, id } = t;
+    expect(airHeight(t.daze, 1.4)).toBeGreaterThan(0.1);
+    sim.advance(1.85);
+    expect(t.grounded).toBe(true);
+    expect(stunWeight(t.daze, 1.85)).toBe(1);
+    sim.advance(3.1);
+    expect(t).toMatchObject({ x, z, distance, hp: hp - 8, id, grounded: true });
+    sim.advance(t.daze.until + 0.12);
+    expect(t.distance).toBeGreaterThan(distance);
+    sim.reset();
+    expect(t.daze.start).toBe(-Infinity);
+    expect(sim.zone!.stats.damage).toBe(0);
+  });
+  it("drifts radially, rolls with a loose tail and rejoins the swimming curve without jumps", () => {
+    const { ground } = setup();
+    const sim = simulate(
+      doc,
+      distribute(channels(doc, ground.height), 50, 0.1),
+      true,
+    );
+    const eels = school(doc, ground.height);
+    const water = bubbles(eels, new Vector3(-100, 0, -100), doc, ground.height);
+    water.advance(1.6, sim);
+    const struck = eels.filter((e) => e.daze.start > 0);
+    expect(struck.length).toBeGreaterThan(3);
+    const wakes = struck.map((e) => e.daze.until);
+    expect(Math.max(...wakes) - Math.min(...wakes)).toBeLessThanOrEqual(1);
+    expect(new Set(wakes).size).toBe(struck.length);
+    const samples = [0, 0.5, 1];
+    const previous = struck.map((e) =>
+      samples.map((u) => swim(e, 1.6, u, new Vector3())),
+    );
+    const v = new Vector3();
+    for (const e of struck) {
+      const start = e.daze.start;
+      expect(e.hp).toBe(EEL_HP - 8);
+      const p = swim(e, start, 0.5, new Vector3());
+      const radial = new Vector3(
+        p.x - foot[0],
+        0,
+        p.z - foot[1] * scale,
+      ).normalize();
+      expect(
+        swim(e, start + 0.4, 0.5, v)
+          .sub(p)
+          .dot(radial),
+      ).toBeGreaterThan(0.6);
+      expect(swimTime(e, start + 0.4)).toBeCloseTo(swimTime(e, start));
+      const tail = swim(e, start + 0.5, 1, new Vector3());
+      expect(tail.y).toBeLessThan(swim(e, start + 0.5, 0, v).y);
+      expect(tail.distanceTo(swim(e, start + 0.7, 1, v))).toBeGreaterThan(
+        0.001,
+      );
+    }
+    let maxStep = 0;
+    for (let tick = 1.6 * WATER_HZ + 1; tick <= 5.2 * WATER_HZ; tick++) {
+      const time = tick / WATER_HZ;
+      water.advance(time, sim);
+      struck.forEach((e, i) =>
+        samples.forEach((u, j) => {
+          const prev = previous[i][j];
+          maxStep = Math.max(maxStep, prev.distanceTo(swim(e, time, u, v)));
+          prev.copy(v);
+        }),
+      );
+    }
+    expect(maxStep).toBeLessThan(0.085);
+    for (const [i, e] of struck.entries()) {
+      expect(e.hp).toBe(EEL_HP - 16);
+      expect(e.daze.until).toBeCloseTo(wakes[i]);
+      expect(e.daze.until + recovery).toBeLessThan(5.2);
+      const normal = { ...e, delay: 5.2 - swimTime(e, 5.2), daze: dazeState() };
+      for (const u of samples)
+        expect(
+          swim(e, 5.2, u, v).distanceTo(swim(normal, 5.2, u, new Vector3())),
+        ).toBeLessThan(1e-6);
+    }
+    expect(struck.some((e) => Math.abs(bank(e, 2.3)) > 2.5)).toBe(true);
+    water.reset();
+    expect(struck.every((e) => e.hp === EEL_HP && swimTime(e, 1) === 1)).toBe(
+      true,
+    );
   });
 });

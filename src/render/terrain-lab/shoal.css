@@ -305,6 +305,7 @@ output:not(:empty) {
   color: #fff;
   margin-bottom: 2px;
 }
+#shockStats,
 #swimmers {
   white-space: pre-line;
   color: #93ffed;
@@ -333,6 +334,7 @@ output:not(:empty) {
   }
 }
 @media (max-width: 650px) {
+  #shockStats,
   #swimmers,
   #salvo {
     font-size: 10px;
@@ -340,6 +342,7 @@ output:not(:empty) {
   #levels b {
     font-size: 16px;
   }
+  #shockStats,
   #swimmers {
     max-width: 48vw;
   }

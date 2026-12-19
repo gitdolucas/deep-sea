@@ -14,6 +14,7 @@ import { machineGun, gunTiers } from "./bubble-gun.js";
 import { eelModel } from "./razor-model.js";
 import { swim, school } from "./razor-school.js";
 import { foot, seismicBed, radius } from "./seismic-bed.js";
+import { EnemyDazeFx } from "../enemy-daze-fx.js";
 import { vibrationZone } from "./vibration-zone.js";
 import { VIBRATION_PULSE } from "../../game/combat-balance.js";
 import { arcVisual } from "./shoal-arc.js";
@@ -69,6 +70,7 @@ async function start() {
     doc.paths[1].waypoints[0][0],
   );
   const bed = seismicBed(floor.geometry, doc);
+  const stars = new EnemyDazeFx(scene);
   const pressTower = vibrationZone(doc, ground.restingHeight);
   scene.add(pressTower.scene);
   const paths = channels(doc, ground.height);
@@ -311,7 +313,7 @@ async function start() {
         : "Stoneclaws";
     el("wave").hidden = el("swimmers").hidden = !armed || impact;
     el("gunLevels").hidden = el("levels").hidden = !armed || impact;
-    el("strike").hidden = !impact;
+    el("strike").hidden = el("shockStats").hidden = !impact;
     document.title =
       document.querySelector("h1")!.textContent + " • Deep Abyss";
   }
@@ -500,6 +502,20 @@ async function start() {
       const label =
         phase + " · " + radius + " células · " + cycleSec + " s por ciclo";
       if (el("strike").textContent !== label) el("strike").textContent = label;
+      if (sim?.zone) {
+        const { damage, kills, walkers, eels } = sim.zone.stats;
+        const text =
+          walkers +
+          " impactos no solo · " +
+          eels +
+          " em enguias\n" +
+          damage +
+          " dano · " +
+          kills +
+          " abates";
+        if (el("shockStats").textContent !== text)
+          el("shockStats").textContent = text;
+      }
     }
     floor.material.uniforms.clock!.value = time;
     spray.mesh.visible = armed && effects;
@@ -524,7 +540,7 @@ async function start() {
         el("wave").textContent = waveLabel;
       const { yaw, pitch, spin } = water.aim;
       gun.aim(yaw, pitch, spin);
-      swimmers.update(time, effects, camera);
+      swimmers.update(time, effects, camera, effects ? stars : undefined);
       if (effects) spray.update(time);
       surface.material.uniforms.time.value = time;
     }
@@ -543,7 +559,9 @@ async function start() {
       ground.height,
       camera,
       (innerHeight * camera.zoom) / (2 * camera.top),
+      armed && effects ? stars : undefined,
     );
+    stars.commit();
     updateSelection();
     tower.update(
       time,
@@ -577,6 +595,7 @@ async function start() {
           mode: mode.value,
           simulation: !!sim,
           combat: sim?.combat?.stats,
+          vibration: sim?.zone?.stats,
           bubble: armed ? water.stats : undefined,
           gunLevel: armed ? water.tier.level : undefined,
           level: sim?.combat?.stage.active,
@@ -625,7 +644,11 @@ async function start() {
             sample.slow +
             " quadros > 25 ms" +
             (sim?.combat
-              ? " · " + (sim.combat.stats.damage + water.stats.damage) + " dano"
+              ? " · " +
+                (sim.combat.stats.damage +
+                  water.stats.damage +
+                  (sim.zone?.stats.damage ?? 0)) +
+                " dano"
               : ""),
         );
       }

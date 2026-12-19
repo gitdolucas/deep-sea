@@ -95,6 +95,10 @@ try {
           if (combat) {
             assert.equal(sample.level, 3);
             assert.equal(sample.gunLevel, 3);
+            assert.ok(
+              sample.vibration.walkers > 0 && sample.vibration.eels > 0,
+            );
+            assert.ok(sample.vibration.damage > 0);
             assert.equal(sample.effects, active);
             assert.equal(sample.tick, 360);
             assert.ok(
@@ -124,6 +128,7 @@ try {
               const other = report.samples.at(-1);
               assert.deepEqual(sample.combat, other.combat);
               assert.deepEqual(sample.bubble, other.bubble);
+              assert.deepEqual(sample.vibration, other.vibration);
               assert.deepEqual(sample.exits, other.exits);
               assert.equal(sample.waiting, other.waiting);
               assert.ok(other.peakCalls > sample.peakCalls);

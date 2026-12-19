@@ -16,7 +16,7 @@ Rode `npm run dev` e abra `/stoneclaw-horde.html` em **Combate**. A demo usa o D
 
 Ao iniciar ou reiniciar o teste de carga, a demo distribui os Stoneclaws e 108 Razor Eels pelas três rotas, com 42, 34 e 32 enguias respectivamente. Depois disso, os inimigos só retornam na entrada da própria rota. Se a célula de entrada estiver cheia, os Stoneclaws aguardam em fila, sem ocupar espaço nem receber dano. O painel separa ativos e fila.
 
-O spawn de Razor Eels alterna 10 s ativo e 10 s pausado. As enguias em cena continuam nadando até morrer ou chegar à base. Cada uma tem 42 PV e percorre 2,2 células por segundo. Quando o spawn volta, novas enguias entram aos poucos. As sobreviventes mantêm posição e PV. O painel mostra o número de enguias vivas e o tempo até a próxima troca.
+O spawn de Razor Eels alterna 10 s ativo e 10 s pausado. As enguias em cena continuam nadando até morrer ou chegar à base. Cada uma tem 42 PV e nada a 2,2 células por segundo quando a rota está livre. Quando o spawn volta, novas enguias entram aos poucos. As sobreviventes mantêm posição e PV. O painel mostra o número de enguias vivas e o tempo até a próxima troca.
 
 O corpo, a ondulação e os volumes de colisão ficaram 25% menores. A enguia mede 0,42 célula de comprimento. Cada rota recebe o dobro de enguias no mesmo tempo de percurso. O cardume inicial mantém 4.536 PV no total. O canhão concentra o jato contra as enguias com 35% menos dispersão. O dano por bolha, a cadência e a dispersão contra Stoneclaws continuam iguais.
 
@@ -36,7 +36,7 @@ O seletor à esquerda comanda uma transição reversível de 1 s por nível. Do 
 
 Os tubos se estendem em pares. Ao subir de nível, o novo par só dispara depois de totalmente estendido. Ao descer, o par que começa a recolher deixa de disparar. O segundo par gira de 90° para 60° para abrir espaço ao terceiro. A simulação usa a mesma escala e orientação do tambor para lançar cada bolha. O neon da base, do tambor e das peças móveis muda gradualmente com a abertura dos cilindros e da blindagem. Ao inverter a montagem, a cor volta pelo mesmo percurso. O vórtice traseiro conserva o azul original nos três níveis.
 
-Resultados dos primeiros 20 s no mesmo mapa com 108 vagas de enguias e 2.000 vagas de Stoneclaws.
+Resultados anteriores ao dano da [Vibration Zone](vibration-zone.md), nos primeiros 20 s no mesmo mapa com 108 vagas de enguias e 2.000 vagas de Stoneclaws.
 
 | Nível | Montagem | Neon | Tubos | Bolhas por rajada | Disparos | Acertos diretos | Acertos em área adicionais | Dano | Abates |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -58,7 +58,7 @@ O cardume usa uma chamada de desenho com duas opções de detalhe. A sucção, a
 
 Chrome 159 no Apple M4 Pro, 1280 × 720, DPR 1. Com o mapa inteiro, ambas as torres no nível III, efeitos ativos e 2.000 vagas de Stoneclaws com desvio e oito patas procedurais, a medição anterior à inclusão da Vibration Zone registrou 60,0 FPS, P95 de 16,7 ms, CPU P50 de 5,6 ms e pico de 22 chamadas. Nenhum quadro passou de 25 ms. A janela de 10 s vem após 2 s de aquecimento. Ao final dos 12 s havia 1.868 Stoneclaws ativos e 132 na fila. Esse teste de desktop não mede desempenho em celular.
 
-Em 120 s simulados no nível III, com o mesmo cardume de 108 enguias e 25.753 bolhas em cada teste, ampliar as janelas de 5 para 10 s elevou o dano de 14.507 para 26.111. Os abates de enguias passaram de 209 para 183 e os de Stoneclaws de 91 para 385. Há mais tempo livre para dano em área depois que as enguias saem do alcance. O orçamento inicial de PV foi preservado, mas o resultado do combate mudou.
+Antes da Vibration Zone, em 120 s simulados no nível III, com o mesmo cardume de 108 enguias e 25.753 bolhas em cada teste, ampliar as janelas de 5 para 10 s elevou o dano de 14.507 para 26.111. Os abates de enguias passaram de 209 para 183 e os de Stoneclaws de 91 para 385. Há mais tempo livre para dano em área depois que as enguias saem do alcance. O orçamento inicial de PV foi preservado, mas o resultado do combate mudou.
 
 ## Reprodução
 

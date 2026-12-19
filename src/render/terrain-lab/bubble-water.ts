@@ -15,6 +15,8 @@ import {
   EEL_HP,
   EEL_SCALE,
   resetSchool,
+  pushEel,
+  spaceSchool,
   lap,
   swim,
   type Eel,
@@ -206,13 +208,16 @@ export function bubbles(
   function track(time: number, crowd?: Crowd) {
     spawning = tick % (waveTicks * 2) < waveTicks;
     ceiling = 0;
+    const zone = crowd?.zone;
+    const waves = zone?.fronts(time, 1 / WATER_HZ);
+    if (zone?.stats.eels) spaceSchool(eels, time, 1 / WATER_HZ);
     const rangeSq = attackRangeTiles("bubble_shotgun", tier.level) ** 2;
     let best = Infinity,
       choice: Eel | undefined;
     for (let i = 0; i < eels.length; i++) {
       const e = eels[i];
       const pass = lap(e, time);
-      // Each slot reaches its own entrance at a fixed cadence. Skip only
+      // A stun delays the next pass. Skip only
       // entries during the pause, never reset a surviving eel mid-route.
       if (e.lap !== pass) {
         e.lap = pass;
@@ -221,6 +226,19 @@ export function bubbles(
       }
       if (!e.hp) continue;
       swim(e, time, 0.5, centres[i]);
+      if (zone && waves?.length) {
+        pushEel(
+          e,
+          zone,
+          waves,
+          time,
+          1 / WATER_HZ,
+          centres[i],
+          1 / gridZ,
+          height,
+        );
+        if (!e.hp) continue;
+      }
       ceiling = Math.max(ceiling, centres[i].y + eelBounds);
       if (distanceSq(centres[i]) > rangeSq || lap(e, time + lead) !== pass)
         continue;
@@ -244,6 +262,7 @@ export function bubbles(
     if (
       !walker ||
       !walker.hp ||
+      !walker.grounded ||
       walker.id !== walkerId ||
       distanceSq(walker) > rangeSq ||
       !visible(walker)
@@ -252,7 +271,7 @@ export function bubbles(
       if (!crowd) return;
       best = rangeSq;
       for (const t of crowd.targets) {
-        if (!t.hp) continue;
+        if (!t.hp || !t.grounded) continue;
         const d = distanceSq(t);
         if (d <= best && visible(t)) {
           walker = t;
@@ -263,8 +282,11 @@ export function bubbles(
     }
     if (!walker) return;
     const flight = 0.3;
-    const x = walker.x + walker.guide.dx * walker.speed * flight;
-    const z = walker.z + walker.guide.dz * walker.speed * flight;
+    const travel =
+      Math.max(0, flight - Math.max(0, walker.daze.until - time)) *
+      walker.speed;
+    const x = walker.x + walker.guide.dx * travel;
+    const z = walker.z + walker.guide.dz * travel;
     goal.set(x, height(x, z) + walker.radius * 0.62, z);
     fire(time, flight);
   }
@@ -372,7 +394,7 @@ export function bubbles(
         ) {
           const victim = crowd.nearestWorld(p.x, p.z, 0.16);
           if (
-            victim &&
+            victim?.grounded &&
             (victim.x - p.x) ** 2 +
               (victim.z - p.z) ** 2 +
               (height(victim.x, victim.z) + victim.radius * 0.62 - p.y) ** 2 <=
