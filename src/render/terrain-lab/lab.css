@@ -1,0 +1,163 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #041327;
+  color: #e4fff9;
+  font:
+    14px system-ui,
+    sans-serif;
+  overflow: hidden;
+}
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+}
+header,
+footer {
+  position: fixed;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  text-shadow: 0 2px 8px #001326;
+}
+header {
+  top: 0;
+  padding: clamp(14px, 3vw, 36px);
+  display: flex;
+  justify-content: space-between;
+  background: linear-gradient(#020d1ec9, transparent);
+}
+small {
+  font: bold 11px monospace;
+  letter-spacing: 0.2em;
+  color: #73e8db;
+}
+h1 {
+  font:
+    normal clamp(22px, 3.6vw, 46px) Georgia,
+    serif;
+  margin: 6px 0;
+}
+aside {
+  font:
+    12px/1.65 ui-monospace,
+    monospace;
+  text-align: right;
+  color: #c2e3ea;
+}
+strong {
+  font-size: 20px;
+  color: #84ffe3;
+}
+footer {
+  bottom: 0;
+  padding: 12px 12px max(18px, env(safe-area-inset-bottom));
+  text-align: center;
+  background: linear-gradient(transparent, #020c1fda);
+}
+nav,
+.group {
+  display: inline-flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+nav {
+  pointer-events: auto;
+  padding: 5px;
+  background: #041928ee;
+  border: 1px solid #89d9e54d;
+  border-radius: 15px;
+}
+button {
+  background: transparent;
+  color: #d4ebef;
+  min-height: 44px;
+  min-width: 44px;
+  font: 600 13px system-ui;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+button:hover {
+  background: #ffffff14;
+}
+button[aria-pressed="true"] {
+  background: #12404b;
+  color: #81ffdf;
+}
+#measure {
+  color: #08262e;
+  background: #8decd8;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.help,
+output {
+  font-size: 12px;
+  color: #bed8e2;
+  margin-bottom: 10px;
+}
+output:not(:empty) {
+  display: block;
+  margin: 8px auto 0;
+  font: 12px monospace;
+  color: #95ffe5;
+}
+@media (max-width: 650px) {
+  aside {
+    font-size: 10px;
+  }
+  small {
+    font-size: 9px;
+  }
+  button {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .help {
+    display: none;
+  }
+  nav {
+    max-width: 355px;
+  }
+  #p95 {
+    display: block;
+  }
+  #p95 + br {
+    display: none;
+  }
+}
+
+#scale {
+  color: #d4ebef;
+  font: 11px monospace;
+  text-align: center;
+  white-space: nowrap;
+}
+#scale::after {
+  content: "";
+  display: block;
+  height: 4px;
+  border: 1px solid currentColor;
+  border-top: none;
+}
+
+.locations {
+  display: flex;
+  pointer-events: auto;
+  width: fit-content;
+  border-radius: 11px;
+  background: #041928cc;
+  border: 1px solid #89d9e54d;
+}
+.locations button {
+  color: #90f1de;
+}
