@@ -63,10 +63,11 @@ export function shoalSource(gltf: GLTF) {
     span: number,
     mode: Mode,
     doc?: MapDocument,
+    combat = false,
   ) {
     const group = new T.Group();
     const seeds = distribute(paths, count, span);
-    const simulation = doc ? simulate(doc, seeds) : undefined;
+    const simulation = doc ? simulate(doc, seeds, combat) : undefined;
     const agents = seeds.map((a) => {
       const shift = simulation ? { x: 0, z: 0 } : undefined;
       return { ...a, shift, place: footholds(a, rig.stride, shift) };

@@ -6,9 +6,11 @@ import assert from "node:assert/strict";
 const server = await createServer({
   server: { port: 3196, strictPort: true, hmr: false, watch: null },
 });
-const traffic = process.env.TRAFFIC === "1";
+const combat = process.env.ARC === "1";
+const traffic = combat || process.env.TRAFFIC === "1";
 const url =
-  "http://127.0.0.1:3196/stoneclaw-horde.html" + (traffic ? "" : "?load");
+  "http://127.0.0.1:3196/stoneclaw-horde.html" +
+  (combat ? "" : traffic ? "?traffic" : "?load");
 const dir = "test-results/shoal";
 await mkdir(dir, { recursive: true });
 let browser;
@@ -62,9 +64,16 @@ try {
       await page.selectOption("#mode", mode);
       for (const count of counts) {
         await pickCount(count);
-        for (const sim of traffic ? [true, false] : [false]) {
+        for (const active of traffic ? [true, false] : [false]) {
+          const sim = combat || active;
           if (traffic) {
-            await page.click(sim ? "#sim" : "#load");
+            if (combat) {
+              if (
+                (await page.getAttribute("#fx", "aria-pressed")) !==
+                String(active)
+              )
+                await page.click("#fx");
+            } else await page.click(sim ? "#sim" : "#load");
             await page.locator("#size").press("Home");
             await page.locator("#size").press("ArrowRight");
           }
@@ -83,6 +92,24 @@ try {
           assert.equal(sample.grid, false);
           assert.equal(sample.span, traffic ? 0.1 : 0.17);
           assert.equal(sample.simulation, sim);
+          if (combat) {
+            assert.equal(sample.level, 3);
+            assert.equal(sample.effects, active);
+            assert.equal(sample.tick, 360);
+            assert.ok(sample.combat.shots > 0 && sample.combat.damage > 0);
+            if (count === 2000) {
+              assert.equal(sample.combat.hits, 6 * sample.combat.shots);
+              assert.ok(sample.combat.kills > 0);
+              assert.equal(sample.combat.volleys, 15);
+              assert.equal(sample.combat.shots, 43);
+            }
+            if (!active) {
+              const other = report.samples.at(-1);
+              assert.deepEqual(sample.combat, other.combat);
+              assert.deepEqual(sample.exits, other.exits);
+              assert.ok(other.peakCalls > sample.peakCalls);
+            }
+          }
           if (sim) {
             assert.equal(
               sample.alive.reduce((a, b) => a + b),
@@ -97,11 +124,11 @@ try {
             round,
             mode,
             count,
-            sim ? "simulation" : "load",
+            combat ? (active ? "arc+fx" : "arc") : sim ? "simulation" : "load",
             sample.fps.toFixed(1),
             sample.p95.toFixed(1),
             sample.cpuP50.toFixed(2),
-            sample.calls,
+            sample.peakCalls,
             sample.slow,
           );
           await save();
@@ -141,7 +168,24 @@ try {
   await save();
   await page.selectOption("#mode", "ik");
   if (traffic) {
-    await page.click("#sim");
+    if (combat) {
+      await page.click("#tower");
+      await page.click("#reset");
+      for (const tier of [1, 2, 3]) {
+        const button = page.getByRole("button", {
+          name: "Nível " + tier,
+          exact: true,
+        });
+        await button.click();
+        await page.waitForFunction(
+          (n) =>
+            document.getElementById("levelState").textContent === "Nível " + n,
+          tier,
+        );
+        assert.equal(await button.getAttribute("aria-pressed"), "true");
+        await page.screenshot({ path: dir + "/tower-" + tier + ".png" });
+      }
+    } else await page.click("#sim");
     await page.click("#reset");
     await page.click("#ramp");
     await page.waitForFunction(() => {
@@ -171,19 +215,21 @@ try {
   assert.equal(await page.innerText("#span"), traffic ? "9%" : "16%");
   await page.click("#swell");
   await page.click("#pause");
-  await page.click("#channel");
+  await page.click(combat ? "#tower" : "#channel");
   await page.screenshot({ path: dir + "/mobile.png" });
   assert.ok(
     await page.evaluate(() =>
-      [...document.querySelectorAll("select,input,button")].every((el) => {
-        const b = el.getBoundingClientRect();
-        return (
-          b.x >= 0 &&
-          b.y >= 0 &&
-          b.right <= innerWidth &&
-          b.bottom <= innerHeight
-        );
-      }),
+      [...document.querySelectorAll("select,input,button")]
+        .filter((el) => !el.hidden)
+        .every((el) => {
+          const b = el.getBoundingClientRect();
+          return (
+            b.x >= 0 &&
+            b.y >= 0 &&
+            b.right <= innerWidth &&
+            b.bottom <= innerHeight
+          );
+        }),
     ),
   );
   await page.click("#measure");

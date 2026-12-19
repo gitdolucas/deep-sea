@@ -201,3 +201,101 @@ output:not(:empty) {
     font-size: 10px;
   }
 }
+
+#combat:not(:empty) {
+  margin-top: 10px;
+  white-space: pre-line;
+  color: #93ffed;
+  font:
+    bold 12px/1.55 ui-monospace,
+    monospace;
+}
+#fx[aria-pressed="true"] {
+  color: #e5d9ff;
+  background: #423668;
+}
+@media (max-width: 650px) {
+  #combat:not(:empty) {
+    font-size: 10px;
+  }
+  .simulation {
+    max-width: 174px;
+  }
+  .simulation button {
+    padding: 0 4px;
+  }
+}
+@media (max-width: 540px) {
+  .simulation {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 146px;
+  }
+  .simulation button {
+    min-height: 27px;
+  }
+  header {
+    padding: 10px;
+  }
+  #routes {
+    font-size: 9px;
+  }
+}
+@media (max-height: 510px) {
+  #routes {
+    display: none;
+  }
+  #combat:not(:empty) {
+    margin-top: 2px;
+  }
+}
+
+#salvo {
+  color: #ffca90;
+  font: 600 12px system-ui;
+  margin-bottom: 4px;
+}
+
+#levels {
+  margin-top: 10px;
+}
+#levels button {
+  min-height: 34px;
+  font:
+    bold 14px Georgia,
+    serif;
+  border-bottom: 2px solid var(--tier);
+  color: var(--tier);
+}
+#levels button:nth-child(1) {
+  --tier: #64baff;
+}
+#levels button:nth-child(2) {
+  --tier: #ffdf49;
+}
+#levels button:nth-child(3) {
+  --tier: #ff584e;
+}
+#levels button[aria-pressed="true"] {
+  color: #021321;
+  background: var(--tier);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--tier) 38%, transparent);
+}
+#levelState {
+  margin-top: 3px;
+  font-weight: 700;
+}
+@media (max-width: 540px) {
+  #levels button {
+    min-width: 38px;
+    min-height: 30px;
+  }
+}
+@media (max-height: 510px) {
+  #levels {
+    margin-top: 1px;
+  }
+  #levels button {
+    min-height: 22px;
+  }
+}

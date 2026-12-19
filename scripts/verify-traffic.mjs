@@ -62,10 +62,13 @@ console.log("GLB radius", reach, "protected", REACH);
 // tick, including across different routes and across bucket boundaries.
 function audit(count, percent, seconds) {
   const agents = distribute(paths, count, percent / 100);
-  const sim = simulate(doc, agents);
+  const tour = process.env.ARC === "auto";
+  const sim = simulate(doc, agents, tour || process.env.ARC === "1");
+  if (tour) sim.combat.reset(true);
   const last = agents.map(() =>
     Array.from({ length: 8 }, () => new T.Vector3()),
   );
+  const identities = new Int32Array(count);
   const down = new Uint8Array(count);
   const shifts = agents.map(() => ({ x: 0, z: 0 }));
   const place = agents.map((a, i) => footholds(a, rig.stride, shifts[i]));
@@ -116,7 +119,8 @@ function audit(count, percent, seconds) {
       if (i % 17 !== 0) continue;
       const d = sim.pose(i, shifts[i]);
       const cycle = d / (a.scale * rig.stride) + a.phase;
-      if (d === 0) down[i] = 0;
+      if (d === 0 || identities[i] !== t.id) down[i] = 0;
+      identities[i] = t.id;
       frame(a.route, d, a.scale, ground.height, root, shifts[i]);
       rig.solve(data, 0, root, cycle, ground.height, place[i]);
       for (const leg of rig.legs) {
@@ -147,6 +151,7 @@ function audit(count, percent, seconds) {
   stats.closest = Math.sqrt(stats.closest);
   stats.maxStep = Math.sqrt(stats.maxStep);
   stats.checks = Math.round(stats.checks / (stats.ticks + 1));
+  if (sim.combat) console.log(sim.combat.stats);
   console.log({ ...stats, exits: Array.from(sim.exits), worst });
   assert.equal(stats.collisions, 0);
   assert.equal(stats.outside, 0);

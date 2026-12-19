@@ -197,7 +197,7 @@ const sampleScale = new T.Vector3();
 export type Agent = ReturnType<typeof distribute>[number];
 // A planted foot belongs to the world, even as the body rotates around a bend.
 // Cache the centre-of-stance XZ. Only its height changes with the live terrain.
-export type Shift = { x: number; z: number };
+export type Shift = { x: number; z: number; id?: number };
 export function footholds(
   agent: Omit<Agent, "path">,
   stride: number,
@@ -206,6 +206,7 @@ export function footholds(
   const matrix = new T.Matrix4();
   const cache = Array.from({ length: 8 }, () => ({
     key: NaN,
+    id: shift?.id,
     shiftX: 0,
     shiftZ: 0,
     from: new T.Vector3(),
@@ -226,6 +227,10 @@ export function footholds(
     const k = Math.floor(cycle + offset),
       phase = cycle + offset - k;
     const anchor = cache[i];
+    if (anchor.id !== shift?.id) {
+      anchor.id = shift?.id;
+      anchor.key = NaN;
+    }
     if (anchor.key !== k) {
       const d = (k + 0.3 - offset - agent.phase) * step;
       if (anchor.key === k - 1) anchor.from.copy(anchor.to);

@@ -1,6 +1,6 @@
 # Stoneclaw • desvio nas três rotas
 
-Rode `npm run dev` e abra `/stoneclaw-horde.html`. A demo isolada começa com 2.000 Stoneclaws no Drowned Terrace, semente 42, terreno 4×, ondulação e **Instâncias + IK**. Campanha e saves permanecem intactos.
+Rode `npm run dev` e abra `/stoneclaw-horde.html?traffic`. A URL sem parâmetros mostra a [Arc Spine do dia 10](arc-spine.md). A demo isolada começa com 2.000 Stoneclaws no Drowned Terrace, semente 42, terreno 4×, ondulação e **Instâncias + IK**. Campanha e saves permanecem intactos.
 
 - **Canal** e **Grade** mostram como a horda ocupa a largura do caminho. **Patas** aproxima a câmera para conferir o apoio na rampa.
 - Clique em um Stoneclaw para ver identificação, vida e rota. Ao chegar perto da base ele sai e outro entra no mesmo canal, com novo ID. A seleção termina na saída. O painel conta vivos e saídas por rota.

@@ -15,7 +15,7 @@ Parte do [roadmap v2](realistic-roadmap.md). Uma pessoa, doze dias úteis. O pri
 | 7 | Preparar um [Stoneclaw detalhado](enemies/stoneclaw-v2.md) com carapaça, garras e caminhada. Definir pivô e escala em rampa. | Silhueta reconhecível no zoom de jogo. Captura de um ciclo completo. |
 | 8 | [Comparar instâncias, animação pré-calculada e referência com esqueleto](enemies/stoneclaw-horde.md). | Mesmo percurso com 50, 200, 500, 1.000 e 2.000 atores. Registrar memória e teto estável. |
 | 9 | [Simular desvio entre Stoneclaws nas três rotas](enemies/stoneclaw-traffic.md). Separar teste visual de carga e simulação com alvos reais. | Contagem de vivos e saídas por rota, passo fixo e replay repetível. |
-| 10 | Adicionar uma Arc Spine e dano encadeado. Limitar faíscas, manter todos os acertos. | Grupos atingidos visíveis. Mesmo dano com efeitos ligados e desligados. |
+| 10 | [Adicionar uma Arc Spine e dano encadeado](enemies/arc-spine.md). Limitar faíscas, manter todos os acertos. | Grupos atingidos visíveis. Mesmo dano com efeitos ligados e desligados. |
 | 11 | Executar matriz de carga em notebook e celular real. Ajustar qualidade e testar toque, retomada e reinício. | P95, quadros lentos, erros, memória, aquecimento e gargalo por aparelho. |
 | 12 | Comparar versão clássica e piloto, colher leitura e preferência, rever esforço. | Vídeos equivalentes, tabela final, decisão de avançar, ajustar ou parar e riscos restantes. |
 

@@ -1,6 +1,6 @@
 # Stoneclaw • horda do dia 8
 
-A demo agora inicia com a [simulação de desvio do dia 9](stoneclaw-traffic.md). Esta página registra o teste de carga original.
+A demo agora inicia com a [Arc Spine do dia 10](arc-spine.md). O modo [Desvio](stoneclaw-traffic.md) mantém o teste do dia 9. Esta página registra o teste de carga original.
 
 **Recomendação para o próximo passo** — manter instâncias com IK. Com 500 criaturas, o tempo mediano de CPU foi de 1,8 ms contra 6,9 ms com esqueletos individuais. Com 2.000, as instâncias sustentaram 60 FPS nas três rodadas e o modo de esqueleto caiu para 26,1 FPS na mediana. O maior patamar estável testado, com P95 até 18 ms em todas as rodadas, foi de 2.000 com instâncias e 500 com esqueletos. O limite das instâncias ainda pode ser maior.
 

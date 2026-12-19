@@ -5,6 +5,9 @@ import {
 } from "../../game/enemy-stats.js";
 import { point, type Agent } from "./shoal-paths.js";
 
+import { arcCombat } from "./shoal-combat.js";
+
+const maxHp = ENEMY_BASE_MAX_HP.stoneclaw * ENEMY_GLOBAL_STRENGTH_MULT;
 export const HZ = 30;
 // Conservative horizontal envelope in GLB metres, including open pincers.
 export const REACH = 25;
@@ -20,6 +23,10 @@ function corridors(doc: MapDocument) {
     path.waypoints.slice(1).map(([x, z], i) => {
       const [a, b] = path.waypoints[i]!;
       return {
+        x0: Math.min(a, x),
+        x1: Math.max(a, x),
+        z0: Math.min(b, z) * scaleZ,
+        z1: Math.max(b, z) * scaleZ,
         left: Math.min(a, x) - 0.35,
         right: Math.max(a, x) + 0.35,
         top: Math.min(b, z) * scaleZ - 0.35,
@@ -29,7 +36,7 @@ function corridors(doc: MapDocument) {
   );
 }
 
-export function simulate(doc: MapDocument, agents: Agent[]) {
+export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   const count = agents.length;
   const boxes = corridors(doc);
   const scaleZ = doc.gridSize[0] / doc.gridSize[1];
@@ -45,7 +52,7 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
     return {
       id: i + 1,
       path: a.path,
-      hp: ENEMY_BASE_MAX_HP.stoneclaw * ENEMY_GLOBAL_STRENGTH_MULT,
+      hp: maxHp,
       x: p.x,
       z: p.z,
       prevX: p.x,
@@ -69,14 +76,35 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
   const key = (x: number, z: number) =>
     Math.floor((z + 1) / side) * stride + Math.floor((x + 1) / side);
 
+  function fits(t: (typeof targets)[number], x: number, z: number) {
+    for (const r of boxes[t.path]) {
+      if (x < r.left || x > r.right || z < r.top || z > r.bottom) continue;
+      const dx = x - Math.max(r.x0, Math.min(r.x1, x)),
+        dz = z - Math.max(r.z0, Math.min(r.z1, z));
+      if (dx * dx + (dz / scaleZ) ** 2 <= (0.498 - t.radius) ** 2) return true;
+    }
+    return false;
+  }
   function constrain(i: number) {
     const t = targets[i],
       x = t.x,
       z = t.z;
     let best = Infinity;
     for (const rect of boxes[t.path]) {
-      const u = Math.max(rect.left, Math.min(rect.right, x));
-      const v = Math.max(rect.top, Math.min(rect.bottom, z));
+      let u = Math.max(rect.left, Math.min(rect.right, x));
+      let v = Math.max(rect.top, Math.min(rect.bottom, z));
+      // Match the rounded tips of the terrain mask when a replacement
+      // enters diagonally near a corner.
+      if (armed) {
+        const dx = u - Math.max(rect.x0, Math.min(rect.x1, u)),
+          dz = v - Math.max(rect.z0, Math.min(rect.z1, v));
+        const sq = dx * dx + (dz / scaleZ) ** 2;
+        if (sq > (0.498 - t.radius) ** 2) {
+          const excess = 1 - (0.498 - t.radius) / Math.sqrt(sq);
+          u -= dx * excess;
+          v -= dz * excess;
+        }
+      }
       const d = (x - u) ** 2 + (z - v) ** 2;
       if (d < best) {
         best = d;
@@ -146,9 +174,17 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
     const t = targets[i];
     const { x, z, dx, dz } = t.guide;
     let best = -Infinity;
-    for (let n = 0; n <= 12; n++) {
-      const u = x - 0.028 * n * dx,
-        v = z - 0.028 * n * dz;
+    for (let n = 0; n < (armed ? 110 : 13); n++) {
+      const lateral =
+        !armed || n < 11
+          ? 0
+          : Math.ceil(Math.floor(n / 11) / 2) *
+            (Math.floor(n / 11) % 2 ? 1 : -1) *
+            0.12;
+      const back = armed ? n % 11 : n;
+      const u = x - 0.028 * back * dx + lateral * dz,
+        v = z - 0.028 * back * dz - lateral * dx;
+      if (armed && !fits(t, u, v)) continue;
       let gap = Infinity;
       const cell = key(u, v);
       for (let k = cell - stride; k <= cell + stride; k += stride)
@@ -160,6 +196,13 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
               ((u - b.x) ** 2 + (v - b.z) ** 2) / (t.radius + b.radius) ** 2;
             gap = Math.min(gap, d);
           }
+      for (const slot of arrivals) {
+        const b = targets[slot];
+        gap = Math.min(
+          gap,
+          ((u - b.x) ** 2 + (v - b.z) ** 2) / (t.radius + b.radius) ** 2,
+        );
+      }
       if (gap > best) {
         t.x = u;
         t.z = v;
@@ -167,9 +210,60 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
       }
       if (best >= 1.09 ** 2) break;
     }
+    if (armed && best < 1.06 ** 2) replace(i);
+    if (armed) arrivals.push(i);
   }
+  // Keep the population constant without pushing a cluster through a crowded
+  // spawn. Probe the same route with a low-discrepancy sequence of distances and offsets.
+  const arrivals: number[] = [];
+  const replacements: number[] = [];
+  function replace(i: number) {
+    const t = targets[i],
+      route = agents[i].route;
+    let gap = -Infinity,
+      distance = 0,
+      x = 0,
+      z = 0;
+    const maxRadius = side / 2.5;
+    // Extend the search only when the first batch would displace a neighbour.
+    for (let n = 0; n < 1536; n++) {
+      if (n >= 512 && gap > t.radius * 1.08) break;
+      const d =
+        0.6 + (t.length - 1.2) * ((n * 0.754877666 + (serial % 19) / 19) % 1);
+      const p = route.at(d, t.guide);
+      const offset = (((n * 0.56984029) % 1) - 0.5) * 0.8;
+      p.x += offset * p.dz;
+      p.z -= offset * p.dx;
+      if (!fits(t, p.x, p.z)) continue;
+      const near = nearest(p.x, p.z / scaleZ, side * 1.5);
+      let free = near
+        ? Math.hypot(near.x - p.x, near.z - p.z) - maxRadius
+        : side * 1.5 - maxRadius;
+      for (const slot of replacements) {
+        const b = targets[slot];
+        free = Math.min(free, Math.hypot(b.x - p.x, b.z - p.z) - b.radius);
+      }
+      if (free > gap) {
+        gap = free;
+        distance = d;
+        x = p.x;
+        z = p.z;
+      }
+      if (gap > 1.7 * t.radius) break;
+    }
+    t.distance = distance;
+    route.at(distance, t.guide);
+    t.x = x;
+    t.z = z;
+    constrain(i);
+    if (t.hp === 0) t.id = ++serial;
+    t.hp = maxHp;
+    replacements.push(i);
+  }
+  const combat = armed ? arcCombat(doc, targets, HZ, replace) : undefined;
   function step() {
     tick++;
+    arrivals.length = 0;
     for (let i = 0; i < count; i++) {
       const a = agents[i],
         t = targets[i];
@@ -182,6 +276,7 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
       if (enter) {
         exits[t.path]++;
         t.distance -= t.length;
+        t.hp = maxHp;
         t.id = ++serial;
       }
       a.route.at(t.distance, t.guide);
@@ -201,6 +296,15 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
       constrain(i);
     }
     settle(false);
+    if (combat?.update(tick)) settle(false);
+    if (replacements.length) {
+      for (const slot of replacements) {
+        const t = targets[slot];
+        t.prevX = t.x;
+        t.prevZ = t.z;
+      }
+      replacements.length = 0;
+    }
     for (let i = 0; i < count; i++) {
       const t = targets[i];
       if (t.distance < agents[i].speed / HZ) {
@@ -213,11 +317,13 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
     tick = 0;
     serial = count;
     exits.fill(0);
+    combat?.reset();
     for (let i = 0; i < count; i++) {
       const a = agents[i],
         t = targets[i];
       t.distance = t.start;
       t.id = i + 1;
+      t.hp = maxHp;
       a.route.at(t.start, t.guide);
       t.x = t.guide.x;
       t.z = t.guide.z;
@@ -237,7 +343,7 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
     alpha = Math.max(0, seconds * HZ - tick);
   }
   const sample = point();
-  function pose(i: number, shift: { x: number; z: number }) {
+  function pose(i: number, shift: { x: number; z: number; id?: number }) {
     const t = targets[i],
       a = agents[i];
     const distance = Math.max(
@@ -245,6 +351,7 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
       t.distance - (tick === 0 ? 0 : ((1 - alpha) * a.speed) / HZ),
     );
     a.route.at(distance, sample);
+    shift.id = t.id;
     shift.x = t.prevX + (t.x - t.prevX) * alpha - sample.x;
     shift.z = t.prevZ + (t.z - t.prevZ) * alpha - sample.z;
     return distance;
@@ -274,6 +381,7 @@ export function simulate(doc: MapDocument, agents: Agent[]) {
   }
   return {
     targets,
+    combat,
     advance,
     pose,
     nearest,

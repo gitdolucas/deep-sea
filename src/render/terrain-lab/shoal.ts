@@ -8,6 +8,7 @@ import { makeMaps, seabed } from "./seabed.js";
 import { habitat } from "./habitat.js";
 import { walkingSurface } from "./stoneclaw-ground.js";
 import { channels } from "./shoal-paths.js";
+import { arcVisual } from "./shoal-arc.js";
 import { maxSpanPercent } from "./shoal-simulation.js";
 import { shoalSource, type Mode } from "./shoal-render.js";
 
@@ -66,7 +67,14 @@ async function start() {
     ).href,
   );
   const source = shoalSource(gltf);
-  let simulate = !new URLSearchParams(location.search).has("load"),
+  const params = new URLSearchParams(location.search);
+  const tower = arcVisual(w / h, ground.height);
+  scene.add(tower.group);
+  let simulate = !params.has("load"),
+    armed = simulate && !params.has("traffic"),
+    effects = true,
+    peakCalls = 0,
+    peakTriangles = 0,
     count = simulate ? 2000 : 500,
     requestedSize = 17,
     span = 0.17,
@@ -165,12 +173,56 @@ async function start() {
       : "";
     if (el("selected").textContent !== text) el("selected").textContent = text;
   }
+  const tiers = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("#levels button"),
+  );
+  tiers.forEach(
+    (button, i) =>
+      (button.onclick = () => {
+        crowd.simulation?.combat?.select(i + 1);
+        restartStats();
+      }),
+  );
+  let stageLabel = "";
+  function updateLevel() {
+    const combat = crowd.simulation?.combat;
+    if (!combat) return;
+    const { active, to, auto } = combat.stage;
+    const label =
+      active !== to
+        ? "Nível " + active + " → " + to
+        : "Nível " + active + (auto ? " · auto" : "");
+    if (label === stageLabel) return;
+    stageLabel = label;
+    tiers.forEach((button, i) =>
+      button.setAttribute("aria-pressed", String(i + 1 === active)),
+    );
+    el("levelState").textContent = label;
+    el("salvo").textContent =
+      active + (active === 1 ? " descarga" : " descargas") + " × 6 alvos";
+    el("levelState").style.color = el("salvo").style.color = [
+      "",
+      "#88ceff",
+      "#ffe26a",
+      "#ff8b82",
+    ][active];
+  }
   function rebuild() {
     time = 0;
     selected = undefined;
+    el("combat").textContent = "";
+    document.querySelector("h1")!.textContent = armed
+      ? "Arc Spine"
+      : "Stoneclaws";
+    el("arc").setAttribute("aria-pressed", String(armed));
+    el("fx").hidden = !armed;
+    el("salvo").hidden = !armed;
+    el("tower").hidden = !armed;
+    el("levels").hidden = !armed;
+    el("fx").setAttribute("aria-pressed", String(effects));
     size.max = String(simulate ? maxSpanPercent(count) : 20);
     size.value = String(Math.min(requestedSize, Number(size.max)));
-    el("sim").setAttribute("aria-pressed", String(simulate));
+    el("sim").setAttribute("aria-pressed", String(simulate && !armed));
     el("load").setAttribute("aria-pressed", String(!simulate));
     buttons.forEach((b) =>
       b.setAttribute(
@@ -191,24 +243,38 @@ async function start() {
       span,
       mode.value as Mode,
       simulate ? doc : undefined,
+      armed,
     );
     scene.add(crowd.group);
+    crowd.simulation?.combat?.reset(true);
+    updateLevel();
     if (view === "ramp") focus(view);
   }
   const target = new T.Vector3(),
     delta = new T.Vector3();
   function focus(name: string) {
     view = name;
-    for (const key of ["map", "channel", "ramp"])
+    for (const key of ["tower", "map", "channel", "ramp"])
       el(key).setAttribute("aria-pressed", String(name === key));
     const half = camera.top * Math.min(1, innerWidth / innerHeight);
     camera.zoom =
       name === "map"
         ? 1
-        : Math.min(90, half / (name === "channel" ? 2.55 : span * 2.2));
+        : Math.min(
+            90,
+            half /
+              (name === "tower"
+                ? 1.44
+                : name === "channel"
+                  ? 2.55
+                  : span * 2.2),
+          );
     if (name === "map") {
       orbit.target.set((w - 1) / 2, 0.35, (8.05 * w) / h);
       camera.position.copy(orbit.target).add(new T.Vector3(0, 35, 16));
+    } else if (name === "tower") {
+      orbit.target.copy(tower.position).add(new T.Vector3(0.36, 0.41, 0.21));
+      camera.position.copy(orbit.target).add(new T.Vector3(-12, 16, 16));
     } else {
       if (name === "channel") orbit.target.set(9.45, 1, 3.14);
       else crowd.follow(time, target, true);
@@ -252,18 +318,31 @@ async function start() {
     if (startAt && document.hidden) finish("Medição cancelada · aba oculta");
     last = 0;
   });
-  for (const key of ["map", "channel", "ramp"])
+  for (const key of ["tower", "map", "channel", "ramp"])
     el(key).onclick = () => focus(key);
   const buttons =
     document.querySelectorAll<HTMLButtonElement>("#counts button");
+  el("arc").onclick = () => {
+    simulate = armed = true;
+    rebuild();
+    focus("tower");
+  };
+  el("fx").onclick = () => {
+    effects = !effects;
+    el("fx").setAttribute("aria-pressed", String(effects));
+    restartStats();
+  };
   el("sim").onclick = () => {
+    armed = false;
     simulate = true;
     rebuild();
+    if (view === "tower") focus("map");
   };
   el("load").onclick = () => {
     requestedSize = Number(size.value);
-    simulate = false;
+    armed = simulate = false;
     rebuild();
+    if (view === "tower") focus("map");
   };
   el("reset").onclick = rebuild;
   buttons.forEach(
@@ -302,20 +381,28 @@ async function start() {
     focus("map");
     orbit.enabled = false;
     controls.forEach((c) => (c.disabled = true));
+    crowd.simulation?.combat?.reset();
+    updateLevel();
+    peakCalls = peakTriangles = 0;
     frames.length = cpu.length = 0;
     result.textContent = "Aquecimento · 2 s";
     startAt = performance.now() + 2000;
   };
   resize();
   rebuild();
-  focus("map");
+  focus(armed ? "tower" : "map");
   measure.disabled = false;
+  let lastDamage = -1;
   const fmt = (v: number) => v.toFixed(1);
   renderer.setAnimationLoop((now) => {
     const begin = performance.now();
     if (last && !paused) time += Math.min(0.25, (now - last) * 0.001);
+    // Match the combat endpoint across monitors and frame schedules.
+    if (armed && startAt)
+      time = Math.min(12, Math.max(0, 2 + (now - startAt) / 1000));
     const sim = crowd.simulation;
     sim?.advance(time);
+    updateLevel();
     ground.move(time * 0.47, swell);
     floor.material.uniforms.clock!.value = time;
     if (view === "ramp") {
@@ -332,6 +419,12 @@ async function start() {
       (innerHeight * camera.zoom) / (2 * camera.top),
     );
     updateSelection();
+    tower.update(
+      time,
+      sim,
+      effects,
+      (2 * camera.top) / (camera.zoom * innerHeight),
+    );
     renderer.render(scene, camera);
     const load = performance.now() - begin;
     const { calls, triangles } = renderer.info.render;
@@ -340,6 +433,8 @@ async function start() {
       work.push(load);
     }
     if (startAt && last >= startAt) {
+      peakCalls = Math.max(peakCalls, calls);
+      peakTriangles = Math.max(peakTriangles, triangles);
       frames.push(now - last);
       cpu.push(load);
       const elapsed = now - startAt;
@@ -355,6 +450,11 @@ async function start() {
           visible,
           mode: mode.value,
           simulation: !!sim,
+          combat: sim?.combat?.stats,
+          level: sim?.combat?.stage.active,
+          effects: armed && effects,
+          peakCalls,
+          peakTriangles,
           tick: sim?.tick,
           exits: sim && Array.from(sim.exits),
           alive: sim && Array.from(sim.alive),
@@ -376,7 +476,13 @@ async function start() {
         };
         result.dataset.sample = JSON.stringify(sample);
         finish(
-          (sim ? "Desvio · " : "Carga · ") +
+          (armed
+            ? effects
+              ? "Arc + FX · "
+              : "Arc · "
+            : sim
+              ? "Desvio · "
+              : "Carga · ") +
             count +
             " · " +
             mode.selectedOptions[0].text +
@@ -388,10 +494,28 @@ async function start() {
             fmt(s.p95) +
             " ms · " +
             sample.slow +
-            " quadros > 25 ms",
+            " quadros > 25 ms" +
+            (sim?.combat ? " · " + sim.combat.stats.damage + " dano" : ""),
         );
       }
     }
+    if (
+      sim?.combat &&
+      (lastDamage !== sim.combat.stats.damage || !el("combat").textContent)
+    ) {
+      lastDamage = sim.combat.stats.damage;
+      const { shots, hits, damage, kills } = sim.combat.stats;
+      el("combat").textContent =
+        shots +
+        (shots === 1 ? " descarga · " : " descargas · ") +
+        hits +
+        " acertos\n" +
+        damage +
+        " dano · " +
+        kills +
+        (kills === 1 ? " abate" : " abates");
+    }
+
     if (now >= next && live.length) {
       const s = stats(live);
       el("fps").textContent = fmt(s.fps);
