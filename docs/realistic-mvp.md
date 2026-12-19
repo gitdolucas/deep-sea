@@ -33,3 +33,5 @@ Parte do [roadmap v2](realistic-roadmap.md). Uma pessoa, doze dias úteis. O pri
 - **Dia 12** — avançar quando quatro de cinco pessoas localizarem entradas e base, medições reais sustentarem perfil mínimo e nenhum teste de percurso ou dano divergir. Sem aparelho, registrar validação pendente. Manter demo isolada enquanto houver dúvida.
 
 Ficam para produção os demais inimigos e armas, progressão, balanceamento global, layouts gerados, deformação física e migração dos mapas.
+
+Medição inicial disponível no [relatório do terreno](realistic-terrain-profile.md).
