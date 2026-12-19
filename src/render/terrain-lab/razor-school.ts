@@ -110,6 +110,7 @@ export function school(doc: MapDocument, height: Height) {
         held: 0,
         tickTime: 0,
         rate: 1,
+        trail: new ReturnTrail(),
         carryX: 0,
         carryZ: 0,
         turn: 0,
@@ -244,7 +245,9 @@ export function pushEel(
     e.carryX = (center.x - before.x) / dt;
     e.carryZ = (center.z - before.z) / dt;
     const p = e.route.at(distance(e, e.daze.start) + EEL_LENGTH * 0.5, sample);
-    e.turn = Math.atan2(p.dz * x - p.dx * z, -p.dx * x - p.dz * z);
+    // Aim ahead along the route. Limit the steering angle when the
+    // current already points towards the next waypoint.
+    e.turn = Math.atan2(p.dz * x - p.dx * z, len * 1.09 - p.dx * x - p.dz * z);
   }
   const force = e.daze.power * (initial ? 0.76 : 0.28);
   e.priorY += e.clearance;
@@ -256,8 +259,9 @@ export function pushEel(
   // Clear terrace lips on the way out and on the return curve.
   for (let j = 1; j <= 6; j++) {
     const floor = height(center.x + (e.dx * j) / 6, center.z + (e.dz * j) / 6);
-    e.clearance = Math.max(e.clearance, floor + 0.32 - center.y);
+    e.clearance = Math.max(e.clearance, floor + 0.48 - center.y);
   }
+  e.trail.build(e);
   swim(e, time, 0.5, center);
 }
 export function lap(e: Eel, time: number) {
@@ -299,7 +303,20 @@ export function bank(e: Eel, time: number) {
 const sample = point();
 // u runs from snout to tail. The tail traces the previous path through bends.
 export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
-  const d = distance(e, time) + EEL_LENGTH * (1 - u);
+  const d = distance(e, time);
+  if (time <= e.daze.start || time >= e.daze.until + recovery)
+    return lanePose(e, time, u, d, out);
+  if (time > e.daze.until) return e.trail.follow(e, time, u, d, out);
+  return driftingPose(e, time, u, d, out);
+}
+function lanePose(
+  e: Eel,
+  time: number,
+  u: number,
+  base: number,
+  out: T.Vector3,
+) {
+  const d = base + EEL_LENGTH * (1 - u);
   const p = e.route.at(d, sample);
   // Tail beats continue even when another swimmer holds the lane.
   const clock = time;
@@ -321,31 +338,35 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
           0.022 * Math.cos(u * 9 - clock * 9)),
     z,
   );
-  if (time <= e.daze.start || time >= e.daze.until + recovery) return out;
+  return out;
+}
+function driftingPose(
+  e: Eel,
+  time: number,
+  u: number,
+  base: number,
+  out: T.Vector3,
+) {
+  lanePose(e, time, u, base, out);
+  const p = sample;
   const elapsed = time - e.daze.start;
   const age = time - e.daze.launch;
-  const wake = time - e.daze.until;
   const smooth = T.MathUtils.smoothstep;
-  // Cubic Hermite spline in the moving lane frame. Both the displacement
-  // and its derivative vanish at re-entry. The echo adds its own segment.
+  // Retain the incident velocity. The pressure front ripples down the
+  // spine, so the flexible tail lags the nose during both pulses.
   const t = Math.min(1, elapsed / 0.36);
   const carry = 0.36 * t * (1 - t) * (1 - t);
-  const kick = smooth(age, 0, 0.36);
-  const back = 1 - smooth(wake, 0, recovery);
-  const drift = smooth(elapsed, 0, 0.5) * back;
+  const kick = smooth(age, 0, 0.36 + u * 0.052);
+  const drift = smooth(elapsed, 0, 0.5);
   const sway = 0.065 * Math.sin(elapsed * 3 + e.phase) * drift;
-  const dx = e.priorX + e.dx * kick;
-  const dz = e.priorZ + e.dz * kick;
-  const bend = 0.24 * Math.sin(Math.PI * (1 - back)) ** 2 * Math.sign(e.turn);
-  const offsetX = dx * back + e.carryX * carry - dz * bend - p.dz * sway;
-  const offsetZ = dz * back + e.carryZ * carry + dx * bend + p.dx * sway;
+  const offsetX = e.priorX + e.dx * kick + e.carryX * carry - p.dz * sway;
+  const offsetZ = e.priorZ + e.dz * kick + e.carryZ * carry + p.dx * sway;
   const lift =
-    back * (e.priorY + e.clearance * smooth(age, 0, 0.23)) +
+    e.priorY +
+    e.clearance * smooth(age, 0, 0.23) +
     drift * e.daze.power * (0.14 + 0.05 * Math.sin(elapsed * 4 + e.phase));
-  // Relax around the midline, then steer the snout first. A bounded lag
-  // along the spine lets the tail trail the head without folding in half.
-  const loose = smooth(elapsed, 0, 0.28) * (1 - smooth(wake, 0.55, recovery));
-  const mid = distance(e, time) + EEL_LENGTH * 0.5;
+  const loose = smooth(elapsed, 0, 0.28);
+  const mid = base + EEL_LENGTH * 0.5;
   const c = e.route.at(mid, ahead);
   const lag = u * 0.12;
   const yaw =
@@ -353,9 +374,8 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
     smooth(
       time - lag,
       Math.max(e.daze.start + 0.16, e.daze.until - 0.72),
-      e.daze.until + 0.12,
-    ) *
-    (1 - smooth(wake - lag, 0.12, recovery - 0.12));
+      e.daze.until - 0.12,
+    );
   const cosine = Math.cos(yaw),
     sine = Math.sin(yaw);
   const fx = c.dx * cosine - c.dz * sine,
@@ -384,4 +404,92 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
   out.z += offsetZ;
   out.y += lift;
   return out;
+}
+// Same principle as the landing page eel. The snout steers, the spine
+// follows by distance along its trail. Cache the entire return per impulse
+// so lead queries cannot advance the animation or mutate another swimmer.
+const trailSteps = 48;
+class ReturnTrail {
+  readonly points = Array.from(
+    { length: trailSteps + 1 },
+    () => new T.Vector3(),
+  );
+  readonly arc = new Float32Array(trailSteps + 1);
+  readonly path = new T.CubicBezierCurve3();
+  readonly laneEnd = new T.Vector3();
+  readonly tangent = new T.Vector3();
+  origin = 0;
+
+  build(e: Eel) {
+    const at = e.daze.until;
+    const { v0, v1, v2, v3 } = this.path;
+    this.origin = distance(e, at);
+    swim(e, at, 0, v0);
+    swim(e, at, 0.12, v1);
+    // Continue along the nose tangent, then merge parallel to the route.
+    this.tangent.subVectors(v0, v1).normalize();
+    const end = Math.min(e.length, this.origin + speed * recovery * 0.5);
+    lanePose(e, at + recovery, 0, end, v3);
+    const dir = e.route.at(end + EEL_LENGTH, sample);
+    const handle = Math.max(0.18, v0.distanceTo(v3) * 0.33);
+    v1.copy(v0).addScaledVector(this.tangent, handle);
+    v2.set(v3.x - dir.dx * handle, v3.y, v3.z - dir.dz * handle);
+    this.points[0].copy(v0);
+    for (let i = 1; i <= trailSteps; i++) {
+      const point = this.path.getPoint(i / trailSteps, this.points[i]);
+      this.arc[i] = this.arc[i - 1] + point.distanceTo(this.points[i - 1]);
+    }
+  }
+  follow(e: Eel, time: number, u: number, d: number, out: T.Vector3) {
+    const t = (time - e.daze.until) / recovery;
+    const length = this.arc[trailSteps];
+    // Zero initial speed, join at lane speed. Limit the end tangent for
+    // short turns where the wave already threw the head towards the lane.
+    const travel =
+      t *
+      t *
+      ((3 - 2 * t) * length + (t - 1) * Math.min(2 * length, speed * recovery));
+    const s = travel - u * EEL_LENGTH;
+    if (s < 0) {
+      // This part of the tail has not yet reached the old nose.
+      driftingPose(e, e.daze.until, -s / EEL_LENGTH, this.origin, out);
+    } else {
+      let lo = 0,
+        hi = trailSteps;
+      while (hi - lo > 1) {
+        const j = (lo + hi) >> 1;
+        if (this.arc[j] < s) lo = j;
+        else hi = j;
+      }
+      out.lerpVectors(
+        this.points[lo],
+        this.points[hi],
+        (s - this.arc[lo]) / (this.arc[hi] - this.arc[lo] || 1),
+      );
+    }
+    // Carry the path back with the lane when the swimmer ahead makes us yield.
+    const expected = Math.min(
+      e.length,
+      this.origin + speed * recovery * t * t * t * (1 - 0.5 * t),
+    );
+    lanePose(e, time, u, d, this.laneEnd);
+    if (expected > d) {
+      const a = e.route.at(expected + EEL_LENGTH, behind),
+        b = e.route.at(d + EEL_LENGTH, ahead);
+      out.x += b.x - a.x;
+      out.z += b.z - a.z;
+      out.y +=
+        e.route.elevation(d + EEL_LENGTH) -
+        e.route.elevation(expected + EEL_LENGTH);
+    }
+    const beat =
+      0.028 *
+      u *
+      Math.sin(Math.PI * t) *
+      Math.sin(8.4 * u - 14 * time + e.phase);
+    const dir = e.route.at(d + EEL_LENGTH, sample);
+    out.x += dir.dz * beat;
+    out.z -= dir.dx * beat;
+    return out.lerp(this.laneEnd, T.MathUtils.smoothstep(t, 0.36, 1));
+  }
 }

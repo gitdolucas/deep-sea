@@ -605,7 +605,9 @@ async function start() {
           damage +
           " dano · " +
           kills +
-          " abates";
+          " abates\n" +
+          "Bolhas em enguias atordoadas · " +
+          water.stats.stunnedHits;
         if (el("shockStats").textContent !== text)
           el("shockStats").textContent = text;
       }

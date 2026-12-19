@@ -18,6 +18,7 @@ import {
   pushEel,
   spaceSchool,
   lap,
+  recovery,
   swim,
   type Eel,
 } from "./razor-school.js";
@@ -100,9 +101,23 @@ export function gunDrive() {
       elapsed >= duration ? 1 : T.MathUtils.smoothstep(elapsed, 0, duration);
     // Unwrap the moving destination so crossing ±π cannot flip a turn.
     heading += shortest(next.yaw - heading);
-    state.yaw = T.MathUtils.lerp(from.yaw, heading, t);
-    state.pitch = T.MathUtils.lerp(from.pitch, next.pitch, t);
-    state.speed = T.MathUtils.lerp(from.speed, next.speed, t);
+    // A new shock can move the intercept even with the same target.
+    const limit = T.MathUtils.clamp;
+    state.yaw += limit(
+      T.MathUtils.lerp(from.yaw, heading, t) - state.yaw,
+      -0.095,
+      0.095,
+    );
+    state.pitch += limit(
+      T.MathUtils.lerp(from.pitch, next.pitch, t) - state.pitch,
+      -0.048,
+      0.048,
+    );
+    state.speed += limit(
+      T.MathUtils.lerp(from.speed, next.speed, t) - state.speed,
+      -0.95,
+      0.95,
+    );
     state.load = T.MathUtils.lerp(from.load, next.load, t);
     return state;
   }
@@ -134,6 +149,7 @@ export function bubbles(
   const stats = {
     shots: 0,
     hits: 0,
+    stunnedHits: 0,
     kills: 0,
     damage: 0,
     surfaced: 0,
@@ -184,7 +200,8 @@ export function bubbles(
     aimedEel = undefined;
     walker = undefined;
     spawning = true;
-    stats.splashHits =
+    stats.stunnedHits =
+      stats.splashHits =
       stats.groundShots =
       stats.groundHits =
       stats.groundKills =
@@ -244,12 +261,27 @@ export function bubbles(
         if (!e.hp) continue;
       }
       ceiling = Math.max(ceiling, centres[i].y + eelBounds);
-      if (distanceSq(centres[i]) > rangeSq || lap(e, time + lead) !== pass)
-        continue;
+      if (distanceSq(centres[i]) > rangeSq) continue;
+      const displaced = time < e.daze.until + recovery;
+      if (lap(e, time + lead) !== pass) continue;
       swim(e, time + lead, 0.32, mark);
-      // Prefer the open bend, but consider the full radius on every tick.
-      const score =
-        (mark.x - pivot.x - 1.52) ** 2 + (mark.z - pivot.z - 1.13) ** 2;
+      // Prefer a swimmer the barrel can reach before it wakes. Keep
+      // tracking its moving spine through the return, including the echo.
+      let score: number;
+      if (displaced) {
+        const turn = Math.atan2(mark.x - pivot.x, mark.z - pivot.z) - aim.yaw;
+        const yawCost = 1 - Math.cos(turn);
+        const settled =
+          time + lead + Math.sqrt(2 * yawCost) / 3.6 < e.daze.until;
+        score =
+          (settled ? -5 : -1) +
+          (0.4 * distanceSq(mark)) / rangeSq +
+          0.7 * yawCost -
+          (e === aimedEel ? 0.4 : 0);
+      } else {
+        // Keep passing schools exposed on the open bend.
+        score = (mark.x - pivot.x - 1.52) ** 2 + (mark.z - pivot.z - 1.13) ** 2;
+      }
       if (score < best && visible(centres[i])) {
         best = score;
         choice = e;
@@ -453,6 +485,7 @@ export function bubbles(
             (bubbleRadius + EEL_SCALE * 0.05 * (1 - 0.75 * u)) ** 2
           )
             continue;
+          if (time < e.daze.until) stats.stunnedHits++;
           e.hp--;
           e.hit = time;
           stats.hits++;
@@ -484,6 +517,9 @@ export function bubbles(
     },
     get remaining() {
       return Math.ceil((waveTicks - (tick % waveTicks)) / WATER_HZ);
+    },
+    get targetEel() {
+      return aimedEel;
     },
     get targetKind() {
       return targetKind();
