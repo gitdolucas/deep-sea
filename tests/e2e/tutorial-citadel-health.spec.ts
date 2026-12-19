@@ -3,21 +3,13 @@ import type { GameSession } from "../../src/game/game-session.js";
 import { seedTutorialProgress } from "./tutorial-progress.js";
 import firstSpark from "../../tutorial/01-first-spark.json" with { type: "json" };
 
-declare global { interface Window { citadelHealthTestGame: { session: GameSession } } }
+declare const window: Window & { __supplyCaptureGame: { session: GameSession } };
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 test.describe.configure({ timeout: 90_000 });
 
 async function startMission(page: import("@playwright/test").Page, later = false): Promise<void> {
   if (later) await seedTutorialProgress(page, [firstSpark.id]);
-  await page.goto("/tutorial/");
-  await page.evaluate(async (path) => {
-    const { GameApp } = await import(path);
-    const start = GameApp.prototype.start;
-    GameApp.prototype.start = function (this: { session: GameSession }, ...args: unknown[]) {
-      window.citadelHealthTestGame = this;
-      return start.apply(this, args);
-    };
-  }, "/src/render/GameApp.ts");
+  await page.goto("/tutorial/?legacyTutorial=1&spellCapture=1");
   await page.locator("#btnQuickDive").click();
   await page.getByRole("button", { name: "Dive", exact: true }).click();
   await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", later ? "tutorial_03_bubble_narrows" : firstSpark.id, { timeout: 40_000 });
@@ -31,7 +23,7 @@ test("first Citadel damage highlights its health once and pauses until dismissed
   const target = page.locator("#citadelHudHost");
   const speed = page.locator("#hudSpeed");
   await expect(hint).toBeHidden();
-  await page.evaluate(() => window.citadelHealthTestGame.session.castle.applyDamage(1));
+  await page.evaluate(() => window.__supplyCaptureGame.session.castle.applyDamage(1));
   await expect(hint).toBeVisible();
   await expect(hint).toContainText("Enemies that reach the Citadel damage it");
   await expect(target).toHaveClass(/tutorial-citadel-health-target/);
@@ -52,14 +44,14 @@ test("first Citadel damage highlights its health once and pauses until dismissed
   await expect(target).not.toHaveClass(/tutorial-citadel-health-target/);
   await expect(speed).toBeEnabled();
   await expect(speed).toHaveValue("1");
-  await page.evaluate(() => window.citadelHealthTestGame.session.castle.applyDamage(1));
+  await page.evaluate(() => window.__supplyCaptureGame.session.castle.applyDamage(1));
   await expect(page.locator("#statCastle")).toHaveText("21 / 23");
   await expect(hint).toBeHidden();
 });
 
 test("later tutorial missions do not repeat the first-hit explanation", async ({ page }) => {
   await startMission(page, true);
-  await page.evaluate(() => window.citadelHealthTestGame.session.castle.applyDamage(1));
+  await page.evaluate(() => window.__supplyCaptureGame.session.castle.applyDamage(1));
   await expect(page.locator("#statCastle")).toHaveText(/22\s*\/\s*23/, { timeout: 30_000 });
   await expect(page.getByRole("dialog", { name: "Citadel health" })).toHaveCount(0);
 });
@@ -67,7 +59,7 @@ test("later tutorial missions do not repeat the first-hit explanation", async ({
 test("fast-forward stops on the first Citadel hit", async ({ page }) => {
   await startMission(page);
   await page.evaluate(() => {
-    const game = window.citadelHealthTestGame as any;
+    const game = window.__supplyCaptureGame as any;
     const session = game.session as GameSession;
     const tick = session.tick.bind(session);
     let hitCount = 0;

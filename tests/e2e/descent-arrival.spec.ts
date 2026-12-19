@@ -167,12 +167,12 @@ test("opens the Tutorial trail and reveals maps in order while diving to the sav
   expect(reveals.map(({ index }) => index)).toEqual(["0", "1", "2", "3"]);
   expect(reveals.every(({ time }, index) => index === 0 || time > reveals[index - 1]!.time)).toBe(true);
   await expectCentered(menu.locator('.descent-node[aria-current="step"]'));
-  await expect(continueButton).toHaveAccessibleName(/Continue.*Tideheart Reach/);
+  await expect(continueButton).toHaveAccessibleName(/Continue.*Resonant Bend/);
   await expect(continueButton).toBeInViewport({ ratio: 1 });
   await expect.poll(() => continueButton.evaluate((button) => innerHeight - button.getBoundingClientRect().bottom))
     .toBeLessThan(36);
   await continueButton.click();
-  await expect(page.locator("#descentBrief").getByRole("heading", { name: "Tideheart Reach" })).toBeVisible();
+  await expect(page.locator("#descentBrief").getByRole("heading", { name: "Resonant Bend" })).toBeVisible();
 });
 
 test("switches tabs and centers a deep saved mission on a narrow screen with reduced motion", async ({ page }) => {

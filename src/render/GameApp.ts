@@ -5960,76 +5960,99 @@ export class GameApp {
     const nav = this.missionEndNav;
     if (!dialog || !nav) return;
 
-    const won = out === "win";
-    const tutorialComplete = won && this.victory?.tutorialComplete === true;
-    const heading = tutorialComplete ? tr("Tutorial complete", "Tutorial concluído") : won ? tr("Victory", "Vitória") :
-      tutorialFailed ? tr("Objectives incomplete", "Objetivos incompletos") : tr("Defeat", "Derrota");
-    const subtitle = tutorialComplete ? tr("All campaign missions are unlocked.", "Todas as missões da campanha foram desbloqueadas.") : tutorialFailed ?
-      tr("Complete the remaining tutorial objectives on your next attempt.", "Conclua os objetivos restantes do tutorial na próxima tentativa.") :
-      won && nav.submitPlaytestVictory ? tr("Submit this victory to unlock saving and exporting in the Map Builder.", "Envie esta vitória para desbloquear salvamento e exportação no editor de mapas.") : "";
-    dialog.dataset.outcome = out;
-    dialog.querySelector("#overlayTitle")!.textContent = heading;
-    dialog.querySelector("#overlayMission")!.textContent = this.doc.name;
-    const description = dialog.querySelector<HTMLElement>("#overlaySub")!;
-    description.hidden = !subtitle;
-    description.textContent = subtitle;
-
     const session = this.session;
     const waves = session.map.getWaves().length;
-    const wavesCleared = session.waveDirector.getPhase() === "completed" ?
-      waves : session.waveDirector.getWaveIndex();
-    dialog.querySelector("#overlayWaves")!.textContent = `${wavesCleared} / ${waves}`;
-    dialog.querySelector("#overlayCitadel")!.textContent =
-      `${session.castle.getCurrentHp()} / ${session.castle.maxHp}`;
-    dialog.querySelector("#overlayShellsLeft")!.textContent = MATCH_STAT_FORMAT.format(session.economy.getShells());
-    const savings = dialog.querySelector<HTMLElement>("#overlaySavings")!;
-    const reward = this.victory?.reward;
-    savings.hidden = !reward;
-    if (reward) {
-      savings.textContent = tr("Saving shells…", "Guardando conchas…");
-      void reward.then((result) => {
-        if (this.abortController.signal.aborted) return;
-        if (!result) {
-          savings.textContent = tr("Shells could not be saved.", "Não foi possível guardar as conchas.");
-          return;
-        }
-        const balance = MATCH_STAT_FORMAT.format(result.balance);
-        const record = MATCH_STAT_FORMAT.format(result.best);
-        const banked = MATCH_STAT_FORMAT.format(result.banked);
-        savings.textContent = result.banked > 0 ? tr(`+${banked} shells saved · Total saved ${balance}`, `+${banked} conchas guardadas · Total ${balance}`) :
-          tr(`Map record ${record} shells · Total saved ${balance}`, `Recorde do mapa ${record} conchas · Total ${balance}`);
-      });
-    }
-    const stats = session.getMatchStats();
-    for (const [key, value] of Object.entries(stats) as [keyof MatchStats, number][]) {
-      const cell = dialog.querySelector(`[data-match-stat="${key}"]`);
-      if (cell) cell.textContent = MATCH_STAT_FORMAT.format(value);
-    }
-
-    const campaign = dialog.querySelector<HTMLAnchorElement>("#overlayLinkCampaign")!;
-    const next = dialog.querySelector<HTMLButtonElement>("#overlayBtnNext")!;
-    const retry = dialog.querySelector<HTMLButtonElement>("#overlayBtnRetry")!;
-    const menu = dialog.querySelector<HTMLButtonElement>("#overlayBtnMenu")!;
-    const builder = dialog.querySelector<HTMLButtonElement>("#overlayBtnMapBuilder")!;
-    campaign.hidden = !tutorialComplete;
-    next.hidden = !won || !nav.hasNextMap || !!nav.returnToDescent;
-    menu.hidden = tutorialComplete;
-    builder.hidden = !nav.returnToMapBuilder;
-    builder.querySelector(".overlay-btn__label")!.textContent =
-      won && nav.submitPlaytestVictory ? tr("Submit victory", "Enviar vitória") : tr("Back to Map Builder", "Voltar ao editor de mapas");
-    retry.querySelector(".overlay-btn__label")!.textContent = won ? tr("Replay mission", "Jogar missão novamente") : tr("Retry mission", "Repetir missão");
-    menu.querySelector(".overlay-btn__label")!.textContent = nav.returnToDescent ? tr("Return to the descent", "Voltar à descida") : tr("Main menu", "Menu principal");
-    const primary = tutorialComplete ? campaign : !next.hidden ? next :
-      won ? (builder.hidden ? menu : builder) : retry;
-    const actions = [campaign, next, retry, menu, builder];
-    for (const action of actions) {
-      action.classList.toggle("overlay-btn--primary", action === primary);
-    }
-    const group = dialog.querySelector<HTMLElement>(".match-result__action-group")!;
-    group.dataset.count = String(actions.filter((action) => !action.hidden).length);
-    group.append(...actions.filter((action) => action !== primary), primary);
-    dialog.showModal();
-    dialog.scrollTop = 0;
-    primary.focus({ preventScroll: true });
+    presentMatchResult(dialog, nav, this.abortController.signal, {
+      out, tutorialFailed, victory: this.victory, name: this.doc.name, waves,
+      wavesCleared: session.waveDirector.getPhase() === "completed" ? waves : session.waveDirector.getWaveIndex(),
+      hp: session.castle.getCurrentHp(), maxHp: session.castle.maxHp,
+      shells: session.economy.getShells(), stats: session.getMatchStats(),
+    });
   }
+}
+
+export function presentMatchResult(
+  dialog: HTMLDialogElement,
+  nav: MissionEndNavigation,
+  signal: AbortSignal,
+  result: {
+    out: "win" | "lose";
+    tutorialFailed?: boolean;
+    victory?: ReturnType<NonNullable<MissionEndNavigation["onVictory"]>>;
+    name: string;
+    waves: number;
+    wavesCleared: number;
+    hp: number;
+    maxHp: number;
+    shells: number;
+    stats: MatchStats;
+  },
+): void {
+  const { out, tutorialFailed, victory, name, waves, wavesCleared, hp, maxHp, shells, stats } = result;
+  const won = out === "win";
+  const tutorialComplete = won && victory?.tutorialComplete === true;
+  const heading = tutorialComplete ? tr("Tutorial complete", "Tutorial concluído") : won ? tr("Victory", "Vitória") :
+    tutorialFailed ? tr("Objectives incomplete", "Objetivos incompletos") : tr("Defeat", "Derrota");
+  const subtitle = tutorialComplete ? tr("All campaign missions are unlocked.", "Todas as missões da campanha foram desbloqueadas.") : tutorialFailed ?
+    tr("Complete the remaining tutorial objectives on your next attempt.", "Conclua os objetivos restantes do tutorial na próxima tentativa.") :
+    won && nav.submitPlaytestVictory ? tr("Submit this victory to unlock saving and exporting in the Map Builder.", "Envie esta vitória para desbloquear salvamento e exportação no editor de mapas.") : "";
+  dialog.dataset.outcome = out;
+  dialog.querySelector("#overlayTitle")!.textContent = heading;
+  dialog.querySelector("#overlayMission")!.textContent = name;
+  const description = dialog.querySelector<HTMLElement>("#overlaySub")!;
+  description.hidden = !subtitle;
+  description.textContent = subtitle;
+
+  dialog.querySelector("#overlayWaves")!.textContent = `${wavesCleared} / ${waves}`;
+  dialog.querySelector("#overlayCitadel")!.textContent =
+    `${hp} / ${maxHp}`;
+  dialog.querySelector("#overlayShellsLeft")!.textContent = MATCH_STAT_FORMAT.format(shells);
+  const savings = dialog.querySelector<HTMLElement>("#overlaySavings")!;
+  const reward = victory?.reward;
+  savings.hidden = !reward;
+  if (reward) {
+    savings.textContent = tr("Saving shells…", "Guardando conchas…");
+    void reward.then((result) => {
+      if (signal.aborted) return;
+      if (!result) {
+        savings.textContent = tr("Shells could not be saved.", "Não foi possível guardar as conchas.");
+        return;
+      }
+      const balance = MATCH_STAT_FORMAT.format(result.balance);
+      const record = MATCH_STAT_FORMAT.format(result.best);
+      const banked = MATCH_STAT_FORMAT.format(result.banked);
+      savings.textContent = result.banked > 0 ? tr(`+${banked} shells saved · Total saved ${balance}`, `+${banked} conchas guardadas · Total ${balance}`) :
+        tr(`Map record ${record} shells · Total saved ${balance}`, `Recorde do mapa ${record} conchas · Total ${balance}`);
+    });
+  }
+  for (const [key, value] of Object.entries(stats) as [keyof MatchStats, number][]) {
+    const cell = dialog.querySelector(`[data-match-stat="${key}"]`);
+    if (cell) cell.textContent = MATCH_STAT_FORMAT.format(value);
+  }
+
+  const campaign = dialog.querySelector<HTMLAnchorElement>("#overlayLinkCampaign")!;
+  const next = dialog.querySelector<HTMLButtonElement>("#overlayBtnNext")!;
+  const retry = dialog.querySelector<HTMLButtonElement>("#overlayBtnRetry")!;
+  const menu = dialog.querySelector<HTMLButtonElement>("#overlayBtnMenu")!;
+  const builder = dialog.querySelector<HTMLButtonElement>("#overlayBtnMapBuilder")!;
+  campaign.hidden = !tutorialComplete;
+  next.hidden = !won || !nav.hasNextMap || !!nav.returnToDescent;
+  menu.hidden = tutorialComplete;
+  builder.hidden = !nav.returnToMapBuilder;
+  builder.querySelector(".overlay-btn__label")!.textContent =
+    won && nav.submitPlaytestVictory ? tr("Submit victory", "Enviar vitória") : tr("Back to Map Builder", "Voltar ao editor de mapas");
+  retry.querySelector(".overlay-btn__label")!.textContent = won ? tr("Replay mission", "Jogar missão novamente") : tr("Retry mission", "Repetir missão");
+  menu.querySelector(".overlay-btn__label")!.textContent = nav.returnToDescent ? tr("Return to the descent", "Voltar à descida") : tr("Main menu", "Menu principal");
+  const primary = tutorialComplete ? campaign : !next.hidden ? next :
+    won ? (builder.hidden ? menu : builder) : retry;
+  const actions = [campaign, next, retry, menu, builder];
+  for (const action of actions) {
+    action.classList.toggle("overlay-btn--primary", action === primary);
+  }
+  const group = dialog.querySelector<HTMLElement>(".match-result__action-group")!;
+  group.dataset.count = String(actions.filter((action) => !action.hidden).length);
+  group.append(...actions.filter((action) => action !== primary), primary);
+  dialog.showModal();
+  dialog.scrollTop = 0;
+  primary.focus({ preventScroll: true });
 }

@@ -114,7 +114,8 @@ export class SpawnWavePreview {
   constructor(
     private readonly host: HTMLElement,
     private readonly doc: MapDocument,
-    private readonly director: WaveDirector,
+    private readonly director: Pick<WaveDirector, "getPhase" | "getFirstSpawnDelayRemaining">,
+    private readonly spawnAnchor = (x: number, z: number) => worldFromGrid(x, z, doc, SPAWN_PREVIEW_ANCHOR_Y),
   ) {
     this.hud = host.closest("#gameScreen")?.querySelector<HTMLElement>("#gameHud") ?? null;
     this.layer.hidden = true;
@@ -301,7 +302,7 @@ export class SpawnWavePreview {
       details.append(element("h3", "spawn-wave-manifest__spawn-name", `${marker} · ${label}`), buildRoster(variants, `${label} roster`, true));
       const chip: SpawnChip = {
         spawnId: id,
-        anchor: worldFromGrid(...position, this.doc, SPAWN_PREVIEW_ANCHOR_Y),
+        anchor: this.spawnAnchor(...position),
         firstDelay: Math.min(...groups.map(({ delay }) => delay)),
         card, open, details, frame, progress, outline: "",
       };

@@ -2,21 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import firstSpark from "../../tutorial/01-first-spark.json" with { type: "json" };
 import type { GameSession } from "../../src/game/game-session.js";
 
-declare global { interface Window { tutorialSpellTestGame: { session: GameSession } } }
+declare const window: Window & { __supplyCaptureGame: { session: GameSession } };
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 test.describe.configure({ timeout: 90_000 });
 
 async function startFirstMission(page: Page, mapId: string = firstSpark.id) {
-  await page.goto("/tutorial/");
-  await page.evaluate(async (path) => {
-    const { GameApp } = await import(path);
-    const start = GameApp.prototype.start;
-    GameApp.prototype.start = function (this: { session: GameSession }, ...args: unknown[]) {
-      window.tutorialSpellTestGame = this;
-      return start.apply(this, args);
-    };
-  }, "/src/render/GameApp.ts");
+  await page.goto("/tutorial/?legacyTutorial=1&spellCapture=1");
   await page.locator("#btnQuickDive").click();
   await page.getByRole("button", { name: "Dive", exact: true }).click();
   await expect(page.locator("#gameScreen")).toHaveAttribute("data-active-map", mapId, { timeout: 40_000 });
@@ -57,7 +49,7 @@ test("guides Freeze and keeps combat running while another enemy enters the ice"
   await expect(page.locator(".tutorial-spell-choice-hint")).toHaveText("Select Freeze to aim.");
   await page.locator("#hudPause").click();
   const enemyCount = await page.evaluate(() => {
-    const session = window.tutorialSpellTestGame.session;
+    const session = window.__supplyCaptureGame.session;
     for (let i = 0; i < 150 && session.getEnemies().size < 2; i++) session.tick(1 / 30);
     return session.getEnemies().size;
   });
@@ -69,7 +61,7 @@ test("guides Freeze and keeps combat running while another enemy enters the ice"
   await expect(page.locator("#tutorialSpellTargetStatus")).toContainText("Use arrow keys and Enter to cast.");
   const tile = (await target.boundingBox())!;
   const center = [Number(await target.getAttribute("data-grid-x")), Number(await target.getAttribute("data-grid-z"))] as const;
-  const outsideIds = await page.evaluate(([x, z]) => [...window.tutorialSpellTestGame.session.getEnemies().values()]
+  const outsideIds = await page.evaluate(([x, z]) => [...window.__supplyCaptureGame.session.getEnemies().values()]
     .filter((enemy) => { const p = enemy.getGridPosition(); return (p[0] - x) ** 2 + (p[1] - z) ** 2 > 4; })
     .map((enemy) => enemy.id), center);
   expect(outsideIds.length).toBeGreaterThan(0);
@@ -83,7 +75,7 @@ test("guides Freeze and keeps combat running while another enemy enters the ice"
   await expect(page.locator("#hudPause")).toHaveAttribute("aria-pressed", "false");
   await expect(used).toBeHidden();
   await expect.poll(() => page.evaluate(({ ids, center: [x, z] }) => {
-    const session = window.tutorialSpellTestGame.session;
+    const session = window.__supplyCaptureGame.session;
     return !!session.getFrozenGround() && ids.some((id) => {
       const enemy = session.getEnemies().get(id);
       if (!enemy) return false;
@@ -196,10 +188,10 @@ test("introduces Citadel Repair only after the Citadel is hit", async ({ page })
   await startFirstMission(page, laterId);
   await page.locator("#sendWave").click();
   const lesson = page.getByRole("dialog", { name: "Spell unlocked" });
-  await expect.poll(() => page.evaluate(() => window.tutorialSpellTestGame.session.waveDirector.getPhase())).toBe("active");
+  await expect.poll(() => page.evaluate(() => window.__supplyCaptureGame.session.waveDirector.getPhase())).toBe("active");
   await expect(lesson).toBeHidden();
   await expect(page.locator("#btnSpells")).toBeHidden();
-  await page.evaluate(() => window.tutorialSpellTestGame.session.castle.applyDamage(3));
+  await page.evaluate(() => window.__supplyCaptureGame.session.castle.applyDamage(3));
   await expect(lesson).toBeVisible({ timeout: 40_000 });
   await expect(lesson).toContainText("The Citadel was hit");
   await lesson.getByRole("button", { name: "Continue" }).click();
@@ -231,7 +223,7 @@ test("the highlighted green upgrade marker and the defense both open its actions
   await expect(actions).toBeHidden();
   await expect(green).toBeVisible();
   const position = await page.evaluate(() => {
-    const game = window.tutorialSpellTestGame as any;
+    const game = window.__supplyCaptureGame as any;
     const tower = [...game.defenseObjects.values()][0] as any;
     const point = tower.root.position.clone();
     point.y += 0.2;
@@ -253,7 +245,7 @@ test("spell guidance takes priority over defense placement until dismissed", asy
   await startFirstMission(page);
   // Advance the camera transition independently of host frame rate.
   await page.evaluate(() => {
-    const game = window.tutorialSpellTestGame as any;
+    const game = window.__supplyCaptureGame as any;
     const spellLesson = game.tutorialSpellLesson;
     const step = spellLesson.stepCamera.bind(spellLesson);
     spellLesson.stepCamera = (dt: number) => step(Math.max(dt, 1.3));
@@ -266,7 +258,7 @@ test("spell guidance takes priority over defense placement until dismissed", asy
   const marker = page.locator("#tutorialTarget");
   const spellHint = page.locator(".tutorial-spell-hint");
   await expect(lesson).toBeVisible({ timeout: 60_000 });
-  await page.evaluate(() => window.tutorialSpellTestGame.session.castle.applyDamage(1));
+  await page.evaluate(() => window.__supplyCaptureGame.session.castle.applyDamage(1));
   const citadelHint = page.getByRole("dialog", { name: "Citadel health" });
   await expect(citadelHint).toBeHidden();
   await expect(callout).toBeHidden();

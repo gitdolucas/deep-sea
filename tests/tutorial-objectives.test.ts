@@ -6,12 +6,12 @@ import { DefenseController } from "../src/game/defense-controller.js";
 import { terrainGroundBarrier, terrainHeightBounds } from "../src/game/map-terrain.js";
 import type { MapDocument } from "../src/game/map-types.js";
 import { validateMapDocument } from "../src/game/map-validation.js";
-import { TUTORIAL_LEVELS } from "../src/render/tutorial-levels.js";
+import { legacyTutorialLevels } from "../src/render/legacy-tutorial-levels.js";
 import firstSpark from "../tutorial/01-first-spark.json" with { type: "json" };
 
 describe("guided tutorial missions", () => {
   it("introduces shelves, then a buildable pillar, then trenches with continuous routes", () => {
-    const maps = TUTORIAL_LEVELS.map(({ document }) => document);
+    const maps = legacyTutorialLevels().map(({ document }) => document);
     expect(maps.map(({ terrain }) => terrainHeightBounds(terrain))).toEqual([
       { min: 0, max: 0 }, { min: 0, max: 1 }, { min: 0, max: 2 }, { min: -1, max: 2 },
     ]);
@@ -27,7 +27,7 @@ describe("guided tutorial missions", () => {
     }
   });
 
-  const plans = TUTORIAL_LEVELS.flatMap(({ document: doc, name }) => [
+  const plans = legacyTutorialLevels().flatMap(({ document: doc, name }) => [
     { doc, name, launch: "Send Wave" },
     { doc, name, launch: "prep countdown" },
   ]);
@@ -83,7 +83,7 @@ describe("guided tutorial missions", () => {
   });
 
   it("covers both routes in Tideheart Reach from the marked bubble position", () => {
-    const original = TUTORIAL_LEVELS.find(({ name }) => name === "Tideheart Reach")!.document;
+    const original = legacyTutorialLevels().find(({ name }) => name === "Tideheart Reach")!.document;
     const playThroughWaveThree = (position: [number, number]) => {
       const doc = structuredClone(original);
       for (const objective of doc.tutorialObjectives!) {

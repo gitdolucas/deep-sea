@@ -29,10 +29,21 @@ import {
 } from "./academy-plan.js";
 import { arm, resolved } from "./academy-combat.js";
 
-export async function battlefield(canvas: HTMLCanvasElement, m: Mission) {
+export async function battlefield(
+  canvas: HTMLCanvasElement,
+  m: Mission,
+  hud = false,
+) {
   const { doc, sites } = m;
   const [w, h] = doc.gridSize,
     scale = w / h;
+  // Resolve the only asynchronous resource before allocating a WebGL context.
+  const gltf = await new GLTFLoader().loadAsync(
+    new URL(
+      "../../../assets/enemies/versions/v2/stoneclaw/stoneclaw.glb",
+      import.meta.url,
+    ).href,
+  );
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   const scene = new T.Scene();
@@ -51,11 +62,21 @@ export async function battlefield(canvas: HTMLCanvasElement, m: Mission) {
     camera.updateProjectionMatrix();
     orbit.update();
   }
+  function rotate() {
+    camera.position
+      .sub(orbit.target)
+      .applyAxisAngle(new T.Vector3(0, 1, 0), Math.PI / 2)
+      .add(orbit.target);
+    orbit.update();
+  }
+  function anchor(x: number, z: number) {
+    return new T.Vector3(x, rest(x, z * scale) + 0.25, z * scale);
+  }
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     const aspect = width / height,
-      half = w * Math.max(0.493, 0.564 / aspect);
+      half = w * Math.max(hud ? 0.67 : 0.493, 0.564 / aspect);
     Object.assign(camera, {
       top: half,
       bottom: -half,
@@ -65,7 +86,8 @@ export async function battlefield(canvas: HTMLCanvasElement, m: Mission) {
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
   }
-  new ResizeObserver(resize).observe(canvas);
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
   resize();
   overview();
   const sun = new T.DirectionalLight(0xfff0dd, 2.65);
@@ -157,12 +179,6 @@ export async function battlefield(canvas: HTMLCanvasElement, m: Mission) {
     gun.group,
     spray.mesh,
   );
-  const gltf = await new GLTFLoader().loadAsync(
-    new URL(
-      "../../../assets/enemies/versions/v2/stoneclaw/stoneclaw.glb",
-      import.meta.url,
-    ).href,
-  );
   const source = shoalSource(gltf);
   let crowd: ReturnType<typeof source.create> | undefined;
   let lastSpawn = 0;
@@ -183,11 +199,28 @@ export async function battlefield(canvas: HTMLCanvasElement, m: Mission) {
     scene.add(crowd.group);
     arm(crowd.simulation!, water, from, to);
   }
+  function waveStats() {
+    const sim = crowd!.simulation!;
+    return {
+      damageDealt:
+        (sim.combat?.stats.damage ?? 0) +
+        (sim.zone?.stats.damage ?? 0) +
+        water.stats.damage,
+      enemiesDestroyed:
+        (sim.combat?.stats.kills ?? 0) +
+        (sim.zone?.stats.kills ?? 0) +
+        water.stats.kills,
+      enemiesLeaked: sim.citadel!.stats.razoreel + sim.citadel!.stats.stoneclaw,
+      shocksLanded: sim.combat?.stats.hits ?? 0,
+      bubblesFired: water.stats.shots,
+    };
+  }
   function advance(time: number) {
     const sim = crowd!.simulation!;
     water.advance(time, sim);
     return {
       done: resolved(time, lastSpawn, sim, eels),
+      lastSpawn,
       damage: sim.citadel!.stats.damage,
       kills:
         (sim.combat?.stats.kills ?? 0) +
@@ -276,5 +309,39 @@ export async function battlefield(canvas: HTMLCanvasElement, m: Mission) {
       target.style.top = (1 - projected.y) * 50 + "%";
     }
   }
-  return { overview, inspect, highlight, deploy, advance, draw };
+  function dispose() {
+    observer.disconnect();
+    orbit.dispose();
+    crowd?.dispose();
+    scene.traverse((obj) => {
+      if (obj instanceof T.InstancedMesh) obj.dispose();
+      if (
+        obj instanceof T.Mesh ||
+        obj instanceof T.Points ||
+        obj instanceof T.Line
+      ) {
+        obj.geometry.dispose();
+        for (const mat of Array.isArray(obj.material)
+          ? obj.material
+          : [obj.material])
+          mat.dispose();
+      }
+    });
+    renderer.dispose();
+    renderer.forceContextLoss();
+    canvas.remove();
+  }
+  return {
+    overview,
+    inspect,
+    highlight,
+    deploy,
+    advance,
+    draw,
+    rotate,
+    camera,
+    anchor,
+    waveStats,
+    dispose,
+  };
 }
