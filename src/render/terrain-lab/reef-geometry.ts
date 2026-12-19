@@ -1,5 +1,5 @@
 import * as T from "three";
-import { grassFlowGLSL } from "./grass-flow.js";
+import { grassFlowGLSL } from "./habitat-flow.js";
 import { reliefGLSL, type ReliefUniforms } from "./surface-relief.js";
 
 const tau = Math.PI * 2;

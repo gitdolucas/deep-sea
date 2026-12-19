@@ -231,7 +231,7 @@ document.addEventListener("visibilitychange", () => {
 });
 renderer.setAnimationLoop((now) => {
   world.floor.material.uniforms.clock!.value = now * 0.001;
-  if (life) world.reef.updateMeadow(camera, now * 0.001);
+  if (life) world.reef.updateFlow(camera, now * 0.001);
   renderer.render(scene, camera);
   const { calls, triangles } = renderer.info.render;
   if (last) frames.push(now - last);

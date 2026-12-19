@@ -2,6 +2,8 @@ import * as T from "three";
 import type { MapDocument } from "../../game/map-types.js";
 import { randomSequence, type Field } from "./surface.js";
 
+import { bindPulse, currentGLSL, tentacleGLSL } from "./habitat-flow.js";
+import { fullPress } from "./seismic-levels.js";
 import { shortGrass } from "./meadow.js";
 import { surfaceSampler } from "./stoneclaw-ground.js";
 import {
@@ -147,6 +149,12 @@ export function habitat(
     const r = 0.009 + rand() * 0.036;
     stone(x, height(x, z), z, r, r * 0.8);
   }
+  // Sample at the same Float32 coordinates on creation and after each pulse.
+  function seatPlants(plants: T.InstancedMesh) {
+    const m = plants.instanceMatrix.array;
+    for (let k = 12; k < m.length; k += 16) m[k + 1] = height(m[k], m[k + 2]);
+    plants.instanceMatrix.needsUpdate = true;
+  }
   function species(
     name: string,
     geometry: T.BufferGeometry,
@@ -154,10 +162,12 @@ export function habitat(
   ) {
     const material = speciesMaterial(detail, kind, relief);
     const mesh = batch(geometry, material);
+    if (kind === "kelp" || kind === "anemone") seatPlants(mesh);
     mesh.name = name;
-    mesh.onBeforeRender = () => {
-      material.uniforms.time.value = performance.now() * 0.001;
-    };
+    if (kind === "soft")
+      mesh.onBeforeRender = () => {
+        material.uniforms.time.value = performance.now() * 0.001;
+      };
     return mesh;
   }
   species("basalt", new T.IcosahedronGeometry(1), "rock");
@@ -261,19 +271,55 @@ export function habitat(
   for (const [x, z] of [...plots("anemone"), [15.32, 4.08], [17.32, 15.08]]) {
     encrust(x, z, 0.39);
     root(x, z, 0.285, 0.29, 0xffefff);
-    glow(x, height(x, z) + 0.24, z, 0xff5e89, 0.75);
-    for (let i = 0; i < 6; i++) {
-      const a = (i * tau) / 6;
+  }
+  // Small mixed colony on the lip beside the vent. Fixed rotations keep
+  // the map's seeded scatter independent from the demo by the press.
+  place(
+    10.16,
+    height(10.16, 7.17),
+    7.17,
+    0.31,
+    0.33,
+    0.31,
+    0xffefff,
+    0,
+    1.7,
+    1,
+  );
+  shade(10.16, 7.17, 0.29);
+  encrust(10.16, 7.17, 0.34);
+  const anemones = species("anemones", anemone(), "anemone");
+
+  // Pick actual tip vertices. Their halos follow the same phase, pulse
+  // and moving floor as the tentacle instead of hovering at rest height.
+  const joints = anemones.geometry.getAttribute("joint");
+  const tips: number[] = [];
+  for (let k = 0; k < joints.count; k++)
+    if (joints.getX(k) === 1 && joints.getX(k - 1) !== 1) tips.push(k);
+  const firstTip = sizes.length;
+  const tipCount = 7;
+  const tipPosition = new T.Vector3();
+  const anchorData: number[] = [];
+  const baseHeights: number[] = [];
+  for (let i = 0; i < anemones.count; i++) {
+    anemones.getMatrixAt(i, dummy.matrix);
+    const e = dummy.matrix.elements;
+    baseHeights.push(e[13]);
+    for (let j = 0; j < tipCount; j++) {
+      const k = tips[Math.floor((j * tips.length) / tipCount)];
+      anchorData.push(e[12], e[13], e[14], 1 + joints.getY(k));
+      tipPosition
+        .fromBufferAttribute(anemones.geometry.getAttribute("position"), k)
+        .applyMatrix4(dummy.matrix);
       glow(
-        x + 0.123 * Math.sin(a),
-        height(x, z) + 0.238,
-        z + 0.123 * Math.cos(a),
-        0xff967e,
-        0.105,
+        tipPosition.x,
+        tipPosition.y,
+        tipPosition.z,
+        j ? 0xff967e : 0xff5e89,
+        j ? 0.105 : 0.75,
       );
     }
   }
-  species("anemones", anemone(), "soft");
   for (const [x, z] of plots("kelp_cluster")) {
     const density = z >= 17 ? 8 : z === 6 ? 3 : 4;
     for (let j = 0; j < density; j++) {
@@ -287,7 +333,32 @@ export function habitat(
       );
     }
   }
-  species("giant-kelp", giantKelp(), "kelp");
+  place(
+    10.25,
+    height(10.25, 6.62),
+    6.62,
+    0.65,
+    1.31,
+    0.65,
+    0xa6f393,
+    0,
+    2.2,
+    1,
+  );
+  place(
+    10.39,
+    height(10.39, 6.86),
+    6.86,
+    0.52,
+    0.94,
+    0.52,
+    0xffd685,
+    0,
+    0.7,
+    1,
+  );
+  shade(10.27, 6.71, 0.24);
+  const kelp = species("giant-kelp", giantKelp(), "kelp");
 
   // Low, irregular pink nodules in contiguous beds between larger colonies.
   for (const [x, z] of [
@@ -551,6 +622,17 @@ export function habitat(
       rand() * 0.07 + 0.02,
     );
   const dots = new T.BufferGeometry();
+  const tipAnchor = new T.BufferAttribute(
+    new Float32Array(sizes.length * 4),
+    4,
+  );
+  tipAnchor.array.set(anchorData, firstTip * 4);
+  const tipMotion = new T.BufferAttribute(
+    new Float32Array(sizes.length * 2),
+    2,
+  ).setUsage(T.DynamicDrawUsage);
+  dots.setAttribute("tipAnchor", tipAnchor);
+  dots.setAttribute("tipMotion", tipMotion);
   dots.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
   dots.setAttribute("hue", new T.Float32BufferAttribute(hues, 3));
   dots.setAttribute("radius", new T.Float32BufferAttribute(sizes, 1));
@@ -562,10 +644,19 @@ export function habitat(
     vertexShader: `
       attribute vec3 hue;
       attribute float radius;
-      uniform float scale,time;
+      ${currentGLSL}
+      ${tentacleGLSL}
+      uniform float scale;
+      attribute vec4 tipAnchor;
+      attribute vec2 tipMotion;
       varying vec3 tint;
       void main(){
         vec3 p=position;
+        if(tipAnchor.w>0.){
+          p.y+=tipMotion.y;
+          vec3 base=tipAnchor.xyz+vec3(0.,tipMotion.y,0.);
+          p=tentacle(p,base,vec2(1.,tipAnchor.w-1.),tipMotion.x);
+        }
         if(radius<.1) p+=.22*sin(vec3(.64,.37,.29)*time+position.zxy);
         float pulse=.72+.28*sin(2.2*time+position.x*2.+position.z);
         tint=hue*(radius>1.? .37:.82);
@@ -581,10 +672,10 @@ export function habitat(
       }`,
   });
   const points = new T.Points(dots, material);
+  points.name = "habitat-glow";
   points.onBeforeRender = (renderer, scene, camera) => {
     material.uniforms.scale!.value =
       renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5;
-    material.uniforms.time!.value = performance.now() * 0.001;
   };
   const { mesh, distant, updateMeadow } = shortGrass(
     field,
@@ -595,5 +686,44 @@ export function habitat(
     doc.terrain,
   );
   group.add(points, mesh, distant);
-  return Object.assign(group, { updateMeadow });
+  const colonies = [kelp, anemones].map((plants) => ({
+    plants,
+    pulse: bindPulse(
+      doc.terrain,
+      plants.geometry,
+      plants.instanceMatrix,
+      plants === kelp ? "kelp" : "anemone",
+    ),
+  }));
+  const pressure = anemones.geometry.getAttribute(
+    "pressure",
+  ) as T.InstancedBufferAttribute;
+  let floorVersion = sampler.pos.version;
+  function updateFlow(
+    camera: T.OrthographicCamera,
+    time = 0,
+    age = -1,
+    tier = fullPress,
+  ) {
+    updateMeadow(camera, time, age, tier);
+    material.uniforms.time.value = time;
+    const lifted = floorVersion !== sampler.pos.version;
+    const previous = pressure.version;
+    for (const { plants, pulse } of colonies) {
+      plants.material.uniforms.time.value = time;
+      pulse(age, tier);
+      if (lifted) seatPlants(plants);
+    }
+    floorVersion = sampler.pos.version;
+    if (!lifted && previous === pressure.version) return;
+    for (let i = 0; i < anemones.count; i++) {
+      const dy = anemones.instanceMatrix.array[16 * i + 13] - baseHeights[i];
+      for (let j = 0; j < tipCount; j++)
+        tipMotion.setXY(firstTip + i * tipCount + j, pressure.getX(i), dy);
+    }
+    tipMotion.clearUpdateRanges();
+    tipMotion.addUpdateRange(firstTip * 2, anemones.count * tipCount * 2);
+    tipMotion.needsUpdate = true;
+  }
+  return Object.assign(group, { updateFlow });
 }

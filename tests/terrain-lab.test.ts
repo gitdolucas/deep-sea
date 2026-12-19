@@ -1,8 +1,8 @@
 import * as T from "three";
 import { VIBRATION_PULSE } from "../src/game/combat-balance.js";
 import { vibrationArrivalSec } from "../src/game/vibration-pulses.js";
-import { grassImpulse } from "../src/render/terrain-lab/grass-flow.js";
-import { foot } from "../src/render/terrain-lab/seismic-bed.js";
+import { bindPulse } from "../src/render/terrain-lab/habitat-flow.js";
+import { foot, seismicBed } from "../src/render/terrain-lab/seismic-bed.js";
 import {
   pressLevels,
   fullPress,
@@ -192,7 +192,7 @@ describe("seagrass response to Vibration Zone", () => {
       [x + 1, 0, z, x - 3, 0, z, x, 0, z, x + 4.1, 0, z],
       3,
     );
-    const update = grassImpulse(undefined, geometry, roots);
+    const update = bindPulse(undefined, geometry, roots);
     const pressure = geometry.getAttribute("pressure") as T.BufferAttribute;
     update(0, fullPress);
     expect(pressure.array.every((v) => v === 0)).toBe(true);
@@ -221,7 +221,7 @@ describe("seagrass response to Vibration Zone", () => {
       new Float32Array([x + 2, 0, z, 0.11, x - 2, 0, z, 0.12]),
       4,
     );
-    const update = grassImpulse(
+    const update = bindPulse(
       [
         { position: [x + 1, z], size: [1, 1], height: 1 },
         { position: [x + 2, z], size: [1, 1], height: 2 },
@@ -274,6 +274,96 @@ describe("Drowned Terrace habitat", () => {
     };
     return { geometry, reef, roots };
   }
+
+  it("retracts the anemone before the kelp bends and lets the kelp trail the echo", () => {
+    const { reef, roots } = build(4);
+    const camera = new T.OrthographicCamera(-14, 14, 14, -14);
+    const nearest = (name: string) => {
+      const plants = reef.getObjectByName(name) as T.InstancedMesh<
+        T.BufferGeometry,
+        T.ShaderMaterial
+      >;
+      const distances = roots(name).map(({ x, z }) =>
+        Math.hypot(x - foot[0], z - foot[1]),
+      );
+      const d = Math.min(...distances);
+      expect(d).toBeLessThan(pressLevels[0].radius);
+      const i = distances.indexOf(d);
+      const pressure = plants.geometry.getAttribute("pressure");
+      return { plants, d, i, pressure };
+    };
+    const flower = nearest("anemones"),
+      kelp = nearest("giant-kelp");
+    const at = (target: typeof flower, t: number, tier = fullPress) => {
+      const age = vibrationArrivalSec(target.d, tier.radius) + t;
+      const time = age + VIBRATION_PULSE.stompSec;
+      reef.updateFlow(camera, time, age, tier);
+      expect(target.plants.material.uniforms.time.value).toBe(time);
+      return target.pressure.getX(target.i);
+    };
+    const echo = VIBRATION_PULSE.echoDelaySec;
+    for (const plant of [flower, kelp]) {
+      expect(at(plant, -0.01)).toBe(0);
+      expect(at(plant, echo + 1.22)).toBe(0);
+    }
+    const fast = at(flower, 0.08),
+      slow = at(kelp, 0.34);
+    expect(fast).toBeGreaterThan(slow);
+    expect(at(kelp, 0.08)).toBeLessThan(slow * 0.05);
+    expect(at(flower, 0.62)).toBe(0);
+    expect(at(kelp, 0.62)).toBeGreaterThan(0.2);
+    expect(at(flower, echo + 0.08)).toBeCloseTo(fast * 0.62, 4);
+    expect(at(kelp, echo + 0.34)).toBeGreaterThan(slow * 0.6);
+    expect(at(kelp, 0.34, pressLevels[0])).toBeLessThan(slow);
+    expect(at(flower, 0.08, pressLevels[0])).toBeLessThan(fast);
+    reef.updateFlow(camera, 3);
+    expect(flower.pressure.getX(flower.i)).toBe(0);
+    expect(kelp.pressure.getX(kelp.i)).toBe(0);
+  });
+
+  it("keeps moving roots and tentacle lights together through the impact and pause", () => {
+    const { reef, roots, geometry } = build(4);
+    const camera = new T.OrthographicCamera(-14, 14, 14, -14);
+    const bed = seismicBed(geometry, doc);
+    const sample = surfaceSampler(geometry, 1);
+    const glows = reef.getObjectByName("habitat-glow") as T.Points<
+      T.BufferGeometry,
+      T.ShaderMaterial
+    >;
+    const anchor = glows.geometry.getAttribute("tipAnchor");
+    const motion = glows.geometry.getAttribute(
+      "tipMotion",
+    ) as T.BufferAttribute;
+    const colony = reef.getObjectByName("anemones") as T.InstancedMesh;
+    const pressure = colony.geometry.getAttribute("pressure");
+    const age = vibrationArrivalSec(1.18, fullPress.radius) + 0.06;
+    bed.update(age, true);
+    reef.updateFlow(camera, 1.4, age);
+    expect(glows.material.uniforms.time.value).toBe(1.4);
+    for (const name of ["giant-kelp", "anemones"]) {
+      for (const { x, y, z } of roots(name))
+        expect(y).toBeCloseTo(sample.height(x, z), 5);
+    }
+    const points = roots("anemones");
+    let moving = 0;
+    for (let i = 0; i < anchor.count; i++) {
+      if (anchor.getW(i) <= 0) continue;
+      const index = points.findIndex(
+        (p) => p.x === anchor.getX(i) && p.z === anchor.getZ(i),
+      );
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(motion.getX(i)).toBe(pressure.getX(index));
+      expect(motion.getY(i)).toBeCloseTo(points[index].y - anchor.getY(i), 5);
+      if (motion.getX(i) > 0 && motion.getY(i) > 0) moving++;
+    }
+    expect(moving).toBeGreaterThan(0);
+    const version = motion.version;
+    reef.updateFlow(camera, 1.4, age);
+    expect(motion.version).toBe(version);
+    bed.update(age, false);
+    reef.updateFlow(camera, 1.4);
+    expect(motion.array.every((v) => v === 0)).toBe(true);
+  });
 
   it("keeps seeded colonies off routes and on the rendered triangles at all detail levels", () => {
     const reference = build(4);
@@ -453,7 +543,7 @@ describe("Drowned Terrace habitat", () => {
     const camera = new T.OrthographicCamera(-0.8, 0.8, 1, -1, 0.1, 120);
     camera.position.set(15, 9, 9.5);
     camera.lookAt(15, 0, 9);
-    reef.updateMeadow(camera);
+    reef.updateFlow(camera);
     const { instanceCount } = grass.geometry;
     const roots = grass.geometry.getAttribute("root");
     expect(grass.visible).toBe(true);
@@ -478,11 +568,11 @@ describe("Drowned Terrace habitat", () => {
     const y = roots.getY(0);
     for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + 0.1);
     pos.needsUpdate = true;
-    reef.updateMeadow(camera);
+    reef.updateFlow(camera);
     expect(roots.getY(0)).toBeCloseTo(y + 0.1, 5);
     camera.zoom = 0.1;
     camera.updateProjectionMatrix();
-    reef.updateMeadow(camera);
+    reef.updateFlow(camera);
     expect(grass.visible).toBe(false);
   });
 
@@ -537,7 +627,7 @@ describe("Drowned Terrace habitat", () => {
     const zoom = (scale: number) => {
       camera.zoom = scale;
       camera.updateProjectionMatrix();
-      reef.updateMeadow(camera);
+      reef.updateFlow(camera);
     };
     zoom(0.06);
     expect(canopy.visible).toBe(true);
@@ -572,7 +662,7 @@ describe("Drowned Terrace habitat", () => {
     camera.updateProjectionMatrix();
     const age = vibrationArrivalSec(1.6, fullPress.radius) + 0.09;
     const time = VIBRATION_PULSE.stompSec + age;
-    reef.updateMeadow(camera, time, age, fullPress);
+    reef.updateFlow(camera, time, age, fullPress);
     for (const name of [
       "meadow-canopy",
       "short-seagrass",
@@ -594,7 +684,7 @@ describe("Drowned Terrace habitat", () => {
 
   it("stays inside the 4x overview draw and triangle budgets for seed 42", () => {
     const { geometry, reef } = build(4);
-    reef.updateMeadow(new T.OrthographicCamera(-14, 14, 14, -14));
+    reef.updateFlow(new T.OrthographicCamera(-14, 14, 14, -14));
     let triangles = geometry.index!.count / 3;
     for (const mesh of reef.children) {
       if (!mesh.visible || !(mesh instanceof T.Mesh)) continue;

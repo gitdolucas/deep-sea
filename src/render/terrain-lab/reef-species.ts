@@ -1,9 +1,18 @@
 import * as T from "three";
+import { currentGLSL, tentacleGLSL } from "./habitat-flow.js";
 import { reliefGLSL, rockGLSL, type ReliefUniforms } from "./surface-relief.js";
 import { randomSequence } from "./surface.js";
 
 const tau = Math.PI * 2;
-type Ring = [x: number, y: number, z: number, radius: number, color: number];
+type Ring = [
+  x: number,
+  y: number,
+  z: number,
+  radius: number,
+  color: number,
+  joint?: number,
+  phase?: number,
+];
 
 // Each profile is swept from root to tip. The final rings can turn back
 // inside the sweep to model an open sponge with a recessed, dark interior.
@@ -11,12 +20,14 @@ class Colony {
   positions: number[] = [];
   colors: number[] = [];
   indices: number[] = [];
-  vertex(x: number, y: number, z: number, color: number) {
+  joints: number[] = [];
+  vertex(x: number, y: number, z: number, color: number, joint = 0, phase = 0) {
+    this.joints.push(joint, phase);
     this.positions.push(x, y, z);
     this.colors.push(...new T.Color(color).toArray());
   }
   tube(path: Ring[], sides = 4, aspect = 1, angle = 0) {
-    for (const [i, [x, y, z, r, c]] of path.entries()) {
+    for (const [i, [x, y, z, r, c, joint, phase]] of path.entries()) {
       const first = this.positions.length / 3;
       for (let j = 0; j < sides; j++) {
         const a = (tau * j) / sides;
@@ -27,6 +38,8 @@ class Colony {
           y,
           z + u * Math.sin(angle) + v * Math.cos(angle),
           c,
+          joint,
+          phase,
         );
         if (i) {
           const b = first + j,
@@ -42,6 +55,8 @@ class Colony {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));
     g.setAttribute("color", new T.Float32BufferAttribute(this.colors, 3));
+    if (this.joints.some(Boolean))
+      g.setAttribute("joint", new T.Float32BufferAttribute(this.joints, 2));
     g.setIndex(this.indices);
     g.computeVertexNormals();
     return g;
@@ -138,16 +153,30 @@ export function anemone() {
       z = Math.sin(a);
     const d = 0.62 * Math.sqrt((i + 1) / 21),
       h = 0.72 + 0.15 * Math.cos(a * 3) + 0.18 * (1 - d);
-    m.tube(
-      [
-        [x * d * 0.56, 0.23, z * d * 0.56, 0.069, 0xa82e65],
-        [x * d * 1.07, h * 0.53, z * d * 1.07, 0.052, 0xdb3862],
-        [x * d * 1.24 + 0.04, h * 0.75, z * d * 1.24, 0.044, 0xfb588c],
-        [x * d + 0.09, h - 0.064, z * d, 0.059, 0xffb4ce],
-        [x * d + 0.08, h, z * d, 0.021, 0xfff6d7],
-      ],
-      4,
-    );
+    const tentacle: Ring[] = [];
+    // Sample the curved shaft more closely at its rounded, luminous tip.
+    const sections = [
+      [0, 0.069, 0xa82e65],
+      [0.19, 0.058, 0xc62e61],
+      [0.4, 0.05, 0xdb3862],
+      [0.61, 0.044, 0xfb588c],
+      [0.79, 0.043, 0xff85a6],
+      [0.92, 0.059, 0xffb4ce],
+      [1, 0.021, 0xfff6d7],
+    ];
+    for (const [u, r, color] of sections) {
+      const radius = d * (0.56 + 0.46 * u + 0.34 * Math.sin(Math.PI * u));
+      tentacle.push([
+        x * radius + 0.08 * u,
+        0.23 + (h - 0.23) * u,
+        z * radius,
+        r,
+        color,
+        u,
+        a,
+      ]);
+    }
+    m.tube(tentacle);
   }
   return m.geometry();
 }
@@ -182,15 +211,15 @@ export function giantKelp() {
     const t = i / 10;
     const x = 0.094 * Math.sin(t * 6) + t * 0.15,
       z = 0.075 * Math.sin(t * 8);
-    stem.push([x, t - 0.04, z, 0.024 - 0.011 * t, 0x8a9635]);
+    stem.push([x, t - 0.04, z, 0.024 - 0.011 * t, 0x8a9635, t]);
     if (!i) continue;
     // Air bladder at the junction of each blade and stipe.
     if (i % 2)
       m.tube(
         [
-          [x, t - 0.057, z, 0.014, 0x635814],
-          [x, t - 0.036, z, 0.033, 0xffcd46],
-          [x, t - 0.009, z, 0.008, 0xc1a43b],
+          [x, t - 0.057, z, 0.014, 0x635814, t],
+          [x, t - 0.036, z, 0.033, 0xffcd46, t],
+          [x, t - 0.009, z, 0.008, 0xc1a43b, t],
         ],
         3,
       );
@@ -213,6 +242,8 @@ export function giantKelp() {
             twist * 0.36,
           z + dz * length * u + dx * twist,
           j === 0 ? 0x7d8021 : j === 4 ? 0xe9cf55 : 0xacc337,
+          t,
+          u,
         );
       }
       if (j) {
@@ -229,7 +260,7 @@ export function giantKelp() {
 // tips, shaded bases and hollow interiors. All species share the seabed tile.
 export function speciesMaterial(
   detail: T.Texture,
-  kind: "sponge" | "rock" | "brain" | "tissue" | "kelp" | "soft",
+  kind: "sponge" | "rock" | "brain" | "tissue" | "kelp" | "soft" | "anemone",
   relief: ReliefUniforms,
 ) {
   return new T.ShaderMaterial({
@@ -238,7 +269,16 @@ export function speciesMaterial(
     uniforms: { ...relief, detail: { value: detail }, time: { value: 0 } },
     defines: { [kind.toUpperCase()]: 1 },
     vertexShader: `
-      uniform float time;
+      #if defined(KELP) || defined(ANEMONE)
+        ${currentGLSL}
+        attribute vec2 joint;
+        attribute float pressure;
+        #ifdef ANEMONE
+          ${tentacleGLSL}
+        #endif
+      #else
+        uniform float time;
+      #endif
       varying vec3 local,tint,N,metric;
       void main(){
         vec3 pos=position;
@@ -256,15 +296,26 @@ export function speciesMaterial(
         #ifdef USE_COLOR
           tint*=color;
         #endif
-        #if defined(KELP) || defined(SOFT)
+        #ifdef KELP
+          // The bladder, stipe ring and leaf base share a joint. Increasing
+          // lag up the stipe lets the fronds trail the moving water.
+          vec3 root=instanceMatrix[3].xyz;
+          float t=joint.x, u=joint.y;
+          float phase=dot(root.xz,vec2(5.1,-2.6));
+          float lag=.15+t*.42+.08*sin(phase);
+          vec3 flow=currentAt(root.xz,lag,pressure);
+          float rise=max(0.,t-.04)*length(instanceMatrix[1].xyz);
+          vec3 stem=vec3(0.,rise,0.);
+          p.xyz+=sweep(stem,t,flow.xy*(.53+.055*cos(phase)))-stem;
+          float flutter=sin(time*2.72+phase+10.*t-3.*u);
+          p.xz+=u*u*(flow.xy*.103+vec2(-flow.y,flow.x)*(.046*flutter));
+          p.y+=u*u*(.048*flutter-.065*pressure);
+          tint*=1.+.14*t*(flow.z-1.);
+        #elif defined(ANEMONE)
+          p.xyz=tentacle(p.xyz,instanceMatrix[3].xyz,joint,pressure);
+        #elif defined(SOFT)
           float phase=dot(instanceMatrix[3].xz,vec2(2.,1.3))+time*1.46;
-          #ifdef KELP
-            float h=max(0.,position.y);
-            p.xz+=h*h*vec2(.22*sin(phase-h*2.),.11*cos(phase-h));
-            p.y+=.045*h*sin(phase+p.x*5.);
-          #else
-            p.xz+=smoothstep(.32,1.,position.y)*vec2(.032*sin(phase+p.z*8.),.019*cos(phase+p.x*9.));
-          #endif
+          p.xz+=smoothstep(.32,1.,position.y)*vec2(.032*sin(phase+p.z*8.),.019*cos(phase+p.x*9.));
         #endif
         metric=(modelMatrix*p).xyz;
         mat3 basis=mat3(modelMatrix*instanceMatrix);
@@ -292,6 +343,10 @@ export function speciesMaterial(
         vec2 uv=vec2(local.x+.58*local.z,local.y-.49*local.z);
         vec4 tex=texture2D(detail,uv*.49);
         vec3 n=normalize(N);
+        #if defined(KELP) || defined(ANEMONE)
+          vec3 face=normalize(cross(dFdx(metric),dFdy(metric)));
+          n=normalize(mix(n,gl_FrontFacing?face:-face,.64));
+        #endif
         vec3 sun=normalize(vec3(-.65,.89,.42));
         vec3 paint=tint;
         float fill=.32;
@@ -334,7 +389,7 @@ export function speciesMaterial(
           float pores=smoothstep(.28,.53,micro.r);
           paint*=.42+.71*pores+.29*(micro.g-micro.b);
           paint*=.62+.56*max(0.,local.y);
-          #ifdef SOFT
+          #if defined(SOFT) || defined(ANEMONE)
             paint+=vec3(.32,.12,.08)*smoothstep(.81,.96,local.y)*max(0.,tint.g-.16);
           #endif
         #endif

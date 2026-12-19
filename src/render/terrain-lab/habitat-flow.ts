@@ -6,24 +6,37 @@ import { echoGain, foot, pulseProfile } from "./seismic-bed.js";
 import type { PressLevel } from "./seismic-levels.js";
 
 const { echoDelaySec, travelSec } = VIBRATION_PULSE;
-const settle = 0.61;
-
-// Water drag holds the leaf down after the rock underneath has rebounded.
-function bend(s: number) {
-  if (s <= 0 || s >= settle) return 0;
+// Seconds after the front reaches the root. Kelp keeps moving as the
+// echo arrives. Anemones recoil immediately and can open between strikes.
+const responses = {
+  grass: { delay: 0, peak: 0.08, release: 0.115, settle: 0.61, gain: 1 },
+  kelp: { delay: 0.055, peak: 0.32, release: 0.36, settle: 1.19, gain: 0.78 },
+  anemone: {
+    delay: 0.009,
+    peak: 0.055,
+    release: 0.112,
+    settle: 0.56,
+    gain: 1.16,
+  },
+};
+type Response = typeof responses.grass;
+function bend(s: number, r: Response) {
+  if (s <= r.delay || s >= r.settle) return 0;
   return (
-    T.MathUtils.smoothstep(s, 0, 0.08) *
-    (1 - T.MathUtils.smoothstep(s, 0.115, settle))
+    T.MathUtils.smoothstep(s, r.delay, r.peak) *
+    (1 - T.MathUtils.smoothstep(s, r.release, r.settle))
   );
 }
 
 // Cache only the affected roots. Rebuild when the visible cell list or
 // the emitted tier changes. Animated ground heights do not change reach.
-export function grassImpulse(
+export function bindPulse(
   terrain: MapDocument["terrain"],
   geometry: T.BufferGeometry,
   roots: T.BufferAttribute,
+  kind: keyof typeof responses = "grass",
 ) {
+  const response = responses[kind];
   const instanced = roots instanceof T.InstancedBufferAttribute;
   const pressure = instanced
     ? new T.InstancedBufferAttribute(new Float32Array(roots.count), 1)
@@ -34,7 +47,7 @@ export function grassImpulse(
     last = -1;
   return (age: number, tier: PressLevel, changed = false) => {
     if (changed) cached = undefined;
-    const active = age >= 0 && age < travelSec + echoDelaySec + settle;
+    const active = age >= 0 && age < travelSec + echoDelaySec + response.settle;
     if (!active && last < 0) return;
     if (active && age === last && cached === tier) return;
     if (active && cached !== tier) {
@@ -57,7 +70,13 @@ export function grassImpulse(
           !vibrationTerrainInRange(terrain, foot, [x, z])
         )
           continue;
-        contacts.push({ index: i, ...pulseProfile(Math.sqrt(d2), tier) });
+        const { arrival, weight } = pulseProfile(Math.sqrt(d2), tier);
+        // Cap the peak before adding the echo to preserve its relative strength.
+        contacts.push({
+          index: i,
+          arrival,
+          weight: Math.min(1, response.gain * weight),
+        });
       }
       cached = tier;
     }
@@ -66,26 +85,29 @@ export function grassImpulse(
       const t = age - arrival;
       pressure.setX(
         index,
-        active ? weight * (bend(t) + echoGain * bend(t - echoDelaySec)) : 0,
+        active
+          ? weight *
+              (bend(t, response) + echoGain * bend(t - echoDelaySec, response))
+          : 0,
       );
     }
     pressure.needsUpdate = true;
   };
 }
 
-// All three representations use the root in unscaled map coordinates.
+// All species sample one traveling front in unscaled map coordinates.
 // A broad traveling front carries smaller folds. The normal turns into
 // the light on the leading edge and shadows the trailing face.
-export const grassFlowGLSL = `
+export const currentGLSL = `
   uniform float time;
-  attribute float pressure;
-  vec3 currentAt(vec2 q){
+  vec3 currentAt(vec2 q,float delay,float pressure){
+    float clock=time-delay;
     float crossFlow=dot(q,vec2(-.48,.87));
-    float front=dot(q,vec2(1.32,.73))-1.95*time
-               +.68*sin(crossFlow*1.08+.43*time)+.31*sin(q.y*2.-time*.81);
+    float front=dot(q,vec2(1.32,.73))-1.95*clock
+               +.68*sin(crossFlow*1.08+.43*clock)+.31*sin(q.y*2.-clock*.81);
     float wave=sin(front);
     float crest=smoothstep(-.18,1.,wave);
-    float ripple=sin(2.18*front+crossFlow*1.34-.61*time);
+    float ripple=sin(2.18*front+crossFlow*1.34-.61*clock);
     vec2 current=vec2(.88,.48)*(.19+.39*wave+.12*crest+.07*ripple)
                 +vec2(-.48,.88)*(.11*cos(front+crossFlow)+.054*ripple);
     vec2 radial=q-vec2(${foot[0].toFixed(3)},${foot[1].toFixed(3)});
@@ -104,5 +126,29 @@ export const grassFlowGLSL = `
     blade.xz+=lift*sin(angle)*current/max(.001,bend);
     blade.y-=lift*(1.-cos(angle));
     return blade;
+  }
+`;
+
+export const grassFlowGLSL = `
+  ${currentGLSL}
+  attribute float pressure;
+  vec3 currentAt(vec2 q){return currentAt(q,0.,pressure);}
+`;
+
+// The luminous points use the same transformation as the tentacle tips.
+// The disc and the first ring stay attached even during a full recoil.
+export const tentacleGLSL = `
+  vec3 tentacle(vec3 p, vec3 root, vec2 joint, float pressure){
+    float u=joint.x;
+    if(u<=0.)return p;
+    float phase=joint.y+dot(root.xz,vec2(1.9,2.7));
+    vec2 flow=currentAt(root.xz,.045+.085*u+.038*sin(phase),pressure).xy;
+    float flex=u*u*(1.48-.48*u);
+    vec2 flutter=vec2(sin(3.3*time+phase-2.1*u),cos(2.6*time+phase-u));
+    p.xz+=flex*(.094*flow+.022*flutter*(1.-pressure));
+    p.xz-=(p.xz-root.xz)*.38*pressure*u;
+    // Compress the shaft above its disc in proportion to its own height.
+    p.y-=max(0.,p.y-root.y-.079)*(.58*pressure+.068*dot(flow,flow));
+    return p;
   }
 `;

@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { MapDocument } from "../../game/map-types.js";
-import { grassFlowGLSL, grassImpulse } from "./grass-flow.js";
+import { grassFlowGLSL, bindPulse } from "./habitat-flow.js";
 import { fullPress } from "./seismic-levels.js";
 import { grassFragment } from "./reef-geometry.js";
 import type { ReliefUniforms } from "./surface-relief.js";
@@ -220,10 +220,10 @@ export function shortGrass(
   }
   const distant = distantGrass(positions, sizes);
   const bases = distant.geometry.getAttribute("position") as T.BufferAttribute;
-  const bendDistant = grassImpulse(terrain, distant.geometry, bases);
-  const bendNearby = grassImpulse(terrain, geometry, roots);
+  const bendDistant = bindPulse(terrain, distant.geometry, bases);
+  const bendNearby = bindPulse(terrain, geometry, roots);
   const bendTall = tall.map((plants) =>
-    grassImpulse(terrain, plants.geometry, plants.instanceMatrix),
+    bindPulse(terrain, plants.geometry, plants.instanceMatrix),
   );
   let distantVersion = pos.version;
 

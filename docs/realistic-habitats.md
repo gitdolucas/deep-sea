@@ -61,3 +61,11 @@ Em `/terrain-lab.html#panorama`, acompanhe as cristas claras e a sombra que perc
 Em `/stoneclaw-horde.html?impact`, observe a grama em primeiro plano. Assim que a frente de impacto chega, as folhas se inclinam para fora e depois voltam à correnteza. O eco chega 0,72 s mais tarde, com 62% da força do pulso inicial. A grama e o fundo usam o mesmo nível emitido, alcance, atenuação e bloqueios do terreno. **Pausar** congela a correnteza e a resposta da grama. Em **Só carga**, a correnteza continua sem pulsos da torre.
 
 Na vista geral do terreno em 4×, semente 42, habitat ligado e grade desligada, uma coleta de 10 s a 1920 × 1080 no painel Codex marcou 116,9 FPS, P50 de 8,3 ms, P95 de 9,2 ms, 19 chamadas e 93.518 triângulos. A resolução difere da medição anterior. O combate foi conferido visualmente. Falta medir em celular físico.
+
+## Kelps e anêmonas na correnteza
+
+Em `/terrain-lab.html`, escolha **Kelps** para acompanhar a onda da grama subindo pelas hastes. As pontas das folhas seguem com atraso. Em **Corais**, os tentáculos das anêmonas oscilam em arcos curtos, cada um no seu ritmo. Os pontos luminosos acompanham as pontas.
+
+Em `/stoneclaw-horde.html?impact`, compare os dois kelps e a anêmona junto à fonte, à direita da torre. A colônia fica no alcance do nível I, fora das rotas. A vibração empurra as plantas para longe da torre e respeita a distância e os bloqueios do terreno. A partir da chegada da onda à base, a anêmona atinge a contração máxima em 55 ms e reabre em 560 ms. Os kelps atingem o pico de flexão em 320 ms e levam 1,19 s para voltar à correnteza. Quando o eco chega, os kelps ainda estão inclinados. **Pausar** congela as duas reações.
+
+Com a câmera inicial do laboratório em 4×, semente 42, habitat ligado e grade desligada, a coleta de 10 s a 1920 × 1080 no painel Codex marcou 120 FPS, P50 de 8,3 ms, P95 de 9,2 ms, 19 chamadas e 97.711 triângulos. A medição cobre a vista geral no desktop. Falta medir em celular físico.

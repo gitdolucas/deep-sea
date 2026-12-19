@@ -370,6 +370,8 @@ async function start() {
       orbit.target.copy(gun.pivot).add(new T.Vector3(0.26, 0.025, 0.17));
       camera.position.copy(orbit.target).add(new T.Vector3(-7, 8, 22));
     } else if (name === "impact") {
+      // Leave room for the kelp tips at peak deflection on narrow panels.
+      camera.zoom = Math.min(camera.zoom, camera.right / 2.17);
       orbit.target.copy(pressTower.position).add(new T.Vector3(0, 0.62, 0));
       camera.position.copy(orbit.target).add(new T.Vector3(-6, 12, 23));
     } else if (name === "tower") {
@@ -611,7 +613,7 @@ async function start() {
       effects,
       (2 * camera.top) / (camera.zoom * innerHeight),
     );
-    reef.updateMeadow(camera, time, armed ? strike.age : -1, wave);
+    reef.updateFlow(camera, time, armed ? strike.age : -1, wave);
     renderer.render(scene, camera);
     const load = performance.now() - begin;
     const { calls, triangles } = renderer.info.render;
