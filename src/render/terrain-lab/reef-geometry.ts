@@ -1,4 +1,5 @@
 import * as T from "three";
+import { grassFlowGLSL } from "./grass-flow.js";
 import { reliefGLSL, type ReliefUniforms } from "./surface-relief.js";
 
 const tau = Math.PI * 2;
@@ -144,13 +145,15 @@ export function grassMaterial(relief: ReliefUniforms) {
     vertexShader: `
       varying vec3 tint,metric;
       varying vec2 leaf;
-      uniform float time,growth;
+      ${grassFlowGLSL}
+      uniform float growth;
       void main(){
-        vec4 p=instanceMatrix*vec4(position*growth,1.);
+        vec3 root=instanceMatrix[3].xyz;
+        vec3 flow=currentAt(root.xz);
+        vec3 blade=mat3(instanceMatrix)*position*growth;
+        vec4 p=vec4(root+sweep(blade,uv.y,flow.xy),1.);
         float h=max(0.,position.y);
-        float phase=1.55*time+dot(p.xz,vec2(3.,1.7));
-        p.xz+=growth*h*h*vec2(.042*sin(phase),.019*cos(phase*1.3));
-        tint=instanceColor*(.14+1.2*h)+vec3(.035,.086,.036)*h*h;
+        tint=(instanceColor*(.14+1.2*h)+vec3(.035,.086,.036)*h*h)*flow.z;
         metric=(modelMatrix*p).xyz;
         leaf=uv;
         gl_Position=projectionMatrix*modelViewMatrix*p;

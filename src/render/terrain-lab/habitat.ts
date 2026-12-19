@@ -400,9 +400,6 @@ export function habitat(
     const current = grassMaterial(relief);
     const grass = batch(seagrass(needle), current);
     grass.name = name;
-    grass.onBeforeRender = () => {
-      current.uniforms.time.value = performance.now() * 0.001;
-    };
     return grass;
   }
   for (const [x, z] of [
@@ -595,6 +592,7 @@ export function habitat(
     relief,
     sampler,
     [turtle, needle],
+    doc.terrain,
   );
   group.add(points, mesh, distant);
   return Object.assign(group, { updateMeadow });

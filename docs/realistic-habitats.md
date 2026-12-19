@@ -53,3 +53,11 @@ Em **Panorama** (`/terrain-lab.html#panorama`), observe os bancos de grama dos d
 Na vista geral, cada ponto desenha um tufo com várias pontas. A posição das raízes acompanha o piso mesmo nos pulsos sísmicos. Ao aproximar, os tufos distantes diminuem enquanto as folhas em 3D crescem nas mesmas manchas. A vista **Panorama** permite observar essa sobreposição. As demos Stoneclaw usam os mesmos níveis de detalhe.
 
 Com a câmera inicial em 4×, semente 42, habitat ligado e grade desligada, a coleta de 10 s no painel Codex a 1014 × 1281 registrou 120 FPS, P50 de 8,3 ms, P95 de 9,2 ms, 19 chamadas e 93.518 triângulos. O contador ao vivo em **Panorama** marcou 22 chamadas e 387.022 triângulos durante a sobreposição. O teto de 24 mil tufos em 3D continua valendo. A medição cobre a vista geral em desktop. Falta medir em celular físico.
+
+## Correnteza e Vibration Zone
+
+Em `/terrain-lab.html#panorama`, acompanhe as cristas claras e a sombra que percorre os bancos dos dois lados do canal. **Câmera inicial** mostra as ondas no mapa inteiro. **Grama** mostra a curvatura das pontas. As folhas largas, finas e rasteiras e os tufos distantes usam a mesma fase de onda nas coordenadas do mapa. A iluminação reforça a passagem da crista quando as folhas ocupam poucos pixels.
+
+Em `/stoneclaw-horde.html?impact`, observe a grama em primeiro plano. Assim que a frente de impacto chega, as folhas se inclinam para fora e depois voltam à correnteza. O eco chega 0,72 s mais tarde, com 62% da força do pulso inicial. A grama e o fundo usam o mesmo nível emitido, alcance, atenuação e bloqueios do terreno. **Pausar** congela a correnteza e a resposta da grama. Em **Só carga**, a correnteza continua sem pulsos da torre.
+
+Na vista geral do terreno em 4×, semente 42, habitat ligado e grade desligada, uma coleta de 10 s a 1920 × 1080 no painel Codex marcou 116,9 FPS, P50 de 8,3 ms, P95 de 9,2 ms, 19 chamadas e 93.518 triângulos. A resolução difere da medição anterior. O combate foi conferido visualmente. Falta medir em celular físico.

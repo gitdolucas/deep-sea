@@ -1,4 +1,12 @@
 import * as T from "three";
+import { VIBRATION_PULSE } from "../src/game/combat-balance.js";
+import { vibrationArrivalSec } from "../src/game/vibration-pulses.js";
+import { grassImpulse } from "../src/render/terrain-lab/grass-flow.js";
+import { foot } from "../src/render/terrain-lab/seismic-bed.js";
+import {
+  pressLevels,
+  fullPress,
+} from "../src/render/terrain-lab/seismic-levels.js";
 import { meadowMask } from "../src/render/terrain-lab/meadow.js";
 import { habitat } from "../src/render/terrain-lab/habitat.js";
 import { surfaceSampler } from "../src/render/terrain-lab/stoneclaw-ground.js";
@@ -171,6 +179,73 @@ describe("surface relief", () => {
     expect(tile.wrapT).toBe(T.RepeatWrapping);
     expect(tile.colorSpace).toBe(T.NoColorSpace);
     tile.dispose();
+  });
+});
+
+describe("seagrass response to Vibration Zone", () => {
+  const [x, z] = foot;
+  const peak = (d: number) => vibrationArrivalSec(d, fullPress.radius) + 0.09;
+
+  it("waits for each front, attenuates the echo and settles after contact", () => {
+    const geometry = new T.BufferGeometry();
+    const roots = new T.Float32BufferAttribute(
+      [x + 1, 0, z, x - 3, 0, z, x, 0, z, x + 4.1, 0, z],
+      3,
+    );
+    const update = grassImpulse(undefined, geometry, roots);
+    const pressure = geometry.getAttribute("pressure") as T.BufferAttribute;
+    update(0, fullPress);
+    expect(pressure.array.every((v) => v === 0)).toBe(true);
+    update(peak(1), fullPress);
+    const first = pressure.getX(0);
+    expect(first).toBeGreaterThan(0.8);
+    expect(pressure.getX(1)).toBe(0);
+    const version = pressure.version;
+    update(peak(1), fullPress);
+    expect(pressure.version).toBe(version);
+    update(peak(3), fullPress);
+    expect(pressure.getX(1)).toBeGreaterThan(0);
+    expect(pressure.getX(1)).toBeLessThan(first);
+    expect(pressure.getX(2)).toBe(0);
+    expect(pressure.getX(3)).toBe(0);
+    update(peak(1) + VIBRATION_PULSE.echoDelaySec, fullPress);
+    expect(pressure.getX(0)).toBeCloseTo(0.62 * first, 5);
+    update(peak(3) + VIBRATION_PULSE.echoDelaySec + 0.56, fullPress);
+    expect(pressure.array.every((v) => v === 0)).toBe(true);
+  });
+
+  it("respects stepped barriers, emitted level, new root indices and disarming", () => {
+    const geo = new T.InstancedBufferGeometry();
+    geo.instanceCount = 2;
+    const roots = new T.InstancedBufferAttribute(
+      new Float32Array([x + 2, 0, z, 0.11, x - 2, 0, z, 0.12]),
+      4,
+    );
+    const update = grassImpulse(
+      [
+        { position: [x + 1, z], size: [1, 1], height: 1 },
+        { position: [x + 2, z], size: [1, 1], height: 2 },
+      ],
+      geo,
+      roots,
+    );
+    const pressure = geo.getAttribute("pressure");
+    update(peak(2), fullPress);
+    expect(pressure.getX(0)).toBe(0);
+    expect(pressure.getX(1)).toBeGreaterThan(0);
+    roots.setX(1, x - 5);
+    update(peak(2), fullPress, true);
+    expect(pressure.getX(1)).toBe(0);
+    roots.setX(1, x - 1);
+    const amplitudes = pressLevels.map((tier) => {
+      update(vibrationArrivalSec(1, tier.radius) + 0.09, tier, true);
+      return pressure.getX(1);
+    });
+    expect(amplitudes[0]).toBeGreaterThan(0);
+    expect(amplitudes[0]).toBeLessThan(amplitudes[1]);
+    expect(amplitudes[1]).toBeLessThan(amplitudes[2]);
+    update(-1, fullPress);
+    expect(pressure.getX(1)).toBe(0);
   });
 });
 
@@ -486,6 +561,35 @@ describe("Drowned Terrace habitat", () => {
     pos.needsUpdate = true;
     zoom(0.06);
     expect(bases.getY(0)).toBeCloseTo(before + 0.08, 5);
+  });
+
+  it("shares the simulation clock and pulse during the canopy to blade transition", () => {
+    const { reef } = build(4);
+    const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
+    camera.position.set(9, 9, 7.5);
+    camera.lookAt(9, 0, 7);
+    camera.zoom = 0.205;
+    camera.updateProjectionMatrix();
+    const age = vibrationArrivalSec(1.6, fullPress.radius) + 0.09;
+    const time = VIBRATION_PULSE.stompSec + age;
+    reef.updateMeadow(camera, time, age, fullPress);
+    for (const name of [
+      "meadow-canopy",
+      "short-seagrass",
+      "seagrass",
+      "needle-grass",
+    ]) {
+      const plant = reef.getObjectByName(name) as T.Mesh<
+        T.BufferGeometry,
+        T.ShaderMaterial
+      >;
+      expect(plant.visible).toBe(true);
+      expect(plant.material.uniforms.time.value).toBe(time);
+      const pressure = plant.geometry.getAttribute("pressure");
+      expect(pressure.array.every((v) => v >= 0 && v <= 1)).toBe(true);
+      if (name === "meadow-canopy" || name === "short-seagrass")
+        expect(pressure.array.some((v) => v > 0.2)).toBe(true);
+    }
   });
 
   it("stays inside the 4x overview draw and triangle budgets for seed 42", () => {

@@ -41,6 +41,21 @@ export function crest(t: number) {
   );
 }
 
+export const echoGain = 0.62;
+
+// The moving bed and the vegetation share the same front and attenuation.
+// Pin the anvil and taper to rest before the edge of the range.
+export function pulseProfile(d: number, { radius, power }: PressLevel) {
+  return {
+    arrival: vibrationArrivalSec(d, radius),
+    weight:
+      power *
+      smooth(d, 0.37, 0.67) *
+      (1 - smooth(d, radius - 0.7, radius)) *
+      (1 - (0.44 * d) / radius),
+  };
+}
+
 // Same indexed floor used by the IK sampler. Cache reach and arrival once.
 // The ramp patch ends at row z=2.625, outside this disk (z >= 3).
 export function seismicBed(geometry: T.BufferGeometry, doc: MapDocument) {
@@ -64,15 +79,7 @@ export function seismicBed(geometry: T.BufferGeometry, doc: MapDocument) {
     const d = Math.hypot(x - foot[0], z - foot[1]);
     if (d > radius + 0.2 || !vibrationTerrainInRange(doc.terrain, foot, [x, z]))
       continue;
-    // Pin the anvil and taper to rest before the edge of the range.
-    const profiles = pressLevels.map(({ radius, power }) => ({
-      arrival: vibrationArrivalSec(d, radius),
-      weight:
-        power *
-        smooth(d, 0.37, 0.67) *
-        (1 - smooth(d, radius - 0.7, radius)) *
-        (1 - (0.44 * d) / radius),
-    }));
+    const profiles = pressLevels.map((tier) => pulseProfile(d, tier));
     patch.push({
       i,
       y: pos.getY(i),
@@ -101,7 +108,7 @@ export function seismicBed(geometry: T.BufferGeometry, doc: MapDocument) {
       const { arrival, weight } = p.profiles[tier.level - 1];
       const t = age - arrival;
       const v = active
-        ? weight * (crest(t) + 0.62 * crest(t - echoDelaySec))
+        ? weight * (crest(t) + echoGain * crest(t - echoDelaySec))
         : 0;
       pos.setY(p.i, p.y + 0.115 * v);
       wake.setX(p.i, v);

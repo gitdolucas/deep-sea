@@ -611,7 +611,7 @@ async function start() {
       effects,
       (2 * camera.top) / (camera.zoom * innerHeight),
     );
-    reef.updateMeadow(camera);
+    reef.updateMeadow(camera, time, armed ? strike.age : -1, wave);
     renderer.render(scene, camera);
     const load = performance.now() - begin;
     const { calls, triangles } = renderer.info.render;

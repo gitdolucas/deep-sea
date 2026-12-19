@@ -1,4 +1,7 @@
 import * as T from "three";
+import type { MapDocument } from "../../game/map-types.js";
+import { grassFlowGLSL, grassImpulse } from "./grass-flow.js";
+import { fullPress } from "./seismic-levels.js";
 import { grassFragment } from "./reef-geometry.js";
 import type { ReliefUniforms } from "./surface-relief.js";
 import { randomSequence, type Field } from "./surface.js";
@@ -38,24 +41,30 @@ function distantGrass(positions: number[], sizes: number[]) {
     uniforms: { scale: { value: 1 }, time: { value: 0 }, fade: { value: 1 } },
     vertexShader: `
       ${grassPalette}
+      ${grassFlowGLSL}
       attribute float size;
-      uniform float scale,time,fade;
+      uniform float scale,fade;
       varying vec3 tint;
       varying float drift,phase,opacity;
       void main(){
         vec2 q=position.xz;
         phase=dot(q,vec2(471.,-286.));
-        float wave=sin(time*1.46+dot(q,vec2(4.7,3.1)));
-        drift=.10+.08*wave+.10*cos(phase);
-        vec3 p=position;
+        vec3 flow=currentAt(q);
         float height=size*fade;
-        p.y+=.42*height;
-        p.x+=.06*height*wave;
+        vec3 tip=sweep(vec3(0.,height,0.),1.,flow.xy);
+        // Project the bend into screen space so the silhouette turns with
+        // the camera, even when the current is flowing away from the viewer.
+        vec2 offset=(modelViewMatrix*vec4(tip.x,0.,tip.z,0.)).xy;
+        drift=.43*offset.x/max(.0001,height)+.065*cos(phase);
+        vec3 p=position+tip*.42;
+        height*=.80+.20*max(0.,tip.y+offset.y)/max(.0001,height);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
         float pixels=height*scale*1.34;
         gl_PointSize=max(1.,pixels);
         opacity=smoothstep(.35,1.65,pixels);
-        tint=tipColor(q,cos(phase))*(.82+.22*sin(phase));
+        // Amplify the alternating lit and shaded faces at subpixel widths.
+        float light=max(.28,1.+1.34*(flow.z-1.));
+        tint=tipColor(q,cos(phase))*(.82+.22*sin(phase))*light;
       }`,
     fragmentShader: `
       varying vec3 tint;
@@ -79,7 +88,6 @@ function distantGrass(positions: number[], sizes: number[]) {
   points.onBeforeRender = (renderer, _scene, camera) => {
     material.uniforms.scale.value =
       renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5;
-    material.uniforms.time.value = performance.now() * 0.001;
   };
   return points;
 }
@@ -119,6 +127,7 @@ export function shortGrass(
   relief: ReliefUniforms,
   { height, pos }: ReturnType<typeof surfaceSampler>,
   tall: T.InstancedMesh<T.BufferGeometry, T.ShaderMaterial>[],
+  terrain: MapDocument["terrain"],
 ) {
   const geometry = blades();
   const roots = new T.InstancedBufferAttribute(
@@ -131,23 +140,23 @@ export function shortGrass(
     uniforms: { ...relief, time: { value: 0 }, growth: { value: 1 } },
     vertexShader: `
       ${grassPalette}
+      ${grassFlowGLSL}
       attribute vec4 root;
-      uniform float time,growth;
+      uniform float growth;
       varying vec3 tint,metric;
       varying vec2 leaf;
       void main(){
         vec2 q=root.xz;
-        float phase=dot(q,vec2(4.7,3.1));
+        vec3 flow=currentAt(q);
         float angle=dot(q,vec2(471.,-286.));
         float s=sin(angle),c=cos(angle);
         float h=max(0.,position.y);
         vec3 blade=position;
         blade.xz=mat2(c,s,-s,c)*blade.xz;
-        float wave=sin(time*1.46+phase)+.46*sin(time*2.1+q.y*13.);
-        blade.xz+=h*h*vec2(.36+.14*wave,.16*sin(phase)+.05*wave);
-        blade.xz*=mix(1.,.60,smoothstep(.08,.21,root.w));
-        vec3 p=root.xyz+blade*root.w*growth;
-        vec3 tip=tipColor(q,c);
+        blade.xz*=mix(.94,.60,smoothstep(.08,.21,root.w));
+        blade.xz*=1.-.60*pressure;
+        vec3 p=root.xyz+sweep(blade,uv.y,flow.xy)*root.w*growth;
+        vec3 tip=tipColor(q,c)*flow.z;
         tint=mix(vec3(.005,.039,.04),tip,smoothstep(0.,1.26,h));
         tint*=.83+.19*s-.21*blade.z;
         leaf=uv;
@@ -210,7 +219,12 @@ export function shortGrass(
     }
   }
   const distant = distantGrass(positions, sizes);
-  const bases = distant.geometry.getAttribute("position");
+  const bases = distant.geometry.getAttribute("position") as T.BufferAttribute;
+  const bendDistant = grassImpulse(terrain, distant.geometry, bases);
+  const bendNearby = grassImpulse(terrain, geometry, roots);
+  const bendTall = tall.map((plants) =>
+    grassImpulse(terrain, plants.geometry, plants.instanceMatrix),
+  );
   let distantVersion = pos.version;
 
   function populate(cx: number, cz: number, box: T.Box3) {
@@ -232,8 +246,8 @@ export function shortGrass(
     x,
     z,
     box: new T.Box3(
-      new T.Vector3(x - 0.74, -0.35, z - 0.74),
-      new T.Vector3(x + 0.74, 2.55, z + 0.74),
+      new T.Vector3(x - 0.91, -0.35, z - 0.91),
+      new T.Vector3(x + 0.91, 2.55, z + 0.91),
     ),
     active: false,
     data: undefined as Float32Array | undefined,
@@ -241,21 +255,38 @@ export function shortGrass(
   const projection = new T.Matrix4(),
     frustum = new T.Frustum();
   let version = pos.version;
-  function updateMeadow(camera: T.OrthographicCamera) {
+  let tallVersion = pos.version;
+  function updateMeadow(
+    camera: T.OrthographicCamera,
+    time = 0,
+    age = -1,
+    tier = fullPress,
+  ) {
+    material.uniforms.time.value = distant.material.uniforms.time.value = time;
     const zoom = camera.zoom / camera.top;
     const growth = T.MathUtils.smoothstep(zoom, 0.115, 0.33);
     distant.visible = growth < 1;
     // Preserve silhouette area through the overlap. Linear scaling of
     // both width and height would thin every patch halfway through.
     distant.material.uniforms.fade.value = Math.sqrt(1 - growth);
+    if (distant.visible) bendDistant(age, tier);
     if (distant.visible && distantVersion !== pos.version) {
       for (let i = 0; i < bases.count; i++)
         bases.setY(i, height(bases.getX(i), bases.getZ(i)));
       bases.needsUpdate = true;
       distantVersion = pos.version;
     }
-    for (const plants of tall) {
+    for (const [index, plants] of tall.entries()) {
       plants.visible = growth > 0;
+      if (!plants.visible) continue;
+      plants.material.uniforms.time.value = time;
+      bendTall[index](age, tier);
+      if (tallVersion !== pos.version) {
+        const m = plants.instanceMatrix.array;
+        for (let k = 12; k < m.length; k += 16)
+          m[k + 1] = height(m[k], m[k + 2]);
+        plants.instanceMatrix.needsUpdate = true;
+      }
       plants.material.uniforms.growth.value = T.MathUtils.smoothstep(
         zoom,
         0.115,
@@ -264,7 +295,7 @@ export function shortGrass(
     }
     mesh.visible = growth > 0;
     if (!mesh.visible) return;
-    material.uniforms.time.value = performance.now() * 0.001;
+    tallVersion = pos.version;
     material.uniforms.growth.value = Math.sqrt(growth);
     camera.updateMatrixWorld();
     mesh.updateWorldMatrix(true, false);
@@ -283,7 +314,10 @@ export function shortGrass(
       if (!visible || !cell.data) continue;
       total += cell.data.length / 4;
     }
-    if (!changed && version === pos.version) return;
+    if (!changed && version === pos.version) {
+      bendNearby(age, tier);
+      return;
+    }
     version = pos.version;
     let count = 0;
     const fraction = Math.min(1, roots.count / Math.max(total, 1));
@@ -298,6 +332,7 @@ export function shortGrass(
       for (let i = 0; i < count; i++)
         roots.setY(i, height(roots.getX(i), roots.getZ(i)));
     geometry.instanceCount = count;
+    bendNearby(age, tier, changed);
     roots.clearUpdateRanges();
     if (count) roots.addUpdateRange(0, 4 * count);
     roots.needsUpdate = true;

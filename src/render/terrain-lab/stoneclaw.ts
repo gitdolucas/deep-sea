@@ -153,6 +153,7 @@ async function start() {
     playing = true,
     quarter = false,
     cycle = 0,
+    waterTime = 0,
     direction = 1,
     last = 0,
     selectedCycle = 0;
@@ -276,6 +277,7 @@ async function start() {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
     if (playing) {
+      waterTime += dt * (quarter ? 0.25 : 1);
       cycle += (direction * dt * (quarter ? 0.25 : 1)) / walk.duration;
       if (view === "studio") cycle %= track.cycles;
       else if (cycle >= track.cycles) {
@@ -287,7 +289,7 @@ async function start() {
       }
       pose();
     }
-    reef.updateMeadow(camera);
+    if (landscape.visible) reef.updateMeadow(camera, waterTime);
     renderer.render(scene, camera);
   });
 }
