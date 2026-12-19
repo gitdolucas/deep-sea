@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Drowned Terrace • Deep Abyss</title>
+    <link rel="stylesheet" href="/src/render/terrain-lab/lab.css" />
+  </head>
+  <body>
+    <canvas aria-label="Terreno tridimensional de Drowned Terrace"></canvas>
+    <header>
+      <div>
+        <small>DEEP ABYSS &nbsp; / &nbsp; 1 km × 1 km</small>
+        <h1>Drowned Terrace</h1>
+        <div id="scale"></div>
+        <a
+          href="/stoneclaw-lab.html"
+          style="
+            display: inline-block;
+            pointer-events: auto;
+            color: #ffbf89;
+            padding: 12px 0;
+          "
+          >Stoneclaw ↗</a
+        >
+        <div class="locations" aria-label="Vistas do habitat" role="group">
+          <button id="garden">Corais</button>
+          <button id="reef">Recife</button>
+          <button id="forest">Kelps</button>
+          <button id="meadow">Prado</button>
+          <button id="vent" title="Fumarola negra">Gêiser</button>
+          <button id="white" title="Fumarola branca">Fonte clara</button>
+          <button id="rocks">Rochas</button>
+          <button id="grass" title="Cobertura rasteira junto à fumarola">
+            Grama
+          </button>
+          <button id="bump" title="Mapa de altura" aria-pressed="true">
+            Bump
+          </button>
+          <button id="normal" title="Mapa de normais" aria-pressed="true">
+            Normal
+          </button>
+        </div>
+      </div>
+      <aside>
+        <strong id="fps">—</strong> FPS <span id="p95"></span><br /><span
+          id="mesh"
+        ></span
+        ><br /><span id="build"></span>
+      </aside>
+    </header>
+    <footer>
+      <div class="help">
+        Arraste para girar · Botão direito para mover · Pinça ou scroll para
+        aproximar
+      </div>
+      <nav aria-label="Terreno">
+        <div class="group">
+          <button data-n="2">2×</button
+          ><button data-n="4" aria-pressed="true">4×</button
+          ><button data-n="8">8×</button>
+        </div>
+        <button id="grid" aria-pressed="false">Grade</button>
+        <button id="life" aria-pressed="true">Habitat</button>
+        <button id="seed" title="Gerar outra variação">Semente 42</button>
+        <button id="reset">Câmera inicial</button>
+        <button id="measure">Medir 10 s</button>
+      </nav>
+      <output id="result" aria-live="polite"></output>
+    </footer>
+    <script type="module" src="/src/render/terrain-lab/main.ts"></script>
+  </body>
+</html>
