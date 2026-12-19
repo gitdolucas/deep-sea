@@ -57,6 +57,8 @@ export default defineConfig({
         colossusMotionLab: path.join(rootDir, "colossus-motion-lab.html"),
         visualShowcase: path.join(rootDir, "visual-showcase.html"),
         bubbleBurstLab: path.join(rootDir, "bubble-burst-lab.html"),
+        terrainLab: path.join(rootDir, "terrain-lab.html"),
+        stoneclawLab: path.join(rootDir, "stoneclaw-lab.html"),
       },
     },
   },
