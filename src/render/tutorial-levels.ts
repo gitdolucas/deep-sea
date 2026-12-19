@@ -29,8 +29,17 @@ export const TUTORIAL_LEVELS: readonly (LevelEntry & { number: string })[] = Obj
     return { id: localized.id, name: localized.name, document: localized, number: filename.slice(0, 2) };
   });
 
+// Completing the V2 course unlocks Normal without awarding classic missions.
+const V2_TUTORIAL_LEVELS = [
+  "v2_tutorial_01_first_spark",
+  "v2_tutorial_03_bubble_narrows",
+  "v2_tutorial_04_resonant_bend",
+  "v2_tutorial_06_citadel_crossroads",
+].map(id => ({ id }));
+
 export function hasCompletedTutorial(cleared?: ReadonlySet<string>): boolean {
-  return hasClearedTrail(TUTORIAL_LEVELS, cleared);
+  return hasClearedTrail(TUTORIAL_LEVELS, cleared) ||
+    hasClearedTrail(V2_TUTORIAL_LEVELS, cleared);
 }
 
 export function hasSeenTutorialLesson(lesson: TutorialLesson): boolean {

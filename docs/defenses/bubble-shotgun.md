@@ -80,3 +80,7 @@ These are standard costs; tutorial objectives and cards can alter the amount pai
 - [Burst targeting and timing](../../src/game/bubble-burst.ts) · [Projectile collisions and damage](../../src/game/bubble-projectiles.ts) · [Balance and range](../../src/game/combat-balance.ts)
 - [Build costs](../../src/game/defense-build-costs.ts) · [Upgrade costs](../../src/game/defense-controller.ts)
 - [Burst comparison and verification](../experiments/bubble-burst.md)
+
+## V2 tutorial
+
+The opening school in Bubble Narrows contains six Razor Eels. The gun prioritizes swimmers, then attacks groups of up to three Stoneclaws. The final siege brings 21 swimmers through the east and south lanes alongside 96 walkers. [Wave schedule](../../src/render/terrain-lab/academy-plan.ts)

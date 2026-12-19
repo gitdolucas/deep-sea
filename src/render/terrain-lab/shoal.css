@@ -1,0 +1,487 @@
+@import "./lab.css";
+small {
+  color: #ffb378;
+}
+h1 {
+  font-size: clamp(22px, 3.6vw, 42px);
+  letter-spacing: -0.035em;
+}
+#info {
+  font-size: 12px;
+  color: #bde2ed;
+}
+footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 5px max(10px, env(safe-area-inset-bottom));
+}
+nav {
+  align-items: center;
+}
+label,
+select {
+  font: 600 12px system-ui;
+  color: #deeff6;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #113246;
+  border: 1px solid #386172;
+  border-radius: 9px;
+  padding: 0 9px;
+}
+select {
+  cursor: pointer;
+}
+input {
+  width: 77px;
+  accent-color: #ffb378;
+  cursor: pointer;
+}
+#span {
+  min-width: 30px;
+  color: #ffcb96;
+}
+.help {
+  margin: 0 0 2px;
+}
+output:not(:empty) {
+  background: #051e2bf2;
+  padding: 7px 12px;
+  border-radius: 8px;
+  max-width: 720px;
+  line-height: 1.4;
+  margin: 0;
+}
+#pause {
+  color: #ffbd89;
+}
+@media (max-width: 810px) {
+  .help {
+    display: none;
+  }
+  nav {
+    max-width: 520px;
+  }
+  button {
+    min-height: 36px;
+    padding: 0 8px;
+  }
+  header {
+    padding: 14px;
+  }
+}
+@media (max-width: 540px) {
+  h1 {
+    max-width: 148px;
+  }
+  #info {
+    font-size: 10px;
+    max-width: 148px;
+  }
+  aside {
+    max-width: 158px;
+  }
+  nav {
+    max-width: 350px;
+    padding: 4px;
+    gap: 2px;
+  }
+  button {
+    font-size: 11px;
+    padding: 0 6px;
+    min-width: 34px;
+  }
+  #counts {
+    width: 100%;
+    justify-content: space-evenly;
+  }
+  #counts button {
+    min-width: 48px;
+  }
+  label,
+  select {
+    padding: 0 4px;
+    min-height: 34px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  input {
+    width: 52px;
+  }
+  #measure {
+    min-width: 74px;
+  }
+  output:not(:empty) {
+    font-size: 10px;
+  }
+}
+@media (max-height: 510px) {
+  header {
+    padding: 5px 10px;
+  }
+  h1 {
+    font-size: 18px;
+    margin: 0;
+  }
+  #info,
+  aside {
+    font-size: 10px;
+  }
+  nav {
+    padding: 2px;
+    max-width: 95vw;
+  }
+  button {
+    min-height: 30px;
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  footer {
+    gap: 3px;
+    padding: 3px;
+  }
+  label,
+  select {
+    min-height: 30px;
+  }
+}
+
+.simulation {
+  margin-top: 10px;
+}
+.simulation button {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+#routes,
+#selected {
+  margin-top: 7px;
+  font:
+    12px/1.45 ui-monospace,
+    monospace;
+  white-space: pre-line;
+  color: #caf1ee;
+}
+#movement,
+#selected {
+  color: #ffc38a;
+}
+@media (max-width: 650px) {
+  .simulation {
+    margin-top: 7px;
+    padding: 2px;
+    gap: 0;
+  }
+  .simulation button {
+    font-size: 10px;
+    padding: 0 5px;
+    min-width: 0;
+  }
+  #routes,
+  #selected {
+    font-size: 10px;
+  }
+}
+@media (max-height: 510px) {
+  .simulation {
+    margin-top: 2px;
+    padding: 1px;
+  }
+  .simulation button {
+    min-height: 25px;
+  }
+  #routes,
+  #selected {
+    margin-top: 2px;
+    font-size: 10px;
+  }
+}
+
+#combat:not(:empty) {
+  margin-top: 3px;
+  white-space: pre-line;
+  color: #93ffed;
+  font:
+    bold 12px/1.55 ui-monospace,
+    monospace;
+}
+#fx[aria-pressed="true"] {
+  color: #e5d9ff;
+  background: #423668;
+}
+@media (max-width: 650px) {
+  #combat:not(:empty) {
+    font-size: 10px;
+  }
+  .simulation {
+    max-width: 174px;
+  }
+  .simulation button {
+    padding: 0 4px;
+  }
+}
+@media (max-width: 540px) {
+  .simulation {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 146px;
+  }
+  .simulation button {
+    min-height: 27px;
+  }
+  header {
+    padding: 10px;
+  }
+  #routes {
+    font-size: 9px;
+  }
+}
+@media (max-height: 510px) {
+  #routes {
+    display: none;
+  }
+  #combat:not(:empty) {
+    margin-top: 2px;
+  }
+}
+
+#salvo {
+  color: #ffca90;
+  font: 600 12px system-ui;
+  margin-bottom: 4px;
+}
+
+#levels {
+  margin-top: 10px;
+}
+:is(#levels, #gunLevels, #pressLevels) button {
+  min-height: 34px;
+  font:
+    bold 14px Georgia,
+    serif;
+  border-bottom: 2px solid var(--tier);
+  color: var(--tier);
+}
+:is(#levels, #gunLevels, #pressLevels) button:nth-child(1) {
+  --tier: #64baff;
+}
+:is(#levels, #gunLevels, #pressLevels) button:nth-child(2) {
+  --tier: #ffdf49;
+}
+:is(#levels, #gunLevels, #pressLevels) button:nth-child(3) {
+  --tier: #ff584e;
+}
+:is(#levels, #gunLevels, #pressLevels) button[aria-pressed="true"] {
+  color: #021321;
+  background: var(--tier);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--tier) 38%, transparent);
+}
+#levelState {
+  margin-top: 3px;
+  font-weight: 700;
+}
+@media (max-width: 540px) {
+  :is(#levels, #gunLevels, #pressLevels) button {
+    min-width: 38px;
+    min-height: 30px;
+  }
+}
+@media (max-height: 510px) {
+  #levels {
+    margin-top: 1px;
+  }
+  :is(#levels, #gunLevels, #pressLevels) button {
+    min-height: 22px;
+  }
+}
+
+#wave {
+  font: bold 13px system-ui;
+  color: #fff;
+  margin-bottom: 2px;
+}
+#shockStats,
+#swimmers {
+  white-space: pre-line;
+  color: #93ffed;
+  font:
+    bold 12px/1.55 ui-monospace,
+    monospace;
+  margin-bottom: 6px;
+}
+#levels b {
+  display: block;
+  font:
+    normal 21px Georgia,
+    serif;
+  color: white;
+  margin-bottom: 6px;
+}
+@media (min-width: 651px) and (max-width: 900px) {
+  footer nav {
+    max-width: 98vw;
+    gap: 1px;
+  }
+  footer button {
+    padding: 0 6px;
+    min-width: 37px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 650px) {
+  #shockStats,
+  #swimmers,
+  #salvo {
+    font-size: 10px;
+  }
+  #levels b {
+    font-size: 16px;
+  }
+  #shockStats,
+  #swimmers {
+    max-width: 48vw;
+  }
+}
+@media (max-width: 540px) {
+  h1 {
+    max-width: 48vw;
+    font-size: 18px;
+  }
+  footer nav:first-of-type {
+    display: flex;
+  }
+  footer nav:first-of-type button {
+    padding: 0 4px;
+  }
+}
+@media (max-height: 600px) {
+  #draw,
+  #cost,
+  #routes,
+  #movement,
+  #combat:not(:empty),
+  .help {
+    display: none;
+  }
+  #levels b {
+    font-size: 14px;
+    margin-bottom: 1px;
+  }
+  #swimmers {
+    font-size: 10px;
+  }
+}
+
+#strike,
+#pressState,
+#gunState {
+  margin: 4px 0;
+  font: bold 12px system-ui;
+  color: #ffcb96;
+}
+header:has(#gunLevels:not([hidden]), #strike:not([hidden])) #routes {
+  display: none;
+}
+@media (min-width: 651px) and (max-width: 780px) {
+  footer nav button {
+    padding: 0 3px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 650px) {
+  #pressState,
+  #gunState {
+    font-size: 10px;
+    max-width: 48vw;
+  }
+}
+@media (max-height: 600px) {
+  #pressState,
+  #gunState {
+    margin: 0;
+  }
+  #swimmers,
+  #info {
+    display: none;
+  }
+}
+
+#pressState {
+  color: #e4f6ff;
+}
+@media (max-width: 540px) {
+  #strike {
+    font-size: 10px;
+  }
+}
+
+@media (min-width: 651px) and (max-width: 940px) {
+  header:has(#pressLevels:not([hidden])) .simulation {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 164px;
+  }
+}
+@media (min-width: 541px) {
+  #pressLevels:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+}
+
+header:has(#siege:not([hidden])) #routes {
+  display: none;
+}
+#siege {
+  font:
+    bold 12px/1.6 ui-monospace,
+    monospace;
+  color: #abfff4;
+  margin: 6px 0;
+}
+#attacks {
+  white-space: pre-line;
+}
+.integrity-bar {
+  width: min(205px, 44vw);
+  height: 6px;
+  margin: 4px 0 7px;
+  background: #001322;
+  border-radius: 5px;
+  overflow: hidden;
+}
+#hull {
+  height: 100%;
+  background: linear-gradient(90deg, #40c4d8, #83ffdb);
+}
+@media (max-width: 650px) {
+  #siege {
+    font-size: 10px;
+  }
+}
+@media (max-width: 760px) {
+  footer nav {
+    max-width: 98vw;
+  }
+}
+@media (max-width: 810px) {
+  header:has(#siege:not([hidden])) .simulation {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 166px;
+  }
+}
+
+@media (min-width: 651px) and (max-width: 780px) {
+  footer nav:first-of-type button {
+    padding: 0 2px;
+    min-width: 30px;
+    font-size: 10px;
+  }
+}
