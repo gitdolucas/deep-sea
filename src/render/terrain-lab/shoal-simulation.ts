@@ -316,6 +316,16 @@ export function simulate(
       if (t.daze.until > time) continue;
       const dx = t.x - t.guide.x,
         dz = t.z - t.guide.z;
+      // Dense queues can hold a walker back through an entire bend.
+      // Catch up to the current guide before it rounds another corner.
+      const lagSq = dx * dx + dz * dz;
+      if (wave && lagSq > 0.6 ** 2 && t.distance < t.length) {
+        const fraction = (a.speed / HZ) / Math.sqrt(lagSq);
+        t.x -= dx * fraction;
+        t.z -= dz * fraction;
+        constrain(i);
+        continue;
+      }
       t.distance += a.speed / HZ;
       const sector =
         citadel && t.distance > t.length - 4 ? citadel.contact(t) : -1;

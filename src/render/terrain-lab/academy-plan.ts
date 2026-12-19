@@ -25,6 +25,7 @@ interface Lesson {
   walkers: number;
   eels: number;
   lanes: number[];
+  eelLanes: number[];
   hp: number;
   eelHp: number;
   speed: number;
@@ -34,12 +35,16 @@ function wave(
   tip: string,
   walkers: number,
   eels: number,
-  lanes = [0],
+  routes: number[] | { lanes: number[]; eelLanes: number[] } = [0],
   hp = 36,
   eelHp = 42,
   speed = 1.55,
 ): Lesson {
-  return { tower, tip, walkers, eels, lanes, hp, eelHp, speed };
+  // Mixed waves normally send the first swimmer down the opposite lane.
+  const { lanes, eelLanes } = Array.isArray(routes)
+    ? { lanes: routes, eelLanes: [...routes].reverse() }
+    : routes;
+  return { tower, tip, walkers, eels, lanes, eelLanes, hp, eelHp, speed };
 }
 function mission(
   source: unknown,
@@ -102,7 +107,7 @@ export const missions = [
       wave(
         "arc",
         "Os Stoneclaws marcham pelo fundo. Instale a bobina na curva para cobrir os dois trechos do caminho.",
-        9,
+        18,
         0,
         [0],
         24,
@@ -110,13 +115,13 @@ export const missions = [
       wave(
         "arc",
         "Um raio salta entre vizinhos. Eleve o núcleo ao nível 2 para disparar duas descargas por ciclo.",
-        18,
+        36,
         0,
       ),
       wave(
         "arc",
         "O anel vermelho libera três descargas por ciclo. Cada arco pode atingir até seis Stoneclaws.",
-        34,
+        68,
         0,
         [0],
         55,
@@ -150,7 +155,7 @@ export const missions = [
         "gun",
         "Razor Eels nadam acima do fundo e escapam dos raios. O canhão mira para baixo e as bolhas sobem até elas.",
         0,
-        4,
+        6,
         [1],
         36,
         22,
@@ -158,8 +163,8 @@ export const missions = [
       wave(
         "arc",
         "A metralhadora prioriza enguias. Instale a bobina na outra rota para conter os Stoneclaws.",
-        12,
-        4,
+        24,
+        6,
         [0, 1],
         28,
         24,
@@ -167,8 +172,8 @@ export const missions = [
       wave(
         "gun",
         "Mais tubos, mais bolhas. Com tiros suficientes em voo, o canhão já procura outro alvo. No chão, acerta até três vizinhos.",
-        20,
-        8,
+        40,
+        12,
         [0, 1],
         32,
         30,
@@ -205,7 +210,7 @@ export const missions = [
       wave(
         "press",
         "Instale a prensa entre as curvas. A onda levanta os Stoneclaws quando passa por eles. O eco repete o impacto.",
-        4,
+        8,
         0,
         [0],
         4,
@@ -215,14 +220,14 @@ export const missions = [
       wave(
         "arc",
         "As estrelas indicam atordoamento. Quando os Stoneclaws caem, a bobina pode atingi-los antes que voltem a andar.",
-        14,
+        28,
         0,
       ),
       wave(
         "gun",
         "As enguias chegam pela direita. As bolhas acompanham a posição real de cada alvo, mesmo fora da rota.",
-        10,
-        5,
+        20,
+        8,
         [0, 1],
         30,
         20,
@@ -230,8 +235,8 @@ export const missions = [
       wave(
         "press",
         "Amplie o pulso. Enguias atingidas são empurradas e nadam de volta à rota quando recobram os sentidos.",
-        16,
-        6,
+        32,
+        9,
         [0, 1],
         36,
         24,
@@ -239,8 +244,8 @@ export const missions = [
       wave(
         "gun",
         "As enguias se recuperam em momentos diferentes. Aumente a cadência para aproveitar a janela de atordoamento.",
-        22,
-        8,
+        44,
+        12,
         [0, 1],
         38,
         30,
@@ -248,8 +253,8 @@ export const missions = [
       wave(
         "press",
         "No nível 3, a prensa lança os inimigos mais longe. Observe o relevo se mover até a borda do alcance.",
-        32,
-        10,
+        64,
+        15,
         [0, 1],
         42,
         34,
@@ -294,7 +299,7 @@ export const missions = [
       wave(
         "arc",
         "Agora você escolhe. Gaste uma concha por onda. Pelo norte vêm Stoneclaws em grupo. A bobina cobre a curva.",
-        10,
+        20,
         0,
         [0],
         24,
@@ -303,7 +308,7 @@ export const missions = [
         "gun",
         "Enguias a leste! Cubra o canal com bolhas. Cada enguia que alcançar a muralha tira 6 pontos da cidadela.",
         0,
-        4,
+        6,
         [1],
         36,
         18,
@@ -311,7 +316,7 @@ export const missions = [
       wave(
         "press",
         "Oeste sob ataque. A prensa protege a última curva e ganha tempo para as outras defesas.",
-        14,
+        28,
         0,
         [3],
         26,
@@ -319,8 +324,8 @@ export const missions = [
       wave(
         "gun",
         "Ataque pelo sul e pelo leste. Mais tubos ajudam a dividir as rajadas entre as duas rotas.",
-        12,
-        4,
+        24,
+        6,
         [2, 1],
         28,
         16,
@@ -328,25 +333,25 @@ export const missions = [
       wave(
         "arc",
         "O norte e o oeste recebem uma coluna de Stoneclaws. Reforce o dano em cadeia.",
-        24,
+        48,
         0,
         [0, 3],
         40,
       ),
       wave(
         "press",
-        "Os dois grupos do sul e do oeste passam perto da prensa. Aumente o alcance do pulso.",
-        22,
-        4,
-        [2, 3],
+        "O cardume vem do sul. Amplie o pulso para pegar a última enguia junto com os Stoneclaws do oeste.",
+        44,
+        6,
+        { lanes: [2, 3], eelLanes: [2, 2, 2, 2, 2, 3] },
         34,
         20,
       ),
       wave(
         "gun",
         "Cardume grande a leste e ao sul. O nível 3 libera todos os seis tubos do canhão.",
-        14,
-        8,
+        28,
+        12,
         [1, 2],
         35,
         18,
@@ -354,27 +359,27 @@ export const missions = [
       wave(
         "arc",
         "Os Stoneclaws ficaram mais resistentes. Prepare três descargas por ciclo.",
-        36,
-        4,
-        [0, 3, 1],
+        72,
+        6,
+        { lanes: [0, 3, 1], eelLanes: [1] },
         50,
         25,
       ),
       wave(
         "press",
         "As quatro rotas estão abertas. Complete sua última melhoria antes do cerco.",
-        36,
-        10,
-        [0, 1, 2, 3],
+        72,
+        15,
+        { lanes: [0, 1, 2, 3], eelLanes: [2, 1] },
         42,
         18,
       ),
       wave(
         "press",
         "Último cerco. Observe as quatro muralhas. Use o reparo se a integridade cair.",
-        48,
-        14,
-        [0, 1, 2, 3],
+        96,
+        21,
+        { lanes: [0, 1, 2, 3], eelLanes: [2, 1] },
         46,
         20,
       ),
@@ -391,7 +396,7 @@ export function schedule(
   paths: Route[][],
   school: Eel[],
 ) {
-  const { walkers, eels, hp, eelHp, lanes, speed } = m.lessons[index];
+  const { walkers, eels, hp, eelHp, lanes, eelLanes, speed } = m.lessons[index];
   const agents: Agent[] = [],
     arrivals: number[] = [];
   // Keep a dormant rig slot for swimmer-only waves.
@@ -406,7 +411,7 @@ export function schedule(
       speed,
       scale: span / 40.6,
     });
-    arrivals.push(walkers ? Math.round(HZ * (1.2 + i * 0.21)) : Infinity);
+    arrivals.push(walkers ? Math.round(HZ * (1.2 + i * 0.11)) : Infinity);
   }
   const ground = {
     agents,
@@ -420,17 +425,13 @@ export function schedule(
     arrivals: school.map(() => Infinity),
     hp: eelHp,
   };
-  const swimmers =
-    m.free && lanes.includes(1)
-      ? lanes.filter((n) => n === 1 || n === 2)
-      : lanes;
   for (let i = 0; i < eels; i++) {
-    const lane = swimmers[swimmers.length - 1 - (i % swimmers.length)];
+    const lane = eelLanes[i % eelLanes.length];
     const slot = school.findIndex(
       (e, j) => e.lane === lane && air.arrivals[j] === Infinity,
     );
     if (slot < 0) throw Error("Eel capacity exceeded");
-    air.arrivals[slot] = Math.round(WATER_HZ * (1.2 + i * 0.55));
+    air.arrivals[slot] = Math.round(WATER_HZ * (1.2 + i * 0.45));
   }
   const last = Math.max(0, ...arrivals.filter(Number.isFinite)) / HZ;
   return {

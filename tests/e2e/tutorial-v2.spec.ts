@@ -13,6 +13,7 @@ test("V2 gates the siege, guides the first construction and saves the next missi
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/tutorial-v2.html?mission=4");
   await expect(page.locator("#title")).toHaveText("Primeira faísca");
+  await expect(page.locator("#forecast")).toHaveText(/18 Stoneclaws/i);
   const primary = page.locator("#action");
   await page.locator("#speed").click();
   await page.locator("#speed").click();
@@ -44,7 +45,8 @@ test("V2 allows a losing build and resets the siege on retry", async ({
   await page.locator("#speed").click();
   await page.locator("#speed").click();
   const primary = page.locator("#action");
-  for (let wave = 0; wave < 3; wave++) {
+  // The first two waves can now breach the wall without a counter.
+  for (let wave = 0; wave < 2; wave++) {
     await page
       .locator("#choices button")
       .filter({ hasText: "Vibration Zone" })

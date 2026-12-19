@@ -16,6 +16,15 @@ import { surfaceSampler } from "../src/render/terrain-lab/stoneclaw-ground.js";
 import { Vector3 } from "three";
 
 describe("V2 tutorial", () => {
+  it("keeps the west queue moving around both bends even without towers", () => {
+    const siege = missions.find((m) => m.free)!;
+    const paths = channels(siege.doc, () => 0);
+    const { ground } = schedule(siege, 2, blank(), paths, []);
+    const sim = simulate(siege.doc, ground.agents, true, ground);
+    sim.advance(30);
+    expect(sim.citadel!.stats.stoneclaw).toBe(siege.lessons[2].walkers);
+  });
+
   for (const m of missions)
     it(m.doc.name, () => {
       const ratio = m.doc.gridSize[0] / m.doc.gridSize[1];
@@ -35,9 +44,20 @@ describe("V2 tutorial", () => {
         const sim = simulate(m.doc, ground.agents, true, ground);
         const water = bubbles(eels, pivot, m.doc, height, air);
         arm(sim, water, from, levels);
-        let t = 0;
-        while (t < 60 && !resolved(t, lastSpawn, sim, eels))
+        let t = 0,
+          peak = 0;
+        while (t < 60 && !resolved(t, lastSpawn, sim, eels)) {
           water.advance((t += 0.25), sim);
+          const active =
+            sim.targets.filter((target) => target.hp).length +
+            eels.filter((e) => e.hp).length;
+          peak = Math.max(peak, active);
+        }
+        if (m.free && i === m.lessons.length - 1) {
+          // A larger siege must put more enemies on screen at once.
+          expect(peak).toBeGreaterThanOrEqual(50);
+          expect(lastSpawn).toBeLessThan(12);
+        }
         const { damage, stoneclaw, razoreel } = sim.citadel!.stats;
         hp -= damage;
         stunnedEels += sim.zone?.stats.eels ?? 0;

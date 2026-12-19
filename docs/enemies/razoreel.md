@@ -103,3 +103,7 @@ Art direction for the ground treatment calls for a thin elliptical ripple disk w
 
 - **Strong against:** Vibration Zone (moves through too fast for full effect)
 - **Weak against:** Tideheart Laser, Current Cannon
+
+## V2 tutorial
+
+The first school has six Razor Eels. The last wave sends 21 from the south and east at 0.45-second intervals. In wave six of the siege, five enter from the south and the last one crosses the western pulse zone. [Wave schedule](../../src/render/terrain-lab/academy-plan.ts)

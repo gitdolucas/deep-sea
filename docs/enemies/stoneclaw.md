@@ -101,3 +101,7 @@ Art direction for the ground treatment calls for a small calcareous disk with a 
 
 - **Strong against:** Single-target weapons (wastes their shots)
 - **Weak against:** Bubble Machine Gun (sequential burst; L3 splash), Arc Spine (chain damage)
+
+## V2 tutorial
+
+The opening wave has 18 Stoneclaws. The final siege sends 96 across four routes. The scheduler requests one every 0.11 seconds. Crowded entrances hold arrivals until the shell fits inside the lane. [Wave schedule](../../src/render/terrain-lab/academy-plan.ts)
