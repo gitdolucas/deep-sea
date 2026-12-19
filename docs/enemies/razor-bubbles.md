@@ -13,9 +13,11 @@ Rode `npm run dev` e abra `/stoneclaw-horde.html` em **Combate**. A demo usa o D
 
 ## Movimento e alvos
 
-Ao iniciar ou reiniciar o teste de carga, a demo distribui os Stoneclaws e 54 Razor Eels pelas três rotas. Depois disso, os inimigos só retornam na entrada da própria rota. Se a célula de entrada estiver cheia, os Stoneclaws aguardam em fila, sem ocupar espaço nem receber dano. O painel separa ativos e fila.
+Ao iniciar ou reiniciar o teste de carga, a demo distribui os Stoneclaws e 108 Razor Eels pelas três rotas, com 42, 34 e 32 enguias respectivamente. Depois disso, os inimigos só retornam na entrada da própria rota. Se a célula de entrada estiver cheia, os Stoneclaws aguardam em fila, sem ocupar espaço nem receber dano. O painel separa ativos e fila.
 
-O spawn de Razor Eels alterna 5 s ativo e 5 s pausado. As enguias em cena continuam nadando até morrer ou chegar à base. Cada uma tem 84 PV e percorre 2,2 células por segundo. Quando o spawn volta, novas enguias entram aos poucos. As sobreviventes mantêm posição e PV. O painel mostra o número de enguias vivas e o tempo até a próxima troca.
+O spawn de Razor Eels alterna 5 s ativo e 5 s pausado. As enguias em cena continuam nadando até morrer ou chegar à base. Cada uma tem 42 PV e percorre 2,2 células por segundo. Quando o spawn volta, novas enguias entram aos poucos. As sobreviventes mantêm posição e PV. O painel mostra o número de enguias vivas e o tempo até a próxima troca.
+
+O corpo, a ondulação e os volumes de colisão ficaram 25% menores. A enguia mede 0,42 célula de comprimento. Cada rota recebe o dobro de enguias no mesmo tempo de percurso. O cardume inicial mantém 4.536 PV no total. O canhão concentra o jato contra as enguias com 35% menos dispersão. O dano por bolha, a cadência e a dispersão contra Stoneclaws continuam iguais.
 
 A cada passo de 1/60 s, a Bubble Machine Gun procura uma Razor Eel ao alcance e com linha de visão, inclusive durante a pausa de spawn. Se nenhuma puder ser interceptada, a torre mira no Stoneclaw visível mais próximo e o acompanha até que apareça uma enguia ou o alvo deixe de ser válido. O alcance nos níveis I, II e III é de 4, 5 e 6 células. A câmera **Razor Eel** acompanha uma enguia viva e só volta à torre se o cardume estiver vazio.
 
@@ -29,15 +31,15 @@ A torre antecipa a posição da enguia em 0,55 s. O tambor distribui as bolhas p
 
 A cada troca de alvo, a torre interpola o giro pelo caminho mais curto, a inclinação, a velocidade de saída das bolhas e a força de sucção. A curva `smoothstep` acelera no início e freia no fim. O movimento dura no mínimo 0,16 s e se estende conforme a diferença de ângulo e de pressão. Se o alvo mudar durante o giro, a nova transição começa na posição e pressão atuais. A torre continua calculando o ponto de interceptação a cada passo e pode errar disparos durante a virada.
 
-O seletor à esquerda muda o canhão imediatamente, inclusive em pausa. Ele preserva os disparos em voo, os contadores e o nível da Arc Spine. O canhão inicia no nível III. **Reiniciar** mantém o nível escolhido. Resultados dos primeiros 12 s no mesmo mapa com 54 vagas de enguias e 2.000 vagas de Stoneclaws.
+O seletor à esquerda muda o canhão imediatamente, inclusive em pausa. Ele preserva os disparos em voo, os contadores e o nível da Arc Spine. O canhão inicia no nível III. **Reiniciar** mantém o nível escolhido. Resultados dos primeiros 12 s no mesmo mapa com 108 vagas de enguias e 2.000 vagas de Stoneclaws.
 
 | Nível | Montagem | Tubos | Bolhas por rajada | Disparos | Acertos diretos | Acertos em área adicionais | Dano | Abates |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| I | Compacta | 2 | 96 | 1.329 | 848 | 185 | 1.033 | 8 |
-| II | Dois cilindros de pressão | 4 | 132 | 1.827 | 1.055 | 191 | 1.246 | 10 |
-| III | Blindagem e aletas luminosas | 6 | 186 | 2.575 | 1.289 | 261 | 1.550 | 15 |
+| I | Compacta | 2 | 96 | 1.329 | 813 | 137 | 950 | 7 |
+| II | Dois cilindros de pressão | 4 | 132 | 1.827 | 999 | 112 | 1.111 | 8 |
+| III | Blindagem e aletas luminosas | 6 | 186 | 2.575 | 1.309 | 300 | 1.609 | 28 |
 
-No nível III, os Stoneclaws receberam 150 impactos diretos e 261 em área. As Razor Eels receberam 1.139 impactos diretos. As bolhas abateram 8 Stoneclaws e 7 enguias.
+No nível III, os Stoneclaws receberam 168 impactos diretos e 300 em área. As Razor Eels receberam 1.141 impactos diretos. As bolhas abateram 8 Stoneclaws e 20 enguias.
 
 ## Sucção e flutuação
 
@@ -49,14 +51,16 @@ O cardume usa uma chamada de desenho com duas opções de detalhe. A sucção, a
 
 ## Medição local
 
-Chrome 159 no Apple M4 Pro, 1280 × 720, DPR 1. Com o mapa inteiro, ambas as torres no nível III, efeitos ativos e 2.000 vagas de Stoneclaws com desvio e oito patas procedurais, a medição final registrou 60,0 FPS, P95 de 16,7 ms, CPU P50 de 5,7 ms e pico de 18 chamadas. Nenhum quadro passou de 25 ms. A janela de 10 s vem após 2 s de aquecimento. Ao final dos 12 s havia 1.859 Stoneclaws ativos e 141 na fila. Esse teste de desktop não mede desempenho em celular.
+Chrome 159 no Apple M4 Pro, 1280 × 720, DPR 1. Com o mapa inteiro, ambas as torres no nível III, efeitos ativos e 2.000 vagas de Stoneclaws com desvio e oito patas procedurais, a medição final registrou 60,0 FPS, P95 de 16,7 ms, CPU P50 de 6,0 ms e pico de 18 chamadas. Nenhum quadro passou de 25 ms. A janela de 10 s vem após 2 s de aquecimento. Ao final dos 12 s havia 1.859 Stoneclaws ativos e 141 na fila. Esse teste de desktop não mede desempenho em celular.
+
+Em 120 s simulados no nível III, o canhão disparou as mesmas 25.753 bolhas. Com 108 enguias, o dano acumulado subiu de 14.111 para 14.507 (+2,8%). Os abates de enguias passaram de 82 para 209 e os de Stoneclaws de 87 para 91.
 
 ## Reprodução
 
 ```sh
 npm test -- tests/stoneclaw-bubbles.test.ts tests/stoneclaw-combat.test.ts
 SECONDS_TO_TEST=16 ARC=1 node --import tsx scripts/verify-traffic.mjs
-ARC=1 ROUNDS=1 REPORT=lerp node scripts/profile-shoal.mjs
+ARC=1 ROUNDS=1 REPORT=school node scripts/profile-shoal.mjs
 ```
 
-O perfil usa a porta 3196. A variável `DEEP_SEA_AUDIT_CHROME` permite indicar o Chrome local. Os resultados ficam em `test-results/shoal/lerp.json`.
+O perfil usa a porta 3196. A variável `DEEP_SEA_AUDIT_CHROME` permite indicar o Chrome local. Os resultados ficam em `test-results/shoal/school.json`.

@@ -5,7 +5,14 @@ import type { MapDocument } from "../../game/map-types.js";
 import type { simulate } from "./shoal-simulation.js";
 import type { Height } from "./shoal-paths.js";
 import { GUN, gunTiers, type GunTier } from "./bubble-gun.js";
-import { EEL_HP, resetSchool, lap, swim, type Eel } from "./razor-school.js";
+import {
+  EEL_HP,
+  EEL_SCALE,
+  resetSchool,
+  lap,
+  swim,
+  type Eel,
+} from "./razor-school.js";
 
 type Crowd = ReturnType<typeof simulate>;
 const waveSeconds = 5;
@@ -20,6 +27,7 @@ const drag = 3.1,
   lead = 0.55;
 const advanceFactor = (t: number) => -Math.expm1(-drag * t) / drag;
 export const bubbleRadius = 0.032;
+const eelBounds = bubbleRadius + 0.43 * EEL_SCALE;
 type Flight = { origin: T.Vector3; velocity: T.Vector3 };
 // Closed form for dv/dt = drag * (terminal velocity - v).
 export function trajectory(b: Flight, age: number, out: T.Vector3) {
@@ -196,7 +204,7 @@ export function bubbles(
       }
       if (!e.hp) continue;
       swim(e, time, 0.5, centres[i]);
-      ceiling = Math.max(ceiling, centres[i].y + 0.46);
+      ceiling = Math.max(ceiling, centres[i].y + eelBounds);
       if (distanceSq(centres[i]) > rangeSq || lap(e, time + lead) !== pass)
         continue;
       swim(e, time + lead, 0.32, mark);
@@ -265,8 +273,10 @@ export function bubbles(
     const count =
       Math.floor(((index + 1) * burst) / cycleTicks) -
       Math.floor((index * burst) / cycleTicks);
-    // Cap dispersion at range so a distant target stays inside the stream.
-    const spread = scale * Math.min(1, 1.6 / shotDistance);
+    // Narrow the stream against smaller swimming bodies. Ground fire keeps
+    // its original spread, and both use the same distance falloff.
+    const spread =
+      scale * (aimedEel ? 0.65 : 1) * Math.min(1, 1.6 / shotDistance);
     const sin = Math.sin(aim.yaw),
       cos = Math.cos(aim.yaw);
     const cp = Math.cos(aim.pitch),
@@ -391,14 +401,14 @@ export function bubbles(
         continue;
       for (let i = 0; i < eels.length; i++) {
         const e = eels[i];
-        if (!e.hp || centres[i].distanceToSquared(b.position) > 0.46 ** 2)
+        if (!e.hp || centres[i].distanceToSquared(b.position) > eelBounds ** 2)
           continue;
         for (let j = 0; j < 7; j++) {
           const u = (j + 0.5) / 7;
           swim(e, time, u, point);
           if (
             point.distanceToSquared(b.position) >
-            (bubbleRadius + 0.05 * (1 - 0.75 * u)) ** 2
+            (bubbleRadius + EEL_SCALE * 0.05 * (1 - 0.75 * u)) ** 2
           )
             continue;
           e.hp--;

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { bank, swim, type Eel } from "./razor-school.js";
+import { bank, swim, EEL_SCALE, type Eel } from "./razor-school.js";
 
 // Model space Z is distance behind the snout, expressed as a fraction of length.
 function eelSkin(detailed: boolean) {
@@ -194,9 +194,10 @@ export function eelModel(eels: Eel[]) {
   );
   const material = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { spine: { value: spine } },
+    uniforms: { spine: { value: spine }, bodyScale: { value: EEL_SCALE } },
     vertexShader: `
       uniform highp sampler2D spine;
+      uniform float bodyScale;
       attribute vec4 pigment;
       attribute vec2 roll;
       varying vec4 tint;
@@ -212,7 +213,7 @@ export function eelModel(eels: Eel[]) {
         vec3 up=cross(dir,side);
         mat3 frame=mat3(side*roll.x+up*roll.y,up*roll.x-side*roll.y,dir);
         N=normalize(frame*normal);P=position;tint=pigment;flash=pivot.w;
-        vec3 p=pivot.xyz+frame*vec3(position.xy,0.);
+        vec3 p=pivot.xyz+frame*vec3(position.xy*bodyScale,0.);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `

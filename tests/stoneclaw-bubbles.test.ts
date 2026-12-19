@@ -10,9 +10,15 @@ import {
   school,
   swim,
   EEL_HP,
+  EEL_LENGTH,
+  EEL_SCALE,
 } from "../src/render/terrain-lab/razor-school.js";
 import { BUBBLE_BURST_DIRECT_DAMAGE } from "../src/game/combat-balance.js";
-import { ENEMY_BASE_SPEED_TILES_PER_SEC } from "../src/game/enemy-stats.js";
+import {
+  ENEMY_BASE_SPEED_TILES_PER_SEC,
+  ENEMY_BASE_MAX_HP,
+  ENEMY_GLOBAL_STRENGTH_MULT,
+} from "../src/game/enemy-stats.js";
 import { channels, distribute } from "../src/render/terrain-lab/shoal-paths.js";
 import { bubbleFx } from "../src/render/terrain-lab/bubble-fx.js";
 import { simulate } from "../src/render/terrain-lab/shoal-simulation.js";
@@ -83,6 +89,25 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     }
     expect(d.hp).toBe(hp);
     expect(isolated.hp).toBe(hp - 1);
+  });
+  it("doubles every lane with smaller bodies and the same total starting health", () => {
+    const eels = school(doc, ground.height);
+    const originalHp = ENEMY_BASE_MAX_HP.razoreel * ENEMY_GLOBAL_STRENGTH_MULT;
+    expect(eels).toHaveLength(108);
+    expect(EEL_SCALE).toBe(0.75);
+    expect(EEL_LENGTH).toBeCloseTo(0.42);
+    for (const [lane, previousCount] of [21, 17, 16].entries()) {
+      const entries = eels.filter((e) => e.lane === lane);
+      expect(entries).toHaveLength(2 * previousCount);
+      expect(entries.reduce((sum, e) => sum + e.hp, 0)).toBe(
+        previousCount * originalHp,
+      );
+      for (const [i, e] of entries.entries()) {
+        const next = entries[(i + 1) % entries.length];
+        const gap = (next.start - e.start + e.length) % e.length;
+        expect(gap).toBeGreaterThan(EEL_LENGTH);
+      }
+    }
   });
   it("pauses only new arrivals and preserves survivors across successive spawn windows", () => {
     const eels = school(doc, ground.height);
@@ -279,26 +304,23 @@ describe("Bubble Machine Gun on Drowned Terrace", () => {
     expect(water.aim.speed).toBe(0);
   });
   it("drives intake from the predicted shot distance and idles without a shot", () => {
-    const eels = school(doc, ground.height);
-    const water = bubbles(eels, pivot, doc, ground.height);
+    // Hold one target while the drive settles. A dense school can switch
+    // targets mid-interpolation, when intake is between two distances.
+    const eel = school(doc, ground.height).find((e) => e.lane === 1)!;
+    eel.start = 3;
+    const water = bubbles([eel], pivot, doc, ground.height);
     water.advance(1 / WATER_HZ);
     const startup = water.intakeLoad;
     water.advance(0.5);
-    const point = new Vector3();
     const load = water.intakeLoad;
     expect(load).toBeGreaterThan(startup);
     expect(load).toBeGreaterThan(0);
     expect(load).toBeLessThan(1);
-    expect(
-      eels.some(
-        (e) =>
-          Math.abs(
-            swim(e, 0.5 + 0.55, 0.32, point).distanceTo(pivot) / 6 - load,
-          ) < 1e-6,
-      ),
-    ).toBe(true);
-    water.advance(7.5);
-    expect(water.intakeLoad).toBeGreaterThan(load * 1.5);
+    const intercept = swim(eel, 0.5 + 0.55, 0.32, new Vector3());
+    expect(load).toBeCloseTo(intercept.distanceTo(pivot) / 6, 6);
+    const full = bubbles(school(doc, ground.height), pivot, doc, ground.height);
+    full.advance(7.5);
+    expect(full.intakeLoad).toBeGreaterThan(load * 1.5);
     water.reset();
     expect(water.intakeLoad).toBe(0);
     const empty = bubbles([], pivot, doc, ground.height);

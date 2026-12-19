@@ -7,8 +7,13 @@ import {
 import type { MapDocument } from "../../game/map-types.js";
 import { point, sampleRoute, type Height } from "./shoal-paths.js";
 
-export const EEL_LENGTH = 0.56;
-export const EEL_HP = ENEMY_BASE_MAX_HP.razoreel * ENEMY_GLOBAL_STRENGTH_MULT;
+// Split each original health budget between two smaller eels in the lab.
+const density = 2;
+export const EEL_SCALE = 0.75;
+const baseLength = 0.56;
+export const EEL_LENGTH = baseLength * EEL_SCALE;
+export const EEL_HP =
+  (ENEMY_BASE_MAX_HP.razoreel * ENEMY_GLOBAL_STRENGTH_MULT) / density;
 const speed = ENEMY_BASE_SPEED_TILES_PER_SEC.razoreel;
 // Enter each bend before the corner. Cubic handles preserve the tangent
 // on both straights. Adjacent bends share at most 98% of a short run.
@@ -74,8 +79,9 @@ export function school(doc: MapDocument, height: Height) {
     .map((p) => p.waypoints.map(([x, z]) => new T.Vector2(x, z * scale)))
     .flatMap((nodes, lane) => {
       const route = swimRoute(nodes, height);
-      const length = route.length - EEL_LENGTH - 0.4;
-      const count = Math.floor(length / 1.04);
+      // Preserve lap duration while doubling the arrival rate on each route.
+      const length = route.length - baseLength - 0.4;
+      const count = Math.floor(length / 1.04) * density;
       return Array.from({ length: count }, (_, i) => ({
         lane,
         route,
@@ -123,15 +129,18 @@ export function swim(e: Eel, time: number, u: number, out: T.Vector3) {
   const phase = e.phase + time * 3.8;
   const lateral =
     0.074 * Math.sin(d * 1.8 + e.phase) +
-    (0.012 + 0.085 * u * u) * Math.sin(u * 8.4 - time * 14 + e.phase);
+    EEL_SCALE *
+      (0.012 + 0.085 * u * u) *
+      Math.sin(u * 8.4 - time * 14 + e.phase);
   const x = p.x + p.dz * lateral,
     z = p.z - p.dx * lateral;
   return out.set(
     x,
     e.route.elevation(d) +
       0.57 +
-      0.069 * Math.sin(phase - u * 1.8) +
-      0.022 * Math.cos(u * 9 - time * 9),
+      EEL_SCALE *
+        (0.069 * Math.sin(phase - u * 1.8) +
+          0.022 * Math.cos(u * 9 - time * 9)),
     z,
   );
 }
