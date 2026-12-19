@@ -5,7 +5,7 @@ import {
   type seismicCombat,
   type SeismicFront,
 } from "./seismic-combat.js";
-import { foot } from "./seismic-bed.js";
+
 import {
   ENEMY_BASE_MAX_HP,
   ENEMY_GLOBAL_STRENGTH_MULT,
@@ -235,8 +235,8 @@ export function pushEel(
   e.hit = e.daze.launch;
   if (!e.hp) return;
   const fraction = (e.daze.launch - time + dt) / dt;
-  const x = T.MathUtils.lerp(before.x, center.x, fraction) - foot[0],
-    z = T.MathUtils.lerp(before.z, center.z, fraction) - foot[1] * scaleZ;
+  const x = T.MathUtils.lerp(before.x, center.x, fraction) - zone.site[0],
+    z = T.MathUtils.lerp(before.z, center.z, fraction) - zone.site[1] * scaleZ;
   const len = Math.hypot(x, z) || 1;
   const initial = e.daze.start === e.daze.launch;
   if (initial) {

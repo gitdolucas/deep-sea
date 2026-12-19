@@ -88,7 +88,8 @@ export function habitat(
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, colors[i]!);
     });
-    group.add(mesh);
+    // Empty batches have no instanceColor attribute for the reef shaders.
+    if (matrices.length) group.add(mesh);
     matrices.length = colors.length = 0;
     return mesh;
   }

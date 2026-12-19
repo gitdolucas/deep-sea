@@ -39,12 +39,16 @@ export function boreAngle(index: number, pose: Deployment) {
   );
 }
 
-export function machineGun(scaleZ: number, height: Height) {
+export function machineGun(
+  scaleZ: number,
+  height: Height,
+  site: readonly [number, number] = [GUN.x, GUN.z],
+) {
   const group = new T.Group(),
     head = new T.Group(),
     rotor = new T.Group();
-  const x = GUN.x,
-    z = GUN.z * scaleZ;
+  const x = site[0],
+    z = site[1] * scaleZ;
   group.position.set(x, height(x, z), z);
   group.add(head);
   head.position.y = GUN.pivot;

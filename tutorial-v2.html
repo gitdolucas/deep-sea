@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deep Abyss · Tutorial V2</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/render/terrain-lab/academy.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <small>Deep Abyss &nbsp; / &nbsp; Tutorial V2</small>
+        <h1 id="title">Carregando recife…</h1>
+      </div>
+      <nav aria-label="Missões"></nav>
+      <div id="health">
+        <div>Cidadela <strong id="hp"></strong></div>
+        <meter id="bar" min="0" max="72" value="72"></meter>
+      </div>
+    </header>
+    <main>
+      <canvas
+        aria-label="Defesa da cidadela. Arraste para girar, use a roda ou dois dedos para aproximar."
+      ></canvas>
+      <button id="pin" hidden>+</button>
+      <div id="tools">
+        <button
+          id="inspect"
+          title="Aproximar da defesa"
+          aria-label="Aproximar da defesa"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <circle cx="10" cy="10" r="7" />
+            <path d="M15 15l6 6M6 10h8m-4 -4v8" />
+          </svg></button
+        ><button
+          id="overview"
+          title="Centralizar mapa"
+          aria-label="Centralizar mapa"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <circle cx="12" cy="12" r="7" />
+            <path d="M12 1v6m0 10v6M1 12h6m10 0h6" />
+          </svg></button
+        ><button id="speed" aria-label="Velocidade">1×</button
+        ><button id="pause" disabled>Pausar</button>
+      </div>
+      <div id="forecast"></div>
+    </main>
+    <footer>
+      <section aria-live="polite">
+        <small id="progress"></small>
+        <h2 id="goal">Preparando a cidadela…</h2>
+        <p id="tip"></p>
+      </section>
+      <div id="panel">
+        <div id="choices" hidden></div>
+        <button id="action" disabled>Aguarde</button>
+        <button id="repair" hidden>Reparar +18</button>
+        <button id="retry" hidden>Jogar de novo</button>
+      </div>
+    </footer>
+    <script type="module" src="/src/render/terrain-lab/academy.ts"></script>
+  </body>
+</html>

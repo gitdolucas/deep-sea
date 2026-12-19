@@ -43,7 +43,11 @@ export function crest(t: number) {
 
 // Same indexed floor used by the IK sampler. Cache reach and arrival once.
 // The ramp patch ends at row z=2.625, outside this disk (z >= 3).
-export function seismicBed(geometry: T.BufferGeometry, doc: MapDocument) {
+export function seismicBed(
+  geometry: T.BufferGeometry,
+  doc: MapDocument,
+  site: typeof foot = foot,
+) {
   const pos = geometry.getAttribute("position") as T.BufferAttribute;
   const normal = geometry.getAttribute("normal") as T.BufferAttribute;
   const wake = new T.BufferAttribute(new Float32Array(pos.count), 1);
@@ -61,8 +65,8 @@ export function seismicBed(geometry: T.BufferGeometry, doc: MapDocument) {
   for (let i = stride + 1; i < pos.count - stride - 1; i++) {
     const x = pos.getX(i),
       z = pos.getZ(i);
-    const d = Math.hypot(x - foot[0], z - foot[1]);
-    if (d > radius + 0.2 || !vibrationTerrainInRange(doc.terrain, foot, [x, z]))
+    const d = Math.hypot(x - site[0], z - site[1]);
+    if (d > radius + 0.2 || !vibrationTerrainInRange(doc.terrain, site, [x, z]))
       continue;
     // Pin the anvil and taper to rest before the edge of the range.
     const profiles = pressLevels.map(({ radius, power }) => ({

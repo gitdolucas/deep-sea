@@ -46,7 +46,19 @@ function corridors(doc: MapDocument) {
   );
 }
 
-export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
+// Lab hordes recycle slots. A finite wave uses each slot exactly once.
+export interface GroundWave {
+  arrivals: number[]; // first simulation tick per slot
+  arc?: readonly [number, number];
+  press?: readonly [number, number];
+  hp: number;
+}
+export function simulate(
+  doc: MapDocument,
+  agents: Agent[],
+  armed = false,
+  wave?: GroundWave,
+) {
   const citadel = siege(doc);
   const count = agents.length;
   const boxes = corridors(doc);
@@ -255,7 +267,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     }
     if (armed && best < 1.06 ** 2) return false;
     if (armed) arrivals.push(i);
-    t.hp = maxHp;
+    t.hp = wave?.hp ?? maxHp;
     alive[t.path]++;
     t.prevX = t.x;
     t.prevZ = t.z;
@@ -278,10 +290,16 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     alive[t.path]--;
     t.distance = 0;
     agents[i].route.at(0, t.guide);
-    requestSpawn(i);
+    if (!wave) requestSpawn(i);
   }
-  const zone = armed ? seismicCombat(doc) : undefined;
-  const combat = armed ? arcCombat(doc, targets, HZ, replace) : undefined;
+  const zone =
+    armed && (!wave || wave.press)
+      ? seismicCombat(doc, wave?.press)
+      : undefined;
+  const combat =
+    armed && (!wave || wave.arc)
+      ? arcCombat(doc, targets, HZ, replace, wave?.arc)
+      : undefined;
   function step() {
     tick++;
     const time = tick / HZ;
@@ -289,6 +307,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     for (let i = 0; i < count; i++) {
       const a = agents[i],
         t = targets[i];
+      if (wave && wave.arrivals[i] === tick) requestSpawn(i);
       if (!t.hp) continue;
       t.prevX = t.x;
       t.prevZ = t.z;
@@ -313,7 +332,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
       // Preserve the previous sidestep and ease back towards the desired
       // curve as space opens up. Never carry it across a respawn.
       if (enter) {
-        requestSpawn(i);
+        if (!wave) requestSpawn(i);
         if (!t.hp) continue;
       } else if (citadel && t.distance >= t.length) {
         citadel.closeGap(t, a.speed / HZ);
@@ -379,12 +398,12 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     for (let i = 0; i < count; i++) {
       const a = agents[i],
         t = targets[i];
-      alive[t.path]++;
+      if (!wave) alive[t.path]++;
       t.previousDistance = t.distance = t.start;
       t.daze = dazeState();
       t.grounded = true;
       t.id = i + 1;
-      t.hp = maxHp;
+      t.hp = wave ? 0 : maxHp;
       a.route.at(t.start, t.guide);
       t.x = t.guide.x;
       t.z = t.guide.z;

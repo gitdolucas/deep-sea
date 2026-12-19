@@ -42,6 +42,7 @@ export function arcCombat(
   targets: Target[],
   hz: number,
   replace: (slot: number) => void,
+  site: readonly [number, number] = SPINE.position,
 ) {
   const scale = doc.gridSize[1] / doc.gridSize[0];
   const used = new Uint8Array(targets.length);
@@ -158,8 +159,8 @@ export function arcCombat(
     return choice;
   }
   function discharge(tick: number, index: number) {
-    origin[0] = SPINE.position[0];
-    origin[1] = SPINE.position[1];
+    origin[0] = site[0];
+    origin[1] = site[1];
     let slot = nearest(range, index !== 0);
     if (slot < 0 && index !== 0) slot = nearest(range);
     if (slot < 0) return;

@@ -105,12 +105,16 @@ const rings = [
   [1.32, 0.008, 0.002],
 ];
 const gold = [1.65, 0.49, 0.13];
-export function arcVisual(scaleZ: number, height: Height) {
+export function arcVisual(
+  scaleZ: number,
+  height: Height,
+  site: readonly [number, number] = SPINE.position,
+) {
   const group = new T.Group(),
     coil = teslaCoil(),
     tower = coil.mesh;
-  const x = SPINE.position[0],
-    z = SPINE.position[1] * scaleZ;
+  const x = site[0],
+    z = site[1] * scaleZ;
   tower.position.set(x, height(x, z) - 0.012, z);
 
   const fx = dischargeBatch();

@@ -2,7 +2,7 @@ import * as T from "three";
 import type { MapDocument } from "../../game/map-types.js";
 import type { EnemyDazeFx } from "../enemy-daze-fx.js";
 import { airHeight, stunWeight } from "./seismic-combat.js";
-import { simulate } from "./shoal-simulation.js";
+import { simulate, type GroundWave } from "./shoal-simulation.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { createWalker } from "./stoneclaw-ik.js";
@@ -66,10 +66,11 @@ export function shoalSource(gltf: GLTF) {
     mode: Mode,
     doc?: MapDocument,
     combat = false,
+    wave?: GroundWave & { agents: ReturnType<typeof distribute> },
   ) {
     const group = new T.Group();
-    const seeds = distribute(paths, count, span);
-    const simulation = doc ? simulate(doc, seeds, combat) : undefined;
+    const seeds = wave?.agents ?? distribute(paths, count, span);
+    const simulation = doc ? simulate(doc, seeds, combat, wave) : undefined;
     const agents = seeds.map((a) => {
       const shift = simulation ? { x: 0, z: 0 } : undefined;
       return { ...a, shift, place: footholds(a, rig.stride, shift) };

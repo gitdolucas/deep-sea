@@ -135,6 +135,7 @@ export function bubbles(
   pivot: T.Vector3,
   doc: MapDocument,
   height: Height,
+  wave?: { gun: boolean; arrivals: number[]; hp: number },
 ) {
   const gridZ = doc.gridSize[1] / doc.gridSize[0];
   const origin: [number, number] = [pivot.x, pivot.z * gridZ];
@@ -227,6 +228,12 @@ export function bubbles(
 
     stats.shots = stats.hits = stats.kills = stats.damage = stats.surfaced = 0;
     resetSchool(eels);
+    if (wave)
+      eels.forEach((e, i) => {
+        e.start = 0;
+        e.hp = 0;
+        e.delay = wave.arrivals[i] / WATER_HZ;
+      });
     for (const b of pool) {
       b.intended = undefined;
       b.active = false;
@@ -345,22 +352,26 @@ export function bubbles(
     ceiling = 0;
     const zone = crowd?.zone;
     const waves = zone?.fronts(time, 1 / WATER_HZ);
-    if (zone?.stats.eels) spaceSchool(eels, time, 1 / WATER_HZ);
+    if (!wave && zone?.stats.eels) spaceSchool(eels, time, 1 / WATER_HZ);
     const rangeSq = attackRangeTiles("bubble_shotgun", tier.level) ** 2;
     let best = Infinity,
       choice: Eel | undefined;
     for (let i = 0; i < eels.length; i++) {
       const e = eels[i];
+      if (wave) {
+        if (tick === wave.arrivals[i]) e.hp = wave.hp;
+        if (!e.hp) continue;
+      }
       const pass = lap(e, time);
       // A stun delays the next pass. Skip only
       // entries during the pause, never reset a surviving eel mid-route.
       if (e.lap !== pass) {
-        if (e.hp && crowd?.citadel && crowd.zone) {
+        if (e.hp && crowd?.citadel && (wave || crowd.zone)) {
           swim(e, time, 0, point);
           crowd.citadel.strike(e.lane, "razoreel", time, point.x, point.z);
         }
         e.lap = pass;
-        e.hp = spawning ? EEL_HP : 0;
+        e.hp = !wave && spawning ? EEL_HP : 0;
         e.hit = -Infinity;
       }
       if (!e.hp) continue;
@@ -380,6 +391,7 @@ export function bubbles(
       }
       ceiling = Math.max(ceiling, centres[i].y + eelBounds);
     }
+    if (wave && !wave.gun) return;
     forecast(crowd);
     const current = aimedEel ?? walker;
     const switching = current && current.hp && covered(current);

@@ -14,13 +14,17 @@ import { randomSequence } from "./surface.js";
 const tau = 2 * Math.PI;
 
 // Bake each independently moving section once, including all four posts.
-export function vibrationZone(doc: MapDocument, height: Height) {
+export function vibrationZone(
+  doc: MapDocument,
+  height: Height,
+  site: typeof foot = foot,
+) {
   const scaleZ = doc.gridSize[0] / doc.gridSize[1];
   const group = new T.Group();
   group.position.set(
-    foot[0],
-    height(foot[0], foot[1] * scaleZ) + 0.071,
-    foot[1] * scaleZ,
+    site[0],
+    height(site[0], site[1] * scaleZ) + 0.071,
+    site[1] * scaleZ,
   );
   const iron = 0x152334,
     steel = 0x597085,
@@ -268,7 +272,9 @@ export function vibrationZone(doc: MapDocument, height: Height) {
     light,
   );
   bake(glow);
-  const plumes = pressLevels.map((tier) => sediment(doc, scaleZ, height, tier));
+  const plumes = pressLevels.map((tier) =>
+    sediment(doc, scaleZ, height, tier, site),
+  );
   const scene = new T.Group();
   scene.add(group, ...plumes);
   const colours = pressLevels.map((tier) => new T.Color(tier.neon));
@@ -346,6 +352,7 @@ function sediment(
   scaleZ: number,
   height: Height,
   { radius, power }: PressLevel,
+  site: typeof foot,
 ) {
   const random = randomSequence(127),
     n = Math.round(560 * power);
@@ -361,9 +368,9 @@ function sediment(
       dz = Math.cos(angle);
     const near = i < 175 * power;
     const d = near ? 0.43 + random() * 0.27 : 0.74 + random() * (radius - 0.86);
-    const x = foot[0] + dx * d,
-      z = foot[1] + dz * d;
-    if (!vibrationTerrainInRange(doc.terrain, foot, [x, z])) continue;
+    const x = site[0] + dx * d,
+      z = site[1] + dz * d;
+    if (!vibrationTerrainInRange(doc.terrain, site, [x, z])) continue;
     const echo = i % 3 === 1;
     origin.push(
       x,

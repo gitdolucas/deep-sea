@@ -37,7 +37,7 @@ export function stunWeight(d: Daze, time: number) {
   return t * t * (3 - 2 * t);
 }
 
-export function seismicCombat(doc: MapDocument) {
+export function seismicCombat(doc: MapDocument, site: typeof foot = foot) {
   const drive = pressDrive();
   const scale = doc.gridSize[1] / doc.gridSize[0];
   const towers: DefenseSnapshot[] = [
@@ -45,7 +45,7 @@ export function seismicCombat(doc: MapDocument) {
       id: "press",
       type: "vibration_zone",
       level: 3,
-      position: foot,
+      position: site,
       targetMode: "first",
     },
   ];
@@ -76,8 +76,8 @@ export function seismicCombat(doc: MapDocument) {
   ) {
     if (
       !target.hp ||
-      Math.abs(x - foot[0]) > radius + 0.2 ||
-      Math.abs(z * scale - foot[1]) > radius + 0.2
+      Math.abs(x - site[0]) > radius + 0.2 ||
+      Math.abs(z * scale - site[1]) > radius + 0.2
     )
       return false;
     const d = target.daze;
@@ -118,5 +118,5 @@ export function seismicCombat(doc: MapDocument) {
     }
     return false;
   }
-  return { drive, fronts, hit, stats, reset };
+  return { site, drive, fronts, hit, stats, reset };
 }
