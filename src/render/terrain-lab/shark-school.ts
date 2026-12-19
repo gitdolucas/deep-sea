@@ -102,6 +102,8 @@ export function school(doc: MapDocument, height: Height) {
       return (cell ? mutations : [mutations[0]]).flatMap((mutation) => {
         const size = mutation.size;
         const bodyLength = SHARK_LENGTH * size;
+        // Ease the smaller swimmers' turns without changing crab paths.
+        const steering = mutation.level < 3;
         const length =
           route.length -
           (cell ? cell.stop + bodyLength + 0.04 : baseLength + 0.4);
@@ -120,8 +122,8 @@ export function school(doc: MapDocument, height: Height) {
           bodyLength,
           speed: speed * mutation.speed,
 
-          weave: cell ? mutation.weave : 0.074,
-          frequency: cell ? mutation.frequency : 1.8,
+          weave: cell ? mutation.weave * (steering ? 0.8 : 1) : 0.074,
+          frequency: cell ? mutation.frequency * (steering ? 0.86 : 1) : 1.8,
           route,
           length,
           start: (length * (i + entry)) / population,
@@ -340,7 +342,8 @@ export function swim(e: Shark, time: number, u: number, out: T.Vector3) {
   const p = e.route.at(d, sample);
   // Keep the skull and gill basket rigid around a tight corner. Use the
   // snout-to-shoulder chord, then ease into the curved spine at the fins.
-  if (u < 0.36) {
+  const white = e.mutation.level === 3;
+  if (white && u < 0.36) {
     const nose = e.route.at(d + u * e.bodyLength, neck);
     const shoulder = e.route.at(d + (u - 0.36) * e.bodyLength, behind);
     const dx = nose.x - shoulder.x,
@@ -356,17 +359,18 @@ export function swim(e: Shark, time: number, u: number, out: T.Vector3) {
     p.dx += (dx / len - p.dx) * w;
     p.dz += (dz / len - p.dz) * w;
   }
-  // Translate the shoulders together. The travelling wave grows behind
-  // the dorsal fin, with the fastest beat on the smallest swimmer.
+  // The smaller sharks trace the snout's track section by section. Moving
+  // the whole spine sideways at once makes the fast swimmers sideslip.
+  // Keep the white shark's slower, rigid shoulder sway.
   const clock = time * e.mutation.speed;
   const phase = e.phase + clock * 3.8;
   const stroke = clock * 14 + e.phase;
-  const bodyMid = d + e.bodyLength * (u - 0.5);
+  const track = white ? d + e.bodyLength * (u - 0.5) : d;
   const flex = T.MathUtils.smoothstep(u, 0.31, 1);
   const lateral =
     e.offset +
-    e.weave * Math.sin(bodyMid * e.frequency + e.phase) +
-    e.bodyLength * (0.009 - 0.018 * u) * Math.sin(stroke) +
+    e.weave * Math.sin(track * e.frequency + e.phase) +
+    (white ? e.bodyLength * (0.009 - 0.018 * u) * Math.sin(stroke) : 0) +
     (0.057 + 0.014 * e.mutation.level) * flex * Math.sin(4.65 * u - stroke);
   out.set(
     p.x + p.dz * lateral,

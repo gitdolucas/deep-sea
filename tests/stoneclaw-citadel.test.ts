@@ -141,6 +141,28 @@ describe("Drowned Terrace industrial citadel", () => {
     }
   });
 
+  it("points tiger and hammerhead snouts along their velocity through bends", () => {
+    const axis = new Vector3(),
+      velocity = new Vector3(),
+      tmp = new Vector3();
+    for (const shark of school(doc, ground.height)) {
+      if (shark.mutation.level === 3) continue;
+      shark.start = 0;
+      let worst = 0;
+      for (let t = 0.02; t < shark.length / shark.speed - 0.02; t += 1 / 30) {
+        // The first two samples are the actual nose segment in the GPU spine.
+        swim(shark, t, 0, axis)
+          .sub(swim(shark, t, 1 / 18, tmp))
+          .setY(0);
+        swim(shark, t + 1 / 120, 0, velocity)
+          .sub(swim(shark, t - 1 / 120, 0, tmp))
+          .setY(0);
+        worst = Math.max(worst, axis.angleTo(velocity));
+      }
+      expect(worst).toBeLessThan((5 * Math.PI) / 180);
+    }
+  });
+
   it("drives the tail harder than the head while holding the lane", () => {
     for (const level of [1, 2, 3]) {
       const shark = school(doc, () => 0).find(
