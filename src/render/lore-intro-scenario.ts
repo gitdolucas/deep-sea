@@ -35,7 +35,6 @@ function stageWaveGroup(group: WaveGroupDefinition): WaveGroupDefinition[] {
     return [{ ...group, delay: .45, speedMultiplier: .85, hpMultiplier: 1.8 }];
   }
 
-  if (group.enemyType !== "stoneclaw" && group.enemyType !== "razoreel") return [group];
   const staged = group.enemyType === "stoneclaw" ? { ...group, speedMultiplier: 1.85 } : group;
   if (group.spawnId !== bossSpawnId) {
     // Keep the opposite front in combat while the camera crosses the board.

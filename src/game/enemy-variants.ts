@@ -22,19 +22,6 @@ const COLOSSUS_VARIANTS: Record<EnemyVariantKey, EnemyVariantProfile> = {
   heavy: { name: "Murk Leviathan", hp: 1.25, shield: 0.43, speed: 0.92, skin: { color: "#ff222d", accent: "#f5d5a5", glow: "#ffac70" }, visualScale: 1.09 },
 };
 
-function pirateVariants(name: string): Record<EnemyVariantKey, EnemyVariantProfile> {
-  const profile = (variant: EnemyVariantKey, label: string): EnemyVariantProfile => {
-    const { hp, shield, speed, visualScale } = COLOSSUS_VARIANTS[variant];
-    return { name: label, hp, shield, speed, visualScale };
-  };
-  return {
-    standard: profile("standard", name),
-    swift: profile("swift", `Swift ${name}`),
-    guard: profile("guard", `${name} Guardian`),
-    heavy: profile("heavy", `Heavy ${name}`),
-  };
-}
-
 export const ENEMY_VARIANTS: Record<EnemyTypeKey, Record<EnemyVariantKey, EnemyVariantProfile>> = {
   stoneclaw: {
     standard: { name: "Stoneclaw", hp: 1, shield: 0, speed: 1 },
@@ -49,8 +36,6 @@ export const ENEMY_VARIANTS: Record<EnemyTypeKey, Record<EnemyVariantKey, EnemyV
     heavy: { name: "Riptide Eel", hp: 1.23, shield: 0.34, speed: 1.04, skin: { color: "#f6339c", accent: "#56e4be", glow: "#ffb2dc" }, visualScale: 1.09 },
   },
   abyssal_colossus: COLOSSUS_VARIANTS,
-  skeleton_corsair: pirateVariants("Skeleton Corsair"),
-  abyssal_captain: pirateVariants("Abyssal Captain"),
 };
 
 export function enemyShieldRatio(group: {

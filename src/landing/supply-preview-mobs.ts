@@ -17,8 +17,6 @@ const CLEARANCE: Record<EnemyTypeKey, number> = {
   stoneclaw: 0.3,
   razoreel: 0.34,
   abyssal_colossus: 0.72,
-  skeleton_corsair: 0.23,
-  abyssal_captain: 0.36,
 };
 
 const ARMOR_RETURN_MS = 5_000;

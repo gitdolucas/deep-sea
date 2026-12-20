@@ -147,8 +147,6 @@ function disposeObject3DTree(root: THREE.Object3D): void {
 }
 
 const ENEMY_GALLERY = [
-  ["skeleton_corsair", 12, 17],
-  ["abyssal_captain", 15, 17],
   ["stoneclaw", 18, 17],
   ["razoreel", 21, 17],
   ["abyssal_colossus", 24, 17],

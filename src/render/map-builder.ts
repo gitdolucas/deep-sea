@@ -1,7 +1,6 @@
 import { localizeMapIssue } from "../i18n/map-issues.js";
 import { locale, tr } from "../i18n/runtime.js";
 import { ARMOR_TRIAL_MAP } from "../game/armor-trial-map.js";
-import { PIRATE_TRIAL_MAP } from "../game/pirate-trial-map.js";
 import { DEFAULT_MAP_DRAFT_NAME, newMapDraft, scenarioIssues, waveIssues } from "../game/map-authoring.js";
 import type { MapDifficulty, MapDocument } from "../game/map-types.js";
 import { MINIMAL_MAP_DOCUMENT } from "../game/minimal-map-document.js";
@@ -120,7 +119,6 @@ template.add(new Option(tr("Choose a template", "Escolha um modelo"), ""));
 const templateMaps = [
   ...TUTORIAL_LEVELS.map((level) => [level.id, level.document] as const),
   [ARMOR_TRIAL_MAP.id, ARMOR_TRIAL_MAP],
-  [PIRATE_TRIAL_MAP.id, PIRATE_TRIAL_MAP],
 ] as const;
 for (const [id, doc] of templateMaps) template.add(new Option(doc.name, id));
 const openTemplate = button(tr("Use template", "Usar modelo"), () => {

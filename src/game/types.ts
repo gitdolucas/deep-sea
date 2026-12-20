@@ -22,8 +22,6 @@ export const ENEMY_TYPE_KEYS = [
   "stoneclaw",
   "razoreel",
   "abyssal_colossus",
-  "skeleton_corsair",
-  "abyssal_captain",
 ] as const;
 
 export type EnemyTypeKey = (typeof ENEMY_TYPE_KEYS)[number];

@@ -288,7 +288,6 @@ const STONECLAW_WALL_OFFSET = SPAWN_SHAFT_RADIUS - 0.14;
 const STONECLAW_RIM_EXIT = SPAWN_SHAFT_RADIUS + 0.06;
 const RIM_ROUTE_JOIN_DISTANCE = 1.5;
 const MODEL_FROST_GLOW = 0.36;
-const FROST_GLOW_ENEMIES = new Set<EnemyTypeKey>(["stoneclaw", "skeleton_corsair", "abyssal_captain"]);
 type SimTimeScale = (typeof SIM_TIME_SCALES)[number];
 
 const SIM_TIME_SCALE_SET = new Set<number>(SIM_TIME_SCALES);
@@ -5049,7 +5048,7 @@ export class GameApp {
         vis.bar.group.visible = !this.captureSize;
       }
       const isRazoreel = e.enemyType === "razoreel";
-      const spinsOnIce = !isRazoreel && e.enemyType !== "abyssal_colossus";
+      const spinsOnIce = e.enemyType === "stoneclaw";
       const pathYaw = Math.atan2(heading.dx, heading.dz);
       const hadIceSlip = vis.iceSlip !== undefined || vis.iceRecoveryYaw !== undefined;
       let slipDt = 0;
@@ -5201,7 +5200,7 @@ export class GameApp {
       }
       if (frozen) {
         // Warm palette textures can hide the blue tint. Give those models an unmasked frost glow.
-        const frostGlow = this.captureSize?.gameplayEffects || FROST_GLOW_ENEMIES.has(e.enemyType) ? MODEL_FROST_GLOW : 0;
+        const frostGlow = this.captureSize?.gameplayEffects || e.enemyType === "stoneclaw" ? MODEL_FROST_GLOW : 0;
         this.supplyCardFx?.tintFrozen(vis.model ?? vis.spriteBillboard ?? vis.root, frostGlow);
       }
       vis.frozen = frozen;

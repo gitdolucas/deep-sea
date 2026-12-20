@@ -6,7 +6,7 @@ Toda mudança de mecânica, valores, custos ou interação de defesa ou mob deve
 
 `scripts/technical-sheets.json` associa cada ID ativo a uma ficha e cada fonte específica às fichas que deve disparar. A verificação compara esse inventário com `DefenseTypeKey` e `ENEMY_TYPE_KEYS` em `src/game/types.ts` e exige que todas as fichas ativas existam. As fontes principais são `combat-balance.ts`, `defense-build-costs.ts`, `defense-controller.ts`, `enemy-stats.ts`, `enemy-variants.ts`, `enemy-controller.ts` e os módulos específicos de combate; veja os links em cada ficha. O inventário inclui Ink Veil, implementada mas fora do arsenal da campanha. Jardim de Pólipos e Salpa Costureira são propostas de design, não entidades ativas: não fazem parte do registro até serem implementadas.
 
-A auditoria inicial comparou atributos e variantes dos cinco mobs com `enemy-stats.ts` e `enemy-variants.ts`, e mecânicas das seis defesas com o código de combate. Corrigiu divergências encontradas em Arc Spine, Tideheart Laser, Ink Veil, Bubble Machine Gun, Vibration Zone, Stoneclaw e Abyssal Colossus. O material visual histórico nas fichas não é uma especificação de mecânica. Novas alterações ainda exigem revisão humana.
+A auditoria inicial comparou atributos e variantes dos mobs com `enemy-stats.ts` e `enemy-variants.ts`, e mecânicas das seis defesas com o código de combate. Corrigiu divergências encontradas em Arc Spine, Tideheart Laser, Ink Veil, Bubble Machine Gun, Vibration Zone, Stoneclaw e Abyssal Colossus. O material visual histórico nas fichas não é uma especificação de mecânica. Novas alterações ainda exigem revisão humana.
 
 ## Funcionamento
 

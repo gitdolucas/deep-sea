@@ -378,20 +378,5 @@ export function createEnemyVisual(
       body.add(core, ring);
       return { ...visual, hpBarY: 0.74 };
     }
-    case "skeleton_corsair":
-    case "abyssal_captain": {
-      const captain = enemyType === "abyssal_captain";
-      const skull = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.33, 0.28), stdMat(0xe1caa2));
-      skull.position.y = 0.98;
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.39, 0.22), stdMat(0xb99b76));
-      torso.position.y = 0.58;
-      const hat = new THREE.Mesh(
-        new THREE.BoxGeometry(captain ? 0.49 : 0.34, 0.13, 0.32),
-        stdMat(captain ? 0x353f58 : 0xb03f34),
-      );
-      hat.position.y = 1.17;
-      body.add(skull, torso, hat);
-      return { ...visual, hpBarY: 1.35 };
-    }
   }
 }

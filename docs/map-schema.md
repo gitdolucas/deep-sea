@@ -217,8 +217,6 @@ Set `armored: true` to give a group armor equal to its scaled max HP, or `armore
 | `stoneclaw`        | Stoneclaw        |
 | `razoreel`         | Razoreel         |
 | `abyssal_colossus` | Abyssal Colossus |
-| `skeleton_corsair` | Corsário         |
-| `abyssal_captain`  | Capitão Abissal  |
 
 #### Multiple Groups Per Wave
 
