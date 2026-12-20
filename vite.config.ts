@@ -55,6 +55,7 @@ export default defineConfig({
       input: {
         main: path.join(rootDir, "index.html"),
         play: path.join(rootDir, "play/index.html"),
+        gunnerLab: path.join(rootDir, "gunner-lab.html"),
         mapBuilder: path.join(rootDir, "map-builder.html"),
         colossusMotionLab: path.join(rootDir, "colossus-motion-lab.html"),
         visualShowcase: path.join(rootDir, "visual-showcase.html"),
