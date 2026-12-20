@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { MapDocument } from "../../src/game/map-types.js";
 
-test.use({ locale: "pt-BR" });
+test.use({ locale: "en-US" });
 
 async function authorMap(page: Page, name: string, fragile = false): Promise<void> {
   await page.goto("/map-builder.html");
-  await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByLabel("Map name")).toHaveValue("New map");
   await page.getByLabel("Map name").fill(name);
   await page.getByRole("button", { name: "Citadel", exact: true }).click();
@@ -40,7 +40,9 @@ async function authorMap(page: Page, name: string, fragile = false): Promise<voi
 test("a submitted playtest victory unlocks the tested snapshot, local play and export", async ({ page }) => {
   await authorMap(page, "Recife de teste");
   await page.getByRole("button", { name: "Start playtest" }).click();
-  await page.locator("#sendWave").click({ timeout: 25_000 });
+  await expect(page.locator("#wavePrepTimer")).toBeVisible({ timeout: 25_000 });
+  await page.locator("#sendWave").click();
+  await page.locator("#hudSpeed").selectOption("5");
   const victory = page.getByRole("dialog", { name: "Victory" });
   await expect(victory).toBeVisible({ timeout: 25_000 });
   await expect(victory.locator("#overlayWaves")).toHaveText("1 / 1");
@@ -91,7 +93,9 @@ test("a submitted playtest victory unlocks the tested snapshot, local play and e
 test("a defeated playtest restores the draft and keeps publishing locked", async ({ page }) => {
   await authorMap(page, "Recife frágil", true);
   await page.getByRole("button", { name: "Start playtest" }).click();
-  await page.locator("#sendWave").click({ timeout: 25_000 });
+  await expect(page.locator("#wavePrepTimer")).toBeVisible({ timeout: 25_000 });
+  await page.locator("#sendWave").click();
+  await page.locator("#hudSpeed").selectOption("5");
   const defeat = page.getByRole("dialog", { name: "Defeat" });
   await expect(defeat).toBeVisible({ timeout: 25_000 });
   await defeat.getByRole("button", { name: "Back to Map Builder" }).click();
@@ -99,4 +103,23 @@ test("a defeated playtest restores the draft and keeps publishing locked", async
   await expect(page.getByLabel("Wave shell reward")).toHaveValue("24");
   await expect(page.getByRole("button", { name: "Save map locally" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Export JSON" })).toBeDisabled();
+});
+
+test("a draft with a retired enemy can be repaired without losing its wave", async ({ page }) => {
+  await authorMap(page, "Old draft");
+  await page.evaluate(() => {
+    const key = "deepSeaMapBuilderDraft";
+    const draft = JSON.parse(sessionStorage.getItem(key)!);
+    draft.waves[0].groups[0].enemyType = "retired_enemy";
+    sessionStorage.setItem(key, JSON.stringify(draft));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Continue to waves" }).click();
+  const enemy = page.getByRole("combobox", { name: "Enemy", exact: true });
+  await expect(enemy).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Start playtest" })).toBeDisabled();
+  await enemy.selectOption("razoreel");
+  await expect(page.getByRole("button", { name: "Start playtest" })).toBeEnabled();
+  await expect(page.getByLabel("Wave shell reward")).toHaveValue("24");
+  await expect(page.getByLabel("Delay (s)")).toHaveValue("0.5");
 });

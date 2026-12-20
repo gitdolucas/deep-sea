@@ -16,8 +16,6 @@ const ENEMIES = [
   { type: "stoneclaw", armored: true },
   { type: "razoreel", armored: false },
   { type: "abyssal_colossus", armored: false },
-  { type: "skeleton_corsair", armored: false },
-  { type: "abyssal_captain", armored: false },
 ] as const;
 
 const WALL_ROW = 3;

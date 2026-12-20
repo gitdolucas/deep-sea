@@ -5,11 +5,7 @@ import colossusArmorUrl from "../../assets/enemies/armor/medieval/abyssal-coloss
 import razoreelArmorUrl from "../../assets/enemies/armor/medieval/razoreel-armor.glb?url";
 import stoneclawArmorUrl from "../../assets/enemies/armor/medieval/stoneclaw-armor.glb?url";
 import colossusUrl from "../../assets/enemies/abyssal-colossus/abyssal-colossus.glb?url";
-import captainUrl from "../../assets/enemies/abyssal-captain/abyssal-captain.glb?url";
-import captainArmorUrl from "../../assets/enemies/abyssal-captain/abyssal-captain-armor.glb?url";
 import razoreelUrl from "../../assets/enemies/razoreel/razoreel.glb?url";
-import corsairUrl from "../../assets/enemies/skeleton-corsair/skeleton-corsair.glb?url";
-import corsairArmorUrl from "../../assets/enemies/skeleton-corsair/skeleton-corsair-armor.glb?url";
 import stoneclawUrl from "../../assets/enemies/stoneclaw/stoneclaw.glb?url";
 import { ENEMY_TYPE_KEYS, type EnemyTypeKey } from "../game/types.js";
 import { ENEMY_FLOAT } from "./constants.js";
@@ -20,8 +16,6 @@ const MODEL_CONFIG = {
   stoneclaw: { url: stoneclawUrl, armorUrl: stoneclawArmorUrl, footprint: 0.94, hoverY: 0 },
   razoreel: { url: razoreelUrl, armorUrl: razoreelArmorUrl, footprint: 1.2, hoverY: 0.14 },
   abyssal_colossus: { url: colossusUrl, armorUrl: colossusArmorUrl, footprint: 1.95, hoverY: 0 },
-  skeleton_corsair: { url: corsairUrl, armorUrl: corsairArmorUrl, footprint: 0.86, hoverY: 0 },
-  abyssal_captain: { url: captainUrl, armorUrl: captainArmorUrl, footprint: 1.10, hoverY: 0 },
 } satisfies Record<EnemyTypeKey, { url: string; armorUrl: string; footprint: number; hoverY: number }>;
 
 const HP_BAR_CLEARANCE = 0.12;

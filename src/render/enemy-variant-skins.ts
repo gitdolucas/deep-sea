@@ -15,8 +15,6 @@ const ACCENT_CELLS: Record<EnemyTypeKey, readonly number[]> = {
   stoneclaw: [3, 4, 5, 6, 9], // Claw ridges, shell, tips
   razoreel: [3, 5, 6], // Belly, fins
   abyssal_colossus: [3, 4, 6], // Stone highlights, ridges, suckers
-  skeleton_corsair: [4, 5], // Scarf and waist sash
-  abyssal_captain: [6, 7, 11, 15], // Coat, trim and lantern
 };
 const SPRITE_ACCENT_LUMINANCE = 0.55;
 

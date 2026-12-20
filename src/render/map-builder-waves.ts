@@ -126,7 +126,12 @@ export class WaveEditor {
         key, key === "standard" ? VARIANTS[key] : `${VARIANTS[key]} · ${ENEMY_VARIANTS[enemyType][key].name}`,
       ]), (selected) => update({ variant: selected === "standard" ? undefined : selected as EnemyVariantKey })));
     };
-    renderVariant(group.enemyType, group.variant ?? "standard");
+    // Saved drafts may refer to an enemy that no longer exists.
+    const knownEnemy = ENEMY_TYPE_KEYS.includes(group.enemyType);
+    if (knownEnemy) renderVariant(group.enemyType, group.variant ?? "standard");
+    const enemyOptions = knownEnemy ? ENEMIES : [
+      ["", tr("Choose an enemy", "Escolha um inimigo")] as const, ...ENEMIES,
+    ];
     properties.append(
       element("summary", "", tr("Variant, armor, and stats", "Variante, armadura e atributos")),
       variant,
@@ -151,11 +156,13 @@ export class WaveEditor {
     card.append(
       title,
       row(
-        selectField(tr("Enemy", "Inimigo"), group.enemyType, ENEMIES, (enemy) => {
+        selectField(tr("Enemy", "Inimigo"), knownEnemy ? group.enemyType : "", enemyOptions, (enemy) => {
+          if (!enemy) return;
           const enemyType = enemy as EnemyTypeKey;
           const chosen = this.wave?.groups[index]?.variant ?? "standard";
           update({ enemyType });
-          renderVariant(enemyType, chosen);
+          if (knownEnemy) renderVariant(enemyType, chosen);
+          else this.render(index);
         }),
         numberField(tr("Count", "Quantidade"), group.count, (count) => update({ count: count! }), { min: 1 }),
       ),

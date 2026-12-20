@@ -10,9 +10,7 @@
   "enemies": {
     "stoneclaw": "docs/enemies/stoneclaw.md",
     "razoreel": "docs/enemies/razoreel.md",
-    "abyssal_colossus": "docs/enemies/abyssal-colossus.md",
-    "skeleton_corsair": "docs/enemies/skeleton-corsair.md",
-    "abyssal_captain": "docs/enemies/abyssal-captain.md"
+    "abyssal_colossus": "docs/enemies/abyssal-colossus.md"
   },
   "sources": {
     "src/game/bubble-burst.ts": ["bubble_shotgun", "stoneclaw", "razoreel"],

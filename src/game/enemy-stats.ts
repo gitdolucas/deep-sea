@@ -15,24 +15,17 @@ export const ENRAGED_ENEMY_SPEED_MULT = 1.005;
 /** Citadel damage bonus for enemies spawned with armor, even after it breaks. */
 export const ARMORED_ENEMY_LEAK_DAMAGE_MULT = 1.5;
 
-const COLOSSUS_BASE_MAX_HP = 600;
-const PIRATE_BASE_MAX_HP = COLOSSUS_BASE_MAX_HP / 2;
-
 /** Baseline tuning until per-enemy doc stats are wired. */
 export const ENEMY_BASE_MAX_HP: Record<EnemyTypeKey, number> = {
   stoneclaw: 12,
   razoreel: 28,
-  abyssal_colossus: COLOSSUS_BASE_MAX_HP,
-  skeleton_corsair: PIRATE_BASE_MAX_HP,
-  abyssal_captain: PIRATE_BASE_MAX_HP,
+  abyssal_colossus: 600,
 };
 
 export const ENEMY_BASE_SPEED_TILES_PER_SEC: Record<EnemyTypeKey, number> = {
   stoneclaw: 1.5,
   razoreel: 2.2,
   abyssal_colossus: 0.35,
-  skeleton_corsair: 0.72,
-  abyssal_captain: 0.5,
 };
 
 /** Seconds of emergence before a wave enemy joins the path and combat. */
@@ -40,16 +33,12 @@ export const ENEMY_ENTRANCE_SECONDS: Readonly<Record<EnemyTypeKey, number>> = {
   stoneclaw: 1.25,
   razoreel: 3.25,
   abyssal_colossus: 5,
-  skeleton_corsair: 2,
-  abyssal_captain: 2.5,
 };
 
 export const ENEMY_LEAK_DAMAGE: Record<EnemyTypeKey, number> = {
   stoneclaw: 1,
   razoreel: 2,
   abyssal_colossus: 5,
-  skeleton_corsair: 3,
-  abyssal_captain: 3,
 };
 
 /** Armor subtracted before damage floor (docs/prd-mvp.md Stoneclaw = 2). */
@@ -57,6 +46,4 @@ export const ENEMY_ARMOR: Record<EnemyTypeKey, number> = {
   stoneclaw: 2,
   razoreel: 0,
   abyssal_colossus: 0,
-  skeleton_corsair: 0,
-  abyssal_captain: 0,
 };
