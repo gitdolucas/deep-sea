@@ -485,11 +485,20 @@ export function shoalSource(gltf: GLTF) {
       update,
       dispose,
       follow,
+      get tracked() {
+        return tracked;
+      },
       poseBytes: skeleton ? count * side * side * 16 : data.byteLength,
     };
   }
   return {
     create,
+    zombieParts(level: number) {
+      return [
+        low,
+        ...plates.filter((p) => p.level === level).map((p) => p.undead),
+      ];
+    },
     setZombie(enabled: boolean) {
       infection.value = enabled;
     },

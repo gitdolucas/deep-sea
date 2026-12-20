@@ -150,6 +150,7 @@ export function bubbles(
   pivot: T.Vector3,
   doc: MapDocument,
   height: Height,
+  onDeath?: (shark: Shark, time: number) => void,
 ) {
   const gridZ = doc.gridSize[1] / doc.gridSize[0];
   const origin: [number, number] = [pivot.x, pivot.z * gridZ];
@@ -284,7 +285,10 @@ export function bubbles(
           1 / gridZ,
           height,
         );
-        if (!e.hp) continue;
+        if (!e.hp) {
+          onDeath?.(e, time);
+          continue;
+        }
       }
       ceiling = Math.max(ceiling, centres[i].y + sharkBounds(e));
       if (distanceSq(centres[i]) > rangeSq || lap(e, time + lead) !== pass)
@@ -502,7 +506,10 @@ export function bubbles(
           e.hit = time;
           stats.hits++;
           stats.damage++;
-          if (!e.hp) stats.kills++;
+          if (!e.hp) {
+            stats.kills++;
+            onDeath?.(e, time);
+          }
           b.active = false;
           b.ended = time;
           break;

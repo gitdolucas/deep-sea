@@ -378,9 +378,13 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
     const queue = queues[targets[i].path];
     if (queue.length || !enterAt(i)) queue.push(i);
   }
-  // Both combat and the end of a lap retire the old lifetime.
+  // Observe the last pose before the slot is recycled. Route exits skip this.
+  const events: {
+    death?: (target: (typeof targets)[number], time: number) => void;
+  } = {};
   function replace(i: number) {
     const t = targets[i];
+    events.death?.(t, tick / HZ);
     t.hp = 0;
     t.id = ++serial;
     alive[t.path]--;
@@ -623,6 +627,7 @@ export function simulate(doc: MapDocument, agents: Agent[], armed = false) {
   }
   return {
     citadel,
+    events,
     nearestWorld,
     bubbleHit,
     targets,

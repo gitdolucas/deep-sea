@@ -14,6 +14,10 @@ Os Stoneclaws zumbis arrastam duas patas do lado ferido. O nível I tropeça a c
 
 Na câmera próxima, pedaços de carapaça e tecido se soltam e afundam. **Pausar** congela os fragmentos. Em combate, desligue **Efeitos** para ver só os movimentos. Os fragmentos são visuais e desaparecem sem alterar a colisão dos animais.
 
+Ao morrer, os Stoneclaws soltam patas, pinças e placas da carapaça. Nos tubarões, a cabeça, as nadadeiras e a cauda se separam do tronco. Ossos afundam enquanto uma nuvem de sangue podre sobe e se dissipa.
+
+Ative **Ver morte** em **Patas** ou **Tubarões** para repetir a animação do nível escolhido. A prévia não tira PV nem conta abates. O combate continua ao fundo. Clique de novo para encerrar a repetição.
+
 ## Mutações na demo v2
 
 Abra `/stoneclaw-horde.html?mutations` para comparar 500 vagas de Stoneclaw e 108 de tubarões na curva oeste. Em **Patas** ou **Tubarões**, use I, II e III para seguir um indivíduo do nível escolhido. A demo exclui o Colossus e mantém os acompanhantes das ondas. A campanha continua com o boss.

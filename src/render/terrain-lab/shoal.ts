@@ -1,3 +1,5 @@
+import { deathDuration, zombieDeaths } from "./zombie-death.js";
+import { airHeight } from "./seismic-combat.js";
 import { shedding } from "./zombie-shedding.js";
 import { entrances } from "./burrows.js";
 import { sites } from "./relics.js";
@@ -114,6 +116,36 @@ async function start() {
   const swimmers = sharkModel(sharks);
   const inspectZombies = params.has("zombies");
   let zombies = inspectZombies;
+  const deaths = zombieDeaths(
+    ground.height,
+    source.zombieParts,
+    swimmers.zombieSkin,
+  );
+  scene.add(deaths.group);
+  const deathButton = el("death") as HTMLButtonElement;
+  let holdUntil = -1,
+    replay = false;
+  function clearDeaths() {
+    holdUntil = -1;
+    deaths.clear();
+  }
+  const replayZoom = 0.79;
+  function setReplay(enabled: boolean) {
+    if (enabled === replay) return;
+    replay = enabled;
+    camera.zoom = T.MathUtils.clamp(
+      camera.zoom * (replay ? replayZoom : 1 / replayZoom),
+      orbit.minZoom,
+      orbit.maxZoom,
+    );
+    camera.updateProjectionMatrix();
+    clearDeaths();
+  }
+  function showDeathControl() {
+    deathButton.hidden = !zombies || (armed && !effects);
+    if (deathButton.hidden) setReplay(false);
+    deathButton.setAttribute("aria-pressed", String(replay));
+  }
   function applyAppearance() {
     source.setZombie(zombies);
     swimmers.setZombie(zombies);
@@ -122,11 +154,27 @@ async function start() {
   applyAppearance();
   el("zombies").onclick = () => {
     zombies = !zombies;
+    clearDeaths();
+    showDeathControl();
     applyAppearance();
     restartStats();
   };
   const gun = machineGun(w / h, ground.height);
-  const water = bubbles(sharks, gun.pivot, doc, ground.restingHeight);
+  const water = bubbles(
+    sharks,
+    gun.pivot,
+    doc,
+    ground.restingHeight,
+    (e, at) => {
+      if (!zombies || !effects || at < holdUntil) return;
+      if ((inspectZombies || replay) && view === "ramp") return;
+      if ((inspectZombies || replay) && view === "shark") {
+        if (e !== followedShark) return;
+        holdUntil = at + deathDuration;
+      }
+      deaths.shark(e, at);
+    },
+  );
   const spray = bubbleFx(water, gun.head),
     surface = waterline();
   scene.add(tower.group, swimmers.mesh, gun.group, spray.mesh, surface);
@@ -339,6 +387,7 @@ async function start() {
   }
   function rebuild() {
     time = 0;
+    clearDeaths();
     selected = undefined;
     el("combat").textContent = "";
     showDefense();
@@ -377,6 +426,26 @@ async function start() {
       armed,
     );
     scene.add(crowd.group);
+    if (crowd.simulation)
+      crowd.simulation.events.death = (t, at) => {
+        if (!zombies || !effects || at < holdUntil) return;
+        if ((inspectZombies || replay) && view === "shark") return;
+        const solo = (inspectZombies || replay) && view === "ramp";
+        if (solo) {
+          if (t.slot !== crowd.tracked) return;
+          holdUntil = at + deathDuration;
+        }
+        deaths.crab(
+          t.mutation.level,
+          at,
+          t.x,
+          t.z,
+          (solo ? 0 : t.elevation) + airHeight(t.daze, at),
+          span * CRAB_SIZE * t.mutation.size,
+          t.guide.dx,
+          t.guide.dz,
+        );
+      };
     crowd.simulation?.zone?.drive.reset(selectedPress);
     crowd.simulation?.combat?.reset(true);
     updateLevel();
@@ -400,8 +469,9 @@ async function start() {
     HTMLButtonElement | HTMLInputElement | HTMLSelectElement
   >("button,select,input");
   let specimen: Mutation = mutations[2];
-  const inspect =
-    document.querySelectorAll<HTMLButtonElement>("#specimen button");
+  const inspect = document.querySelectorAll<HTMLButtonElement>(
+    "#specimen button[aria-label]",
+  );
   inspect.forEach(
     (button, i) =>
       (button.onclick = () => {
@@ -418,6 +488,8 @@ async function start() {
     );
     const following = view === "shark" || view === "ramp";
     el("specimen").hidden = !following;
+    if (!following) setReplay(false);
+    showDeathControl();
     if (following) {
       inspect.forEach((b, i) =>
         b.setAttribute("aria-pressed", String(i + 1 === specimen.level)),
@@ -464,6 +536,7 @@ async function start() {
       document.querySelector("h1")!.textContent + " • Deep Abyss";
   }
   function focus(name: string, resetStats = true) {
+    if (holdUntil >= 0 || inspectZombies) clearDeaths();
     view = name;
     showDefense();
     for (const key of views)
@@ -481,6 +554,10 @@ async function start() {
         inspectZombies ? orbit.maxZoom : 90,
         half / (span * (inspectZombies ? 0.91 : 1.28) * specimen.size),
       );
+    if (replay) {
+      camera.zoom *= replayZoom;
+      holdUntil = time;
+    }
     if (name === "burrow") {
       const { at, dir } = gates[gate];
       const { x, z } = at(1.16, 0);
@@ -579,6 +656,35 @@ async function start() {
     orbit.update();
     if (resetStats) restartStats();
   }
+  // Loop a visual-only death in the close-up. Keep the camera on the
+  // fragments while the real combat clock and slot recycling continue.
+  function previewDeath() {
+    if (view === "shark") {
+      if (!followedShark?.hp) return;
+      deaths.shark(followedShark, time);
+    } else {
+      const p = crowd.follow(time, target, false, specimen.level, true);
+      deaths.crab(
+        specimen.level,
+        time,
+        target.x,
+        target.z,
+        target.y,
+        span * CRAB_SIZE * specimen.size,
+        p.dx,
+        p.dz,
+      );
+    }
+    holdUntil = time + deathDuration;
+  }
+  deathButton.onclick = () => {
+    setReplay(!replay);
+    showDeathControl();
+    if (replay) {
+      if (paused) el("pause").click();
+      previewDeath();
+    }
+  };
   function finish(message: string) {
     result.textContent = message;
     startAt = 0;
@@ -616,6 +722,8 @@ async function start() {
   };
   el("fx").onclick = () => {
     effects = !effects;
+    clearDeaths();
+    showDeathControl();
     el("fx").setAttribute("aria-pressed", String(effects));
     restartStats();
   };
@@ -705,9 +813,17 @@ async function start() {
     if (armed) water.advance(time, sim);
     else sim?.advance(time);
     if (previousSecond !== water.remaining) next = 0;
-    if (view === "shark" && !followedShark?.hp) {
+    if (time >= holdUntil && view === "shark" && !followedShark?.hp) {
       if (followedShark || sharks.some((e) => e.hp && e.mutation === specimen))
         focus(view, false);
+    }
+    if (replay && time >= holdUntil + 1.45) previewDeath();
+    const isolate = inspectZombies || replay;
+    const holding = time < holdUntil;
+    if (view === "shark" || view === "ramp") {
+      const unavailable = view === "shark" && !followedShark?.hp && !replay;
+      if (deathButton.disabled !== unavailable)
+        deathButton.disabled = unavailable;
     }
     updateLevel();
     fort.update(time, sim?.citadel, effects);
@@ -779,7 +895,7 @@ async function start() {
       }
     }
     floor.material.uniforms.clock!.value = time;
-    flakes.begin(time, zombies && (!armed || effects));
+    flakes.begin(time, zombies && !holding && (!armed || effects));
     spray.mesh.visible = armed && effects;
     surface.visible = spray.mesh.visible && view === "surface";
     if (armed) {
@@ -803,24 +919,24 @@ async function start() {
       const { yaw, pitch, spin } = water.aim;
       gun.aim(yaw, pitch, spin);
       // Keep passing swimmers out of the zombie close-ups.
-      swimmers.mesh.visible = !inspectZombies || view !== "ramp";
+      swimmers.mesh.visible = !holding && (!isolate || view !== "ramp");
       if (swimmers.mesh.visible)
         swimmers.update(
           time,
           effects,
           camera,
           effects ? stars : undefined,
-          inspectZombies && view === "shark" ? followedShark : undefined,
+          isolate && view === "shark" ? followedShark : undefined,
           flakes,
         );
       if (effects) spray.update(time);
       surface.material.uniforms.time.value = time;
     }
-    if (view === "ramp" || (view === "shark" && followedShark)) {
+    if (!holding && (view === "ramp" || (view === "shark" && followedShark))) {
       if (view === "shark" && followedShark)
         swim(followedShark, time, 0.48, target);
       else {
-        crowd.follow(time, target, false, specimen.level, inspectZombies);
+        crowd.follow(time, target, false, specimen.level, isolate);
         target.y =
           target.y +
           ground.height(target.x, target.z) +
@@ -830,16 +946,21 @@ async function start() {
       camera.position.add(delta);
       orbit.target.copy(target);
     }
-    const visible = crowd.update(
-      time,
-      ground.height,
-      camera,
-      (innerHeight * camera.zoom) / (2 * camera.top),
-      armed && effects ? stars : undefined,
-      inspectZombies && view === "ramp",
-      flakes,
-    );
+    crowd.group.visible =
+      !holding && !(isolate && view === "shark" && followedShark);
+    const visible = !crowd.group.visible
+      ? 0
+      : crowd.update(
+          time,
+          ground.height,
+          camera,
+          (innerHeight * camera.zoom) / (2 * camera.top),
+          armed && effects ? stars : undefined,
+          isolate && view === "ramp",
+          flakes,
+        );
     flakes.end();
+    if (zombies && (!armed || effects)) deaths.update(time, camera);
     stars.commit();
     updateSelection();
     tower.update(

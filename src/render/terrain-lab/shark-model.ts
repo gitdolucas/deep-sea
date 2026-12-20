@@ -269,6 +269,9 @@ export function sharkModel(sharks: Shark[]) {
   return {
     mesh,
     update,
+    zombieSkin(level: number) {
+      return batches[level - 1].undead[1];
+    },
     setZombie(enabled: boolean) {
       material.uniforms.infected.value = enabled;
     },
