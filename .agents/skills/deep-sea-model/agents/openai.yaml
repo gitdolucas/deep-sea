@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deep Sea Model"
+  short_description: "Modela a V2 em Blender a partir da ficha e confere o GLB"
+  default_prompt: "Use $deep-sea-model para criar o Canhoneiro V2 em 3D a partir da ficha, conferindo proporções, materiais e postura."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deep Sea Model Sheet"
+  short_description: "Cria pose T, oito vistas, inventário e PDF da V2"
+  default_prompt: "Use $deep-sea-model-sheet para completar a ficha da Imediata V2 com pose T, oito vistas, inventário e PDF."

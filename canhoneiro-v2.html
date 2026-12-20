@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canhoneiro · Estúdio V2</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin:0; color:#143638; background:radial-gradient(ellipse at 50% 41%,#fffefa 8%,#f2f2e9 62%,#d5e1da); font:14px system-ui; overflow:hidden }
+    main { position:absolute; inset:0 }
+    canvas { display:block; touch-action:none }
+    header,footer { position:absolute; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:18px 4vw; gap:10px; pointer-events:none; flex-wrap:wrap }
+    header { top:0 }
+    footer { bottom:0; justify-content:center }
+    small { display:block; color:#226962; font-weight:750; font-size:10px; letter-spacing:2px; text-transform:uppercase }
+    h1 { font: bold clamp(24px,4vw,38px)/1 Georgia; margin:5px 0 0 }
+    a,button { pointer-events:auto; color:inherit; border:none; text-decoration:none; background:none; cursor:pointer; font:600 12px system-ui; padding:9px 12px; border-radius:22px }
+    a { border:1px solid #99ada7 }
+    nav { pointer-events:auto; display:flex; border-radius:30px; background:#fffdf7ed; padding:4px; box-shadow:0 3px 12px #2854480a }
+    button[aria-pressed=true] { background:#143638; color:white }
+    button:hover,a:hover { background:#217365; color:white }
+    #state { position:absolute; left:50%; top:45%; transform:translateX(-50%); font:italic 16px Georgia }
+    @media(max-width:520px){ header,footer{padding:12px} button,a{font-size:11px;padding:9px} }
+  </style>
+</head>
+<body>
+  <main aria-label="Modelo 3D em pose T"></main>
+  <header><div><small>Deep Abyss &nbsp; / &nbsp; V2 &nbsp; · &nbsp; 2,18 m</small><h1>Canhoneiro</h1></div>
+    <a href="./docs/enemies/media/canhoneiro/t-pose-front.png" target="_blank">Referência ↗</a></header>
+  <div id="state" role="status">Carregando escultura…</div>
+  <footer>
+    <nav aria-label="Vista">
+      <button data-angle="0" aria-pressed="true">Frente</button>
+      <button data-angle="90">Perfil</button>
+      <button data-angle="180">Costas</button>
+      <button data-angle="-35">¾</button>
+      <button data-angle="face">Rosto</button>
+    </nav>
+    <nav aria-label="Materiais"><button id="clay" aria-pressed="false">Argila</button><button id="cannon" aria-pressed="true">Canhão</button></nav>
+  </footer>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import model from './assets/enemies/versions/v2/zombie-gunner/zombie-gunner.glb?url';
+
+    const canvas = new THREE.WebGLRenderer({antialias:true,alpha:true});
+    canvas.setPixelRatio(Math.min(2,devicePixelRatio));
+    document.querySelector('main').appendChild(canvas.domElement);
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-1,1,1,-1,.01,50);
+    const controls = new OrbitControls(camera,canvas.domElement);
+    controls.minZoom=.5;
+    controls.maxZoom=9;
+    const env = new THREE.PMREMGenerator(canvas);
+    scene.environment=env.fromScene(new RoomEnvironment(),.04).texture;
+    scene.environmentIntensity=.7;
+    env.dispose();
+    const light = (color,energy,x,y,z) => {
+      const lamp=new THREE.DirectionalLight(color,energy);
+      lamp.position.set(x,y,z);
+      scene.add(lamp);
+    };
+    light(0xfff4dd,1.85,-3,5,4);
+    light(0xbae9ff,1.25,4,3,-4);
+    scene.add(new THREE.HemisphereLight(0xfffefa,0xd9c7af,.58));
+    const render=()=>canvas.render(scene,camera);
+    const angles=document.querySelectorAll('[data-angle]');
+    const clay=document.querySelector('#clay');
+    const cannon=document.querySelector('#cannon');
+    const status=document.querySelector('#state');
+    const unpainted = new THREE.MeshStandardMaterial({color:0xbba997,roughness:.88,side:THREE.DoubleSide});
+    const pressed = b=>b.getAttribute('aria-pressed')==='true';
+    function fit(){
+      const aspect=innerWidth/innerHeight;
+      const height=Math.max(2.85/(1-Math.min(.44,182/innerHeight)),2.83/aspect);
+      camera.left=-height*aspect/2; camera.right=-camera.left;
+      camera.top=height/2; camera.bottom=-camera.top;
+      canvas.setSize(innerWidth,innerHeight);
+      camera.updateProjectionMatrix();
+      render();
+    }
+    function preset(button){
+      const face=button.dataset.angle==='face';
+      const angle=face?0:THREE.MathUtils.degToRad(Number(button.dataset.angle));
+      const y=face?2.025:pressed(cannon) ? .88 :1.09;
+      camera.position.set(Math.sin(angle)*5,y,Math.cos(angle)*5);
+      camera.zoom=face?7.5:1;
+      camera.updateProjectionMatrix();
+      controls.target.set(0,y,0);
+      controls.update();
+      angles.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+      render();
+    }
+    controls.addEventListener('change',render);
+    controls.addEventListener('start',()=>angles.forEach(b=>b.setAttribute('aria-pressed','false')));
+    angles.forEach(b=>b.onclick=()=>preset(b));
+    addEventListener('resize',fit);
+    preset(angles[0]); fit();
+    new GLTFLoader().load(model,({scene:obj})=>{
+      scene.add(obj);
+      const original=new Map();
+      obj.traverse(o=>{if(o.isMesh)original.set(o,o.material)});
+      clay.onclick=()=>{
+        clay.setAttribute('aria-pressed',String(!pressed(clay)));
+        original.forEach((m,o)=>o.material=pressed(clay)?unpainted:m);
+        render();
+      };
+      cannon.onclick=()=>{
+        cannon.setAttribute('aria-pressed',String(!pressed(cannon)));
+        original.forEach((m,o)=>{ if(o.userData.detachable)o.visible=pressed(cannon) });
+        if(camera.zoom===1){
+          const delta=(pressed(cannon) ? .88 :1.09)-controls.target.y;
+          controls.target.y+=delta;
+          camera.position.y+=delta;
+          controls.update();
+        }
+        render();
+      };
+      status.remove();render();
+    },undefined,()=>status.textContent='Não foi possível abrir o GLB.');
+  </script>
+</body>
+</html>
