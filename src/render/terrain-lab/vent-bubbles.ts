@@ -69,6 +69,7 @@ export function ventPlumes(
   mouths: T.Vector3[],
   detail: T.Texture,
   seed: number,
+  seeps: { origin: T.Vector3; travel: T.Vector3; luminous: boolean }[],
 ) {
   const rand = randomSequence(seed + 497);
   const positions: number[] = [],
@@ -79,8 +80,20 @@ export function ventPlumes(
       puffs.push(j / 38, rand(), rand(), i % 2);
     }
   }
+  // Share one transparent draw at both zoom levels. Dense black plumes
+  // roll over the bed while thinner, brighter wisps rise from the cracks.
+  // puff.w selects mineral (0/1), ink (2) or luminous vapour (3).
+  const streams: number[] = Array(positions.length).fill(0);
+  for (const { origin, travel, luminous } of seeps) {
+    for (let j = 0; j < 38; j++) {
+      positions.push(origin.x, origin.y, origin.z);
+      streams.push(travel.x, travel.y, travel.z);
+      puffs.push(j / 38, rand(), rand(), j % 2 === 0 && luminous ? 3 : 2);
+    }
+  }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute("stream", new T.Float32BufferAttribute(streams, 3));
   g.setAttribute("puff", new T.Float32BufferAttribute(puffs, 4));
   g.computeBoundingSphere();
   g.boundingSphere!.radius += 3;
@@ -89,16 +102,33 @@ export function ventPlumes(
     depthWrite: false,
     uniforms: {
       detail: { value: detail },
+      cutaway: { value: false },
       time: { value: 0 },
       scale: { value: 1 },
     },
     vertexShader: `
       uniform float time,scale;
+      uniform bool cutaway;
+      attribute vec3 stream;
       attribute vec4 puff;
       varying vec4 cloud;
       void main(){
         float t=fract(puff.x+time*.205+position.x*.34);
         vec3 p=position;
+        if(puff.w>1.){
+          if(cutaway){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
+          float glow=puff.w-2.;
+          t=fract(puff.x+time*(.155+.038*glow)+dot(position.xz,vec2(.35,.63)));
+          float turn=7.*t-1.23*time+position.x+3.*position.z;
+          vec2 across=normalize(vec2(-stream.z,stream.x));
+          p+=stream*t;
+          p.xz+=across*(.19*sin(turn)*t+.54*(puff.y-.5)*(.59+t));
+          p.y+=.19*sin(turn*.78+.9)*t+(.31+.28*t)*(puff.z-.5)+.28*t*glow;
+          cloud=vec4(t,puff.yzw);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+          gl_PointSize=clamp((.58+.58*t+.32*puff.z-.21*glow)*scale,1.,420.);
+          return;
+        }
         p.y+=2.18*t;
         float turn=5.*t-time*1.3+p.x;
         p.xz+=vec2(.44,.17)*t*t+vec2(sin(turn),cos(turn*1.2))*.13*t;
@@ -116,6 +146,17 @@ export function ventPlumes(
         vec2 uv=q*.085+cloud.yz+vec2(0.,time*.018);
         float noise=texture2D(detail,uv).r*.68+texture2D(detail,uv*3.2).r*.32;
         float density=1.-smoothstep(.04,.5,length(q)+.44*(.54-noise));
+        if(cloud.w>1.){
+          float life=smoothstep(0.,.19,cloud.x)*(1.-smoothstep(.52,1.,cloud.x));
+          float billow=1.-smoothstep(.015,.49,length(q)+.64*(.57-noise));
+          float glow=cloud.w-2.;
+          float vein=smoothstep(.42,.79,noise);
+          vec3 green=mix(vec3(.002,.029,.009),vec3(.095,.82,.16),vein);
+          vec3 ink=mix(vec3(.0005,.001,.002),vec3(.002,.013,.006),vein);
+          gl_FragColor=vec4(mix(ink,green,glow),life*billow*(.28-.064*glow));
+          #include <colorspace_fragment>
+          return;
+        }
         float opacity=(1.-smoothstep(.14,1.,cloud.x))*density*.34;
         vec3 pigment=mix(vec3(.003,.006,.012),vec3(.58,.74,.78),cloud.w);
         gl_FragColor=vec4(pigment*(.52+.81*noise),opacity);
@@ -126,7 +167,6 @@ export function ventPlumes(
   cloud.name = "mineral-plumes";
   cloud.renderOrder = -1;
   cloud.onBeforeRender = (renderer, _scene, camera) => {
-    material.uniforms.time.value = performance.now() * 0.001;
     material.uniforms.scale.value =
       renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5;
   };

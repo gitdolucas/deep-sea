@@ -140,7 +140,7 @@ async function start() {
     intake: 1.22,
     shark: 0.32,
     channel: 2.55,
-    burrow: 2.64,
+    burrow: 2.86,
   };
   let simulate = !params.has("load"),
     armed = simulate && !params.has("traffic"),
@@ -463,7 +463,7 @@ async function start() {
     if (name === "burrow") {
       const { at, dir } = gates[gate];
       const { x, z } = at(1.16, 0);
-      orbit.target.set(x, ground.height(x, (z * w) / h) + 0.74, (z * w) / h);
+      orbit.target.set(x, ground.height(x, (z * w) / h) + 1.02, (z * w) / h);
       const side = dir.y > 0 ? 9 : -12;
       camera.position
         .copy(orbit.target)

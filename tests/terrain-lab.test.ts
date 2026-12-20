@@ -682,6 +682,55 @@ describe("Drowned Terrace habitat", () => {
     }
   });
 
+  it("grows reef on the ledges and drifts dark and luminous fog along each exit", () => {
+    const { reef, roots } = build(4);
+    const camera = new T.OrthographicCamera(-14, 14, 14, -14);
+    const growth = ["burrow-corals", "burrow-plates", "burrow-algae"];
+    const plume = reef.getObjectByName("mineral-plumes") as T.Points<
+      T.BufferGeometry,
+      T.ShaderMaterial
+    >;
+    const stream = plume.geometry.getAttribute("stream");
+    const puff = plume.geometry.getAttribute("puff");
+    const origin = plume.geometry.getAttribute("position");
+    for (const {
+      position: [x, z],
+      pathIds,
+    } of doc.spawnPoints) {
+      const [tx, tz] = doc.paths.find((p) => pathIds.includes(p.id))!
+        .waypoints[1];
+      const colors = new Set<number>();
+      for (let i = 0; i < stream.count; i++) {
+        if (
+          puff.getW(i) < 2 ||
+          Math.hypot(origin.getX(i) - x, origin.getZ(i) - z) > 1.2
+        )
+          continue;
+        colors.add(puff.getW(i));
+        expect(
+          (tx - x) * stream.getX(i) + (tz - z) * stream.getZ(i),
+        ).toBeGreaterThan(0);
+      }
+      expect(colors).toEqual(new Set([2, 3]));
+    }
+    reef.updateFlow(camera, 1);
+    camera.zoom = 5;
+    for (const name of growth) {
+      expect(reef.getObjectByName(name)!.visible).toBe(false);
+      const sites = roots(name);
+      expect(sites.some((p) => p.y > 2)).toBe(true);
+      expect(sites.some((p) => p.y < 1.45)).toBe(true);
+    }
+    reef.updateFlow(camera, 2);
+    expect(plume.material.uniforms.time.value).toBe(2);
+    for (const name of growth)
+      expect(reef.getObjectByName(name)!.visible).toBe(true);
+    reef.updateFlow(camera, 2, -1, fullPress, true);
+    expect(plume.material.uniforms.cutaway.value).toBe(true);
+    for (const name of growth)
+      expect(reef.getObjectByName(name)!.visible).toBe(false);
+  });
+
   it("keeps all three burrows open along the outgoing path and closed at the back", () => {
     const { reef, geometry } = build(4);
     const { height } = surfaceSampler(geometry, 1);
@@ -706,9 +755,18 @@ describe("Drowned Terrace habitat", () => {
         const dir = new T.Vector3(tx - x, 0, (tz - z) * scale).normalize();
         for (const y of [0.09, 0.57, 0.83, 1.35, 1.7]) {
           const origin = new T.Vector3(x, height(x, z) + y, z * scale);
-          const out = new T.Raycaster(origin, dir, 0, 2.3);
+          const out = new T.Raycaster(origin.clone(), dir, 0, 2.3);
           const back = new T.Raycaster(origin, dir.clone().negate(), 0, 3);
           expect(out.intersectObject(shell)).toHaveLength(0);
+          // Account for the pectoral fins, on both sides of the centreline.
+          if (y === 1.35) {
+            for (const side of [-0.5, 0.5]) {
+              out.ray.origin.copy(origin);
+              out.ray.origin.x += dir.z * side;
+              out.ray.origin.z -= dir.x * side;
+              expect(out.intersectObject(shell)).toHaveLength(0);
+            }
+          }
           expect(back.intersectObject(shell).length).toBeGreaterThan(0);
         }
         expect(height(x - dir.x, z - dir.z / scale)).toBeLessThan(

@@ -173,26 +173,6 @@ export function habitat(
     return mesh;
   }
   const mouthsOfPaths = entrances(doc);
-  for (const { at } of mouthsOfPaths) {
-    for (const side of [-1, 1]) {
-      for (const d of [0.62, 1.1]) {
-        const { x, z } = at(d, side * 1.18);
-        place(
-          x,
-          height(x, z),
-          z,
-          0.29,
-          0.24,
-          0.32,
-          slate,
-          0.2 * side,
-          d * 5,
-          1,
-        );
-        shade(x, z, 0.29);
-      }
-    }
-  }
   species("basalt", new T.IcosahedronGeometry(1), "rock");
 
   // Use the map's decoration plots as reef gardens. Local offsets mix the
@@ -549,7 +529,27 @@ export function habitat(
     }
   }
   batch(reefShape(true), chimneyMaterial(detail)).name = "vent-chimneys";
-  group.add(ventBubbles(mouths, seed), ventPlumes(mouths, detail, seed));
+  const seeps = mouthsOfPaths.flatMap(({ at }) =>
+    [
+      [-0.53, 0.26, 2.47],
+      [0.55, 0.29, 2.25],
+      [-0.46, 1.12, 1.58],
+      [0.42, 1.32, 1.44],
+      [0, 0.7, 0.77],
+    ].map(([side, lift, reach]) => {
+      const a = at(0.53, side),
+        b = at(0.53 + reach, side * 1.36);
+      const origin = new T.Vector3(a.x, height(a.x, a.z) + lift, a.z);
+      const travel = new T.Vector3(
+        b.x,
+        height(b.x, b.z) + lift + 0.16,
+        b.z,
+      ).sub(origin);
+      return { origin, travel, luminous: side !== 0 };
+    }),
+  );
+  const plumes = ventPlumes(mouths, detail, seed, seeps);
+  group.add(ventBubbles(mouths, seed), plumes);
   for (const { x, z } of mouths) {
     for (let i = 0; i < 8; i++) {
       const a = i * 2.4,
@@ -628,20 +628,86 @@ export function habitat(
     for (const side of [-1, 1]) {
       const { x, z } = at(1.12, side * 1.05);
       encrust(x, z, 0.69);
-      glow(x, height(x, z) + 0.27, z, 0x57e9cc, 0.42);
+      glow(x, height(x, z) + 0.27, z, 0x9aff52, 0.65);
     }
   }
   const throat = throatShadow(doc, height);
   group.add(throat);
   const shell = speciesMaterial(detail, "rock", relief);
   shell.vertexColors = true;
+  const near = burrows(doc, height, field.noise, true);
+  const far = burrows(doc, height, field.noise, false);
   const [caves, farCaves] = [true, false].map((close) => {
-    const mesh = new T.Mesh(burrows(doc, height, field.noise, close), shell);
+    const mesh = new T.Mesh(close ? near.geometry : far.geometry, shell);
     mesh.name = close ? "spawn-burrows" : "spawn-burrows-distant";
     mesh.visible = !close;
     group.add(mesh);
     return mesh;
   });
+  // The reef takes root directly on exposed faces, clear of the channel.
+  const overgrowth = randomSequence(seed + 712);
+  const coralPatches = near.colonies.filter((_, i) => i % 3 === 0);
+  for (const { x, y, z } of coralPatches) {
+    const size = 0.16 + 0.28 * overgrowth();
+    place(
+      x,
+      y,
+      z,
+      size,
+      size * (0.8 + 0.5 * overgrowth()),
+      size,
+      overgrowth() < 0.48 ? 0xea857e : 0xf5bea9,
+      overgrowth() - 0.5,
+      overgrowth() * tau,
+      1.15,
+    );
+  }
+  const branches = species("burrow-corals", staghorn(), "tissue");
+  for (const [i, { x, y, z }] of near.colonies.entries()) {
+    if (i % 5 !== 1) continue;
+    const r = 0.1 + 0.13 * overgrowth();
+    for (let j = 0; j < 3; j++) {
+      const size = r * (1 - 0.24 * j);
+      place(
+        x + 0.025 * j,
+        y - 0.055 + 0.057 * j,
+        z,
+        size,
+        0.067,
+        size * 0.8,
+        i % 2 ? 0x9c426d : 0xc47447,
+        0.26 * overgrowth() - 0.13,
+        overgrowth() * tau,
+        0.8,
+      );
+    }
+  }
+  const ledges = batch(reefShape(false), coralMaterial(detail));
+  ledges.name = "burrow-plates";
+  for (const { x, y, z } of near.colonies) {
+    for (let i = 0; i < 3; i++) {
+      const h = 0.14 + 0.43 * overgrowth() ** 1.6;
+      place(
+        x,
+        y - 0.018,
+        z,
+        h * 0.53,
+        h,
+        h * 0.58,
+        i % 2 ? 0x456f37 : 0x186053,
+        overgrowth() * 2.1 - 1.05,
+        tau * overgrowth(),
+        0.88 + overgrowth() * 0.46,
+      );
+    }
+  }
+  const fronds = meadow("burrow-algae", false);
+  const bendFronds = bindPulse(
+    doc.terrain,
+    fronds.geometry,
+    fronds.instanceMatrix,
+  );
+  ledges.visible = branches.visible = fronds.visible = false;
   for (let i = 0; i < 850; i++)
     glow(
       rand() * (w + 9) - 5,
@@ -740,6 +806,14 @@ export function habitat(
     const close = (camera.top - camera.bottom) / camera.zoom < 13;
     throat.visible = caves.visible = !cutaway && close;
     farCaves.visible = !cutaway && !close;
+    plumes.material.uniforms.time.value = time;
+    plumes.material.uniforms.cutaway.value = cutaway;
+    ledges.visible = branches.visible = fronds.visible = caves.visible;
+    if (fronds.visible) {
+      ledges.material.uniforms.time.value =
+        fronds.material.uniforms.time.value = time;
+      bendFronds(age, tier);
+    }
     updateMeadow(camera, time, age, tier);
     material.uniforms.time.value = time;
     const lifted = floorVersion !== sampler.pos.version;
