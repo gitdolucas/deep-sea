@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Corsário • Deep Abyss V2</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #eaf8fa;
+      background: radial-gradient(
+        ellipse at 44% 30%,
+        #1c6471,
+        #082839 51%,
+        #030c16 90%
+      );
+      font: 14px system-ui;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+    header,
+    footer {
+      position: absolute;
+      left: 5%;
+      right: 5%;
+      pointer-events: none;
+    }
+    header {
+      top: 4%;
+      text-shadow: 0 2px 10px #02121a;
+    }
+    small {
+      font-weight: 700;
+      color: #78dfdd;
+      letter-spacing: 0.2em;
+      font-size: 10px;
+    }
+    h1 {
+      font: bold clamp(25px, 5vw, 46px) Georgia;
+      margin: 0.15em 0;
+    }
+    output {
+      color: #b8d6da;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    footer {
+      bottom: 4%;
+      text-align: center;
+    }
+    nav {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    button,
+    select {
+      appearance: none;
+      border: 1px solid #65949b70;
+      background: #091d29ee;
+      color: inherit;
+      font: 600 13px system-ui;
+      border-radius: 8px;
+      padding: 9px 12px;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"],
+    button:hover,
+    select:hover {
+      background: #97e6d9;
+      color: #082733;
+    }
+    .tools {
+      position: absolute;
+      right: 0;
+      top: 0;
+      max-width: 45%;
+      justify-content: end;
+    }
+    label {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      pointer-events: auto;
+    }
+    input {
+      width: min(46vw, 310px);
+      accent-color: #8eddd2;
+      cursor: pointer;
+    }
+    section {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 540px) {
+      button,
+      select {
+        padding: 7px 8px;
+        font-size: 12px;
+      }
+    }
+  </style>
+  <header>
+    <small>DEEP ABYSS &nbsp; / &nbsp; V2</small>
+    <h1>Corsário</h1>
+    <output>Carregando modelo…</output>
+    <nav class="tools">
+      <select aria-label="Nível de detalhe">
+        <option>Perto</option>
+        <option>Médio</option>
+        <option>Longe</option>
+      </select>
+      <button id="reset">Centralizar</button>
+    </nav>
+  </header>
+  <footer>
+    <section>
+      <button id="play" style="pointer-events: auto">Pausar</button>
+      <label
+        ><input
+          type="range"
+          min="0"
+          max="1"
+          step=".001"
+          value="0"
+          aria-label="Fase da animação"
+      /></label>
+    </section>
+    <nav id="clips"></nav>
+  </footer>
+  <script type="module">
+    import * as T from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    const scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(31, 1, 0.01, 50);
+    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+    document.body.append(renderer.domElement);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFShadowMap;
+    const env = new RoomEnvironment(),
+      pmrem = new T.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(env).texture;
+    scene.environmentIntensity = 0.53;
+    env.dispose();
+    pmrem.dispose();
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.minDistance = 0.36;
+    controls.maxDistance = 8;
+    controls.maxPolarAngle = Math.PI * 0.53;
+    let clip = "Idle";
+    function center() {
+      const falling = clip === "Death";
+      controls.target.set(0, falling ? 0.48 : 0.72, 0.12);
+      camera.position
+        .copy(controls.target)
+        .add(
+          new T.Vector3(-0.09, falling ? 0.85 : 0.125, 1)
+            .normalize()
+            .multiplyScalar(
+              Math.max(3.95, (falling ? 4.55 : 2.97) / camera.aspect),
+            ),
+        );
+      controls.update();
+    }
+    function resize() {
+      renderer.setSize(innerWidth, innerHeight);
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      center();
+    }
+    addEventListener("resize", resize);
+    resize();
+    document.querySelector("#reset").onclick = center;
+    function light(color, intensity, x, y, z) {
+      const l = new T.DirectionalLight(color, intensity);
+      l.position.set(x, y, z);
+      scene.add(l);
+      return l;
+    }
+    const key = light(0xffe0b4, 2.5, -3, 5, 3);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, {
+      left: -1.6,
+      right: 1.6,
+      bottom: -1.6,
+      top: 1.6,
+      near: 0.2,
+      far: 12,
+    });
+    key.shadow.normalBias = 0.003;
+    key.shadow.bias = -0.00012;
+    light(0x61eaff, 4, 2, 2, -3);
+    light(0x95cfff, 1.05, 2, 0.3, 3);
+    const floor = new T.Mesh(
+      new T.PlaneGeometry(20, 20),
+      new T.ShadowMaterial({ opacity: 0.32 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    const levels = import.meta.glob(
+      "./assets/enemies/versions/v2/skeleton-corsair/*.glb",
+      { query: "?url", import: "default", eager: true },
+    );
+    const urls = ["", "-lod1", "-lod2"].map(
+      (suffix) =>
+        levels[
+          "./assets/enemies/versions/v2/skeleton-corsair/skeleton-corsair" +
+            suffix +
+            ".glb"
+        ],
+    );
+    const loaded = [],
+      loader = new GLTFLoader();
+    const play = document.querySelector("#play"),
+      scrub = document.querySelector("input");
+    const select = document.querySelector("select"),
+      output = document.querySelector("output");
+    const clips = document.querySelector("#clips");
+    let model,
+      mixer,
+      action,
+      playing = true;
+    function changeClip(name, t = 0) {
+      const reframe = (clip === "Death") !== (name === "Death");
+      clip = name;
+      if (reframe) center();
+      for (const b of clips.children)
+        b.setAttribute("aria-pressed", b.value === name);
+      if (!mixer) return;
+      mixer.stopAllAction();
+      action = mixer
+        .clipAction(T.AnimationClip.findByName(model.animations, name))
+        .reset()
+        .play();
+      action.time = t;
+      mixer.update(0);
+    }
+    for (const [name, title] of Object.entries({
+      Idle: "Repouso",
+      Walk: "Marcha",
+      Spawn: "Entrada",
+      Hit: "Impacto",
+      Ability: "Arrancada",
+      Death: "Queda",
+    })) {
+      const b = document.createElement("button");
+      b.value = name;
+      b.textContent = title;
+      b.onclick = () => {
+        changeClip(name);
+        run(true);
+      };
+      clips.append(b);
+    }
+    function run(value) {
+      playing = value;
+      play.textContent = value ? "Pausar" : "Reproduzir";
+    }
+    play.onclick = () => run(!playing);
+    scrub.oninput = () => {
+      if (!action) return;
+      run(false);
+      action.time = Number(scrub.value) * (action.getClip().duration - 0.00001);
+      mixer.update(0);
+    };
+    async function load() {
+      const i = select.selectedIndex;
+      loaded[i] ??= loader.loadAsync(urls[i]);
+      const next = await loaded[i];
+      if (i !== select.selectedIndex) return;
+      if (model) scene.remove(model.scene);
+      model = next;
+      let tris = 0;
+      model.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        tris += o.geometry.index.count / 3;
+      });
+      output.textContent = tris.toLocaleString("pt-BR") + " triângulos";
+      scene.add(model.scene);
+      mixer = new T.AnimationMixer(model.scene);
+      changeClip(clip, action?.time);
+    }
+    function showModel() {
+      load().catch((error) => {
+        output.textContent = "Falha ao carregar modelo";
+        console.error(error);
+      });
+    }
+    select.onchange = showModel;
+    showModel();
+    let last = performance.now();
+    renderer.setAnimationLoop((now) => {
+      if (playing && mixer) mixer.update(Math.min(0.06, (now - last) / 1000));
+      last = now;
+      if (action) scrub.value = action.time / action.getClip().duration;
+      renderer.render(scene, camera);
+    });
+  </script>
+</html>
