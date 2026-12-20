@@ -109,6 +109,19 @@ async function start() {
   const tower = arcVisual(w / h, ground.height);
   const sharks = school(doc, ground.height);
   const swimmers = sharkModel(sharks);
+  const inspectZombies = params.has("zombies");
+  let zombies = inspectZombies;
+  function applyAppearance() {
+    source.setZombie(zombies);
+    swimmers.setZombie(zombies);
+    el("zombies").setAttribute("aria-pressed", String(zombies));
+  }
+  applyAppearance();
+  el("zombies").onclick = () => {
+    zombies = !zombies;
+    applyAppearance();
+    restartStats();
+  };
   const gun = machineGun(w / h, ground.height);
   const water = bubbles(sharks, gun.pivot, doc, ground.restingHeight);
   const spray = bubbleFx(water, gun.head),
@@ -152,6 +165,7 @@ async function start() {
       !params.has("mutations") &&
       !params.has("burrow") &&
       !params.has("wrecks") &&
+      !zombies &&
       !params.has("sharks")
         ? 2000
         : 500,
@@ -458,8 +472,12 @@ async function start() {
     const half = camera.top * Math.min(1, innerWidth / innerHeight);
     camera.zoom = Math.min(90, half / (framing[name] ?? span * 2.2));
     if (name === "shark") camera.zoom /= followedShark!.mutation.size;
+    if (name === "shark" && inspectZombies) camera.zoom *= 1.21;
     if (name === "ramp")
-      camera.zoom = Math.min(90, half / (span * 1.28 * specimen.size));
+      camera.zoom = Math.min(
+        inspectZombies ? orbit.maxZoom : 90,
+        half / (span * (inspectZombies ? 0.91 : 1.28) * specimen.size),
+      );
     if (name === "burrow") {
       const { at, dir } = gates[gate];
       const { x, z } = at(1.16, 0);
@@ -522,7 +540,18 @@ async function start() {
       camera.position.copy(orbit.target).add(new T.Vector3(-9, 14, 21));
     } else {
       if (name === "channel") orbit.target.set(9.45, 1, 3.14);
-      else crowd.follow(time, target, true, specimen.level);
+      else {
+        const { dx, dz } = crowd.follow(
+          time,
+          target,
+          true,
+          specimen.level,
+          inspectZombies,
+        );
+        // +X walks along the route. The mouth faces local +Z.
+        const side = specimen.level === 2 ? 7 : -7;
+        delta.set(-dz * 20 + side * dx, 13, dx * 20 + side * dz);
+      }
       if (name === "ramp")
         orbit.target.copy(
           target.setY(
@@ -536,7 +565,9 @@ async function start() {
         .add(
           name === "channel"
             ? new T.Vector3(-15, 23, -8)
-            : new T.Vector3(-9, 18, 19),
+            : inspectZombies
+              ? delta
+              : new T.Vector3(-9, 18, 19),
         );
     }
     orbit.enablePan = name !== "ramp" && name !== "shark";
@@ -648,11 +679,11 @@ async function start() {
     if (params.has("burrow")) return "burrow";
     if (armed && params.has("sharks")) return "shark";
     if (params.has("wrecks")) return "wrecks";
-    if (!armed) return "map";
+    if (!armed) return inspectZombies ? "ramp" : "map";
     if (params.has("mutations")) return "channel";
     if (params.has("citadel")) return "citadel";
     if (params.has("impact")) return "impact";
-    return "tower";
+    return inspectZombies ? "ramp" : "tower";
   }
   focus(initialView());
   measure.disabled = false;
@@ -767,7 +798,16 @@ async function start() {
         el("wave").textContent = waveLabel;
       const { yaw, pitch, spin } = water.aim;
       gun.aim(yaw, pitch, spin);
-      swimmers.update(time, effects, camera, effects ? stars : undefined);
+      // Keep passing swimmers out of the zombie close-ups.
+      swimmers.mesh.visible = !inspectZombies || view !== "ramp";
+      if (swimmers.mesh.visible)
+        swimmers.update(
+          time,
+          effects,
+          camera,
+          effects ? stars : undefined,
+          inspectZombies && view === "shark" ? followedShark : undefined,
+        );
       if (effects) spray.update(time);
       surface.material.uniforms.time.value = time;
     }
@@ -775,7 +815,7 @@ async function start() {
       if (view === "shark" && followedShark)
         swim(followedShark, time, 0.48, target);
       else {
-        crowd.follow(time, target, false, specimen.level);
+        crowd.follow(time, target, false, specimen.level, inspectZombies);
         target.y =
           target.y +
           ground.height(target.x, target.z) +
@@ -791,6 +831,7 @@ async function start() {
       camera,
       (innerHeight * camera.zoom) / (2 * camera.top),
       armed && effects ? stars : undefined,
+      inspectZombies && view === "ramp",
     );
     stars.commit();
     updateSelection();

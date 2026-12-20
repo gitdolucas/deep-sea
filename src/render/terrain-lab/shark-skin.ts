@@ -93,8 +93,11 @@ export const enum Part {
   Tooth,
   Nostril,
   Pectoral,
+  Bone,
+  Socket,
+  Sclera,
 }
-export function sharkSkin(detailed: boolean, level: Level) {
+export function sharkSkin(detailed: boolean, level: Level, zombie = false) {
   const hammer = level === 2,
     white = level === 3;
   const vertices: number[] = [],
@@ -154,7 +157,18 @@ export function sharkSkin(detailed: boolean, level: Level) {
     Part.Skin,
     (i, a) => {
       const { width, height, center, z } = sections[i];
-      return [width * Math.cos(a), center + height * Math.sin(a), z];
+      // Sink the flanks beneath the remaining ribs. The shader traces the
+      // torn margin in the same longitudinal / normalized height space.
+      const side = Math.cos(a),
+        v = Math.sin(a);
+      const gap = Math.hypot(
+        (z - 0.453 - 0.021 * Math.sign(side)) / 0.154,
+        (v - 0.22) / 0.88,
+      );
+      const depth = zombie
+        ? 0.53 + 0.47 * T.MathUtils.smoothstep(gap, 0.64, 1)
+        : 1;
+      return [width * side * depth, center + height * v, z];
     },
     (_, a) => Math.sin(a),
   );
@@ -228,6 +242,40 @@ export function sharkSkin(detailed: boolean, level: Level) {
   }
 
   for (const s of [-1, 1]) {
+    if (zombie) {
+      // Cross-sections run around the trunk. Z remains a spine coordinate,
+      // so each rib flexes with its own section even through tight bends.
+      const count = 4 + level;
+      for (let rib = 0; rib < count; rib++) {
+        const u = rib / (count - 1) - 0.5;
+        const base = 0.446 + 0.021 * s + 0.221 * u;
+        const steps = detailed ? 10 : 5;
+        const snapped = rib === level + (s > 0 ? 1 : 0);
+        loft(
+          steps,
+          detailed ? 7 : 4,
+          Part.Bone,
+          (i, a) => {
+            const t = i / steps;
+            const angle =
+              1.4 - 0.38 * u * u - t * (snapped ? 1.22 : 2.25 - 0.76 * u * u);
+            const r =
+              (white ? 0.009 : hammer ? 0.006 : 0.0075) *
+              (1 - 0.35 * t) *
+              (snapped && i === steps ? 0.03 : 1);
+            const z = base + 0.019 * Math.sin(t * 2.7) + r * Math.sin(a);
+            const { width, height, center } = section(level, z);
+            const inset = 0.96 + 0.085 * Math.sin(t * Math.PI);
+            return [
+              s * Math.cos(angle) * (width * inset + r * Math.cos(a)),
+              center + Math.sin(angle) * (height * inset + r * Math.cos(a)),
+              z,
+            ];
+          },
+          (i) => i / steps,
+        );
+      }
+    }
     const span = white ? 0.264 : hammer ? 0.211 : 0.195;
     fin(
       [
@@ -291,22 +339,52 @@ export function sharkSkin(detailed: boolean, level: Level) {
     const eyeX = hammer ? 0.153 : section(level, eyeZ).width * 0.98;
     const eyeY = hammer ? 0.008 : 0.011;
     const eyeR = white ? 0.009 : 0.0078;
-    oval(
-      [s * eyeX, eyeY, eyeZ],
-      [eyeR * 0.61, eyeR * 1.13, eyeR * 1.21],
-      Part.Iris,
-    );
-    oval(
-      [s * (eyeX + 0.002), eyeY, eyeZ - 0.0009],
-      [eyeR * 0.569, eyeR * 0.916, eyeR],
-      Part.Eye,
-    );
-    if (detailed) {
+    if (zombie) {
+      const r = eyeR * (s === 1 ? 2.72 : 2.25);
+      const x = eyeX + 0.004,
+        y = eyeY + (s === 1 ? 0.005 : 0);
       oval(
-        [s * (eyeX + 0.006), eyeY + 0.003, eyeZ - 0.003],
-        [0.0015, 0.0015, 0.00154],
-        Part.Glint,
+        [s * (x - 0.006), y, eyeZ],
+        [r * 0.95, r * 1.19, r * 1.35],
+        Part.Socket,
       );
+      oval([s * x, y, eyeZ], [r, r, r], Part.Sclera);
+      oval(
+        [s * (x + r * 0.76), y + 0.21 * r, eyeZ - 0.38 * r],
+        [r * 0.36, r * 0.62, r * 0.57],
+        Part.Iris,
+      );
+      oval(
+        [s * (x + r * 0.97), y + 0.23 * r, eyeZ - 0.47 * r],
+        [r * 0.21, r * 0.36, r * 0.28],
+        Part.Eye,
+      );
+      if (detailed)
+        oval(
+          [s * (x + r * 1.13), y + 0.4 * r, eyeZ - 0.49 * r],
+          [0.0028, 0.0028, 0.0028],
+          Part.Glint,
+        );
+    } else {
+      oval(
+        [s * eyeX, eyeY, eyeZ],
+        [eyeR * 0.61, eyeR * 1.13, eyeR * 1.21],
+        Part.Iris,
+      );
+      oval(
+        [s * (eyeX + 0.002), eyeY, eyeZ - 0.0009],
+        [eyeR * 0.569, eyeR * 0.916, eyeR],
+        Part.Eye,
+      );
+      if (detailed) {
+        oval(
+          [s * (eyeX + 0.006), eyeY + 0.003, eyeZ - 0.003],
+          [0.0015, 0.0015, 0.00154],
+          Part.Glint,
+        );
+      }
+    }
+    if (detailed) {
       const z = white ? 0.055 : 0.039;
       oval(
         [
@@ -345,6 +423,15 @@ export function sharkSkin(detailed: boolean, level: Level) {
       (hammer ? 0.069 : white ? 0.077 : 0.054) +
       u * u * (hammer ? 0.066 : 0.086);
     const { width, height, center } = section(level, z);
+    if (zombie) {
+      const angle = u * (1.68 - 0.49 * v);
+      const bulge = 1.075 + 0.09 * Math.sin(v * Math.PI);
+      return [
+        width * Math.sin(angle) * bulge,
+        center - height * (Math.cos(angle) * bulge + 0.48 * v * (1 - u * u)),
+        z + 0.009 * v,
+      ];
+    }
     const a = u * 1.238,
       opening = (white ? 0.168 : 0.078) * (1 - 0.91 * u * u);
     const theta = a + v * opening * 0.28;
@@ -363,7 +450,27 @@ export function sharkSkin(detailed: boolean, level: Level) {
     vertex(lip(u, 1), Part.Mouth, 0);
     if (i) indices.push(j - 2, j - 1, j, j, j - 1, j + 1);
   }
-  if (detailed && white) {
+  if (zombie) {
+    const teeth = detailed ? 18 : 10;
+    for (let j = 0; j < teeth; j++) {
+      if (j === level + 2 || j === teeth - 3) continue;
+      const u = ((j + 0.5) * 2) / teeth - 1;
+      const p = lip(u, 0);
+      const q = lip(u + 0.089 * Math.sin(j * 7 + level), 0.8);
+      q[0] += 0.005 * Math.sign(u);
+      q[1] -= 0.004 + 0.011 * Math.sin(j * 4) ** 2;
+      q[2] -= 0.007 + 0.006 * Math.cos(3 * j + level);
+      loft(2, detailed ? 6 : 3, Part.Tooth, (i, a) => {
+        const t = i * 0.5;
+        const r = (detailed ? 0.0067 : 0.009) * (1 - t);
+        return [
+          T.MathUtils.lerp(p[0], q[0], t) + r * Math.cos(a),
+          T.MathUtils.lerp(p[1], q[1], t),
+          T.MathUtils.lerp(p[2], q[2], t) + r * Math.sin(a) - 0.002,
+        ];
+      });
+    }
+  } else if (detailed && white) {
     for (let i = 0; i < 20; i++) {
       const j = vertices.length / 3,
         u = (i - 9.5) / 10;

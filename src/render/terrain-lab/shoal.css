@@ -210,6 +210,16 @@ output:not(:empty) {
     bold 12px/1.55 ui-monospace,
     monospace;
 }
+#zombies[aria-pressed="true"] {
+  color: #172515;
+  background: #c2eb82;
+}
+@media (max-width: 540px) {
+  #zombies {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+}
 #fx[aria-pressed="true"] {
   color: #e5d9ff;
   background: #423668;

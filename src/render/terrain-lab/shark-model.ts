@@ -19,6 +19,7 @@ export function sharkModel(sharks: Shark[]) {
     side: T.DoubleSide,
     uniforms: {
       time: { value: 0 },
+      infected: { value: false },
       spine: { value: spine },
       bodyScale: { value: SHARK_LENGTH },
     },
@@ -54,6 +55,7 @@ export function sharkModel(sharks: Shark[]) {
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
+      uniform bool infected;
       varying vec2 surface;
       varying vec3 N,P;
       varying float flash, size;
@@ -82,6 +84,10 @@ export function sharkModel(sharks: Shark[]) {
         bool white=size>3., tiger=size<1.5;
         vec3 slate=white?vec3(.064,.106,.136):tiger?vec3(.139,.155,.134):vec3(.092,.144,.153);
         vec3 milk=vec3(.78,.79,.723);
+        if(infected){
+          slate=white?vec3(.078,.156,.114):tiger?vec3(.22,.245,.085):vec3(.119,.219,.166);
+          milk=vec3(.59,.54,.325);
+        }
         float flank=1.-smoothstep(.04,.93,v);
         float border=white?smoothstep(-.24,-.133,v+edge):smoothstep(-.66,.014,v+edge);
         vec3 c=mix(milk,slate*(.71+.73*flank),border);
@@ -110,6 +116,40 @@ export function sharkModel(sharks: Shark[]) {
         if(part==${Part.Mouth}.) c=vec3(.041,.009,.012);
         if(part==${Part.Tooth}.) c=vec3(.89,.817,.611);
         if(part==${Part.Nostril}.) c=vec3(.016,.022,.025);
+        if(infected){
+          float rot=pattern+.4*(freckle-.5)+.13*(grain-.5);
+          if(part==${Part.Skin}. || part==${Part.Fin}. || part==${Part.Pectoral}.){
+            c*=.66+.69*pattern;
+            c=mix(c,vec3(.043,.019,.032),.81*smoothstep(.64,.83,rot));
+            c=mix(c,vec3(.39,.455,.092),.65*(1.-smoothstep(.15,.31,rot)));
+          }
+          if(part==${Part.Skin}.){
+            float gap=length(vec2((P.z-.453-.021*sign(P.x))/.154,(v-.22)/.88))+.25*(rot-.5);
+            vec3 wound=mix(vec3(.043,.006,.018),vec3(.34,.042,.061),smoothstep(.62,.94,gap));
+            wound=mix(wound,vec3(.59,.32,.17),smoothstep(.95,1.08,gap));
+            c=mix(wound,c,smoothstep(1.04,1.13,gap));
+            // A trio of ragged slashes behind the eye and along the tail.
+            float slash=P.z+.52*P.y+.006*(freckle-.5)+.003*sin(P.y*151.);
+            float cut=min(abs(slash-.14),min(abs(slash-.159),abs(slash-.673)));
+            float fade=smoothstep(-.022,.018,P.y)*(1.-smoothstep(.057,.074,P.y));
+            c=mix(c,vec3(.64,.41,.26),fade*(1.-smoothstep(.003,.007,cut)));
+            c=mix(c,vec3(.16,.008,.031),fade*(1.-smoothstep(.001,.0035,cut)));
+          }
+          if(part==${Part.Fin}. || part==${Part.Pectoral}.){
+            // Holes cut through both sides of the foil and break its rim.
+            vec2 q=vec2(P.z,part==${Part.Fin}.?P.y:abs(P.x));
+            float tear=min(length(q-vec2(.4,.122))-.013,length(q-vec2(.429,.15))-.021);
+            tear=min(tear,length(q-vec2(.917,.088))-.015);
+            tear=min(tear,length(q-vec2(.376,.138))-.019);
+            tear+=.012*(rot-.5);
+            if(tear<0.) discard;
+            c=mix(vec3(.38,.105,.061),c,smoothstep(.001,.006,tear));
+          }
+          if(part==${Part.Socket}. || part==${Part.Mouth}.) c=vec3(.118,.009,.029);
+          if(part==${Part.Sclera}.) {c=vec3(.75,.883,.42);shine=.49;}
+          if(part==${Part.Iris}.) c=vec3(.37,.65,.023);
+          if(part==${Part.Bone}.) c=mix(vec3(.86,.72,.437),vec3(.36,.116,.061),smoothstep(.65,1.,v));
+        }
         c*=.88+.13*freckle+.11*grain;
         vec3 sun=normalize(vec3(-.43,.86,.38));
         float spec=pow(max(0.,dot(n,normalize(eye+sun))),42.);
@@ -129,20 +169,21 @@ export function sharkModel(sharks: Shark[]) {
       new Float32Array(capacity * 4),
       4,
     ).setUsage(T.DynamicDrawUsage);
-    const near = sharkSkin(true, level),
-      far = sharkSkin(false, level);
+
     const phase = new T.InstancedBufferAttribute(
       new Float32Array(capacity),
       1,
     ).setUsage(T.DynamicDrawUsage);
-    near.setAttribute("phase", phase);
-    far.setAttribute("phase", phase);
-    near.setAttribute("roll", roll);
-    far.setAttribute("roll", roll);
-    const batch = new T.InstancedMesh(near, material, capacity);
+    const skin = (detailed: boolean, zombie: boolean) =>
+      sharkSkin(detailed, level, zombie)
+        .setAttribute("phase", phase)
+        .setAttribute("roll", roll);
+    const normal = [skin(false, false), skin(true, false)];
+    const undead = [skin(false, true), skin(true, true)];
+    const batch = new T.InstancedMesh(normal[1], material, capacity);
     batch.frustumCulled = false;
     mesh.add(batch);
-    return { batch, near, far, roll, phase };
+    return { batch, normal, undead, roll, phase };
   });
   const p = new T.Vector3();
   function update(
@@ -150,15 +191,17 @@ export function sharkModel(sharks: Shark[]) {
     fx: boolean,
     camera: T.OrthographicCamera,
     stars?: EnemyDazeFx,
+    specimen?: Shark,
   ) {
     material.uniforms.time.value = time;
-    for (const { batch, near, far } of batches) {
-      batch.geometry = camera.zoom > 3 ? near : far;
+    for (const { batch, normal, undead } of batches) {
+      const skins = material.uniforms.infected.value ? undead : normal;
+      batch.geometry = skins[Number(camera.zoom > 3)];
       batch.count = 0;
     }
     let row = 0;
     for (const e of sharks) {
-      if (!e.hp) continue;
+      if (!e.hp || (specimen && e !== specimen)) continue;
       const angle = bank(e, time);
       const weight = stunWeight(e.daze, time);
       if (stars && weight) {
@@ -198,6 +241,9 @@ export function sharkModel(sharks: Shark[]) {
   return {
     mesh,
     update,
+    setZombie(enabled: boolean) {
+      material.uniforms.infected.value = enabled;
+    },
     get count() {
       return count;
     },

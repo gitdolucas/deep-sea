@@ -4,6 +4,12 @@ A demo agora inicia com a [Arc Spine do dia 10](arc-spine.md). O modo [Desvio](s
 
 **Recomendação para o próximo passo** — manter instâncias com IK. Com 500 criaturas, o tempo mediano de CPU foi de 1,8 ms contra 6,9 ms com esqueletos individuais. Com 2.000, as instâncias sustentaram 60 FPS nas três rodadas e o modo de esqueleto caiu para 26,1 FPS na mediana. O maior patamar estável testado, com P95 até 18 ms em todas as rodadas, foi de 2.000 com instâncias e 500 com esqueletos. O limite das instâncias ainda pode ser maior.
 
+## Zumbis na demo v2
+
+Abra `/stoneclaw-horde.html?zombies` para **Patas** ou `/stoneclaw-horde.html?zombies&sharks` para **Tubarões**. Selecione I, II ou III, pause e alterne **Zumbis** para comparar a mesma pose. Nesses atalhos, **Patas** mostra um Stoneclaw no terreno e **Tubarões** mostra um nadador por vez. Arraste para girar a câmera.
+
+Em **Mutações** (`/stoneclaw-horde.html?zombies&mutations`), o visual vale para a horda inteira. O botão também funciona durante o combate. A troca mantém movimento, tamanho, PV, dano e colisões. As alterações são exclusivas da demo v2.
+
 ## Mutações na demo v2
 
 Abra `/stoneclaw-horde.html?mutations` para comparar 500 vagas de Stoneclaw e 108 de tubarões na curva oeste. Em **Patas** ou **Tubarões**, use I, II e III para seguir um indivíduo do nível escolhido. A demo exclui o Colossus e mantém os acompanhantes das ondas. A campanha continua com o boss.

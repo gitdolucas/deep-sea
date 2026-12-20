@@ -1,3 +1,4 @@
+import { zombieShell, distantZombieFace } from "./zombie-stoneclaw.js";
 import { carapace, chela, shellMaterial } from "./mutation-shell.js";
 import { mutations } from "./mob-mutations.js";
 import * as T from "three";
@@ -58,12 +59,18 @@ export function shoalSource(gltf: GLTF) {
   const low = distantMesh(rig);
   const thorax = rig.index("Thorax");
   const chitin = shellMaterial();
+  const smallFace = distantZombieFace();
   const plates = [
-    { geo: carapace(2), bone: thorax, level: 2 },
-    { geo: carapace(3), bone: thorax, level: 3 },
+    ...mutations.map(({ level }) => ({
+      geo: level === 1 ? undefined : carapace(level),
+      undead: zombieShell(level),
+      bone: thorax,
+      level,
+    })),
     ...[-1, 1].flatMap((s) =>
       [false, true].map((finger) => ({
         geo: chela(s, finger),
+        undead: chela(s, finger, true),
         bone: rig.index(
           (finger ? "Dactyl_" : "Propodus_") + (s === 1 ? "R" : "L"),
         ),
@@ -82,12 +89,41 @@ export function shoalSource(gltf: GLTF) {
     new T.Color(0.61, 0.57, 0.39),
     new T.Color(0.34, 0.38, 0.31),
   ];
+  // Remap the GLB atlas and distant vertex colors after sampling so both
+  // animation paths retain the original weathering, joints and highlights.
+  const infection = { value: false };
+  function tint(material: T.Material) {
+    const compile = material.onBeforeCompile;
+    material.onBeforeCompile = function (shader, renderer) {
+      compile.call(this, shader, renderer);
+      shader.uniforms.infected = infection;
+      shader.fragmentShader =
+        "uniform bool infected;\n" +
+        shader.fragmentShader.replace(
+          "#include <emissivemap_fragment>",
+          `
+        #include <emissivemap_fragment>
+        if(infected){
+          vec3 original=diffuseColor.rgb;
+          float light=max(original.r,max(original.g,original.b));
+          vec3 rot=mix(vec3(.19,.38,.23),vec3(.62,.71,.29),smoothstep(.06,.52,light));
+          if(original.g>original.r) rot=vec3(.25,.53,.42);
+          if(original.g>.19 && original.r>original.g) rot=vec3(.96,.84,.55);
+          diffuseColor.rgb=light*rot;
+          totalEmissiveRadiance=vec3(.16,.4,.018)*min(totalEmissiveRadiance.r,1.);
+        }`,
+        );
+    };
+    // Posed materials also inject the joint texture lookup.
+    material.customProgramCacheKey = () => "infected:" + compile.toString();
+    return material;
+  }
   const skeletonMaterials = mutations.map(({ level }) => {
     const close = near.clone(),
       distant = far.clone();
     close.color.multiply(shellTint[level - 1]);
     distant.color.multiply(shellTint[level - 1]);
-    return [distant, close];
+    return [tint(distant), tint(close)];
   });
 
   function create(
@@ -101,16 +137,16 @@ export function shoalSource(gltf: GLTF) {
     const group = new T.Group();
     const seeds = distribute(paths, count, span);
     const simulation = doc ? simulate(doc, seeds, combat) : undefined;
-    const armor = plates.map(({ geo, level, bone }) => {
+    const armor = plates.map(({ geo, undead, level, bone }) => {
       const mesh = new T.InstancedMesh(
-        geo,
+        geo ?? undead,
         chitin,
         seeds.filter((a) => a.route.mutation.level === level).length,
       );
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       group.add(mesh);
-      return { mesh, level, bone };
+      return { mesh, level, bone, geo, undead };
     });
     const attachments = mutations.map((m) =>
       armor.filter((p) => p.level === m.level),
@@ -160,7 +196,7 @@ export function shoalSource(gltf: GLTF) {
         geo.setAttribute(name, attr);
       return geo.setAttribute("poseRow", rows);
     });
-    const mats = [posed(far, poses), posed(near, poses)];
+    const mats = [tint(posed(far, poses)), tint(posed(near, poses))];
     const batch = new T.InstancedMesh(geom[0], mats[0], count);
     batch.frustumCulled = false;
     batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -209,8 +245,9 @@ export function shoalSource(gltf: GLTF) {
       camera: T.OrthographicCamera,
       pixels: number,
       stars?: EnemyDazeFx,
+      solo = false,
     ) {
-      const level = Number(pixels * span > 57);
+      const level = Number(solo || pixels * span > 57);
       if (level !== lod) {
         lod = level;
         batch.geometry = geom[lod];
@@ -227,15 +264,27 @@ export function shoalSource(gltf: GLTF) {
           camera.matrixWorldInverse,
         ),
       );
-      for (const { mesh } of armor) mesh.count = 0;
+      for (const { mesh, geo, undead } of armor) {
+        mesh.count = 0;
+        mesh.visible = !!geo || infection.value;
+        const infectedMesh = !geo && !lod ? smallFace : undead;
+        mesh.geometry = geo && !infection.value ? geo : infectedMesh;
+      }
       let visible = 0;
       for (let i = 0; i < count; i++) {
         const a = agents[i];
-        if (simulation && !simulation.targets[i].hp) {
+        if (
+          (solo && i !== tracked) ||
+          (simulation && !simulation.targets[i].hp)
+        ) {
           if (skeleton) individuals[i].model.visible = false;
           continue;
         }
         const distance = distanceAt(i, time);
+        // In the isolated preview there is no shell under the walker.
+        // Only adjust its render pose. The simulation keeps the actual stack.
+        if (solo && a.shift)
+          a.shift.elevation = a.shift.slopeX = a.shift.slopeZ = 0;
         frame(a.route, distance, a.scale, height, root, a.shift);
         const t = simulation?.targets[i];
         const daze = t ? stunWeight(t.daze, time) : 0;
@@ -292,9 +341,10 @@ export function shoalSource(gltf: GLTF) {
           batch.setColorAt(visible, shellTint[a.route.mutation.level - 1]);
         }
         const parts = attachments[a.route.mutation.level - 1];
-        if (skeleton && parts.length)
+        if (skeleton && parts[0].mesh.visible)
           individuals[i].model.updateMatrixWorld(true);
         for (const { mesh: shell, bone } of parts) {
+          if (!shell.visible) continue;
           if (skeleton) {
             const { mesh } = individuals[i];
             joint.multiplyMatrices(
@@ -347,6 +397,7 @@ export function shoalSource(gltf: GLTF) {
       out: T.Vector3,
       pick: boolean,
       level: number,
+      solo = false,
     ) {
       if (
         pick ||
@@ -366,7 +417,12 @@ export function shoalSource(gltf: GLTF) {
         }
       }
       location(tracked, time);
-      out.set(center.x, agents[tracked].shift?.elevation ?? 0, center.z);
+      out.set(
+        center.x,
+        solo ? 0 : (agents[tracked].shift?.elevation ?? 0),
+        center.z,
+      );
+      return center;
     }
     return {
       group,
@@ -377,5 +433,10 @@ export function shoalSource(gltf: GLTF) {
       poseBytes: skeleton ? count * side * side * 16 : data.byteLength,
     };
   }
-  return { create };
+  return {
+    create,
+    setZombie(enabled: boolean) {
+      infection.value = enabled;
+    },
+  };
 }

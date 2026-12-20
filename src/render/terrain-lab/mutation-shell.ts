@@ -46,7 +46,7 @@ export function horn(rings: Ring[], sides = 6) {
 
 // Use the original bind frame (+Z faces the mouth, +X is the walking
 // direction). Pigment is baked once and shared by every animal in a batch.
-function cuticle() {
+export function cuticle() {
   const pieces: T.BufferGeometry[] = [];
   function add(g: T.BufferGeometry, color: number, tip?: number) {
     const pos = g.attributes.position;
@@ -79,20 +79,26 @@ function cuticle() {
       c,
     );
   }
-  return { add, lobe, finish: () => mergeGeometries(pieces) };
+  return { add, lobe, pieces, finish: () => mergeGeometries(pieces) };
 }
 
 // Broad branchial chambers, a raised centre and shallow channels between
 // them. Surface growths are placed on this same relief, not a sphere.
-export function carapace(level: 2 | 3) {
+export function carapace(level: 2 | 3, zombie = false) {
   const { add, lobe, finish } = cuticle();
   const large = level === 3,
     random = randomSequence(level * 139);
   const w = large ? 13.3 : 11.35,
     d = large ? 11 : 9.6;
-  const shell = large ? 0x673c2c : 0x8b4328,
-    rust = large ? 0x925138 : 0xa95d36;
-  const lip = large ? 0xad7952 : 0xd39158,
+  const shell = zombie
+      ? large
+        ? 0x304e45
+        : 0x626332
+      : large
+        ? 0x673c2c
+        : 0x8b4328,
+    rust = zombie ? (large ? 0x859d55 : 0xa9ac5c) : large ? 0x925138 : 0xa95d36;
+  const lip = zombie ? 0xe6d8a0 : large ? 0xad7952 : 0xd39158,
     seam = 0x34231c;
   function ridge(x: number, z: number) {
     const a = Math.abs(x);
@@ -121,6 +127,17 @@ export function carapace(level: 2 | 3) {
       z * d * scallop - 1,
     );
   }
+  // The missing plate sits on opposite sides of the two adult shells.
+  function breach(x: number, z: number) {
+    return (
+      Math.hypot(
+        (x / w - (large ? -0.53 : 0.53)) / 0.37,
+        (z + 1) / (d * 0.56),
+      ) +
+      0.085 * Math.sin(3 * x + z) +
+      0.062 * Math.sin(4 * z)
+    );
+  }
   const n = large ? 64 : 48,
     rings = large ? 19 : 14;
   const vertices: number[] = [],
@@ -136,6 +153,8 @@ export function carapace(level: 2 | 3) {
         p.x *= j === rings + 1 ? 0.99 : 0.64;
         p.z *= j === rings + 1 ? 0.99 : 0.64;
       }
+      const wound = zombie ? breach(p.x, p.z) : Infinity;
+      if (wound < 1) p.y -= Math.min(2.4, (1 - wound) * 9);
       vertices.push(...p.toArray());
       const c = new T.Color(j > rings ? seam : j === rings ? lip : shell);
       if (j < rings)
@@ -147,6 +166,8 @@ export function carapace(level: 2 | 3) {
             1,
           ),
         );
+      if (wound < 1.14)
+        c.setHex(wound < 0.83 ? 0x2a101e : wound < 1 ? 0x9b3942 : 0xb88c64);
       c.multiplyScalar(0.8 + 0.26 * random());
       colors.push(c.r, c.g, c.b);
       if (j) {
@@ -166,6 +187,7 @@ export function carapace(level: 2 | 3) {
 
   function barb(a: number, r: number, h: number, width: number, sweep: number) {
     const p = point(a, r);
+    if (zombie && breach(p.x, p.z) < 1.04) return;
     const x = Math.cos(a) * sweep,
       z = Math.sin(a) * sweep - 0.24;
     add(
@@ -210,6 +232,7 @@ export function carapace(level: 2 | 3) {
         0.47,
       );
     }
+    if (zombie) continue;
     // Short stalks with a dark cornea, buried beneath the orbital rim.
     lobe(4.1 * s, 9.2, 8.1, 2.6, 2.25, 2.55, seam);
     add(
@@ -262,16 +285,64 @@ export function carapace(level: 2 | 3) {
     const h = 0.22 + random() ** 2 * (large ? 1.5 : 1.04);
     barb(a, r, h, 0.19 + 0.24 * h, 0.25 * r);
   }
+  if (zombie) {
+    // Splintered arches bridge the recessed branchial chamber.
+    const s = large ? -1 : 1;
+    lobe(
+      s * w * 0.51,
+      large ? 11.4 : 10.85,
+      -1,
+      w * 0.33,
+      1.52,
+      d * 0.49,
+      0x591d34,
+      14,
+    );
+    for (let j = -2; j <= 2; j++) {
+      const z = j * d * 0.19 - 1;
+      const y = (large ? 14.9 : 13.4) - 0.21 * j * j;
+      add(
+        horn(
+          [
+            [s * w * 0.21, y - 0.95, z - 0.4, 0.55],
+            [s * w * 0.34, y + 0.48, z, 0.47],
+            [s * w * 0.58, y + 0.11, z + 0.52, 0.36],
+            [
+              s * w * (j === 1 ? 0.67 : 0.84),
+              y - (j === 1 ? 0.15 : 2.1),
+              z + 0.28,
+              j === 1 ? 0.14 : 0.39,
+            ],
+            [s * w * (j === 1 ? 0.71 : 0.86), y - (j === 1 ? 0.33 : 3.7), z, 0],
+          ],
+          7,
+        ),
+        0xffefc0,
+        0x9e6754,
+      );
+    }
+    // Torn scar on the intact half.
+    for (let i = 0; i < 2; i++) {
+      const scar: Ring[] = [];
+      for (let j = 0; j <= 14; j++) {
+        const x = -s * (0.24 + 0.038 * j + 0.105 * i),
+          z = 0.44 - 0.05 * j + 0.025 * Math.sin(j * 2);
+        const p = point(Math.atan2(z, x), Math.hypot(x, z));
+        scar.push([p.x, p.y + 0.11, p.z, 0.22 * Math.sin((Math.PI * j) / 14)]);
+      }
+      add(horn(scar, 5), 0x621b33, 0xd78165);
+    }
+  }
   return finish();
 }
 
 // The larger crusher and the narrower cutting claw pivot independently.
 // A dark biting edge follows the animated dactyl on each side.
-export function chela(s: number, finger: boolean) {
+export function chela(s: number, finger: boolean, zombie = false) {
   const { add, lobe, finish } = cuticle();
-  const umber = 0x48241d,
-    black = 0x171c1d,
-    ochre = 0xb47045;
+  const umber = zombie ? 0x3f4933 : 0x48241d,
+    black = zombie ? 0xe5d3a0 : 0x171c1d,
+    ochre = zombie ? 0x999f52 : 0xb47045;
   if (finger) {
     add(
       horn(
@@ -301,7 +372,16 @@ export function chela(s: number, finger: boolean) {
       );
   } else {
     const mass = s === 1 ? 1 : 0.88;
-    lobe(s * 12.25, 6.52, 12.42, 5.1 * mass, 4.32 * mass, 5.25, 0x8d4229, 18);
+    lobe(
+      s * 12.25,
+      6.52,
+      12.42,
+      5.1 * mass,
+      4.32 * mass,
+      5.25,
+      zombie ? 0x546941 : 0x8d4229,
+      18,
+    );
     add(
       horn(
         [
@@ -313,7 +393,7 @@ export function chela(s: number, finger: boolean) {
         ],
         12,
       ),
-      0x90432a,
+      zombie ? 0x495539 : 0x90432a,
       black,
     );
     for (let i = 0; i < 5; i++) {
