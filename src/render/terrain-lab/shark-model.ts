@@ -1,3 +1,5 @@
+import type { Shedding } from "./zombie-shedding.js";
+import { limpSwim, listAngle } from "./zombie-motion.js";
 import { mutations } from "./mob-mutations.js";
 import type { EnemyDazeFx } from "../enemy-daze-fx.js";
 import { stunWeight } from "./seismic-combat.js";
@@ -26,6 +28,7 @@ export function sharkModel(sharks: Shark[]) {
     vertexShader: `
       uniform highp sampler2D spine;
       uniform float bodyScale,time;
+      uniform bool infected;
       attribute float phase;
       attribute vec2 mark;
       attribute vec4 roll;
@@ -50,6 +53,14 @@ export function sharkModel(sharks: Shark[]) {
         if(mark.x==${Part.Pectoral}.){
           float flex=smoothstep(.085,.25,abs(position.x));
           crossSection.y+=.011*flex*sin(time*2.+phase);
+          if(infected){
+            // One limp fin folds while the opposite fin fights the roll.
+            float beat=time*(size>3.?2.75:size>1.5?3.6:4.8)+phase;
+            float stroke=sin(beat-.8*cos(beat));
+            float bend=position.x*(size==2.?-1.:1.)>0. ? -.082+.021*stroke : .047*stroke;
+            crossSection.y+=flex*bend;
+            crossSection.x*=1.-.21*flex*abs(stroke);
+          }
         }
         vec3 p=pivot.xyz+frame*vec3(crossSection*bodyScale*size,0.);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -185,13 +196,16 @@ export function sharkModel(sharks: Shark[]) {
     mesh.add(batch);
     return { batch, normal, undead, roll, phase };
   });
-  const p = new T.Vector3();
+  const p = new T.Vector3(),
+    side = new T.Vector3(),
+    up = new T.Vector3(0, 1, 0);
   function update(
     time: number,
     fx: boolean,
     camera: T.OrthographicCamera,
     stars?: EnemyDazeFx,
     specimen?: Shark,
+    flakes?: Shedding,
   ) {
     material.uniforms.time.value = time;
     for (const { batch, normal, undead } of batches) {
@@ -202,8 +216,18 @@ export function sharkModel(sharks: Shark[]) {
     let row = 0;
     for (const e of sharks) {
       if (!e.hp || (specimen && e !== specimen)) continue;
-      const angle = bank(e, time);
       const weight = stunWeight(e.daze, time);
+      const infected = material.uniforms.infected.value;
+      const level = e.mutation.level;
+      const beat =
+        time * (level === 3 ? 2.75 : level === 2 ? 3.6 : 4.8) + e.phase;
+      let angle = bank(e, time);
+      if (infected) {
+        angle += listAngle(beat, level) * (1 - weight);
+        swim(e, time, 0.31, p);
+        swim(e, time, 0.54, side).sub(p).normalize();
+        side.crossVectors(up, side).normalize();
+      }
       if (stars && weight) {
         swim(e, time, 0.14, p);
         p.y += 0.076 * e.mutation.size;
@@ -226,11 +250,15 @@ export function sharkModel(sharks: Shark[]) {
         row,
       );
       for (let i = 0; i < segments; i++) {
-        swim(e, time, i / (segments - 1), p);
+        const u = i / (segments - 1);
+        swim(e, time, u, p);
+        if (infected) limpSwim(p, u, e.bodyLength * (1 - weight), beat, side);
         const k = (row * segments + i) * 4;
         p.toArray(data, k);
         data[k + 3] = fx ? Math.max(0, 0.3 - (time - e.hit) * 6) : 0;
       }
+      if (infected && flakes)
+        flakes.shark(e, data, (row * segments + 9) * 4, angle);
       row++;
     }
     count = row;

@@ -6,9 +6,13 @@ A demo agora inicia com a [Arc Spine do dia 10](arc-spine.md). O modo [Desvio](s
 
 ## Zumbis na demo v2
 
-Abra `/stoneclaw-horde.html?zombies` para **Patas** ou `/stoneclaw-horde.html?zombies&sharks` para **Tubarões**. Selecione I, II ou III, pause e alterne **Zumbis** para comparar a mesma pose. Nesses atalhos, **Patas** mostra um Stoneclaw no terreno e **Tubarões** mostra um nadador por vez. Arraste para girar a câmera.
+Abra `/stoneclaw-horde.html?zombies` para **Patas** ou `/stoneclaw-horde.html?zombies&sharks` para **Tubarões**. Selecione I, II ou III, pause e alterne **Zumbis** para comparar as poses no mesmo instante. Nesses atalhos, **Patas** mostra um Stoneclaw no terreno e **Tubarões** mostra um nadador por vez. Arraste para girar a câmera.
 
-Em **Mutações** (`/stoneclaw-horde.html?zombies&mutations`), o visual vale para a horda inteira. O botão também funciona durante o combate. A troca mantém movimento, tamanho, PV, dano e colisões. As alterações são exclusivas da demo v2.
+Em **Mutações** (`/stoneclaw-horde.html?zombies&mutations`), o visual vale para a horda inteira. O botão também funciona durante o combate. A troca mantém rotas, velocidade, tamanho, PV, dano e colisões. As alterações são exclusivas da demo v2.
+
+Os Stoneclaws zumbis arrastam duas patas do lado ferido. O nível I tropeça a cada duas passadas. Os maiores cedem a cada passada. Os tubarões tombam para um lado, recolhem uma nadadeira e compensam com um golpe atrasado da cauda.
+
+Na câmera próxima, pedaços de carapaça e tecido se soltam e afundam. **Pausar** congela os fragmentos. Em combate, desligue **Efeitos** para ver só os movimentos. Os fragmentos são visuais e desaparecem sem alterar a colisão dos animais.
 
 ## Mutações na demo v2
 

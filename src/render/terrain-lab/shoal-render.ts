@@ -1,3 +1,10 @@
+import type { Shedding } from "./zombie-shedding.js";
+import {
+  bakeStagger,
+  draggingFeet,
+  stagger,
+  stumblePeriod,
+} from "./zombie-motion.js";
 import { zombieShell, distantZombieFace } from "./zombie-stoneclaw.js";
 import { carapace, chela, shellMaterial } from "./mutation-shell.js";
 import { mutations } from "./mob-mutations.js";
@@ -170,11 +177,34 @@ export function shoalSource(gltf: GLTF) {
     const skeleton = mode === "skeleton",
       baked = mode === "baked";
     const fast = baked && agents.find((a) => a.motion.fast);
-    const data = baked
+    const regular = baked
       ? fast
         ? rig.bakeFast(fast.motion.step / fast.scale, fast.motion.spread)
         : rig.cache
       : new Float32Array(skeleton ? 0 : count * rig.width);
+    let rowCount = regular.length / rig.width;
+    const firstPose = mutations.map((m) => {
+      const first = rowCount;
+      rowCount += POSES * stumblePeriod(m.level);
+      return first;
+    });
+    const data = baked ? new Float32Array(rowCount * rig.width) : regular;
+    if (baked) {
+      data.set(regular);
+      for (const m of mutations) {
+        const a = agents.find((agent) => agent.route.mutation === m);
+        if (a)
+          bakeStagger(
+            rig,
+            data,
+            firstPose[m.level - 1],
+            m.level,
+            a.motion.step / a.scale,
+            a.motion.spread,
+          );
+      }
+    }
+    const drag = draggingFeet();
     // Three.js pads a skeleton to a square RGBA32F texture in multiples
     // of four pixels. Count only pose storage, separately from the JS heap.
     const side = Math.ceil(Math.sqrt(rig.width / 4) / 4) * 4;
@@ -246,6 +276,7 @@ export function shoalSource(gltf: GLTF) {
       pixels: number,
       stars?: EnemyDazeFx,
       solo = false,
+      flakes?: Shedding,
     ) {
       const level = Number(solo || pixels * span > 57);
       if (level !== lod) {
@@ -301,6 +332,20 @@ export function shoalSource(gltf: GLTF) {
           joint.elements[13] -= a.shift.elevation;
           shadow.setMatrixAt(visible, joint);
         } else shadow.setMatrixAt(visible, root);
+        let place = a.place;
+        const mutation = a.route.mutation;
+        if (infection.value) {
+          if (!baked)
+            place = drag(
+              root,
+              a.place,
+              mutation,
+              a.motion.spread,
+              a.scale,
+              a.shift,
+            );
+          stagger(root, tilt, cycle, mutation.level);
+        }
         if (daze && t) {
           // The campaign stagger, remapped to this rig's local +X heading.
           // Rotate before solving planted feet, lift the entire rig afterwards.
@@ -326,16 +371,19 @@ export function shoalSource(gltf: GLTF) {
         if (skeleton) {
           const { model, walker } = individuals[i];
           root.decompose(model.position, model.quaternion, model.scale);
-          walker.update(cycle, height, a.place);
+          walker.update(cycle, height, place);
           model.position.y += lift;
         } else {
-          if (!baked) rig.solve(data, visible, root, cycle, height, a.place);
-          rows.setX(
-            visible,
-            baked
-              ? (a.motion.fast ? POSES : 0) + Math.floor((cycle % 1) * POSES)
-              : visible,
-          );
+          if (!baked) rig.solve(data, visible, root, cycle, height, place);
+          let row = visible;
+          if (baked) {
+            const first = infection.value
+              ? firstPose[mutation.level - 1]
+              : Number(a.motion.fast) * POSES;
+            const period = infection.value ? stumblePeriod(mutation.level) : 1;
+            row = first + Math.floor((cycle % period) * POSES);
+          }
+          rows.setX(visible, row);
           root.elements[13] += lift;
           batch.setMatrixAt(visible, root);
           batch.setColorAt(visible, shellTint[a.route.mutation.level - 1]);
@@ -357,6 +405,13 @@ export function shoalSource(gltf: GLTF) {
               .premultiply(root);
           }
           shell.setMatrixAt(shell.count++, joint);
+          if (
+            infection.value &&
+            flakes &&
+            bone === thorax &&
+            pixels * a.scale * 40 > 24
+          )
+            flakes.crab(joint, mutation.level, a.phase, a.scale);
         }
         visible++;
       }

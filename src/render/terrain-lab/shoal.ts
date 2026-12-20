@@ -1,3 +1,4 @@
+import { shedding } from "./zombie-shedding.js";
 import { entrances } from "./burrows.js";
 import { sites } from "./relics.js";
 import { CRAB_SIZE, mutations, type Mutation } from "./mob-mutations.js";
@@ -87,6 +88,8 @@ async function start() {
       maps.shade(doc.castle.position[0] + i, doc.castle.position[1] + j, 0.63);
   const bed = seismicBed(floor.geometry, doc);
   const stars = new EnemyDazeFx(scene);
+  const flakes = shedding(ground.height);
+  scene.add(flakes.mesh);
   const pressTower = vibrationZone(doc, ground.restingHeight);
   scene.add(pressTower.scene);
   const paths = channels(doc, ground.height);
@@ -776,6 +779,7 @@ async function start() {
       }
     }
     floor.material.uniforms.clock!.value = time;
+    flakes.begin(time, zombies && (!armed || effects));
     spray.mesh.visible = armed && effects;
     surface.visible = spray.mesh.visible && view === "surface";
     if (armed) {
@@ -807,6 +811,7 @@ async function start() {
           camera,
           effects ? stars : undefined,
           inspectZombies && view === "shark" ? followedShark : undefined,
+          flakes,
         );
       if (effects) spray.update(time);
       surface.material.uniforms.time.value = time;
@@ -832,7 +837,9 @@ async function start() {
       (innerHeight * camera.zoom) / (2 * camera.top),
       armed && effects ? stars : undefined,
       inspectZombies && view === "ramp",
+      flakes,
     );
+    flakes.end();
     stars.commit();
     updateSelection();
     tower.update(
