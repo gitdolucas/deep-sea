@@ -71,3 +71,9 @@ The `Spawn` GIF shows the Corsair's full 2.00 s entrance from the game's spawn s
 | `heavy` | Corsário Pesado | 1.25× | 43% | 0.92× | 1.09× |
 
 All variants use the body GLB's palette. [Variant config](../../src/game/enemy-variants.ts)
+
+## Undead crew concept art
+
+Six proposed sailors wear the gold nautilus of the [Abyssal Captain](abyssal-captain.md#boss-concept-art). From left to right, the crew includes a peg-legged duelist, a gunner, a first mate, a cook, a harpooner and a boatswain.
+
+![Six zombie pirates with a cutlass, cannon, pistol, cleaver, harpoon and anchor on the deck of a sunken ship.](media/skeleton-corsair/zombie-crew-concept.png)

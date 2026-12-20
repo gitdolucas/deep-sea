@@ -71,3 +71,9 @@ The `Spawn` GIF shows the Captain's full 2.50 s entrance from the game's spawn s
 | `heavy` | Capitão Abissal Pesado | 1.25× | 43% | 0.92× | 1.09× |
 
 All variants use the body GLB's palette. [Variant config](../../src/game/enemy-variants.ts)
+
+## Boss concept art
+
+The proposed boss keeps the Captain’s cutlass and cyan lantern. A tentacle beard frames his skull, and a great nautilus shell forms one shoulder. The gold spiral on his hat matches the badges worn by [his undead crew](skeleton-corsair.md#undead-crew-concept-art).
+
+![The towering Abyssal Captain strides across a sunken deck, raising a lantern above a broken ship’s wheel.](media/abyssal-captain/boss-concept.png)
