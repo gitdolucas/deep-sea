@@ -14,6 +14,12 @@
 3. **Finish with a pull request.** Run the relevant checks, commit only the task's changes, and push the branch to `origin`. Open a pull request against `main`, attach it to the Codex chat, and share its link and the check results in the final reply.
 4. **Sync local main after merging a pull request.** Fetch `origin/main` and fast-forward the local `main` branch, including its checked-out worktree if present. Preserve all uncommitted work; never force an update or discard changes. If the update cannot be completed safely, report the blocker.
 
+## 3D models
+
+- Target the realistic V2 models by default. For V2 enemies, use the matching V2 sheet and `assets/enemies/versions/v2/<id>/`. Keep classic and V1 assets intact unless the user explicitly targets them.
+- Always use [$deep-sea-model-sheet](.agents/skills/deep-sea-model-sheet/SKILL.md) first when working with any Deep Sea model, including creation, edits, materials, rigging, animation, optimization, review and export. Find the matching version and consult its source art, views, measurements and inventory. Reuse current sheets. For model creation or changes, fill missing references needed for the work and keep affected artifacts in sync. Adapt the views to creatures, props and structures. A review alone does not require file changes.
+- For 3D creation or modification, then use [$deep-sea-model](.agents/skills/deep-sea-model/SKILL.md). Derive the physical proportions, scale, posture, materials and attachments from that evidence. Compare the actual exported model with the references before delivery and report remaining discrepancies.
+
 ## Live game preview
 
 For every task that changes gameplay, mechanics, VFX, visuals, or UI, use the Codex in-app browser for the live view.
