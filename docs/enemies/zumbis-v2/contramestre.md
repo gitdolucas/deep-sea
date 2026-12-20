@@ -4,7 +4,7 @@
 
 A corrente estica e a âncora sobe diante do peito. Pela posição dos braços, dá para saber quando vale guardar a rajada.
 
-[Arte de referência · página 7](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=7) · grupo, posição 6 de 6, da esquerda para a direita.
+[Arte de referência · página 9](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=9) · grupo, posição 6 de 6, da esquerda para a direita.
 
 ## Parâmetros do protótipo
 

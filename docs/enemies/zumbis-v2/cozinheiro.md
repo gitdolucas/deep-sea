@@ -4,7 +4,7 @@
 
 O gorro branco aparece entre os ombros da linha de frente. A mão livre busca a concha quando há um ferido.
 
-[Arte de referência · página 5](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=5) · grupo, posição 4 de 6, da esquerda para a direita.
+[Arte de referência · página 7](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=7) · grupo, posição 4 de 6, da esquerda para a direita.
 
 ## Parâmetros do protótipo
 

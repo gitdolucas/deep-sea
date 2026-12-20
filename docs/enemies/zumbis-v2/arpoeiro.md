@@ -4,7 +4,7 @@
 
 A haste quase vertical vira uma linha de mira. O Arpoeiro pode atingir a Cidadela antes de alcançar o portão.
 
-[Arte de referência · página 6](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=6) · grupo, posição 5 de 6, da esquerda para a direita.
+[Arte de referência · página 8](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=8) · grupo, posição 5 de 6, da esquerda para a direita.
 
 ## Parâmetros do protótipo
 

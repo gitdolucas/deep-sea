@@ -2,7 +2,7 @@
 
 [**Abrir as sete fichas ilustradas em PDF**](../../../output/pdf/tripulacao-zumbi-v2.pdf)
 
-O Capitão ocupa o retrato individual. As fichas 02 a 07 seguem a segunda imagem da esquerda para a direita. Cada página usa a arte fornecida como referência para a modelagem.
+O Capitão ocupa o retrato individual. As fichas 02 a 07 seguem a segunda imagem da esquerda para a direita. A ficha do Canhoneiro inclui [inventário e vistas em pose T](canhoneiro.md#referências-de-modelagem) nas páginas 4 e 5 do PDF.
 
 | Ficha | Modelo | Função | PV | Marcha | Dano máximo à Cidadela |
 | --- | --- | --- | ---: | ---: | ---: |

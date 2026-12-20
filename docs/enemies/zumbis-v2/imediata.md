@@ -4,7 +4,7 @@
 
 A trança branca marca a direção da marcha. O braço estendido indica qual torre está na mira.
 
-[Arte de referência · página 4](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=4) · grupo, posição 3 de 6, da esquerda para a direita.
+[Arte de referência · página 6](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=6) · grupo, posição 3 de 6, da esquerda para a direita.
 
 ## Parâmetros do protótipo
 
