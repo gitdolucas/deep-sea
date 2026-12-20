@@ -57,6 +57,7 @@ export default defineConfig({
         play: path.join(rootDir, "play/index.html"),
         mapBuilder: path.join(rootDir, "map-builder.html"),
         colossusMotionLab: path.join(rootDir, "colossus-motion-lab.html"),
+        corsairLab: path.join(rootDir, "corsair-lab.html"),
         visualShowcase: path.join(rootDir, "visual-showcase.html"),
         bubbleBurstLab: path.join(rootDir, "bubble-burst-lab.html"),
       },
