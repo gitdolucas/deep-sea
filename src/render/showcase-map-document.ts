@@ -13,7 +13,6 @@ export const SHOWCASE_MAP_DOCUMENT: MapDocument = (() => {
     ["bubble_shotgun", 5],
     ["vibration_zone", 8],
     ["current_cannon", 11],
-    ["ink_veil", 14],
     ["tideheart_laser", 17],
   ] as const;
   const defenses: DefenseSnapshot[] = defenseColumns.map(([type, x]) => ({

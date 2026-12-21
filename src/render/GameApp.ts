@@ -841,10 +841,7 @@ export class GameApp {
     if (prepHint && !captureSize) this.prepDefenseHint = new PrepDefenseHint(prepHint, this.scene, this.session, doc);
     this.armoryDefenses = [...(this.session.availableDefenses ?? ARMORY_DEFENSE_ORDER)]
       .sort((a, b) => buildCostL1(a) - buildCostL1(b));
-    // Surface the sixth defense in the standard armory without adding a build option.
-    this.armoryCards = this.session.availableDefenses
-      ? this.armoryDefenses
-      : [...this.armoryDefenses, "ink_veil"];
+    this.armoryCards = this.armoryDefenses;
     this.defenseCellUi = new DefenseCellUi(captureSize ? null : document.getElementById("gameHud"), doc, {
       select: (id) => this.selectDefense(id),
       upgrade: () => this.onDefenseUpgrade(),

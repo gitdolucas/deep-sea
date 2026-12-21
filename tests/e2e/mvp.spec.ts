@@ -3,7 +3,6 @@ import nightmareOpener from "../../data/campaign/map-01-tutorial.json" with { ty
 import normalOpener from "../../data/campaign/normal/map-01-lantern-bend.json" with { type: "json" };
 import normalFinale from "../../data/campaign/normal/map-15-trench-threshold.json" with { type: "json" };
 import hardFinale from "../../data/campaign/hard/map-15-abyssal-lock.json" with { type: "json" };
-import { buildCostL1 } from "../../src/game/defense-build-costs.js";
 import { CLEARED_MISSIONS_STORAGE_KEY } from "../../src/render/campaign-progress.js";
 import { CAMPAIGN_SUPPLIES_KEY } from "../../src/render/campaign-supplies.js";
 import { HUD_PREFERENCES_KEY } from "../../src/render/hud-preferences.js";
@@ -118,11 +117,10 @@ test("in-game HUD shows mission controls and upcoming enemies by spawn", async (
 
   const armory = page.locator("#defenseInventoryGrid");
   await expect(armory.locator(".defense-inventory__title")).toHaveText([
-    "Arc Spine", "Bubble Machine Gun", "Tideheart Laser", "Vibration Zone", "Pressure Nautilus", "Ink Veil",
+    "Arc Spine", "Tideheart Laser", "Vibration Zone", "Pressure Nautilus", "Bubble Machine Gun",
   ]);
-  await expect(armory.locator("[data-defense-cost]")).toHaveText(["25", "32", "32", "35", "50", String(buildCostL1("ink_veil"))]);
-  const inkVeil = armory.getByRole("button", { name: /^Ink Veil\./ });
-  await expect(inkVeil).toBeDisabled();
+  await expect(armory.locator("[data-defense-cost]")).toHaveText(["25", "32", "35", "50", "64"]);
+  await expect(armory.getByRole("button", { name: /^Ink Veil\./ })).toHaveCount(0);
   await page.keyboard.press("6");
   await expect(armory.locator(".selected")).toHaveCount(0);
   const cannon = armory.locator('button[data-defense="current_cannon"]');
@@ -135,7 +133,7 @@ test("in-game HUD shows mission controls and upcoming enemies by spawn", async (
   expect(await thumbnail.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).toBe(initialFrame);
   await cannon.hover();
   await expect.poll(() => thumbnail.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).not.toBe(initialFrame);
-  await page.keyboard.press("5");
+  await page.keyboard.press("4");
   await expect(cannon).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
 });
