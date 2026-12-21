@@ -108,16 +108,7 @@
       ],
       "level": 1,
       "targetMode": "closest"
-    },
-    {
-      "id": "def_test_ink",
-      "type": "ink_veil",
-      "position": [
-        4,
-        5
-      ],
-      "level": 1,
-      "targetMode": "closest"
+
     }
   ],
   "waves": [
