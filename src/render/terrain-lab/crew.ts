@@ -9,7 +9,8 @@ const members = [
     ),
     x: 4.39,
     z: 13.76,
-    scale: 0.54,
+    scale: 0.54 / (2.3 / 1.432),
+    halfWidth: 0.615,
   },
   {
     url: new URL(
@@ -18,9 +19,61 @@ const members = [
     ),
     x: 5.51,
     z: 13.76,
-    scale: 0.46,
+    scale: 0.46 / (2.18 / 1.583684),
+    halfWidth: 0.525,
   },
 ];
+
+// A reversible inspection pose. Keep the GLB rest matrices intact for animation.
+function inspectRig(scene: T.Group) {
+  const helper = new T.SkeletonHelper(scene);
+  helper.setColors(new T.Color(0x36fff0), new T.Color(0xffe69a));
+  // Skip the Root-to-Hips link down to the ground.
+  helper.geometry.setDrawRange(2, Infinity);
+  helper.renderOrder = 10;
+  helper.frustumCulled = false;
+  const joints = new T.Points(
+    helper.geometry,
+    new T.PointsMaterial({
+      size: 4,
+      sizeAttenuation: false,
+      color: 0xffe89c,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+    }),
+  );
+  joints.frustumCulled = false;
+  joints.renderOrder = 11;
+  helper.add(joints);
+
+  const rotations = helper.bones.map((bone) => {
+    const rest = bone.quaternion.clone();
+    const pose = rest.clone();
+    const name = bone.userData.name ?? bone.name;
+    const sign = name.endsWith(".L") ? 1 : -1;
+    // Express the test rotations in the model's bind-space axes.
+    const basis = bone.parent!.getWorldQuaternion(new T.Quaternion());
+    const turn = (x: number, y: number, z: number) => {
+      const q = new T.Quaternion().setFromEuler(new T.Euler(x, y, z, "ZYX"));
+      pose.premultiply(basis.clone().invert().multiply(q).multiply(basis));
+    };
+    if (name.startsWith("Clavicle")) turn(0, 0, -sign * 0.09);
+    if (name.startsWith("UpperArm")) turn(0, -sign * 0.16, -sign * 1.03);
+    if (name.startsWith("Forearm."))
+      turn(0, -sign * (sign > 0 ? 0.68 : 1.15), 0);
+    if (name === "Head") turn(0, 0.22, 0);
+    return { bone, rest, pose };
+  });
+  return {
+    helper,
+    update(visible: boolean, posing: boolean) {
+      helper.visible = visible;
+      for (const { bone, rest, pose } of rotations)
+        bone.quaternion.copy(posing ? pose : rest);
+    },
+  };
+}
 
 export function crewDisplay(height: (x: number, z: number) => number) {
   const group = new T.Group();
@@ -30,6 +83,14 @@ export function crewDisplay(height: (x: number, z: number) => number) {
   const displays = members.map(() => new T.Group());
   group.add(...displays);
   let requested = false;
+  let skeleton = false,
+    posing = false;
+  const rigs: ReturnType<typeof inspectRig>[] = [];
+  function inspect(showBones: boolean, testPose: boolean) {
+    skeleton = showBones;
+    posing = testPose;
+    for (const rig of rigs) rig.update(skeleton, posing);
+  }
   const shadowMaterial = new T.MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
@@ -88,7 +149,14 @@ export function crewDisplay(height: (x: number, z: number) => number) {
             scale;
         }
         scene.updateMatrixWorld();
-        displays[i].add(scene, ...scene.children.map(shadow));
+        const rig = inspectRig(scene);
+        rigs.push(rig);
+        const shadows: T.Mesh[] = [];
+        scene.traverse((obj) => {
+          if (obj instanceof T.Mesh) shadows.push(shadow(obj));
+        });
+        displays[i].add(scene, ...shadows, rig.helper);
+        rig.update(skeleton, posing);
       });
       status.textContent = "";
     } catch (error) {
@@ -115,9 +183,9 @@ export function crewDisplay(height: (x: number, z: number) => number) {
     // Leave room for camera controls on short landscape displays.
     const clearance = camera.right / camera.top > 1.8 ? 1.07 : 1;
     camera.zoom = Math.min(
-      camera.right / (solo ? solo.scale * 1.14 : 1.16),
+      camera.right / (solo ? solo.halfWidth : 1.16),
       camera.top / (clearance * (solo === b ? 0.7 : 0.78)),
     );
   }
-  return { group, show, frame };
+  return { group, show, frame, inspect };
 }

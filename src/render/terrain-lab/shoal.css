@@ -619,6 +619,14 @@ body:has(#burrow[aria-pressed="true"]) #routes {
   background: #83dfcd;
   color: #042232;
 }
+#crewRig {
+  display: flex;
+  width: fit-content;
+  margin-top: 4px;
+}
+#crewRig button[aria-pressed="true"] {
+  background: #ffcc91;
+}
 #crewStatus {
   color: #9cf3e5;
   font: 600 13px system-ui;

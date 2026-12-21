@@ -468,8 +468,23 @@ async function start() {
     delta = new T.Vector3();
   let followedShark: (typeof sharks)[number] | undefined;
   let crewChoice = 0;
-  const crewButtons =
-    document.querySelectorAll<HTMLButtonElement>("#crewPanel button");
+  const bones = el("crewBones"),
+    pose = el("crewPose");
+  for (const button of [bones, pose]) {
+    button.onclick = () => {
+      button.setAttribute(
+        "aria-pressed",
+        String(button.getAttribute("aria-pressed") !== "true"),
+      );
+      crew.inspect(
+        bones.getAttribute("aria-pressed") === "true",
+        pose.getAttribute("aria-pressed") === "true",
+      );
+    };
+  }
+  const crewButtons = document.querySelectorAll<HTMLButtonElement>(
+    "#crewMembers button",
+  );
   crewButtons.forEach((button, i) => {
     button.onclick = () => {
       crewChoice = i;

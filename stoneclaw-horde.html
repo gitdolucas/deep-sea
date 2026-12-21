@@ -16,10 +16,14 @@
         <small>DEEP ABYSS &nbsp; / &nbsp; V2</small>
         <h1>Bubble Machine Gun</h1>
         <div id="crewPanel" hidden>
-          <nav aria-label="Tripulação zumbi">
+          <nav id="crewMembers" aria-label="Tripulação zumbi">
             <button aria-pressed="true">Dupla</button>
             <button aria-pressed="false">Capitão Abissal</button>
             <button aria-pressed="false">Canhoneiro</button>
+          </nav>
+          <nav aria-label="Inspecionar rig" id="crewRig">
+            <button id="crewBones" aria-pressed="false">Esqueleto</button>
+            <button id="crewPose" aria-pressed="false">Testar pose</button>
           </nav>
           <div id="crewStatus" role="status"></div>
         </div>
