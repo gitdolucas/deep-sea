@@ -1,3 +1,4 @@
+import { crewDisplay } from "./crew.js";
 import { deathDuration, zombieDeaths } from "./zombie-death.js";
 import { airHeight } from "./seismic-combat.js";
 import { shedding } from "./zombie-shedding.js";
@@ -83,6 +84,8 @@ async function start() {
     w / h,
     doc.spawnPoints[1].position[0],
   );
+  const crew = crewDisplay(ground.restingHeight);
+  scene.add(crew.group);
   const fort = industrialCitadel(doc, ground.restingHeight, maps.detail);
   scene.add(fort.group);
   for (let i = 0; i < 3; i++)
@@ -187,7 +190,15 @@ async function start() {
     "surface",
     "shark",
   ];
-  const views = [...combatViews, "map", "channel", "ramp", "wrecks", "burrow"];
+  const views = [
+    ...combatViews,
+    "map",
+    "channel",
+    "ramp",
+    "wrecks",
+    "burrow",
+    "crew",
+  ];
   const gates = entrances(doc);
   let gate = 0;
   el("mutationRows").innerHTML = mutations
@@ -215,6 +226,7 @@ async function start() {
       simulate &&
       !params.has("mutations") &&
       !params.has("burrow") &&
+      !params.has("crew") &&
       !params.has("wrecks") &&
       !zombies &&
       !params.has("sharks")
@@ -272,6 +284,7 @@ async function start() {
   canvas.addEventListener("pointerup", (e) => {
     if (
       startAt ||
+      view === "crew" ||
       !crowd?.simulation ||
       e.button !== 0 ||
       Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5
@@ -298,7 +311,7 @@ async function start() {
   });
   function updateSelection() {
     if (selected?.id !== selectedId) selected = undefined;
-    ring.visible = !!selected;
+    ring.visible = !!selected && view !== "crew";
     if (selected) {
       const { x, z, radius } = selected;
       ring.position.set(x, ground.height(x, z) + radius * 0.26, z);
@@ -454,6 +467,18 @@ async function start() {
   const target = new T.Vector3(),
     delta = new T.Vector3();
   let followedShark: (typeof sharks)[number] | undefined;
+  let crewChoice = 0;
+  const crewButtons =
+    document.querySelectorAll<HTMLButtonElement>("#crewPanel button");
+  crewButtons.forEach((button, i) => {
+    button.onclick = () => {
+      crewChoice = i;
+      crewButtons.forEach((b, j) =>
+        b.setAttribute("aria-pressed", String(i === j)),
+      );
+      focus("crew");
+    };
+  });
   let site = sites[0];
   const relicButtons = sites.map((s) => {
     const button = document.createElement("button");
@@ -480,6 +505,10 @@ async function start() {
       }),
   );
   function showDefense() {
+    const crewView = view === "crew";
+    deaths.group.visible = !crewView;
+    el("crewPanel").hidden = !crewView;
+    void crew.show(crewView, el("crewStatus"));
     const burrow = view === "burrow";
     const wrecks = view === "wrecks";
     el("relics").hidden = !wrecks;
@@ -510,7 +539,8 @@ async function start() {
     el("siege").hidden = !fortress;
     const impact = armed && view === "impact";
     let heading = armed ? "Bubble Machine Gun" : "Stoneclaws";
-    if (burrow) heading = "Toca " + ["oeste", "norte", "leste"][gate];
+    if (crewView) heading = "Tripulação zumbi";
+    else if (burrow) heading = "Toca " + ["oeste", "norte", "leste"][gate];
     else if (wrecks) heading = "Destroços";
     else if (following)
       heading = view === "shark" ? sharkNames[specimen.level - 1] : "Stoneclaw";
@@ -524,6 +554,7 @@ async function start() {
       fortress ||
       comparing ||
       following ||
+      crewView ||
       wrecks ||
       burrow;
     el("wave").hidden = el("swimmers").hidden = hideWeapons;
@@ -558,7 +589,9 @@ async function start() {
       camera.zoom *= replayZoom;
       holdUntil = time;
     }
-    if (name === "burrow") {
+    if (name === "crew") {
+      crew.frame(camera, orbit.target, crewChoice);
+    } else if (name === "burrow") {
       const { at, dir } = gates[gate];
       const { x, z } = at(1.16, 0);
       orbit.target.set(x, ground.height(x, (z * w) / h) + 1.02, (z * w) / h);
@@ -700,6 +733,7 @@ async function start() {
     camera.bottom = -camera.top;
     camera.right = camera.top * aspect;
     camera.left = -camera.right;
+    if (view === "crew") crew.frame(camera, orbit.target, crewChoice);
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight, false);
   }
@@ -787,6 +821,7 @@ async function start() {
   resize();
   rebuild();
   function initialView() {
+    if (params.has("crew")) return "crew";
     if (params.has("burrow")) return "burrow";
     if (armed && params.has("sharks")) return "shark";
     if (params.has("wrecks")) return "wrecks";
@@ -896,7 +931,7 @@ async function start() {
     }
     floor.material.uniforms.clock!.value = time;
     flakes.begin(time, zombies && !holding && (!armed || effects));
-    spray.mesh.visible = armed && effects;
+    spray.mesh.visible = armed && effects && view !== "crew";
     surface.visible = spray.mesh.visible && view === "surface";
     if (armed) {
       if (shownPose !== water.pose || shownSelection !== water.selected) {
@@ -919,7 +954,8 @@ async function start() {
       const { yaw, pitch, spin } = water.aim;
       gun.aim(yaw, pitch, spin);
       // Keep passing swimmers out of the zombie close-ups.
-      swimmers.mesh.visible = !holding && (!isolate || view !== "ramp");
+      swimmers.mesh.visible =
+        view !== "crew" && !holding && (!isolate || view !== "ramp");
       if (swimmers.mesh.visible)
         swimmers.update(
           time,
@@ -947,7 +983,9 @@ async function start() {
       orbit.target.copy(target);
     }
     crowd.group.visible =
-      !holding && !(isolate && view === "shark" && followedShark);
+      view !== "crew" &&
+      !holding &&
+      !(isolate && view === "shark" && followedShark);
     const visible = !crowd.group.visible
       ? 0
       : crowd.update(

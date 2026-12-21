@@ -9,12 +9,20 @@
   </head>
   <body>
     <canvas
-      aria-label="Stoneclaws e tubarões nas três rotas do Drowned Terrace"
+      aria-label="Stoneclaws, tubarões e tripulação zumbi em Drowned Terrace"
     ></canvas>
     <header>
       <div>
         <small>DEEP ABYSS &nbsp; / &nbsp; V2</small>
         <h1>Bubble Machine Gun</h1>
+        <div id="crewPanel" hidden>
+          <nav aria-label="Tripulação zumbi">
+            <button aria-pressed="true">Dupla</button>
+            <button aria-pressed="false">Capitão Abissal</button>
+            <button aria-pressed="false">Canhoneiro</button>
+          </nav>
+          <div id="crewStatus" role="status"></div>
+        </div>
         <nav id="relics" aria-label="Destroços observados" hidden></nav>
         <div id="specimen" hidden>
           <nav aria-label="Mutação observada">
@@ -134,6 +142,7 @@
         >
           Tocas
         </button>
+        <button id="crew">Tripulação</button>
         <button id="wrecks">Destroços</button>
         <button id="ramp">Patas</button>
         <button id="grid" aria-pressed="false">Grade</button>

@@ -605,8 +605,39 @@ body:has(#burrow[aria-pressed="true"]) #routes {
     gap: 4px 1px;
   }
   footer nav:first-of-type button {
-    flex: 1 0 11%;
+    flex: 1 0 10%;
     padding: 0 4px;
     min-width: 24px;
+  }
+}
+
+#crewPanel button {
+  min-height: 32px;
+  padding: 0 9px;
+}
+#crewPanel button[aria-pressed="true"] {
+  background: #83dfcd;
+  color: #042232;
+}
+#crewStatus {
+  color: #9cf3e5;
+  font: 600 13px system-ui;
+}
+body:has(#crew[aria-pressed="true"])
+  :is(
+    .simulation,
+    #info,
+    #routes,
+    #selected,
+    #movement,
+    #cost,
+    footer nav:last-of-type,
+    .help
+  ) {
+  display: none;
+}
+@media (max-width: 540px) {
+  header:has(#crewPanel:not([hidden])) aside {
+    display: none;
   }
 }
