@@ -1,0 +1,18 @@
+{
+  "name": "normal-01",
+  "source": "Real game session; recorded with automated armory and wave-start UI interaction.",
+  "access": "Advanced maps unlocked via test progress.",
+  "startSec": 3.048,
+  "endSec": 28.345,
+  "actions": [
+    {
+      "type": "arc_spine",
+      "action": "placement attempted through UI"
+    },
+    {
+      "type": "tideheart_laser",
+      "action": "placement attempted through UI"
+    }
+  ],
+  "errors": []
+}

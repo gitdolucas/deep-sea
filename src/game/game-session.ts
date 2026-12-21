@@ -290,7 +290,7 @@ export class GameSession {
 
   getDefensePlacementBlockReason(type: DefenseTypeKey, position: GridPos): DefensePlacementBlockReason | null {
     if (this.outcome !== "playing") return "ended";
-    if (this.availableDefenses && !this.availableDefenses.includes(type)) return "unavailable";
+    if (type === "ink_veil" || (this.availableDefenses && !this.availableDefenses.includes(type))) return "unavailable";
     const tileBlock = this.map.getTowerTileBlockReason(position);
     if (tileBlock) return tileBlock;
     if (this.map.getDefenseAt(position)) return "occupied";

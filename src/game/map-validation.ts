@@ -26,7 +26,6 @@ const DEFENSE_TYPES = new Set<DefenseTypeKey>([
   "bubble_shotgun",
   "vibration_zone",
   "current_cannon",
-  "ink_veil",
   "arc_spine",
 ]);
 
