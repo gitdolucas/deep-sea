@@ -28,6 +28,41 @@ Altura até o topo do crânio. Marcha relativa ao Stoneclaw da mesma rota. Dano 
 
 **Animação** · Surge com o sabre baixo. Na espera, os tentáculos se abrem. Marcha de peito alto. Ao sofrer impacto, protege a luz. Na queda, a chama se apaga antes de o chapéu tocar o fundo.
 
+## Referências de modelagem
+
+### Vista frontal em pose T
+
+![Capitão Abissal de frente em pose T, com sabre e lampião espectral separados](../media/capitao-abissal/t-pose-front.png)
+
+A concha com coral fica no ombro direito do Capitão, à esquerda de quem olha. O sabre vai na mão direita e o lampião, na esquerda. Alinhe as solas das duas botas.
+
+### Vestimentas
+
+- **Tricórnio** · Feltro azul com galão gasto e espiral de latão.
+- **Casaca** · Lã azul quase preta com abas rasgadas e galões dourados.
+- **Camisa** · Babados de linho claro na gola e nos punhos.
+- **Faixa** · Tecido vinho com nó no quadril esquerdo.
+- **Botas** · Couro com fivelas e placas sobrepostas nas canelas.
+
+### Acessórios
+
+- **Ombreira direita** · Concha em espiral com coral vermelho e franjas douradas.
+- **Ombreira esquerda** · Placas menores de latão com rebites.
+- **Broche** · Espiral dourada na correia à direita do tronco.
+- **Cinto** · Couro escuro com fivela retangular sobre a faixa.
+- **Anel da barba** · Aro de latão no tentáculo externo esquerdo.
+
+### Equipamentos
+
+- **Sabre** · Lâmina curva lascada e guarda de latão na mão direita.
+- **Lampião** · Armação de latão com chama ciano. A mão esquerda segura a argola superior.
+
+### Oito vistas em pose T
+
+![Capitão Abissal em pose T de frente, nos dois perfis, de costas e em quatro ângulos de três quartos](../media/capitao-abissal/t-pose-turnaround.png)
+
+Confira o espaço entre as ventosas e o babado. A aba do tricórnio deve passar acima do coral ao virar a cabeça. As laterais e as costas são interpretações da arte original.
+
 ## Mecânica proposta
 
 Ao cair para 50% de PV ou menos, ergue o lampião por 1 s. Os três aliados mais próximos num raio de 2 casas ganham 20% de velocidade por 3 s, uma vez por encontro. O Capitão fica de fora. Derrubá-lo cancela o efeito.

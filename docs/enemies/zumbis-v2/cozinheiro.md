@@ -4,7 +4,7 @@
 
 O gorro branco aparece entre os ombros da linha de frente. A mão livre busca a concha quando há um ferido.
 
-[Arte de referência · página 7](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=7) · grupo, posição 4 de 6, da esquerda para a direita.
+[Arte de referência · página 13](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=13) · grupo, posição 4 de 6, da esquerda para a direita.
 
 ## Parâmetros do protótipo
 
@@ -27,6 +27,40 @@ Altura até o topo do crânio. Marcha relativa ao Stoneclaw da mesma rota. Dano 
 **Rig e acessórios** · Prender o bolso à barriga. Separar concha e cutelo para que a mão esquerda alcance o cabo da concha sem cruzar a lâmina. Dar folga ao avental sobre os joelhos.
 
 **Animação** · Emerge endireitando o gorro. Na espera, ajusta o cinto. Anda com balanço lateral curto. O impacto sacode os talheres. Na queda, o cutelo se solta e o gorro flutua.
+
+## Referências de modelagem
+
+### Vista frontal em pose T
+
+![Cozinheiro de frente em pose T, com cutelo, colher e concha separados](../media/cozinheiro/t-pose-front.png)
+
+O olho direito do Cozinheiro é esbranquiçado e o esquerdo brilha em ciano. As duas solas ficam no chão. A colher e a concha abaixo dos pés detalham os mesmos utensílios do bolso.
+
+### Vestimentas
+
+- **Gorro** · Algodão cru com copa alta, torta e furada.
+- **Lenço** · Tecido vermelho com nó na frente do pescoço.
+- **Mangas** · Tiras de pano claro rasgado acima dos cotovelos.
+- **Avental** · Lona manchada com barra irregular e bolso sobre a barriga.
+- **Calças** · Tecido vinho escuro e folgado até as botas.
+- **Botas** · Couro baixo com fivelas largas e solas grossas.
+
+### Acessórios
+
+- **Broche** · Espiral dourada na alça direita do avental.
+- **Correias** · Couro com fivelas laterais para ajustar o avental.
+
+### Equipamentos
+
+- **Cutelo** · Lâmina retangular com furo na ponta. A mão direita segura o cabo de madeira rebitado.
+- **Colher** · Madeira escurecida com a parte côncava fora do bolso.
+- **Concha** · Metal gasto com argola no cabo. A mão esquerda alcança a argola para puxar a concha.
+
+### Oito vistas em pose T
+
+![Cozinheiro em pose T de frente, nos dois perfis, de costas e em quatro ângulos de três quartos](../media/cozinheiro/t-pose-turnaround.png)
+
+Confira a folga do avental sobre os joelhos e a distância entre o bolso e o punho. As cracas se concentram no ombro e na coxa direitos. As laterais e as costas são interpretações da arte original.
 
 ## Mecânica proposta
 

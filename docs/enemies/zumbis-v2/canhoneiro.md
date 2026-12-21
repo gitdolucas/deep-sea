@@ -4,7 +4,7 @@
 
 O canhão sai do ombro e aponta para a muralha. A mudança de postura anuncia um disparo antecipado.
 
-[Arte de referência · página 3](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=3) · grupo, posição 2 de 6, da esquerda para a direita.
+[Arte de referência · página 7](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=7) · grupo, posição 2 de 6, da esquerda para a direita.
 
 ## Parâmetros do protótipo
 

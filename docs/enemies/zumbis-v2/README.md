@@ -2,17 +2,19 @@
 
 [**Abrir as sete fichas ilustradas em PDF**](../../../output/pdf/tripulacao-zumbi-v2.pdf)
 
-O Capitão ocupa o retrato individual. As fichas 02 a 07 seguem a segunda imagem da esquerda para a direita. A ficha do Canhoneiro inclui [inventário e vistas em pose T](canhoneiro.md#referências-de-modelagem) nas páginas 4 e 5 do PDF.
+O Capitão ocupa o retrato individual. As fichas 02 a 07 seguem a arte da tripulação da esquerda para a direita. Cada ficha abre com a arte de referência. A prancha A mostra a pose T frontal, os objetos de mão separados e o inventário. A prancha B reúne oito vistas sem os objetos de mão.
 
-| Ficha | Modelo | Função | PV | Marcha | Dano máximo à Cidadela |
-| --- | --- | --- | ---: | ---: | ---: |
-| 01 | [Capitão Abissal](capitao-abissal.md) | Chefe de escolta | 900 | 0,65× | 9 |
-| 02 | [Corsário](corsario.md) | Corredor de vanguarda | 72 | 1,45× | 3 |
-| 03 | [Canhoneiro](canhoneiro.md) | Artilharia de cerco | 324 | 0,70× | 6 |
-| 04 | [Imediata](imediata.md) | Atiradora de precisão | 144 | 1,05× | 4 |
-| 05 | [Cozinheiro](cozinheiro.md) | Suporte de cura | 180 | 0,85× | 3 |
-| 06 | [Arpoeiro](arpoeiro.md) | Caçador de longo alcance | 108 | 0,95× | 5 |
-| 07 | [Contramestre](contramestre.md) | Guarda de linha | 360 | 0,60× | 6 |
+| Ficha | Modelo | Função | PV | Marcha | Dano máximo à Cidadela | Modelagem |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| 01 | [Capitão Abissal](capitao-abissal.md) | Chefe de escolta | 900 | 0,65× | 9 | [Inventário e vistas](capitao-abissal.md#referências-de-modelagem) · [PDF 2–3](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=2) |
+| 02 | [Corsário](corsario.md) | Corredor de vanguarda | 72 | 1,45× | 3 | [Inventário e vistas](corsario.md#referências-de-modelagem) · [PDF 5–6](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=5) |
+| 03 | [Canhoneiro](canhoneiro.md) | Artilharia de cerco | 324 | 0,70× | 6 | [Inventário e vistas](canhoneiro.md#referências-de-modelagem) · [PDF 8–9](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=8) |
+| 04 | [Imediata](imediata.md) | Atiradora de precisão | 144 | 1,05× | 4 | [Inventário e vistas](imediata.md#referências-de-modelagem) · [PDF 11–12](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=11) |
+| 05 | [Cozinheiro](cozinheiro.md) | Suporte de cura | 180 | 0,85× | 3 | [Inventário e vistas](cozinheiro.md#referências-de-modelagem) · [PDF 14–15](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=14) |
+| 06 | [Arpoeiro](arpoeiro.md) | Caçador de longo alcance | 108 | 0,95× | 5 | [Inventário e vistas](arpoeiro.md#referências-de-modelagem) · [PDF 17–18](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=17) |
+| 07 | [Contramestre](contramestre.md) | Guarda de linha | 360 | 0,60× | 6 | [Inventário e vistas](contramestre.md#referências-de-modelagem) · [PDF 20–21](../../../output/pdf/tripulacao-zumbi-v2.pdf#page=20) |
+
+Direita e esquerda seguem o ponto de vista do personagem. Para definir assimetrias e apoios, use a vista frontal e a descrição da ficha. As laterais e as costas são interpretações artísticas. A escala dos objetos isolados foi ajustada para caber na prancha.
 
 ## Como ler os valores
 
