@@ -24,9 +24,19 @@ const members = [
   },
 ];
 
+type CrewMode = "idle" | "rest" | "pose";
+
 // A reversible inspection pose. Keep the GLB rest matrices intact for animation.
-function inspectRig(scene: T.Group) {
+function inspectRig(
+  scene: T.Group,
+  clip: T.AnimationClip,
+  gearShadows: T.Mesh[],
+) {
+  const mixer = new T.AnimationMixer(scene);
+  const idle = mixer.clipAction(clip);
   const helper = new T.SkeletonHelper(scene);
+  // The helper is a sibling of the model inside its movable display.
+  helper.matrix = scene.matrix;
   helper.setColors(new T.Color(0x36fff0), new T.Color(0xffe69a));
   // Skip the Root-to-Hips link down to the ground.
   helper.geometry.setDrawRange(2, Infinity);
@@ -67,10 +77,17 @@ function inspectRig(scene: T.Group) {
   });
   return {
     helper,
-    update(visible: boolean, posing: boolean) {
+    sample(time: number) {
+      mixer.setTime(time % clip.duration);
+    },
+    update(visible: boolean, mode: CrewMode) {
       helper.visible = visible;
+      for (const mesh of gearShadows) mesh.visible = mode !== "idle";
+      // stop() restores the original floor transforms of all three props.
+      idle.stop();
       for (const { bone, rest, pose } of rotations)
-        bone.quaternion.copy(posing ? pose : rest);
+        bone.quaternion.copy(mode === "pose" ? pose : rest);
+      if (mode === "idle") idle.play();
     },
   };
 }
@@ -83,13 +100,20 @@ export function crewDisplay(height: (x: number, z: number) => number) {
   const displays = members.map(() => new T.Group());
   group.add(...displays);
   let requested = false;
-  let skeleton = false,
-    posing = false;
+  let skeleton = false;
+  let mode: CrewMode = "idle";
+  let time = 0;
   const rigs: ReturnType<typeof inspectRig>[] = [];
-  function inspect(showBones: boolean, testPose: boolean) {
+  function advance(seconds: number) {
+    time = seconds;
+    if (group.visible && mode === "idle")
+      for (const rig of rigs) rig.sample(time);
+  }
+  function inspect(showBones: boolean, next: CrewMode) {
     skeleton = showBones;
-    posing = testPose;
-    for (const rig of rigs) rig.update(skeleton, posing);
+    mode = next;
+    for (const rig of rigs) rig.update(skeleton, mode);
+    advance(time);
   }
   const shadowMaterial = new T.MeshBasicMaterial({
     vertexColors: true,
@@ -134,29 +158,41 @@ export function crewDisplay(height: (x: number, z: number) => number) {
     const loader = new GLTFLoader();
     try {
       const models = await Promise.all(
-        members.map((m) => loader.loadAsync(m.url.href)),
+        members.map(async (m) => {
+          const { scene, animations } = await loader.loadAsync(m.url.href);
+          const clip = T.AnimationClip.findByName(animations, "Idle");
+          if (!clip)
+            throw new Error(`Missing Idle animation in ${m.url.pathname}`);
+          return { scene, clip };
+        }),
       );
-      models.forEach(({ scene }, i) => {
+      models.forEach(({ scene, clip }, i) => {
         const { x, z, scale } = members[i];
         scene.scale.setScalar(scale);
         scene.position.set(x, height(x, z), z);
         // Each mesh has its own ground pivot, including the loose props.
         for (const mesh of scene.children) {
           const p = mesh.position;
-          if (p.z > 0) p.z = 0.44 / scale;
+          if (mesh instanceof T.Mesh) {
+            p.set(mesh.userData.groundX, 0, 0.44 / scale);
+            mesh.quaternion.identity();
+          }
           p.y =
             (height(x + p.x * scale, z + p.z * scale) - scene.position.y) /
             scale;
         }
         scene.updateMatrixWorld();
-        const rig = inspectRig(scene);
+        const gearShadows = scene.children
+          .filter((obj) => obj instanceof T.Mesh)
+          .map(shadow);
+        const rig = inspectRig(scene, clip, gearShadows);
         rigs.push(rig);
-        const shadows: T.Mesh[] = [];
         scene.traverse((obj) => {
-          if (obj instanceof T.Mesh) shadows.push(shadow(obj));
+          if (obj instanceof T.SkinnedMesh) displays[i].add(shadow(obj));
         });
-        displays[i].add(scene, ...shadows, rig.helper);
-        rig.update(skeleton, posing);
+        displays[i].add(scene, ...gearShadows, rig.helper);
+        rig.update(skeleton, mode);
+        if (mode === "idle") rig.sample(time);
       });
       status.textContent = "";
     } catch (error) {
@@ -176,8 +212,30 @@ export function crewDisplay(height: (x: number, z: number) => number) {
     const solo = members[choice - 1];
     const x = solo?.x ?? (a.x + b.x) / 2;
     displays.forEach((display, i) => {
-      display.visible = !solo || members[i] === solo;
+      const member = members[i];
+      display.visible = !solo || member === solo;
+      // The armed poses need less clearance than outstretched arms.
+      const dx = mode === "idle" && !solo ? (i === 0 ? 0.235 : -0.235) : 0;
+      display.position.set(
+        dx,
+        height(member.x + dx, member.z) - height(member.x, member.z),
+        0,
+      );
     });
+    if (mode === "idle") {
+      // Include the outstretched sword and remove the empty foreground.
+      target.set(
+        x - (solo === b ? 0 : 0.104),
+        height(x, a.z) + (solo === b ? 0.352 : 0.43),
+        a.z,
+      );
+      camera.position.copy(target).add(new T.Vector3(0, 6, 24));
+      camera.zoom = Math.min(
+        camera.right / (solo === a ? 0.49 : solo === b ? 0.385 : 0.79),
+        camera.top / (solo === b ? 0.57 : 0.675),
+      );
+      return;
+    }
     target.set(x, height(x, a.z) + (solo === b ? 0.26 : 0.3), a.z + 0.08);
     camera.position.copy(target).add(new T.Vector3(0, 11, 24));
     // Leave room for camera controls on short landscape displays.
@@ -187,5 +245,5 @@ export function crewDisplay(height: (x: number, z: number) => number) {
       camera.top / (clearance * (solo === b ? 0.7 : 0.78)),
     );
   }
-  return { group, show, frame, inspect };
+  return { group, show, frame, inspect, advance };
 }

@@ -32,6 +32,7 @@ it("loads the two crew models once and frames the selected figures with their ge
     expect(load).not.toHaveBeenCalled();
     await crew.show(true, status);
     expect(status.textContent).toBe("");
+    crew.inspect(false, "rest");
     const captain = ["Captain", "Lantern", "Sabre"];
     const gunner = ["Gunner", "Cannon"];
     for (const [choice, names] of [
@@ -85,13 +86,13 @@ it("loads the two crew models once and frames the selected figures with their ge
       )!;
       const wrist = () => hand.getWorldPosition(new T.Vector3());
       const rest = wrist();
-      crew.inspect(true, true);
+      crew.inspect(true, "pose");
       crew.group.updateMatrixWorld();
       expect(wrist().y).toBeLessThan(rest.y - 0.12);
       gear.forEach((g, i) =>
         expect(g.matrixWorld.equals(original[i])).toBe(true),
       );
-      crew.inspect(false, false);
+      crew.inspect(false, "rest");
       crew.group.updateMatrixWorld();
       expect(wrist().distanceTo(rest)).toBeLessThan(1e-6);
     }
@@ -99,6 +100,76 @@ it("loads the two crew models once and frames the selected figures with their ge
     expect(crew.group.visible).toBe(false);
     await crew.show(true, status);
     expect(load).toHaveBeenCalledTimes(2);
+  } finally {
+    load.mockRestore();
+  }
+});
+
+it("loops both idles with feet planted, rigid grips and reversible inspection", async () => {
+  const load = vi
+    .spyOn(GLTFLoader.prototype, "loadAsync")
+    .mockImplementation(loadRig);
+  try {
+    const crew = crewDisplay(() => 0);
+    await crew.show(true, { textContent: "" } as HTMLElement);
+    const sample = (time: number) => {
+      crew.advance(time);
+      crew.group.updateMatrixWorld();
+    };
+    for (const [name, seconds] of [
+      ["Captain", 8],
+      ["Gunner", 6],
+    ] as const) {
+      sample(0);
+      const body = crew.group.getObjectByName(name) as T.SkinnedMesh;
+      const bone = (id: string) =>
+        body.skeleton.bones.find((b) => b.userData.name === id)!;
+      const world = (b: T.Object3D) => b.getWorldPosition(new T.Vector3());
+      const hip = bone("Hips");
+      const start = world(hip);
+      let excursion = 0;
+      for (const side of [".L", ".R"]) {
+        sample(0);
+        const hand = bone("Hand" + side);
+        const foot = bone("Foot" + side);
+        const planted = world(foot);
+        const gear = crew.group.getObjectByName(
+          name === "Gunner" ? "Cannon" : side === ".L" ? "Lantern" : "Sabre",
+        )!;
+        // Measure the handle, hilt and two barrel cross-sections in hand space.
+        const sign = side === ".L" ? 1 : -1;
+        const pivot =
+          gear.name === "Lantern"
+            ? new T.Vector3(-0.01, 0.593, 0.009)
+            : gear.name === "Sabre"
+              ? new T.Vector3(-0.595, 0.207, 0)
+              : new T.Vector3(0.311 * sign, 0.17, -0.045 * sign);
+        const grip = () => hand.worldToLocal(gear.localToWorld(pivot.clone()));
+        const held = grip();
+        const origin = world(gear);
+        expect(origin.y).toBeGreaterThan(0.2);
+        expect(held.length()).toBeLessThan(0.21);
+        let motion = 0;
+        for (let i = 1; i <= seconds * 30; i++) {
+          sample(i / 30);
+          expect(grip().distanceTo(held)).toBeLessThan(0.003);
+          expect(world(foot).distanceTo(planted)).toBeLessThan(0.0001);
+          excursion = Math.max(excursion, world(hip).distanceTo(start));
+          motion = Math.max(motion, world(gear).distanceTo(origin));
+        }
+        expect(motion).toBeGreaterThan(0.01);
+        expect(world(gear).distanceTo(origin)).toBeLessThan(1e-6);
+        sample(seconds - 0.001);
+        expect(world(gear).distanceTo(origin)).toBeLessThan(0.001);
+        crew.inspect(false, "rest");
+        sample(1);
+        expect(world(gear).y).toBeCloseTo(0, 5);
+        crew.inspect(true, "idle");
+        sample(0);
+        expect(world(gear).distanceTo(origin)).toBeLessThan(1e-6);
+      }
+      expect(excursion).toBeGreaterThan(0.01);
+    }
   } finally {
     load.mockRestore();
   }

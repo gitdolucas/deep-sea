@@ -4,7 +4,7 @@ import sys
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 
 def positions(body):
@@ -26,10 +26,34 @@ def inspect(slug, src, editable):
     rig, = [o for o in bpy.context.scene.objects if o.type == "ARMATURE"]
     body = bpy.data.objects[title]
     assert body.find_armature() == rig
-    assert not bpy.data.actions
     assert body.data.uv_layers.active
     props = [bpy.data.objects[n] for n in (("Sabre", "Lantern") if slug == "captain" else ("Cannon",))]
     assert all(not o.vertex_groups and not o.parent and not o.find_armature() for o in props)
+    if bpy.data.actions:
+        # Inspect the clip first, then clear keys in memory for the original
+        # rest, FK and IK checks. Retain Blender's IK influence drivers.
+        scene = bpy.context.scene
+        assert any(a.name.startswith("Idle") for a in bpy.data.actions)
+        scene.frame_set(0)
+        start = positions(body)
+        held = [o.matrix_world.copy() for o in props]
+        for obj in [rig, *props]:
+            assert obj.animation_data and obj.animation_data.action
+        scene.frame_set(scene.render.fps)
+        assert np.abs(positions(body)-start).max() > .02
+        assert all((o.matrix_world.translation-m.translation).length > .001 for o,m in zip(props,held))
+        scene.frame_set((8 if slug == "captain" else 6)*scene.render.fps)
+        assert np.abs(positions(body)-start).max() < .0005
+        for obj in [rig, *props]:
+            obj.animation_data.action = None
+            for track in obj.animation_data.nla_tracks:
+                track.mute = True
+        for bone in rig.pose.bones:
+            bone.matrix_basis = Matrix.Identity(4)
+            if bone.name.startswith("IK_Hand"):
+                bone["IK"] = 0.
+        rig.update_tag()
+        bpy.context.view_layer.update()
     fixed = [o.matrix_world.copy() for o in props]
     pb = rig.pose.bones
     assert sum(b.bone.use_deform for b in pb) == (61 if slug == "captain" else 55)

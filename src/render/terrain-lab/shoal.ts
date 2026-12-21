@@ -468,18 +468,26 @@ async function start() {
     delta = new T.Vector3();
   let followedShark: (typeof sharks)[number] | undefined;
   let crewChoice = 0;
-  const bones = el("crewBones"),
-    pose = el("crewPose");
-  for (const button of [bones, pose]) {
-    button.onclick = () => {
-      button.setAttribute(
-        "aria-pressed",
-        String(button.getAttribute("aria-pressed") !== "true"),
-      );
-      crew.inspect(
-        bones.getAttribute("aria-pressed") === "true",
-        pose.getAttribute("aria-pressed") === "true",
-      );
+  const bones = el("crewBones");
+  const modes = {
+    idle: el("crewIdle"),
+    rest: el("crewRest"),
+    pose: el("crewPose"),
+  };
+  let crewMode: keyof typeof modes = "idle";
+  let showBones = false;
+  bones.onclick = () => {
+    showBones = !showBones;
+    bones.setAttribute("aria-pressed", String(showBones));
+    crew.inspect(showBones, crewMode);
+  };
+  for (const mode of ["idle", "rest", "pose"] as const) {
+    modes[mode].onclick = () => {
+      modes[crewMode].setAttribute("aria-pressed", "false");
+      crewMode = mode;
+      modes[crewMode].setAttribute("aria-pressed", "true");
+      crew.inspect(showBones, crewMode);
+      focus("crew");
     };
   }
   const crewButtons = document.querySelectorAll<HTMLButtonElement>(
@@ -855,6 +863,7 @@ async function start() {
   renderer.setAnimationLoop((now) => {
     const begin = performance.now();
     if (last && !paused) time += Math.min(0.25, (now - last) * 0.001);
+    if (view === "crew") crew.advance(time);
     // Match the combat endpoint across monitors and frame schedules.
     if (armed && startAt)
       time = Math.min(12, Math.max(0, 2 + (now - startAt) / 1000));
