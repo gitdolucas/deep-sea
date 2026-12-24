@@ -1,0 +1,179 @@
+:root {
+  color-scheme: dark;
+  font:
+    14px system-ui,
+    sans-serif;
+  color: #e8f5f6;
+  background: #07151e;
+  --line: #25434d;
+  --mint: #75e6d4;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1 {
+  margin: 0;
+}
+main {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(220px, 1fr) auto;
+}
+header,
+footer {
+  padding: 16px clamp(14px, 3vw, 48px);
+  background: #081921;
+}
+header,
+.modes,
+#transport,
+#clips,
+#combat {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+h1 {
+  font:
+    normal clamp(26px, 3vw, 38px) Georgia,
+    serif;
+  color: #fff3d6;
+  letter-spacing: -0.03em;
+}
+small,
+#metrics,
+#clock,
+output {
+  font:
+    11px ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  color: var(--mint);
+}
+small {
+  font-size: 10px;
+  letter-spacing: 0.19em;
+}
+button,
+select {
+  border: 1px solid var(--line);
+  color: #cfdee5;
+  background: #102934;
+  border-radius: 6px;
+  padding: 9px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover,
+select:hover {
+  border-color: var(--mint);
+}
+button[aria-pressed="true"] {
+  color: #062725;
+  background: var(--mint);
+  border-color: var(--mint);
+}
+:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#stage {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 52% 36%,
+    #265867,
+    #0d2b38 51%,
+    #06141d 94%
+  );
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+aside {
+  position: absolute;
+  right: 2%;
+  top: 4%;
+  width: 36%;
+  height: 92%;
+  display: flex;
+  flex-flow: column;
+  gap: 6px;
+}
+img {
+  object-fit: contain;
+  height: calc(100% - 44px);
+  width: 100%;
+}
+#metrics,
+#hint {
+  position: absolute;
+  left: 3%;
+  pointer-events: none;
+}
+#metrics {
+  top: 14px;
+  color: #c6e1e5;
+  text-shadow: 0 1px 3px #000;
+}
+#hint {
+  bottom: 12px;
+  color: #abc6cf;
+  font-size: 12px;
+}
+footer {
+  border-top: 1px solid var(--line);
+}
+#transport {
+  margin-top: 12px;
+}
+input {
+  flex: 1;
+  min-width: 90px;
+  accent-color: var(--mint);
+}
+#clock {
+  min-width: 57px;
+}
+#clips button {
+  background: transparent;
+  border-color: transparent;
+  padding: 6px 9px;
+}
+#clips [aria-pressed="true"] {
+  color: var(--mint);
+  border-color: #387773;
+  background: #123536;
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  header,
+  footer {
+    padding: 9px 12px;
+  }
+  header {
+    gap: 10px;
+  }
+  button,
+  select,
+  #clips button {
+    font-size: 12px;
+    padding: 6px 7px;
+  }
+  #transport {
+    margin-top: 6px;
+  }
+  #hint {
+    font-size: 10px;
+  }
+}

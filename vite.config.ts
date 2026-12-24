@@ -61,6 +61,7 @@ export default defineConfig({
         bubbleBurstLab: path.join(rootDir, "bubble-burst-lab.html"),
         terrainLab: path.join(rootDir, "terrain-lab.html"),
         tutorialV2: path.join(rootDir, "tutorial-v2.html"),
+        harpoonerLab: path.join(rootDir, "arpoeiro.html"),
         shoalLab: path.join(rootDir, "stoneclaw-horde.html"),
         stoneclawLab: path.join(rootDir, "stoneclaw-lab.html"),
       },

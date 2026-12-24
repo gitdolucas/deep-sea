@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Arpoeiro · Deep Abyss V2</title>
+    <link rel="stylesheet" href="/src/render/terrain-lab/harpooner.css" />
+  </head>
+  <body>
+    <main inert>
+      <header>
+        <div>
+          <small>DEEP ABYSS &nbsp; / &nbsp; TRIPULAÇÃO V2</small>
+          <h1>Arpoeiro</h1>
+        </div>
+        <div class="modes" aria-label="Cena">
+          <button data-mode="studio" aria-pressed="true">Estúdio</button>
+          <button data-mode="route">Drowned Terrace</button>
+          <button data-mode="crowd">Horda × 200</button>
+        </div>
+      </header>
+      <section id="stage">
+        <canvas
+          aria-label="Arpoeiro 3D. Arraste para girar e use a roda para aproximar."
+        ></canvas>
+        <div id="metrics"></div>
+        <div id="hint">Arraste para girar · Role para aproximar</div>
+        <aside hidden>
+          <img alt="Arte original do Arpoeiro" /><select
+            aria-label="Referência"
+            id="sheet"
+          >
+            <option value="principal.jpg">Arte principal</option>
+            <option value="t-pose-front.png">Pose T</option>
+            <option value="t-pose-turnaround.png">Oito vistas</option>
+          </select>
+        </aside>
+      </section>
+      <footer>
+        <div id="clips"></div>
+        <div id="combat" hidden>
+          <button id="stun">Interromper mira</button
+          ><button id="kill">Abater</button>
+          <output id="status"></output>
+        </div>
+        <div id="transport">
+          <button id="pause">Pausar</button
+          ><button id="reset">Reiniciar</button>
+          <input
+            type="range"
+            id="time"
+            aria-label="Tempo"
+            step=".001"
+            min="0"
+            max="1"
+            value="0"
+          />
+          <output id="clock"></output>
+          <select id="rate" aria-label="Velocidade">
+            <option>.25×</option>
+            <option>.5×</option>
+            <option selected>1×</option>
+            <option>1.5×</option>
+          </select>
+          <select id="lod" aria-label="Detalhe">
+            <option>LOD 0</option>
+            <option>LOD 1</option>
+            <option>LOD 2</option>
+          </select>
+          <button id="side" aria-pressed="false">Perfil</button>
+          <button id="bones" aria-pressed="false">Esqueleto</button>
+          <button id="ref" aria-pressed="false">Referência</button>
+        </div>
+      </footer>
+    </main>
+    <script
+      type="module"
+      src="/src/render/terrain-lab/harpooner-lab.ts"
+    ></script>
+  </body>
+</html>
